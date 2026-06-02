@@ -1,0 +1,114 @@
+VIDEO PROCESSING TRAINING
+
+
+Step 1: Create a videos folder and add your videos
+powershell
+mkdir D:\FITSENSE\python_poc\videos
+Put your video files in there. For example:
+
+videos/good_press_1.mp4
+videos/bad_elbows.mp4
+videos/back_arch.mp4
+Step 2: Process each video with its label
+Single video:
+
+powershell
+.\.venv\Scripts\python.exe video_processor.py --video "videos/good_press_1.mp4" --label good_form
+.\.venv\Scripts\python.exe video_processor.py --video "videos/bad_elbows.mp4" --label elbows_flared
+.\.venv\Scripts\python.exe video_processor.py --video "videos/back_arch.mp4" --label back_arched
+Entire folder at once (all videos in the folder get the same label):
+
+powershell
+.\.venv\Scripts\python.exe video_processor.py --folder "videos/good/" --label good_form
+.\.venv\Scripts\python.exe video_processor.py --folder "videos/bad/" --label elbows_flared
+For long videos, use --skip to process every Nth frame:
+
+powershell
+.\.venv\Scripts\python.exe video_processor.py --video "long_video.mp4" --label good_form --skip 3
+Step 3: Train the model
+Once you've processed all your videos:
+
+powershell
+.\.venv\Scripts\python.exe train_model.py
+Step 4: Test it live with voice feedback
+powershell
+.\.venv\Scripts\python.exe live_test.py
+
+
+
+
+
+
+
+
+
+
+
+Script	What it does
+data_collector.py	Record data from live webcam
+video_processor.py	Extract data from uploaded videos
+train_model.py	Train the AI model
+live_test.py	Test in real-time with voice feedback
+You can mix both methods — use webcam recordings AND video files. They all feed into the same dataset.csv. Go ahead and drop some videos into the videos/ folder and start processing!
+
+11:43 PM, 5/28/2026
+so i wll only put videos there in vdeos folder like copy paste there? can u suggest me good folder architecture of for future another exercises
+11:56 PM, 5/28/2026
+Create folders finished
+All folders are created! Here's your project structure:
+
+D:\FITSENSE\
+├── training_videos/                ← DROP YOUR VIDEOS HERE
+│   ├── shoulder_press/
+│   │   ├── good_form/              ← paste good form videos
+│   │   ├── elbows_flared/          ← paste elbows flared videos
+│   │   ├── back_arched/            ← paste back arched videos
+│   │   └── uneven_press/           ← paste uneven press videos
+│   ├── squat/
+│   │   ├── good_form/
+│   │   ├── knees_caving/
+│   │   ├── back_rounded/
+│   │   └── not_deep_enough/
+│   ├── bicep_curl/
+│   │   ├── good_form/
+│   │   ├── swinging_body/
+│   │   └── elbows_moving/
+│   ├── pushup/
+│   │   ├── good_form/
+│   │   ├── hips_sagging/
+│   │   └── elbows_flared/
+│   └── deadlift/
+│       ├── good_form/
+│       ├── back_rounded/
+│       └── knees_locking/
+├── datasets/                       ← CSV files generated here
+├── models/                         ← trained models saved here
+└── python_poc/                     ← your scripts
+How to use it:
+Copy-paste your .mp4 / .mov / .avi videos into the matching folders
+Run the batch processor:
+powershell
+.\.venv\Scripts\python.exe batch_processor.py --exercise shoulder_press
+Or process all exercises at once:
+
+powershell
+.\.venv\Scripts\python.exe batch_processor.py --exercise all
+Then train:
+powershell
+.\.venv\Scripts\python.exe train_model.py
+
+
+
+
+
+
+FOR TRAINING
+
+FOR TRAINING
+.\.venv\Scripts\python.exe batch_processor.py --exercise bicep_curl
+
+
+.\.venv\Scripts\python.exe train_model.py
+
+#RUNNING LIVE TEST
+.\.venv\Scripts\python.exe live_test.py
