@@ -1,16 +1,12 @@
 """
-FitSense Model Trainer - Dumbbell Shoulder Press
-==================================================
-This script reads the dataset.csv collected by data_collector.py
-and trains a classifier to detect exercise form errors.
-
-It outputs:
-  - shoulder_press_model.tflite  (for mobile deployment)
-  - shoulder_press_model.pkl     (for Python testing)
-  - A confusion matrix and accuracy report in the terminal
+FitSense Model Trainer
+=======================
+Reads a dataset CSV and trains a Random Forest classifier.
+Saves the model to models/<exercise>/model.pkl and labels.json.
 
 USAGE:
-  python train_model.py
+  python tools/train_model.py --dataset ../../datasets/bicep_curl_dataset.csv
+  python tools/train_model.py --dataset ../../datasets/shoulder_press_dataset.csv
 """
 
 import os
@@ -18,18 +14,40 @@ import sys
 import csv
 import numpy as np
 import pickle
+import argparse
+import json
 from collections import Counter
 
+# Resolve paths
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+BACKEND_DIR = os.path.dirname(SCRIPT_DIR)
+PROJECT_ROOT = os.path.dirname(BACKEND_DIR)
+MODELS_DIR = os.path.join(PROJECT_ROOT, "models")
+
+parser = argparse.ArgumentParser(description="Train FitSense model")
+parser.add_argument("--dataset", type=str, required=True,
+                    help="Path to the dataset CSV file (e.g., ../../datasets/bicep_curl_dataset.csv)")
+args = parser.parse_args()
+
+# Extract exercise name from dataset filename
+exercise_name = os.path.basename(args.dataset).replace("_dataset.csv", "")
+if exercise_name == "dataset":
+    exercise_name = "default_exercise"
+
+# Create exercise-specific model directory
+exercise_model_dir = os.path.join(MODELS_DIR, exercise_name)
+os.makedirs(exercise_model_dir, exist_ok=True)
+
 # ─── Step 1: Load the dataset ───────────────────────────────────────────
-DATASET_PATH = "dataset.csv"
+DATASET_PATH = args.dataset
 
 if not os.path.exists(DATASET_PATH):
     print(f"ERROR: {DATASET_PATH} not found!")
-    print("Run data_collector.py first to record training data.")
+    print("Run batch_processor.py first to process training videos.")
     sys.exit(1)
 
 print("=" * 55)
-print("  FitSense Model Trainer - Shoulder Press")
+print(f"  FitSense Model Trainer - {exercise_name.upper().replace('_', ' ')}")
 print("=" * 55)
 
 labels = []
@@ -37,7 +55,7 @@ features = []
 
 with open(DATASET_PATH, "r") as f:
     reader = csv.reader(f)
-    header = next(reader)  # skip header
+    header = next(reader)
     for row in reader:
         labels.append(row[0])
         features.append([float(x) for x in row[1:]])
@@ -55,15 +73,12 @@ for label, count in sorted(Counter(labels).items()):
 unique_labels = list(set(labels))
 if len(unique_labels) < 2:
     print("\n  ERROR: You need at least 2 different labels to train a model.")
-    print("  Go back to data_collector.py and record more exercises with")
-    print("  different labels (e.g., good_form AND elbows_flared).")
     sys.exit(1)
 
 min_samples = min(Counter(labels).values())
 if min_samples < 30:
     print(f"\n  WARNING: Smallest class has only {min_samples} samples.")
     print("  For best results, aim for at least 100+ samples per label.")
-    print("  (About 3-4 seconds of recording at 30 FPS)")
 
 # ─── Step 3: Encode labels ──────────────────────────────────────────────
 label_to_idx = {label: idx for idx, label in enumerate(sorted(unique_labels))}
@@ -82,7 +97,6 @@ X_train, X_test, y_train, y_test = train_test_split(
     features, y, test_size=0.2, random_state=42, stratify=y
 )
 
-# Normalize features
 scaler = StandardScaler()
 X_train = scaler.fit_transform(X_train)
 X_test = scaler.transform(X_test)
@@ -112,7 +126,6 @@ print(classification_report(y_test, y_pred, target_names=target_names))
 
 print("  Confusion Matrix:")
 cm = confusion_matrix(y_test, y_pred)
-# Pretty print
 print(f"  {'':>16}", end="")
 for name in target_names:
     print(f"{name:>16}", end="")
@@ -130,15 +143,15 @@ model_data = {
     "label_to_idx": label_to_idx,
     "idx_to_label": idx_to_label,
 }
-with open("shoulder_press_model.pkl", "wb") as f:
+pkl_path = os.path.join(exercise_model_dir, "model.pkl")
+with open(pkl_path, "wb") as f:
     pickle.dump(model_data, f)
-print(f"\n  Saved Python model: shoulder_press_model.pkl")
+print(f"\n  Saved Python model: {pkl_path}")
 
 # ─── Step 8: Export to TensorFlow Lite ───────────────────────────────────
 try:
     import tensorflow as tf
 
-    # Build a simple neural network that mimics the Random Forest
     num_features = X_train.shape[1]
     num_classes = len(unique_labels)
 
@@ -169,12 +182,12 @@ try:
     tf_loss, tf_acc = tf_model.evaluate(X_test, y_test, verbose=0)
     print(f"  TensorFlow model accuracy: {tf_acc * 100:.1f}%")
 
-    # Convert to TFLite
     converter = tf.lite.TFLiteConverter.from_keras_model(tf_model)
     tflite_model = converter.convert()
-    with open("shoulder_press_model.tflite", "wb") as f:
+    tflite_path = os.path.join(exercise_model_dir, "model.tflite")
+    with open(tflite_path, "wb") as f:
         f.write(tflite_model)
-    print(f"  Saved TFLite model: shoulder_press_model.tflite")
+    print(f"  Saved TFLite model: {tflite_path}")
 
 except ImportError:
     print("\n  NOTE: TensorFlow is not installed.")
@@ -182,13 +195,13 @@ except ImportError:
     print("  To also export a .tflite model for mobile, install TensorFlow:")
     print("    pip install tensorflow")
 
-# ─── Step 9: Save label mapping for the mobile app ──────────────────────
-import json
-with open("label_mapping.json", "w") as f:
+# ─── Step 9: Save label mapping ─────────────────────────────────────────
+json_path = os.path.join(exercise_model_dir, "labels.json")
+with open(json_path, "w") as f:
     json.dump(idx_to_label, f, indent=2)
-print(f"  Saved label mapping: label_mapping.json")
+print(f"  Saved label mapping: {json_path}")
 
 print("\n" + "=" * 55)
 print("  Training complete!")
-print("  Next step: Run live_test.py to test the model in real time.")
+print(f"  Next step: python live_test.py --exercise {exercise_name}")
 print("=" * 55)

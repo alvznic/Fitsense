@@ -1,23 +1,11 @@
 """
 FitSense Video Processor - Extract Pose Data from Video Files
 ==============================================================
-This script processes pre-recorded video files and extracts
-MediaPipe pose landmarks into the same dataset.csv format
-used by train_model.py.
+Processes video files and extracts MediaPipe pose landmarks into CSV format.
 
 USAGE:
   python video_processor.py --video "path/to/video.mp4" --label good_form
-  python video_processor.py --video "path/to/video.mp4" --label elbows_flared
-
-SUPPORTED LABELS:
-  good_form, elbows_flared, back_arched, uneven_press
-
-EXAMPLES:
-  python video_processor.py --video "videos/perfect_press.mp4" --label good_form
-  python video_processor.py --video "videos/bad_elbows.mp4" --label elbows_flared
-
-You can also process an entire folder of videos at once:
-  python video_processor.py --folder "videos/good/" --label good_form
+  python video_processor.py --folder "path/to/videos/" --label good_form
 """
 
 import cv2
@@ -32,9 +20,8 @@ import glob
 import numpy as np
 
 # ─── Configuration ───────────────────────────────────────────────────────
-MODEL_PATH = "pose_landmarker_heavy.task"
-OUTPUT_CSV = "dataset.csv"
-VALID_LABELS = ["good_form", "elbows_flared", "back_arched", "uneven_press"]
+MODEL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "pose_landmarker_heavy.task")
+OUTPUT_CSV = os.environ.get("FITSENSE_OUTPUT_CSV", "dataset.csv")
 
 # ─── Parse arguments ────────────────────────────────────────────────────
 parser = argparse.ArgumentParser(description="Extract pose data from video files.")
@@ -43,8 +30,7 @@ parser.add_argument("--folder", type=str, help="Path to a folder of video files.
 parser.add_argument("--label", type=str, required=True,
                     help="Label for all frames in this video (e.g., good_form, elbows_moving).")
 parser.add_argument("--skip", type=int, default=1,
-                    help="Process every Nth frame (default: 1 = every frame). "
-                         "Use 2-3 to reduce dataset size for long videos.")
+                    help="Process every Nth frame (default: 1 = every frame).")
 args = parser.parse_args()
 
 if not args.video and not args.folder:
@@ -76,8 +62,6 @@ print(f"  Videos: {len(video_paths)}")
 print(f"  Skip:   every {args.skip} frame(s)")
 print()
 
-
-
 # ─── Prepare CSV ────────────────────────────────────────────────────────
 csv_header = ["label"]
 for i in range(33):
@@ -95,7 +79,6 @@ total_frames_saved = 0
 for video_path in video_paths:
     print(f"  Processing: {os.path.basename(video_path)}")
 
-    # Create a fresh landmarker for each video (timestamps must be monotonic)
     base_options = python.BaseOptions(model_asset_path=MODEL_PATH)
     options = vision.PoseLandmarkerOptions(
         base_options=base_options,
@@ -130,18 +113,13 @@ for video_path in video_paths:
 
         frame_idx += 1
 
-        # Skip frames if requested
         if frame_idx % args.skip != 0:
             continue
 
-        # Convert to RGB for MediaPipe
         imgRGB = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
         mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=imgRGB)
-
-        # Calculate timestamp in ms
         timestamp_ms = int(frame_idx * (1000 / fps))
 
-        # Run pose detection
         result = landmarker.detect_for_video(mp_image, timestamp_ms)
 
         if result.pose_landmarks:
@@ -160,7 +138,6 @@ for video_path in video_paths:
         else:
             frames_skipped += 1
 
-        # Progress bar
         progress = frame_idx / total_frames * 100
         bar_len = 30
         filled = int(bar_len * frame_idx / total_frames)
@@ -176,7 +153,6 @@ for video_path in video_paths:
 # ─── Cleanup ─────────────────────────────────────────────────────────────
 csv_file.close()
 
-# Count total samples in CSV
 with open(OUTPUT_CSV, "r") as f:
     total_in_csv = max(0, sum(1 for _ in f) - 1)
 
@@ -186,5 +162,5 @@ print(f"  Total samples in {OUTPUT_CSV}: {total_in_csv}")
 print()
 print("  Next steps:")
 print("    - Process more videos with different labels")
-print("    - Run: python train_model.py")
+print("    - Run: python tools/train_model.py")
 print("=" * 60)

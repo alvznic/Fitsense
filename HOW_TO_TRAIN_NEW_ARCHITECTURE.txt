@@ -1,0 +1,60 @@
+FitSense AI - New Architecture Training Guide
+=============================================
+
+This guide explains how to properly train the AI and add new exercises using the clean backend architecture. Follow these steps exactly to avoid any conflicts with your existing perfectly-tuned exercises (like the bicep curl).
+
+---
+STEP 1: ADD YOUR VIDEOS
+---
+1. Navigate to the `training_videos/` folder.
+2. Create a NEW folder for your exercise. For example: `training_videos/squats/`
+3. Inside that folder, create subfolders for your labels. You MUST have at least two labels!
+   Example:
+   - `training_videos/squats/good_form/`
+   - `training_videos/squats/knees_caving/`
+   - `training_videos/squats/not_low_enough/`
+4. Drop your recorded MP4 videos into the appropriate subfolders.
+
+---
+STEP 2: EXTRACT THE SKELETON DATA (BATCH PROCESSOR)
+---
+1. Open PowerShell and navigate to the backend folder:
+   `cd D:\FITSENSE\backend`
+2. Run the batch processor, replacing "squats" with your exact folder name:
+   `.\.venv\Scripts\python.exe tools/batch_processor.py --exercise squats`
+   
+> WHAT THIS DOES: This automatically creates a brand new `datasets/squats_dataset.csv` file without touching the old bicep curl dataset.
+
+---
+STEP 3: TRAIN THE MODEL
+---
+1. In the same PowerShell window (still in the `backend` folder), run the trainer:
+   `.\.venv\Scripts\python.exe tools/train_model.py --dataset ../datasets/squats_dataset.csv`
+
+> WHAT THIS DOES: It trains the AI and saves the new models safely into `models/squats/`. It will NOT overwrite your bicep curl models.
+
+---
+STEP 4: CREATE THE LOGIC FILE
+---
+1. Go to `D:\FITSENSE\backend\exercises\`
+2. Create a new Python file named EXACTLY after your exercise. For example: `squats.py`.
+3. Inside `squats.py`, you must define three things (you can copy the structure from `bicep_curl.py`):
+   - `FEEDBACK_MESSAGES`: A dictionary connecting your labels to voice lines.
+   - `FEEDBACK_COLORS`: A dictionary connecting your labels to screen colors.
+   - `def count_reps(pose_landmarks, state, current_prediction):` A function that defines how the reps are counted for this specific movement.
+
+---
+STEP 5: LIVE TEST YOUR NEW EXERCISE
+---
+1. In PowerShell, run the live test using the `--exercise` flag:
+   `.\.venv\Scripts\python.exe live_test.py --exercise squats`
+
+> NOTE: If you don't use the `--exercise` flag, it defaults to testing `bicep_curl`.
+
+---
+CRITICAL REMINDERS TO AVOID CONFLICTS:
+---
+- DO NOT edit `backend/core/pose_engine.py` or `backend/core/hud.py` unless you want to change the visual overlay for ALL exercises simultaneously.
+- DO NOT put code for squats inside `bicep_curl.py`. Keep them strictly separated.
+- ALWAYS use the `--exercise` flag when running the batch processor and the live test.
+- If an older video is giving bad results, delete the video from `training_videos/squats/bad_form/`, and then run Step 2 and Step 3 again to completely wipe the bad data and generate a clean model.
