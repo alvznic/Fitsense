@@ -61,7 +61,7 @@ scaler = model_data["scaler"]
 idx_to_label = model_data["idx_to_label"]
 
 # ─── Initialize Components ──────────────────────────────────────────────
-voice = VoiceEngine(cooldown=2.0)
+voice = VoiceEngine()
 hud = HUD()
 
 latest_result = None
@@ -83,7 +83,7 @@ current_prediction = "good_form"
 confidence = 0.0
 rep_state = {}
 prediction_history = []
-HISTORY_SIZE = 10
+HISTORY_SIZE = 4
 
 print("\n" + "=" * 55)
 print(f"  FitSense Live Test - {exercise.DISPLAY_NAME}")
@@ -129,11 +129,15 @@ while cap.isOpened():
                 prediction_history.pop(0)
             current_prediction = Counter(prediction_history).most_common(1)[0][0]
 
-            # Voice feedback (speaks on label change)
-            voice.speak_on_change(current_prediction, exercise.FEEDBACK_MESSAGES)
+            # Rep counting & Hybrid Form Analysis
+            if hasattr(exercise, "analyze_form"):
+                rep_state, current_prediction = exercise.analyze_form(pose_landmarks, rep_state, current_prediction)
+            elif hasattr(exercise, "count_reps"):
+                rep_state = exercise.count_reps(pose_landmarks, rep_state, current_prediction)
 
-            # Rep counting (exercise-specific logic)
-            rep_state = exercise.count_reps(pose_landmarks, rep_state, current_prediction)
+            # Voice feedback (speaks on label change)
+            # Must happen AFTER analyze_form so it gets the overridden rule-based prediction!
+            voice.speak_on_change(current_prediction, exercise.FEEDBACK_MESSAGES)
 
     # Draw HUD
     hud.draw(img, w, h, current_prediction, confidence,

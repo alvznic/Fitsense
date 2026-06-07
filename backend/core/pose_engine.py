@@ -109,3 +109,27 @@ def extract_features(pose_landmarks):
     for lm in pose_landmarks:
         features.extend([lm.x, lm.y, lm.z, lm.visibility])
     return np.array(features).reshape(1, -1)
+
+
+def calculate_angle(a, b, c):
+    """
+    Calculate the 2D angle (in degrees) between three points (a, b, c) using their x and y coordinates.
+    Point 'b' is the vertex.
+    """
+    a = np.array([a.x, a.y])
+    b = np.array([b.x, b.y])
+    c = np.array([c.x, c.y])
+
+    radians = np.arctan2(c[1]-b[1], c[0]-b[0]) - np.arctan2(a[1]-b[1], a[0]-b[0])
+    angle = np.abs(radians * 180.0 / np.pi)
+
+    if angle > 180.0:
+        angle = 360 - angle
+
+    return angle
+
+
+def calculate_distance(a, b):
+    """Calculate the 2D Euclidean distance between two points (a, b)."""
+    return np.sqrt((a.x - b.x)**2 + (a.y - b.y)**2)
+
