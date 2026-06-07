@@ -85,6 +85,9 @@ rep_state = {}
 prediction_history = []
 HISTORY_SIZE = 4
 
+low_confidence_frames = 0
+last_known_label = "idling"
+
 print("\n" + "=" * 55)
 print(f"  FitSense Live Test - {exercise.DISPLAY_NAME}")
 print("=" * 55)
@@ -117,11 +120,19 @@ while cap.isOpened():
             pred_idx = model.predict(features)[0]
             pred_proba = model.predict_proba(features)[0]
             confidence = pred_proba[pred_idx]
-            raw_label = idx_to_label.get(str(pred_idx), idx_to_label.get(pred_idx, "unknown"))
 
-            # If confidence is too low, the user is likely doing something else
-            if confidence < 0.75:
-                raw_label = "idling"
+            # Smoothing & Low Confidence Timeout
+            if confidence >= 0.75:
+                raw_label = idx_to_label.get(str(pred_idx), idx_to_label.get(pred_idx, "unknown"))
+                last_known_label = raw_label
+                low_confidence_frames = 0
+            else:
+                low_confidence_frames += 1
+                if low_confidence_frames > 30: # ~1 second of continuous low confidence
+                    raw_label = "idling"
+                    last_known_label = "idling"
+                else:
+                    raw_label = last_known_label # Coast on the last known good state
 
             # Smoothing: majority vote
             prediction_history.append(raw_label)

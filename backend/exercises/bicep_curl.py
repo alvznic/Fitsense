@@ -31,8 +31,9 @@ FEEDBACK_MESSAGES = {
     "incomplete_curl": "Curl all the way up!",
     "incomplete_extension": "Extend your arms all the way down!",
     "bad_wrist_posture": "Keep your wrists straight!",
+    "palm_down": "Keep your palms facing UP!",
     "too_fast": "Slow down your reps!",
-    "idling": "",
+    "idling": "Start by straighten your posture, Arms fully extended, and Elbows close to body",
 }
 
 # ─── HUD Colors (BGR) ───────────────────────────────────────────────────
@@ -45,6 +46,7 @@ FEEDBACK_COLORS = {
     "incomplete_curl": (0, 255, 255), # Yellow
     "incomplete_extension": (0, 255, 255), # Yellow
     "bad_wrist_posture": (0, 165, 255), # Orange
+    "palm_down": (0, 165, 255),      # Orange
     "too_fast": (0, 0, 255), # Red
     "idling": (150, 150, 150),       # Gray
 }
@@ -70,6 +72,10 @@ def analyze_form(pose_landmarks, state, current_prediction):
         state["min_angle"] = 180.0
         state["max_angle"] = 0.0
         state["shoulder_baseline"] = None
+        state["torso_baseline"] = None
+        state["depth_baseline"] = None
+        state["override_error"] = None
+        state["override_frames"] = 0
 
     final_prediction = current_prediction
 
@@ -112,62 +118,90 @@ def analyze_form(pose_landmarks, state, current_prediction):
 
     # --- RULE CHECKS (Priority order) ---
     rule_error = None
+    
+    # Check if we are currently holding an instantaneous rep error on screen
+    if state["override_frames"] > 0:
+        rule_error = state["override_error"]
+        state["override_frames"] -= 1
 
-    # 1. Body Swinging: Torso leans from a perfectly vertical line (X-Y plane)
+    # 1. Body Posture & Swinging: Check torso angle deviation from baseline
     v_left = DummyPoint(lh.x, 0)
     v_right = DummyPoint(rh.x, 0)
     l_torso_angle = calculate_angle(v_left, lh, ls)
     r_torso_angle = calculate_angle(v_right, rh, rs)
+    avg_torso_angle = (l_torso_angle + r_torso_angle) / 2.0
     
-    # Penalize excessive side-to-side or profile swinging
-    if l_torso_angle > 12.0 or r_torso_angle > 12.0:
-        rule_error = "swinging_body"
+    avg_depth_diff = ((ls.z - lh.z) + (rs.z - rh.z)) / 2.0
+    
+    if state["torso_baseline"] is None:
+        state["torso_baseline"] = avg_torso_angle
+        state["depth_baseline"] = avg_depth_diff
+    else:
+        state["torso_baseline"] = state["torso_baseline"] * 0.99 + avg_torso_angle * 0.01
+        state["depth_baseline"] = state["depth_baseline"] * 0.99 + avg_depth_diff * 0.01
         
-    # 1b. Leaning Backwards: Check Z-depth (shoulders further from camera than hips)
-    # MediaPipe Z is negative when closer to camera. If shoulder Z is much higher than hip Z, they are leaning back.
-    if (ls.z - lh.z) > 0.15 or (rs.z - rh.z) > 0.15:
-        rule_error = "bad_posture"
+    torso_deviation = abs(avg_torso_angle - state["torso_baseline"])
+    depth_deviation = avg_depth_diff - state["depth_baseline"]
+    
+    if rule_error is None:
+        if torso_deviation > 12.0:
+            rule_error = "swinging_body"   
+        elif depth_deviation > 0.08 or torso_deviation > 8.0:
+            rule_error = "bad_posture"     
 
     # 2. Elbows Flaring: Distance between elbows > 1.5x shoulder width
     elbow_dist = calculate_distance(le, re)
     shoulder_dist = calculate_distance(ls, rs)
-    if elbow_dist > shoulder_dist * 1.6:
+    if rule_error is None and elbow_dist > shoulder_dist * 1.6:
         rule_error = "elbows_flaring"
 
     # 3. Shoulder Shrugging: Shoulders move significantly UP (Y decreases)
-    # MediaPipe Y goes from 0 (top) to 1 (bottom). 
-    if avg_shoulder_y < state["shoulder_baseline"] - 0.05:
+    if rule_error is None and avg_shoulder_y < state["shoulder_baseline"] - 0.08:
         rule_error = "shoulder_shrugging"
 
-    # 4. Wrist Position: Wrist angle < 140 (curled) or > 220 (extended)
-    if not (140 < l_wrist_angle < 220) or not (140 < r_wrist_angle < 220):
+    # 4. Wrist Position & Orientation
+    # Palm Down check: if pinky is further outside than thumb, the palm is facing down
+    l_thumb, l_pinky = pose_landmarks[21], pose_landmarks[17]
+    r_thumb, r_pinky = pose_landmarks[22], pose_landmarks[18]
+    l_pronated = abs(l_pinky.x - ls.x) > abs(l_thumb.x - ls.x) + 0.07
+    r_pronated = abs(r_pinky.x - rs.x) > abs(r_thumb.x - rs.x) + 0.07
+    
+    if rule_error is None and (l_pronated or r_pronated):
+        rule_error = "palm_down"
+        
+    # Wrist bent check
+    if rule_error is None and (not (140 < l_wrist_angle < 220) or not (140 < r_wrist_angle < 220)):
         rule_error = "bad_wrist_posture"
 
     # --- REP COUNTING & RANGE OF MOTION ---
     # Down state logic (extension)
     if avg_elbow_angle > 145.0:
         if state["stage"] == "up":
-            # They went all the way down. Reset speed tracker.
             state["last_rep_time"] = time.time()
         state["stage"] = "down"
 
     # Up state logic (curl)
     if avg_elbow_angle < 75.0:
         if state["stage"] == "down":
-            # They successfully curled all the way up!
-            if current_prediction not in ["good_form", "idling"]:
+            if rule_error is not None:
+                print(f"  >> Bad rep ignored! (Rule Break: {rule_error})")
+                # We DO NOT switch the stage to "up" here! 
+                # This allows them to fix their form at the top of the curl to get the rep.
+                # If they never fix it and lower their arms, the bad rep is cleanly ignored.
+            elif current_prediction not in ["good_form", "idling"]:
                 print(f"  >> Bad rep ignored! (ML Form: {current_prediction})")
             else:
-                # Good rep! Count it instantly at the top.
                 state["rep_count"] += 1
                 print(f"  >> Rep counted! Total: {state['rep_count']}")
 
-                # Check if the rep was way too fast (e.g. throwing the weight)
                 time_taken = time.time() - state["last_rep_time"]
                 if time_taken < 0.6: 
-                    rule_error = "too_fast"
+                    # Trigger an instantaneous error that persists for 30 frames (1 second)
+                    state["override_error"] = "too_fast"
+                    state["override_frames"] = 30
                 
-        state["stage"] = "up"
+                # Switch stage only on a successful count
+                state["stage"] = "up"
 
     # --- FINAL VERDICT ---
     # If a rule was broken, override the ML prediction!
