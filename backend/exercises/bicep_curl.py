@@ -29,7 +29,7 @@ FEEDBACK_MESSAGES = {
     "bad_posture": "Stand straight! Keep your chest up!",
     "shoulder_shrugging": "Keep your shoulders down and relaxed!",
     "incomplete_curl": "Curl all the way up!",
-    "incomplete_extension": "Extend your arms all the way down!",
+    "incomplete_extension": "Extend your arms all the way down! And curl the way up",
     "bad_wrist_posture": "Keep your wrists straight!",
     "palm_down": "Keep your palms facing UP!",
     "too_fast": "Slow down your reps!",
@@ -66,7 +66,7 @@ def analyze_form(pose_landmarks, state, current_prediction):
     """
     if "rep_count" not in state:
         state["rep_count"] = 0
-        state["stage"] = "down"
+        state["stage"] = "idle"  # Must fully extend first before any rep counts
         state["both_arms_warning"] = False
         state["last_rep_time"] = time.time()
         state["min_angle"] = 180.0
@@ -161,33 +161,40 @@ def analyze_form(pose_landmarks, state, current_prediction):
 
     # 4. Wrist Position & Orientation
     # Palm Down check: if pinky is further outside than thumb, the palm is facing down
+    # Increase the number at the end (e.g. 0.12 -> 0.15) to make it LESS strict.
     l_thumb, l_pinky = pose_landmarks[21], pose_landmarks[17]
     r_thumb, r_pinky = pose_landmarks[22], pose_landmarks[18]
-    l_pronated = abs(l_pinky.x - ls.x) > abs(l_thumb.x - ls.x) + 0.07
-    r_pronated = abs(r_pinky.x - rs.x) > abs(r_thumb.x - rs.x) + 0.07
+    l_pronated = abs(l_pinky.x - ls.x) > abs(l_thumb.x - ls.x) + 0.12
+    r_pronated = abs(r_pinky.x - rs.x) > abs(r_thumb.x - rs.x) + 0.12
     
     if rule_error is None and (l_pronated or r_pronated):
         rule_error = "palm_down"
         
-    # Wrist bent check
-    if rule_error is None and (not (140 < l_wrist_angle < 220) or not (140 < r_wrist_angle < 220)):
+    # Wrist bent check: Perfect is 180. Wider range = more forgiving.
+    if rule_error is None and (not (120 < l_wrist_angle < 240) or not (120 < r_wrist_angle < 240)):
         rule_error = "bad_wrist_posture"
 
     # --- REP COUNTING & RANGE OF MOTION ---
     # Down state logic (extension)
-    if avg_elbow_angle > 145.0:
-        if state["stage"] == "up":
+    # BOTH arms must rise above this number to count as a full extension.
+    # Higher number = stricter extension required. (E.g. 165 is nearly perfectly straight, 145 is very loose).
+    if min(l_elbow_angle, r_elbow_angle) > 160.0:
+        if state["stage"] == "idle":
+            # First full extension detected — now we're ready to count reps
+            state["stage"] = "down"
+        elif state["stage"] == "up":
             state["last_rep_time"] = time.time()
-        state["stage"] = "down"
+            state["stage"] = "down"
 
     # Up state logic (curl)
-    if avg_elbow_angle < 75.0:
+    # The angle must drop below this number to count as a full curl. 
+    # Lower number = stricter curl required. (E.g. 55 is a very tight squeeze, 75 is a half-curl).
+    if avg_elbow_angle < 30.0:
+        # DEBUG: Print what's happening so we can see why reps aren't counting
+        print(f"  [DEBUG] Angle={avg_elbow_angle:.1f} Stage={state['stage']} Rule={rule_error} ML={current_prediction}")
         if state["stage"] == "down":
             if rule_error is not None:
                 print(f"  >> Bad rep ignored! (Rule Break: {rule_error})")
-                # We DO NOT switch the stage to "up" here! 
-                # This allows them to fix their form at the top of the curl to get the rep.
-                # If they never fix it and lower their arms, the bad rep is cleanly ignored.
             elif current_prediction not in ["good_form", "idling"]:
                 print(f"  >> Bad rep ignored! (ML Form: {current_prediction})")
             else:
@@ -196,12 +203,19 @@ def analyze_form(pose_landmarks, state, current_prediction):
 
                 time_taken = time.time() - state["last_rep_time"]
                 if time_taken < 0.6: 
-                    # Trigger an instantaneous error that persists for 30 frames (1 second)
                     state["override_error"] = "too_fast"
                     state["override_frames"] = 30
-                
-                # Switch stage only on a successful count
-                state["stage"] = "up"
+
+            # ALWAYS transition to 'up' after hitting the top.
+            state["stage"] = "up"
+        
+        # If they are curling up, but they never hit the bottom extension (stage is still 'up'), AND they dropped the weight somewhat before curling again
+        elif state["stage"] == "up" and state["max_angle"] > 130.0:
+            # They did a half-rep!
+            state["override_error"] = "incomplete_extension"
+            state["override_frames"] = 30
+            print(f"  >> Bad rep ignored! (Incomplete Extension)")
+            # Do NOT count the rep, force them to go back down.
 
     # --- FINAL VERDICT ---
     # If a rule was broken, override the ML prediction!
