@@ -118,11 +118,6 @@ def analyze_form(pose_landmarks, state, current_prediction):
 
     # --- RULE CHECKS (Priority order) ---
     rule_error = None
-    
-    # Check if we are currently holding an instantaneous rep error on screen
-    if state["override_frames"] > 0:
-        rule_error = state["override_error"]
-        state["override_frames"] -= 1
 
     # 1. Body Posture & Swinging: Check torso angle deviation from baseline
     v_left = DummyPoint(lh.x, 0)
@@ -131,22 +126,17 @@ def analyze_form(pose_landmarks, state, current_prediction):
     r_torso_angle = calculate_angle(v_right, rh, rs)
     avg_torso_angle = (l_torso_angle + r_torso_angle) / 2.0
     
-    avg_depth_diff = ((ls.z - lh.z) + (rs.z - rh.z)) / 2.0
-    
     if state["torso_baseline"] is None:
         state["torso_baseline"] = avg_torso_angle
-        state["depth_baseline"] = avg_depth_diff
     else:
         state["torso_baseline"] = state["torso_baseline"] * 0.99 + avg_torso_angle * 0.01
-        state["depth_baseline"] = state["depth_baseline"] * 0.99 + avg_depth_diff * 0.01
         
     torso_deviation = abs(avg_torso_angle - state["torso_baseline"])
-    depth_deviation = avg_depth_diff - state["depth_baseline"]
     
     if rule_error is None:
-        if torso_deviation > 12.0:
+        if torso_deviation > 15.0:
             rule_error = "swinging_body"   
-        elif depth_deviation > 0.08 or torso_deviation > 8.0:
+        elif torso_deviation > 10.0:
             rule_error = "bad_posture"     
 
     # 2. Elbows Flaring: Distance between elbows > 1.5x shoulder width
@@ -178,7 +168,7 @@ def analyze_form(pose_landmarks, state, current_prediction):
     # Down state logic (extension)
     # BOTH arms must rise above this number to count as a full extension.
     # Higher number = stricter extension required. (E.g. 165 is nearly perfectly straight, 145 is very loose).
-    if min(l_elbow_angle, r_elbow_angle) > 160.0:
+    if min(l_elbow_angle, r_elbow_angle) > 155.0:
         if state["stage"] == "idle":
             # First full extension detected — now we're ready to count reps
             state["stage"] = "down"
@@ -189,7 +179,7 @@ def analyze_form(pose_landmarks, state, current_prediction):
     # Up state logic (curl)
     # The angle must drop below this number to count as a full curl. 
     # Lower number = stricter curl required. (E.g. 55 is a very tight squeeze, 75 is a half-curl).
-    if avg_elbow_angle < 30.0:
+    if avg_elbow_angle < 60.0:
         # DEBUG: Print what's happening so we can see why reps aren't counting
         print(f"  [DEBUG] Angle={avg_elbow_angle:.1f} Stage={state['stage']} Rule={rule_error} ML={current_prediction}")
         if state["stage"] == "down":
@@ -208,12 +198,15 @@ def analyze_form(pose_landmarks, state, current_prediction):
 
             # ALWAYS transition to 'up' after hitting the top.
             state["stage"] = "up"
+            # Reset max_angle so we don't accidentally trigger the half-rep warning on the very next frame!
+            state["max_angle"] = 0.0
         
         # If they are curling up, but they never hit the bottom extension (stage is still 'up'), AND they dropped the weight somewhat before curling again
-        elif state["stage"] == "up" and state["max_angle"] > 130.0:
+        elif state["stage"] == "up" and state["max_angle"] > 100.0:
             # They did a half-rep!
             state["override_error"] = "incomplete_extension"
             state["override_frames"] = 30
+            state["max_angle"] = 0.0 # Reset so it doesn't spam every single frame they hold the weight up!
             print(f"  >> Bad rep ignored! (Incomplete Extension)")
             # Do NOT count the rep, force them to go back down.
 
@@ -221,6 +214,11 @@ def analyze_form(pose_landmarks, state, current_prediction):
     # If a rule was broken, override the ML prediction!
     if rule_error:
         final_prediction = rule_error
+        
+    # Apply instantaneous UI warnings (too fast, incomplete extension) so they stay on screen for 1 second
+    if state["override_frames"] > 0:
+        final_prediction = state["override_error"]
+        state["override_frames"] -= 1
 
     return state, final_prediction
 
