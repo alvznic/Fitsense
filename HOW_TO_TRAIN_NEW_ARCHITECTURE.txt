@@ -1,60 +1,85 @@
-FitSense AI - New Architecture Training Guide
-=============================================
+====================================================
+FitSense: The New Architecture Master Guide
+====================================================
 
-This guide explains how to properly train the AI and add new exercises using the clean backend architecture. Follow these steps exactly to avoid any conflicts with your existing perfectly-tuned exercises (like the bicep curl).
+Congratulations! You have upgraded to a professional Monorepo structure. 
 
----
-STEP 1: ADD YOUR VIDEOS
----
-1. Navigate to the `training_videos/` folder.
-2. Create a NEW folder for your exercise. For example: `training_videos/squats/`
-3. Inside that folder, create subfolders for your labels. You MUST have at least two labels!
-   Example:
-   - `training_videos/squats/good_form/`
-   - `training_videos/squats/knees_caving/`
-   - `training_videos/squats/not_low_enough/`
-4. Drop your recorded MP4 videos into the appropriate subfolders.
+All of your backend Python code, Machine Learning models, and Training Tools have been safely moved to:
+>> D:\FITSENSE\apps\ai-engine
 
----
-STEP 2: EXTRACT THE SKELETON DATA (BATCH PROCESSOR)
----
-1. Open PowerShell and navigate to the backend folder:
-   `cd D:\FITSENSE\backend`
-2. Run the batch processor, replacing "squats" with your exact folder name:
-   `.\.venv\Scripts\python.exe tools/batch_processor.py --exercise squats`
-   
-> WHAT THIS DOES: This automatically creates a brand new `datasets/squats_dataset.csv` file without touching the old bicep curl dataset.
+This document explains where everything is and how to train models using the new layout.
 
----
-STEP 3: TRAIN THE MODEL
----
-1. In the same PowerShell window (still in the `backend` folder), run the trainer:
-   `.\.venv\Scripts\python.exe tools/train_model.py --dataset ../datasets/squats_dataset.csv`
+----------------------------------------------------
+1. DIRECTORY MAP (Where did my files go?)
+----------------------------------------------------
+[apps/ai-engine/app/services/exercises/] 
+  -> This is where `bicep_curl.py` and `lateral_raise.py` live. Edit these files to tweak angle thresholds or add new rules.
 
-> WHAT THIS DOES: It trains the AI and saves the new models safely into `models/squats/`. It will NOT overwrite your bicep curl models.
+[apps/ai-engine/app/services/ml/]
+  -> This is where `pose_engine.py` lives. It handles the raw Google MediaPipe calculations.
 
----
-STEP 4: CREATE THE LOGIC FILE
----
-1. Go to `D:\FITSENSE\backend\exercises\`
-2. Create a new Python file named EXACTLY after your exercise. For example: `squats.py`.
-3. Inside `squats.py`, you must define three things (you can copy the structure from `bicep_curl.py`):
-   - `FEEDBACK_MESSAGES`: A dictionary connecting your labels to voice lines.
-   - `FEEDBACK_COLORS`: A dictionary connecting your labels to screen colors.
-   - `def count_reps(pose_landmarks, state, current_prediction):` A function that defines how the reps are counted for this specific movement.
+[apps/ai-engine/data/]
+  -> ALL of your machine learning data lives here.
+     - `data/training_videos/`: Drop your raw MP4 videos here.
+     - `data/models/`: Your `labels.json` and the trained `.pkl` models are saved here.
+     - `data/datasets/`: The extracted CSV landmarks are stored here.
 
----
-STEP 5: LIVE TEST YOUR NEW EXERCISE
----
-1. In PowerShell, run the live test using the `--exercise` flag:
-   `.\.venv\Scripts\python.exe live_test.py --exercise squats`
+[apps/ai-engine/tools/]
+  -> This is where `train_model.py` and `video_processor.py` live.
 
-> NOTE: If you don't use the `--exercise` flag, it defaults to testing `bicep_curl`.
+----------------------------------------------------
+2. HOW TO TEST YOUR EXERCISES LOCALLY
+----------------------------------------------------
+Even though we are building an API, you can STILL use your webcam to test the math locally before connecting the mobile app!
 
----
-CRITICAL REMINDERS TO AVOID CONFLICTS:
----
-- DO NOT edit `backend/core/pose_engine.py` or `backend/core/hud.py` unless you want to change the visual overlay for ALL exercises simultaneously.
-- DO NOT put code for squats inside `bicep_curl.py`. Keep them strictly separated.
-- ALWAYS use the `--exercise` flag when running the batch processor and the live test.
-- If an older video is giving bad results, delete the video from `training_videos/squats/bad_form/`, and then run Step 2 and Step 3 again to completely wipe the bad data and generate a clean model.
+1. Open a terminal in the ai-engine folder:
+   cd D:\FITSENSE\apps\ai-engine
+
+2. Activate your Virtual Environment (this gives you access to MediaPipe):
+   .\.venv\Scripts\Activate.ps1
+
+3. Run the live test (Notice the new path!):
+   python live_test.py
+
+----------------------------------------------------
+3. HOW TO TRAIN A NEW EXERCISE
+----------------------------------------------------
+Whenever you want to add a new exercise (e.g., Squats), follow these 3 exact steps:
+
+STEP 1: ADD YOUR VIDEOS INTO LABEL FOLDERS
+You do NOT need a labels.json file! The system automatically learns the labels from the folder names. 
+Just create folders for your labels, and drop the `.mp4` videos inside them.
+
+Example folder structure:
+  D:\FITSENSE\apps\ai-engine\data\training_videos\squat\good_form\squat_rep1.mp4
+  D:\FITSENSE\apps\ai-engine\data\training_videos\squat\knees_caving\squat_rep2.mp4
+
+STEP 2: BATCH PROCESS THE VIDEOS
+Before training, you must convert the raw videos into math (CSV landmarks) using the batch processor:
+
+  cd D:\FITSENSE\apps\ai-engine
+  .\.venv\Scripts\Activate.ps1
+  python tools/batch_processor.py --exercise squat
+
+STEP 3: RUN THE TRAINING SCRIPT
+Open your terminal, activate your virtual environment, and run the trainer. 
+Because the files moved, you must tell the script where to look using the --model and --video flags:
+
+  cd D:\FITSENSE\apps\ai-engine
+  .\.venv\Scripts\Activate.ps1
+
+  python tools/train_model.py --model squat
+
+If your labels.json is correct, the script will automatically process the videos from `data/training_videos/squat/` and save the trained `.pkl` model into `data/models/squat/`.
+
+----------------------------------------------------
+4. HOW TO ADD THE EXERCISE MATH (THE STATE MACHINE)
+----------------------------------------------------
+Once the model is trained, you need to write the math for it!
+
+1. Create a new file: `apps/ai-engine/app/services/exercises/squat.py`
+2. Copy the structure from `bicep_curl.py`.
+3. Set your angle thresholds for the `down` state (e.g., knee_angle < 90.0) and `up` state (knee_angle > 160.0).
+4. Add any custom heuristic rules (e.g., "if hip_depth > knee_depth: bad_posture").
+
+You are now fully set up for enterprise scale!
