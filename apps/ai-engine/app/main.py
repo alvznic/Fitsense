@@ -1,0 +1,21 @@
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from app.api.routers import ws
+
+app = FastAPI(title="FitSense AI Engine")
+
+# Allow React Native / Browsers to connect
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# Include Routers
+app.include_router(ws.router)
+
+@app.get("/health")
+def health_check():
+    return {"status": "ok", "service": "FitSense AI Engine"}

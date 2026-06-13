@@ -64,8 +64,8 @@ def analyze_form(pose_landmarks, state, current_prediction):
     Runs heuristic rules to catch specific form errors. If a rule triggers,
     it overrides the ML model's prediction.
     """
-    if "rep_count" not in state:
-        state["rep_count"] = 0
+    if "reps" not in state:
+        state["reps"] = 0
         state["stage"] = "idle"  # Must fully extend first before any rep counts
         state["both_arms_warning"] = False
         state["last_rep_time"] = time.time()
@@ -139,6 +139,10 @@ def analyze_form(pose_landmarks, state, current_prediction):
         elif torso_deviation > 10.0:
             rule_error = "bad_posture"     
 
+    # 1.5 Single Arm Detected: Both arms must curl together
+    if rule_error is None and abs(l_elbow_angle - r_elbow_angle) > 30.0:
+        rule_error = "bad_posture" # or a specific error if we add one in FEEDBACK_MESSAGES
+
     # 2. Elbows Flaring: Distance between elbows > 1.5x shoulder width
     elbow_dist = calculate_distance(le, re)
     shoulder_dist = calculate_distance(ls, rs)
@@ -167,8 +171,7 @@ def analyze_form(pose_landmarks, state, current_prediction):
     # --- REP COUNTING & RANGE OF MOTION ---
     # Down state logic (extension)
     # BOTH arms must rise above this number to count as a full extension.
-    # Higher number = stricter extension required. (E.g. 165 is nearly perfectly straight, 145 is very loose).
-    if min(l_elbow_angle, r_elbow_angle) > 155.0:
+    if min(l_elbow_angle, r_elbow_angle) > 145.0:
         if state["stage"] == "idle":
             # First full extension detected — now we're ready to count reps
             state["stage"] = "down"
@@ -178,18 +181,20 @@ def analyze_form(pose_landmarks, state, current_prediction):
 
     # Up state logic (curl)
     # The angle must drop below this number to count as a full curl. 
-    # Lower number = stricter curl required. (E.g. 55 is a very tight squeeze, 75 is a half-curl).
-    if avg_elbow_angle < 60.0:
+    if avg_elbow_angle < 85.0:
         # DEBUG: Print what's happening so we can see why reps aren't counting
-        print(f"  [DEBUG] Angle={avg_elbow_angle:.1f} Stage={state['stage']} Rule={rule_error} ML={current_prediction}")
+        print(f"  [DEBUG] Angle={avg_elbow_angle:.1f} Stage={state['stage']} ML={current_prediction}", flush=True)
         if state["stage"] == "down":
-            if rule_error is not None:
+            # 1.5 Single Arm Detected: Both arms must curl together
+            if abs(l_elbow_angle - r_elbow_angle) > 30.0:
+                print(f"  >> Bad rep ignored! (Single arm curl detected)")
+            elif rule_error is not None:
                 print(f"  >> Bad rep ignored! (Rule Break: {rule_error})")
             elif current_prediction not in ["good_form", "idling"]:
                 print(f"  >> Bad rep ignored! (ML Form: {current_prediction})")
             else:
-                state["rep_count"] += 1
-                print(f"  >> Rep counted! Total: {state['rep_count']}")
+                state["reps"] += 1
+                print(f"  >> Rep counted! Total: {state['reps']}")
 
                 time_taken = time.time() - state["last_rep_time"]
                 if time_taken < 0.6: 
