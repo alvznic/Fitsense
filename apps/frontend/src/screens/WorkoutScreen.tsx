@@ -1,16 +1,20 @@
 // apps/frontend/src/screens/WorkoutScreen.tsx
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import { Camera, useCameraDevice, useCameraPermission, usePhotoOutput } from 'react-native-vision-camera';
 import * as FileSystem from 'expo-file-system/legacy';
 import { wsService, FeedbackData } from '../services/websocket';
 import { HUD } from '../components/HUD';
+import { ExerciseMetadata } from './HomeScreen';
+import { SafeAreaView } from 'react-native';
 
-export const WorkoutScreen = () => {
+export const WorkoutScreen = ({ exercise, onBack }: { exercise: ExerciseMetadata, onBack: () => void }) => {
     const { hasPermission, requestPermission } = useCameraPermission();
     const device = useCameraDevice('front');
     const photoOutput = usePhotoOutput();
+    const cameraOutputs = useMemo(() => [photoOutput], [photoOutput]);
+    const cameraRef = useRef<Camera>(null);
     const [isTracking, setIsTracking] = useState(false);
     const [feedbackData, setFeedbackData] = useState<FeedbackData | null>(null);
     const [isConnected, setIsConnected] = useState(false);
@@ -53,7 +57,7 @@ export const WorkoutScreen = () => {
                         const base64 = await FileSystem.readAsStringAsync(`file://${photoFile.filePath}`, {
                             encoding: 'base64',
                         });
-                        wsService.sendFrame('bicep_curl', base64);
+                        wsService.sendFrame(exercise.id, base64);
                     }
                 } catch (e) {
                     console.log("Failed to capture frame:", e);
@@ -63,12 +67,12 @@ export const WorkoutScreen = () => {
             }
             
             if (active) {
-                setTimeout(captureFrame, 500); 
+                setTimeout(captureFrame, 800); 
             }
         };
 
         if (isTracking && isConnected) {
-            setTimeout(captureFrame, 1000);
+            setTimeout(captureFrame, 800);
         }
 
         return () => {
@@ -105,10 +109,11 @@ export const WorkoutScreen = () => {
     return (
         <View style={styles.container}>
             <Camera
+                ref={cameraRef}
                 style={StyleSheet.absoluteFill}
                 device={device}
                 isActive={true}
-                outputs={[photoOutput]}
+                outputs={cameraOutputs}
             />
             
             {/* Draw HUD on top of the camera */}
@@ -118,14 +123,23 @@ export const WorkoutScreen = () => {
                 </View>
             )}
             
+            {/* Top Bar with Back Button */}
+            <View style={styles.topBarContainer}>
+                <View style={styles.topBar}>
+                    <TouchableOpacity style={styles.backButton} onPress={onBack}>
+                        <Text style={styles.backButtonText}>← BACK</Text>
+                    </TouchableOpacity>
+                </View>
+            </View>
+            
             {/* Start / Stop Tracker Button */}
             <View style={styles.buttonContainer}>
                 <TouchableOpacity 
-                    style={[styles.trackerButton, isTracking ? styles.stopButton : styles.startButton]}
+                    style={[styles.trackerButton, isTracking ? styles.stopButton : { backgroundColor: exercise.shadowColor }]}
                     onPress={() => setIsTracking(!isTracking)}
                 >
                     <Text style={styles.trackerButtonText}>
-                        {isTracking ? "END TRACKING" : "START BICEP CURLS"}
+                        {isTracking ? "END TRACKING" : `START ${exercise.title}`}
                     </Text>
                 </TouchableOpacity>
             </View>
@@ -141,8 +155,32 @@ const styles = StyleSheet.create({
     },
     buttonContainer: {
         position: 'absolute',
-        top: 60,
+        bottom: 60,
         alignSelf: 'center',
+    },
+    topBarContainer: {
+        position: 'absolute',
+        top: 50,
+        left: 20,
+        right: 20,
+    },
+    topBar: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    backButton: {
+        backgroundColor: 'rgba(0, 0, 0, 0.6)',
+        paddingHorizontal: 16,
+        paddingVertical: 10,
+        borderRadius: 20,
+        borderWidth: 1,
+        borderColor: 'rgba(255, 255, 255, 0.2)',
+    },
+    backButtonText: {
+        color: '#FFF',
+        fontSize: 14,
+        fontWeight: 'bold',
+        letterSpacing: 1,
     },
     trackerButton: {
         paddingHorizontal: 30,
