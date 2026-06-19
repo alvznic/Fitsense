@@ -89,10 +89,10 @@ export const WorkoutScreen = ({ exercise, onBack }: { exercise: ExerciseMetadata
 
     if (!hasPermission) {
         return (
-            <View style={styles.container}>
-                <Text style={styles.text}>We need your permission to show the camera</Text>
-                <TouchableOpacity style={styles.button} onPress={requestPermission}>
-                    <Text style={styles.buttonText}>Grant Permission</Text>
+            <View className="flex-1 justify-center bg-black">
+                <Text className="text-white text-center mb-5">We need your permission to show the camera</Text>
+                <TouchableOpacity className="bg-[#2196F3] p-4 mx-10 rounded-lg" onPress={requestPermission}>
+                    <Text className="text-white text-center font-bold">Grant Permission</Text>
                 </TouchableOpacity>
             </View>
         );
@@ -100,14 +100,14 @@ export const WorkoutScreen = ({ exercise, onBack }: { exercise: ExerciseMetadata
 
     if (device == null) {
         return (
-            <View style={styles.container}>
-                <Text style={styles.text}>No front camera found!</Text>
+            <View className="flex-1 justify-center bg-black">
+                <Text className="text-white text-center mb-5">No front camera found!</Text>
             </View>
         );
     }
 
     return (
-        <View style={styles.container}>
+        <View className="flex-1 justify-center bg-black">
             <Camera
                 ref={cameraRef}
                 style={StyleSheet.absoluteFill}
@@ -124,21 +124,22 @@ export const WorkoutScreen = ({ exercise, onBack }: { exercise: ExerciseMetadata
             )}
             
             {/* Top Bar with Back Button */}
-            <View style={styles.topBarContainer}>
-                <View style={styles.topBar}>
-                    <TouchableOpacity style={styles.backButton} onPress={onBack}>
-                        <Text style={styles.backButtonText}>← BACK</Text>
+            <View className="absolute top-[50px] left-5 right-5">
+                <View className="flex-row items-center">
+                    <TouchableOpacity className="bg-black/60 px-4 py-2.5 rounded-full border border-white/20" onPress={onBack}>
+                        <Text className="text-white text-sm font-bold tracking-[1px]">← BACK</Text>
                     </TouchableOpacity>
                 </View>
             </View>
             
             {/* Start / Stop Tracker Button */}
-            <View style={styles.buttonContainer}>
+            <View className="absolute bottom-[60px] self-center">
                 <TouchableOpacity 
-                    style={[styles.trackerButton, isTracking ? styles.stopButton : { backgroundColor: exercise.shadowColor }]}
+                    className={`px-8 py-4 rounded-[30px] shadow-md shadow-black/50 ${isTracking ? 'bg-[#F44336]' : ''}`}
+                    style={[!isTracking ? { backgroundColor: exercise.shadowColor } : {}, { elevation: 5 }]}
                     onPress={() => setIsTracking(!isTracking)}
                 >
-                    <Text style={styles.trackerButtonText}>
+                    <Text className="text-white text-base font-bold">
                         {isTracking ? "END TRACKING" : `START ${exercise.title}`}
                     </Text>
                 </TouchableOpacity>
@@ -147,76 +148,3 @@ export const WorkoutScreen = ({ exercise, onBack }: { exercise: ExerciseMetadata
     );
 };
 
-const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        justifyContent: 'center',
-        backgroundColor: '#000',
-    },
-    buttonContainer: {
-        position: 'absolute',
-        bottom: 60,
-        alignSelf: 'center',
-    },
-    topBarContainer: {
-        position: 'absolute',
-        top: 50,
-        left: 20,
-        right: 20,
-    },
-    topBar: {
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-    backButton: {
-        backgroundColor: 'rgba(0, 0, 0, 0.6)',
-        paddingHorizontal: 16,
-        paddingVertical: 10,
-        borderRadius: 20,
-        borderWidth: 1,
-        borderColor: 'rgba(255, 255, 255, 0.2)',
-    },
-    backButtonText: {
-        color: '#FFF',
-        fontSize: 14,
-        fontWeight: 'bold',
-        letterSpacing: 1,
-    },
-    trackerButton: {
-        paddingHorizontal: 30,
-        paddingVertical: 15,
-        borderRadius: 30,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.5,
-        shadowRadius: 4,
-        elevation: 5,
-    },
-    startButton: {
-        backgroundColor: '#2196F3',
-    },
-    stopButton: {
-        backgroundColor: '#F44336',
-    },
-    trackerButtonText: {
-        color: '#FFF',
-        fontSize: 16,
-        fontWeight: 'bold',
-    },
-    text: {
-        color: '#FFF',
-        textAlign: 'center',
-        marginBottom: 20,
-    },
-    button: {
-        backgroundColor: '#2196F3',
-        padding: 15,
-        marginHorizontal: 40,
-        borderRadius: 10,
-    },
-    buttonText: {
-        color: '#FFF',
-        textAlign: 'center',
-        fontWeight: 'bold',
-    }
-});

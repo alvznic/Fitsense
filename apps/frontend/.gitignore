@@ -36,11 +36,8 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
+example
+
 # generated native folders
 /ios
 /android
-
-# Ignore large binary and log files
-*.apk
-logcat.txt
-bundle.log

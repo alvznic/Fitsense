@@ -62,3 +62,6 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
+
+# Ignore executables
+*.exe

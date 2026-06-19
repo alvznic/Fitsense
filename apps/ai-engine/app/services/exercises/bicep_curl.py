@@ -143,29 +143,29 @@ def analyze_form(pose_landmarks, state, current_prediction):
     if rule_error is None and abs(l_elbow_angle - r_elbow_angle) > 30.0:
         rule_error = "bad_posture" # or a specific error if we add one in FEEDBACK_MESSAGES
 
-    # 2. Elbows Flaring: Distance between elbows > 1.5x shoulder width
+    # 2. Elbows Flaring: Distance between elbows > 2.0x shoulder width (More forgiving)
     elbow_dist = calculate_distance(le, re)
     shoulder_dist = calculate_distance(ls, rs)
-    if rule_error is None and elbow_dist > shoulder_dist * 1.6:
+    if rule_error is None and elbow_dist > shoulder_dist * 2.0:
         rule_error = "elbows_flaring"
 
     # 3. Shoulder Shrugging: Shoulders move significantly UP (Y decreases)
-    if rule_error is None and avg_shoulder_y < state["shoulder_baseline"] - 0.08:
+    if rule_error is None and avg_shoulder_y < state["shoulder_baseline"] - 0.15:
         rule_error = "shoulder_shrugging"
 
     # 4. Wrist Position & Orientation
     # Palm Down check: if pinky is further outside than thumb, the palm is facing down
-    # Increase the number at the end (e.g. 0.12 -> 0.15) to make it LESS strict.
+    # Extremely forgiving now (0.25)
     l_thumb, l_pinky = pose_landmarks[21], pose_landmarks[17]
     r_thumb, r_pinky = pose_landmarks[22], pose_landmarks[18]
-    l_pronated = abs(l_pinky.x - ls.x) > abs(l_thumb.x - ls.x) + 0.12
-    r_pronated = abs(r_pinky.x - rs.x) > abs(r_thumb.x - rs.x) + 0.12
+    l_pronated = abs(l_pinky.x - ls.x) > abs(l_thumb.x - ls.x) + 0.25
+    r_pronated = abs(r_pinky.x - rs.x) > abs(r_thumb.x - rs.x) + 0.25
     
     if rule_error is None and (l_pronated or r_pronated):
         rule_error = "palm_down"
         
     # Wrist bent check: Perfect is 180. Wider range = more forgiving.
-    if rule_error is None and (not (120 < l_wrist_angle < 240) or not (120 < r_wrist_angle < 240)):
+    if rule_error is None and (not (90 < l_wrist_angle < 270) or not (90 < r_wrist_angle < 270)):
         rule_error = "bad_wrist_posture"
 
     # --- REP COUNTING & RANGE OF MOTION ---

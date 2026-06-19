@@ -71,22 +71,21 @@ const ExerciseCard = ({ exercise, onPress }: { exercise: ExerciseMetadata, onPre
                 onPressIn={handlePressIn}
                 onPressOut={handlePressOut}
                 onPress={onPress}
-                style={[
-                    styles.card, 
-                    { 
-                        backgroundColor: exercise.color,
-                        shadowColor: exercise.shadowColor,
-                    }
-                ]}
+                className="rounded-3xl p-6 w-full min-h-[160px] justify-between relative overflow-hidden shadow-lg shadow-black/30"
+                style={{ 
+                    backgroundColor: exercise.color,
+                    shadowColor: exercise.shadowColor,
+                    elevation: 15
+                }}
             >
                 {/* Glow Effect / Border Substitute */}
-                <View style={[styles.glowBorder, { borderColor: exercise.shadowColor }]} />
+                <View className="absolute top-0 left-0 right-0 bottom-0 border-2 rounded-3xl opacity-40" style={{ borderColor: exercise.shadowColor }} />
                 
-                <Text style={styles.cardTitle}>{exercise.title}</Text>
-                <Text style={styles.cardDescription}>{exercise.description}</Text>
+                <Text className="text-3xl font-extrabold text-white tracking-[1px] mb-3">{exercise.title}</Text>
+                <Text className="text-sm text-[#CCCCCC] leading-5 mb-5">{exercise.description}</Text>
                 
-                <View style={styles.startButton}>
-                    <Text style={[styles.startButtonText, { color: exercise.shadowColor }]}>
+                <View className="flex-row items-center">
+                    <Text className="text-sm font-bold tracking-[2px]" style={{ color: exercise.shadowColor }}>
                         START TRACKING →
                     </Text>
                 </View>
@@ -97,14 +96,14 @@ const ExerciseCard = ({ exercise, onPress }: { exercise: ExerciseMetadata, onPre
 
 export const HomeScreen = ({ onSelectExercise }: { onSelectExercise: (exercise: ExerciseMetadata) => void }) => {
     return (
-        <SafeAreaView style={styles.container}>
-            <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-                <View style={styles.header}>
-                    <Text style={styles.title}>FITSENSE</Text>
-                    <Text style={styles.subtitle}>Select your workout</Text>
+        <SafeAreaView className="flex-1 bg-[#050505]">
+            <ScrollView contentContainerClassName="p-5 pt-15" showsVerticalScrollIndicator={false}>
+                <View className="mb-10 items-center">
+                    <Text className="text-[42px] font-black text-white tracking-[4px] mb-2">FITSENSE</Text>
+                    <Text className="text-base text-[#A0A0A0] tracking-[1px] uppercase">Select your workout</Text>
                 </View>
 
-                <View style={styles.grid}>
+                <View className="flex-col gap-6">
                     {EXERCISES.map((ex) => (
                         <ExerciseCard 
                             key={ex.id} 
@@ -120,79 +119,3 @@ export const HomeScreen = ({ onSelectExercise }: { onSelectExercise: (exercise: 
     );
 };
 
-const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: '#050505', // Deep dark theme
-    },
-    scrollContent: {
-        padding: 20,
-        paddingTop: 60,
-    },
-    header: {
-        marginBottom: 40,
-        alignItems: 'center',
-    },
-    title: {
-        fontSize: 42,
-        fontWeight: '900',
-        color: '#FFFFFF',
-        letterSpacing: 4,
-        marginBottom: 8,
-    },
-    subtitle: {
-        fontSize: 16,
-        color: '#A0A0A0',
-        letterSpacing: 1,
-        textTransform: 'uppercase',
-    },
-    grid: {
-        flexDirection: 'column',
-        gap: 24,
-    },
-    card: {
-        borderRadius: 24,
-        padding: 24,
-        width: '100%',
-        minHeight: 160,
-        elevation: 15, // Android shadow
-        shadowOffset: { width: 0, height: 10 }, // iOS shadow
-        shadowOpacity: 0.3,
-        shadowRadius: 20,
-        justifyContent: 'space-between',
-        position: 'relative',
-        overflow: 'hidden',
-    },
-    glowBorder: {
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        borderWidth: 2,
-        borderRadius: 24,
-        opacity: 0.4,
-    },
-    cardTitle: {
-        fontSize: 28,
-        fontWeight: '800',
-        color: '#FFFFFF',
-        letterSpacing: 1,
-        marginBottom: 12,
-    },
-    cardDescription: {
-        fontSize: 14,
-        color: '#CCCCCC',
-        lineHeight: 20,
-        marginBottom: 20,
-    },
-    startButton: {
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-    startButtonText: {
-        fontSize: 14,
-        fontWeight: '700',
-        letterSpacing: 2,
-    }
-});

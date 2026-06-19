@@ -15,8 +15,8 @@ export class FitSenseWebSocket {
     private shouldReconnect = true;
     private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     
-    // Change this to your computer's local IP address when testing on a physical phone!
-    private url = "ws://192.168.1.25:8000/ws/exercise"; 
+    // Use localtunnel URL for wireless connection
+    private url = "wss://quick-laws-rule.loca.lt/ws/exercise"; 
 
     connect(url?: string) {
         if (url) this.url = url;
