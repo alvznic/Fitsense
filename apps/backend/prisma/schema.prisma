@@ -1,0 +1,57 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum AuthProvider {
+  LOCAL
+  GOOGLE
+  FACEBOOK
+}
+
+model User {
+  id         Int          @id @default(autoincrement())
+  email      String       @unique
+  password   String?
+  provider   AuthProvider @default(LOCAL)
+  providerId String?      @unique
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  admin      admin[]
+  customers  customers[]
+}
+
+model admin {
+  id        Int      @id @default(autoincrement())
+  firstName String
+  lastName  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  userid    Int
+  User      User     @relation(fields: [userid], references: [id], onDelete: Cascade)
+}
+
+model customers {
+  id             Int      @id @default(autoincrement())
+  firstName      String
+  lastName       String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  userid         Int
+  gender         String?
+  age            Int?
+  weight         Float?
+  weightUnit     String?  @default("kg")
+  height         Float?
+  goal           String?
+  fitnessLevel   Int?
+  commitmentDays Int?
+
+  User           User     @relation(fields: [userid], references: [id], onDelete: Cascade)
+}

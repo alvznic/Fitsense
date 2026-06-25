@@ -43,8 +43,15 @@ Open `d:\FITSENSE\apps\frontend\src\services\websocket.ts` and update the `url` 
    ```
 3. Start Expo:
    - **Standard Start (Wi-Fi / USB):** `npm run start`
+   - **Clear Cache (If things are acting weird):** `npx expo start -c`
    - **Tunnel Start (If using localtunnel for backend):** `npx expo start --tunnel`
-4. Scan the QR code using the **Expo Go** app on your phone.
+4. **Fixing "Host Unreachable" (Network IP Mismatch):**
+   Sometimes your PC's IP address changes, but Expo broadcasts the old one. If you are on **Git Bash**, force Expo to use your true IP address (find it using `ipconfig`):
+   ```bash
+   REACT_NATIVE_PACKAGER_HOSTNAME=192.168.1.18 npx expo start -c
+   ```
+   *(Replace 192.168.1.18 with your actual IPv4 address).*
+5. Scan the QR code using the **Expo Go** app on your phone.
 
 ---
 

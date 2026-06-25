@@ -1,0 +1,74 @@
+import { View, Text, TouchableOpacity } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
+import React, { useState } from 'react';
+import { Ionicons } from '@expo/vector-icons';
+
+export default function GenderScreen() {
+  const router = useRouter();
+  const [selectedGender, setSelectedGender] = useState<'Male' | 'Female' | null>(null);
+
+  return (
+    <SafeAreaView className="flex-1 bg-[#F5F5F5]">
+      <View className="px-6 pt-16 flex-1">
+        
+        {/* Progress Bar & Skip */}
+        <View className="flex-row items-center mb-12">
+          <View className="flex-1 h-1.5 bg-gray-300 rounded-full relative mr-4">
+            <View className="absolute left-0 top-0 bottom-0 w-2/6 bg-[#990F02] rounded-full" />
+          </View>
+          <TouchableOpacity>
+            <Text className="text-gray-500 text-xs">Skip</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Title */}
+        <View className="items-center mb-16">
+          <Text className="text-2xl font-bold text-[#990F02] mb-3">Tell us about yourself!</Text>
+          <Text className="text-gray-500 text-sm text-center px-4">
+            To give you a better experience we need to know your gender
+          </Text>
+        </View>
+
+        {/* Gender Selection Buttons */}
+        <View className="items-center space-y-12">
+          
+          {/* Male Button */}
+          <TouchableOpacity 
+            onPress={() => setSelectedGender('Male')}
+            style={{ backgroundColor: selectedGender === 'Male' ? '#990F02' : '#6B7280' }}
+            className="w-40 h-40 rounded-full items-center justify-center shadow-md"
+          >
+            <Ionicons name="male" size={60} color="white" />
+            <Text className="text-white font-medium mt-2">Male</Text>
+          </TouchableOpacity>
+
+          {/* Female Button */}
+          <TouchableOpacity 
+            onPress={() => setSelectedGender('Female')}
+            style={{ backgroundColor: selectedGender === 'Female' ? '#990F02' : '#6B7280' }}
+            className="w-40 h-40 rounded-full items-center justify-center shadow-md"
+          >
+            <Ionicons name="female" size={60} color="white" />
+            <Text className="text-white font-medium mt-2">Female</Text>
+          </TouchableOpacity>
+
+        </View>
+
+        {/* Bottom Next Button */}
+        <View className="flex-1 justify-end pb-8">
+          <TouchableOpacity 
+            disabled={!selectedGender}
+            onPress={() => router.push('/(onboarding)/age')}
+            style={{ backgroundColor: selectedGender ? '#990F02' : '#9CA3AF' }}
+            className="rounded-full py-4 px-8 self-end flex-row items-center"
+          >
+            <Text className="text-white font-bold text-lg mr-2">Next</Text>
+            <Ionicons name="chevron-forward" size={20} color="white" />
+          </TouchableOpacity>
+        </View>
+
+      </View>
+    </SafeAreaView>
+  );
+}

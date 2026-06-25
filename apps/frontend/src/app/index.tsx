@@ -1,42 +1,37 @@
-import '../global.css';
-import { StatusBar } from 'expo-status-bar';
-import { StyleSheet, View } from 'react-native';
-import React, { useState } from 'react';
-import { WorkoutScreen } from '../screens/WorkoutScreen';
-import { HomeScreen, ExerciseMetadata } from '../screens/HomeScreen';
+import { Redirect, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { View, ActivityIndicator } from 'react-native';
+import { getAuthToken } from '../services/auth';
 
 export default function Index() {
-  const [currentScreen, setCurrentScreen] = useState<'Home' | 'Workout'>('Home');
-  const [selectedExercise, setSelectedExercise] = useState<ExerciseMetadata | null>(null);
+  const router = useRouter();
+  const [isChecking, setIsChecking] = useState(true);
 
-  const handleSelectExercise = (exercise: ExerciseMetadata) => {
-    setSelectedExercise(exercise);
-    setCurrentScreen('Workout');
-  };
+  useEffect(() => {
+    const checkAuth = async () => {
+      const token = await getAuthToken();
+      if (token) {
+        // User is logged in. We don't have a main dashboard yet, so sending to onboarding.
+        // Once tabs are built, this should probably point to '/(tabs)'
+        router.replace('/(onboarding)/gender');
+      } else {
+        // No token, send to login
+        router.replace('/(auth)/login');
+      }
+      setIsChecking(false);
+    };
 
-  const handleBackToMenu = () => {
-    setCurrentScreen('Home');
-    setSelectedExercise(null);
-  };
+    checkAuth();
+  }, []);
 
-  return (
-    <View style={styles.container}>
-      {currentScreen === 'Home' ? (
-        <HomeScreen onSelectExercise={handleSelectExercise} />
-      ) : (
-        <WorkoutScreen 
-          exercise={selectedExercise!} 
-          onBack={handleBackToMenu} 
-        />
-      )}
-      <StatusBar style="light" />
-    </View>
-  );
+  if (isChecking) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F3F4F6' }}>
+        <ActivityIndicator size="large" color="#990F02" />
+      </View>
+    );
+  }
+
+  // Fallback
+  return null;
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#050505',
-  },
-});

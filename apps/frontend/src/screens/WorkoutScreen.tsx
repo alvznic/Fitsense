@@ -7,7 +7,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { wsService, FeedbackData } from '../services/websocket';
 import { HUD } from '../components/HUD';
 import { ExerciseMetadata } from './HomeScreen';
-import { SafeAreaView } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 export const WorkoutScreen = ({ exercise, onBack }: { exercise: ExerciseMetadata, onBack: () => void }) => {
     const { hasPermission, requestPermission } = useCameraPermission();

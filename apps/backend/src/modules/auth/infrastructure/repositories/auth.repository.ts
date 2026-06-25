@@ -1,0 +1,60 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../../../database/prisma.service';
+import { AuthRepositoryInterface } from '../../domain/repositories/auth.repository.interface';
+import { AuthUserEntity } from '../../domain/entities/auth-user.entity';
+import { AuthMapper } from '../mappers/auth.mapper';
+
+@Injectable()
+export class AuthRepository implements AuthRepositoryInterface {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async findByEmail(email: string): Promise<AuthUserEntity | null> {
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    if (!user) return null;
+    return AuthMapper.toDomain(user);
+  }
+
+  async create(user: Partial<AuthUserEntity>, profileData?: { firstName: string; lastName: string; role: 'admin' | 'customer' }): Promise<AuthUserEntity> {
+    if (!profileData) {
+      const createdUser = await this.prisma.user.create({
+        data: {
+          email: user.email!,
+          password: user.password!,
+        },
+      });
+      return AuthMapper.toDomain(createdUser as any);
+    }
+
+    // Use a transaction to create both User and Profile perfectly linked!
+    const createdUser = await this.prisma.$transaction(async (tx) => {
+      const newUser = await tx.user.create({
+        data: {
+          email: user.email!,
+          password: user.password!,
+        },
+      });
+
+      if (profileData.role === 'customer') {
+        await tx.customers.create({
+          data: {
+            firstName: profileData.firstName,
+            lastName: profileData.lastName,
+            userid: newUser.id,
+          },
+        });
+      } else if (profileData.role === 'admin') {
+        await tx.admin.create({
+          data: {
+            firstName: profileData.firstName,
+            lastName: profileData.lastName,
+            userid: newUser.id,
+          },
+        });
+      }
+
+      return newUser;
+    });
+
+    return AuthMapper.toDomain(createdUser as any);
+  }
+}
