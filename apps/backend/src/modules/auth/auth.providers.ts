@@ -7,6 +7,9 @@ import { TOKEN_SERVICE } from './domain/services/token.service.interface';
 import { JwtTokenService } from './infrastructure/services/jwt-token.service';
 import { LoginUseCase } from './application/use-cases/login.usecase';
 import { RegisterUseCase } from './application/use-cases/register.usecase';
+import { CompleteOnboardingUseCase } from './application/use-cases/complete-onboarding.usecase';
+import { GoogleAuthUseCase } from './application/use-cases/google-auth.usecase';
+import { GetProfileUseCase } from './application/use-cases/get-profile.usecase';
 
 export const authProviders: Provider[] = [
   {
@@ -23,4 +26,7 @@ export const authProviders: Provider[] = [
   },
   LoginUseCase,
   RegisterUseCase,
+  CompleteOnboardingUseCase,
+  GoogleAuthUseCase,
+  GetProfileUseCase,
 ];

@@ -4,12 +4,20 @@ import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 
+import { useOnboarding } from '../../context/OnboardingContext';
+
 const ITEM_HEIGHT = 60;
 const heights = Array.from({ length: 151 }, (_, i) => i + 100); // 100 cm to 250 cm
 
 export default function HeightScreen() {
   const router = useRouter();
+  const { updateData } = useOnboarding();
   const [selectedHeight, setSelectedHeight] = useState(167);
+
+  const handleNext = () => {
+    updateData({ height: selectedHeight });
+    router.push('/(onboarding)/goal');
+  };
 
   // We add empty items at the top and bottom so the first/last items can be centered
   const data = ['', '', ...heights, '', ''];
@@ -95,7 +103,7 @@ export default function HeightScreen() {
 
           {/* Next Button */}
           <TouchableOpacity 
-            onPress={() => router.push('/(onboarding)/goal')}
+            onPress={handleNext}
             className="bg-[#990F02] rounded-full py-4 px-8 flex-row items-center"
           >
             <Text className="text-white font-bold text-lg mr-2">Next</Text>

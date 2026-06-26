@@ -4,13 +4,17 @@ import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 
+import { useOnboarding } from '../../context/OnboardingContext';
+
 export default function CommitmentScreen() {
   const router = useRouter();
+  const { updateData } = useOnboarding();
   const [days, setDays] = useState(5);
 
   const daysArray = [1, 2, 3, 4, 5];
 
   const handleFinish = () => {
+    updateData({ commitmentDays: days });
     // Navigate to the final equipment screen
     router.push('/(onboarding)/equipment');
   };

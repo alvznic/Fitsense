@@ -3,5 +3,7 @@ export class LoginResponseDto {
   user!: {
     id: number;
     email: string;
+    hasCompletedOnboarding: boolean;
+    firstName?: string;
   };
 }

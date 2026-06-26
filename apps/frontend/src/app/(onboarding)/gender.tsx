@@ -4,21 +4,38 @@ import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 
+import { useOnboarding } from '../../context/OnboardingContext';
+import { removeAuthToken, removeUser } from '../../services/auth';
+
 export default function GenderScreen() {
   const router = useRouter();
+  const { updateData } = useOnboarding();
   const [selectedGender, setSelectedGender] = useState<'Male' | 'Female' | null>(null);
+
+  const handleNext = () => {
+    if (selectedGender) {
+      updateData({ gender: selectedGender });
+      router.push('/(onboarding)/age');
+    }
+  };
+
+  const handleLogout = async () => {
+    await removeAuthToken();
+    await removeUser();
+    router.replace('/(auth)/login');
+  };
 
   return (
     <SafeAreaView className="flex-1 bg-[#F5F5F5]">
       <View className="px-6 pt-16 flex-1">
         
-        {/* Progress Bar & Skip */}
+        {/* Progress Bar & Log Out */}
         <View className="flex-row items-center mb-12">
           <View className="flex-1 h-1.5 bg-gray-300 rounded-full relative mr-4">
-            <View className="absolute left-0 top-0 bottom-0 w-2/6 bg-[#990F02] rounded-full" />
+            <View className="absolute left-0 top-0 bottom-0 w-1/8 bg-[#990F02] rounded-full" />
           </View>
-          <TouchableOpacity>
-            <Text className="text-gray-500 text-xs">Skip</Text>
+          <TouchableOpacity onPress={handleLogout}>
+            <Text className="text-[#990F02] font-bold text-sm">Log Out</Text>
           </TouchableOpacity>
         </View>
 
@@ -59,7 +76,7 @@ export default function GenderScreen() {
         <View className="flex-1 justify-end pb-8">
           <TouchableOpacity 
             disabled={!selectedGender}
-            onPress={() => router.push('/(onboarding)/age')}
+            onPress={handleNext}
             style={{ backgroundColor: selectedGender ? '#990F02' : '#9CA3AF' }}
             className="rounded-full py-4 px-8 self-end flex-row items-center"
           >

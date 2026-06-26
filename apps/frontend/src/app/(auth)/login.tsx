@@ -3,6 +3,7 @@ import { Link, useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { api } from '../../services/api';
 import { saveAuthToken, saveUser } from '../../services/auth';
+import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -24,19 +25,67 @@ export default function LoginScreen() {
         password,
       });
 
-      const { access_token, user } = response.data;
-      
       // Store token and user data locally
-      await saveAuthToken(access_token);
-      await saveUser(user);
-
-      // Temporary routing, we'll setup (tabs) later
-      Alert.alert('Success', 'Logged in successfully!');
-      router.replace('/(onboarding)/gender');
+      await saveAuthToken(response.data.access_token);
+      await saveUser(response.data.user);
+      
+      if (response.data.user.hasCompletedOnboarding) {
+        router.replace('/(customers)/(tabs)');
+      } else {
+        router.replace('/(onboarding)/gender');
+      }
     } catch (error: any) {
       console.error('Login error:', error);
       const message = error.response?.data?.message || 'Login failed. Please check your credentials.';
       Alert.alert('Login Failed', Array.isArray(message) ? message[0] : message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleGoogleLogin = async () => {
+    try {
+      setIsLoading(true);
+      await GoogleSignin.hasPlayServices();
+      
+      // Force account picker by signing out first if already signed in
+      const isSignedIn = GoogleSignin.hasPreviousSignIn();
+      if (isSignedIn) {
+        try {
+          await GoogleSignin.signOut();
+        } catch (e) {
+          // ignore sign out errors
+        }
+      }
+
+      const userInfo = await GoogleSignin.signIn();
+      const idToken = userInfo.data?.idToken;
+
+      if (!idToken) {
+        throw new Error('No ID token found');
+      }
+
+      const response = await api.post('/auth/google', { idToken });
+
+      await saveAuthToken(response.data.access_token);
+      await saveUser(response.data.user);
+      
+      if (response.data.user.hasCompletedOnboarding) {
+        router.replace('/(customers)/(tabs)');
+      } else {
+        router.replace('/(onboarding)/gender');
+      }
+    } catch (error: any) {
+      console.error('Google Login error:', error);
+      if (error.code === statusCodes.SIGN_IN_CANCELLED) {
+        // user cancelled the login flow
+      } else if (error.code === statusCodes.IN_PROGRESS) {
+        // operation (e.g. sign in) is in progress already
+      } else if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
+        Alert.alert('Error', 'Google Play Services not available or outdated.');
+      } else {
+        Alert.alert('Google Login Failed', error.message || 'An unexpected error occurred');
+      }
     } finally {
       setIsLoading(false);
     }
@@ -132,7 +181,11 @@ export default function LoginScreen() {
 
         {/* Social Login Buttons */}
         <View className="space-y-4 pb-10">
-          <TouchableOpacity className="bg-white rounded-xl flex-row items-center justify-center py-4 shadow-sm border border-gray-100">
+          <TouchableOpacity 
+            onPress={handleGoogleLogin}
+            disabled={isLoading}
+            className={`rounded-xl flex-row items-center justify-center py-4 shadow-sm border border-gray-100 ${isLoading ? 'bg-gray-200' : 'bg-white'}`}
+          >
             <Text className="text-gray-800 font-bold ml-2">Continue with Google</Text>
           </TouchableOpacity>
           <TouchableOpacity className="bg-white rounded-xl flex-row items-center justify-center py-4 shadow-sm border border-gray-100 mt-4">

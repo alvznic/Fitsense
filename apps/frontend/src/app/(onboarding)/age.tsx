@@ -4,12 +4,20 @@ import { useRouter } from 'expo-router';
 import React, { useState, useRef } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 
+import { useOnboarding } from '../../context/OnboardingContext';
+
 const ITEM_HEIGHT = 60;
 const ages = Array.from({ length: 100 }, (_, i) => i + 14); // Ages 14 to 113
 
 export default function AgeScreen() {
   const router = useRouter();
+  const { updateData } = useOnboarding();
   const [selectedAge, setSelectedAge] = useState(36);
+
+  const handleNext = () => {
+    updateData({ age: selectedAge });
+    router.push('/(onboarding)/weight');
+  };
 
   // We add empty items at the top and bottom so the first/last items can be centered
   const data = ['', '', ...ages, '', ''];
@@ -91,7 +99,7 @@ export default function AgeScreen() {
 
           {/* Next Button */}
           <TouchableOpacity 
-            onPress={() => router.push('/(onboarding)/weight')}
+            onPress={handleNext}
             className="bg-[#990F02] rounded-full py-4 px-8 flex-row items-center"
           >
             <Text className="text-white font-bold text-lg mr-2">Next</Text>

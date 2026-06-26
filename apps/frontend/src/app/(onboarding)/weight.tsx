@@ -4,6 +4,8 @@ import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 
+import { useOnboarding } from '../../context/OnboardingContext';
+
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const TICK_SPACING = 15; // Space between each tick on the ruler
 const ITEM_WIDTH = TICK_SPACING;
@@ -13,8 +15,15 @@ const weights = Array.from({ length: 171 }, (_, i) => i + 30);
 
 export default function WeightScreen() {
   const router = useRouter();
+  const { updateData } = useOnboarding();
   const [selectedWeight, setSelectedWeight] = useState(64);
   const [unit, setUnit] = useState<'kg' | 'lbs'>('kg');
+
+  const handleNext = () => {
+    // We could store unit as well, but for now we just store weight.
+    updateData({ weight: selectedWeight });
+    router.push('/(onboarding)/height');
+  };
 
   // We need empty space at start and end so the first/last items can reach the center
   const emptySideItemsCount = Math.floor(SCREEN_WIDTH / 2 / ITEM_WIDTH);
@@ -134,7 +143,7 @@ export default function WeightScreen() {
 
           {/* Next Button */}
           <TouchableOpacity 
-            onPress={() => router.push('/(onboarding)/height')}
+            onPress={handleNext}
             className="bg-[#990F02] rounded-full py-4 px-8 flex-row items-center"
           >
             <Text className="text-white font-bold text-lg mr-2">Next</Text>

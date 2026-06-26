@@ -1,7 +1,7 @@
 import { Redirect, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View, ActivityIndicator } from 'react-native';
-import { getAuthToken } from '../services/auth';
+import { getAuthToken, getUser } from '../services/auth';
 
 export default function Index() {
   const router = useRouter();
@@ -11,9 +11,12 @@ export default function Index() {
     const checkAuth = async () => {
       const token = await getAuthToken();
       if (token) {
-        // User is logged in. We don't have a main dashboard yet, so sending to onboarding.
-        // Once tabs are built, this should probably point to '/(tabs)'
-        router.replace('/(onboarding)/gender');
+        const user = await getUser();
+        if (user?.hasCompletedOnboarding) {
+          router.replace('/(customers)/(tabs)');
+        } else {
+          router.replace('/(onboarding)/gender');
+        }
       } else {
         // No token, send to login
         router.replace('/(auth)/login');

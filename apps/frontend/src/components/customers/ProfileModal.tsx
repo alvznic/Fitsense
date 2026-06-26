@@ -1,0 +1,140 @@
+import React, { useEffect, useState } from 'react';
+import { Modal, View, Text, TouchableOpacity, ActivityIndicator, ScrollView, Platform } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { api } from '../../services/api';
+import { BlurView } from 'expo-blur';
+
+interface ProfileModalProps {
+  visible: boolean;
+  onClose: () => void;
+}
+
+export const ProfileModal: React.FC<ProfileModalProps> = ({ visible, onClose }) => {
+  const [profile, setProfile] = useState<any>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (visible && !profile) {
+      fetchProfile();
+    }
+  }, [visible]);
+
+  const fetchProfile = async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+      const response = await api.get('/auth/profile');
+      setProfile(response.data);
+    } catch (err: any) {
+      console.error('Error fetching profile:', err);
+      setError(err.response?.data?.message || 'Failed to load profile');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const InfoRow = ({ label, value, icon }: { label: string, value: string, icon: any }) => (
+    <View className="flex-row items-center justify-between border-b border-gray-100 py-4">
+      <View className="flex-row items-center">
+        <View className="bg-red-50 p-2 rounded-lg mr-3">
+          <Ionicons name={icon} size={20} color="#990F02" />
+        </View>
+        <Text className="text-gray-500 font-medium">{label}</Text>
+      </View>
+      <Text className="text-gray-900 font-bold text-base">{value || 'N/A'}</Text>
+    </View>
+  );
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent={true}
+      onRequestClose={onClose}
+    >
+      <View className="flex-1 justify-end">
+        {Platform.OS === 'ios' ? (
+          <BlurView intensity={20} className="absolute inset-0" />
+        ) : (
+          <View className="absolute inset-0 bg-black/40" />
+        )}
+        
+        <TouchableOpacity className="flex-1" onPress={onClose} activeOpacity={1} />
+        
+        <View className="bg-white rounded-t-3xl h-[85%] shadow-xl">
+          {/* Header */}
+          <View className="flex-row justify-between items-center px-6 pt-6 pb-4 border-b border-gray-100">
+            <Text className="text-2xl font-black text-gray-900">Your Profile</Text>
+            <TouchableOpacity onPress={onClose} className="bg-gray-100 p-2 rounded-full">
+              <Ionicons name="close" size={24} color="#374151" />
+            </TouchableOpacity>
+          </View>
+
+          {isLoading ? (
+            <View className="flex-1 justify-center items-center">
+              <ActivityIndicator size="large" color="#990F02" />
+            </View>
+          ) : error ? (
+            <View className="flex-1 justify-center items-center px-6">
+              <Text className="text-red-500 font-bold text-center mb-4">{error}</Text>
+              <TouchableOpacity onPress={fetchProfile} className="bg-[#990F02] px-6 py-3 rounded-xl">
+                <Text className="text-white font-bold">Retry</Text>
+              </TouchableOpacity>
+            </View>
+          ) : profile ? (
+            <ScrollView className="flex-1 px-6 pt-4" showsVerticalScrollIndicator={false}>
+              
+              {/* Profile Avatar Area */}
+              <View className="items-center mb-8">
+                <View className="w-24 h-24 bg-red-100 rounded-full items-center justify-center mb-4 border-4 border-white shadow-sm">
+                  <Text className="text-4xl font-black text-[#990F02]">
+                    {profile.firstName?.[0]}{profile.lastName?.[0]}
+                  </Text>
+                </View>
+                <Text className="text-2xl font-bold text-gray-900">
+                  {profile.firstName} {profile.lastName}
+                </Text>
+                <Text className="text-gray-500 mt-1">Joined {new Date(profile.createdAt).getFullYear()}</Text>
+              </View>
+
+              <Text className="text-[#990F02] font-black tracking-widest text-xs mb-4">FITNESS PROFILE</Text>
+              
+              <View className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 mb-6">
+                <InfoRow label="Gender" value={profile.gender} icon="person-outline" />
+                <InfoRow label="Age" value={`${profile.age} yrs`} icon="calendar-outline" />
+                <InfoRow label="Weight" value={`${profile.weight} ${profile.weightUnit || 'kg'}`} icon="scale-outline" />
+                <InfoRow label="Height" value={`${profile.height} cm`} icon="body-outline" />
+              </View>
+
+              <Text className="text-[#990F02] font-black tracking-widest text-xs mb-4">GOALS & COMMITMENT</Text>
+
+              <View className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 mb-10">
+                <InfoRow label="Primary Goal" value={profile.goal} icon="trophy-outline" />
+                <InfoRow label="Fitness Level" value={`Level ${profile.fitnessLevel} / 5`} icon="bar-chart-outline" />
+                <InfoRow label="Commitment" value={`${profile.commitmentDays} days / week`} icon="calendar-number-outline" />
+                
+                <View className="py-4">
+                  <View className="flex-row items-center mb-3">
+                    <View className="bg-red-50 p-2 rounded-lg mr-3">
+                      <Ionicons name="barbell-outline" size={20} color="#990F02" />
+                    </View>
+                    <Text className="text-gray-500 font-medium">Available Equipment</Text>
+                  </View>
+                  <View className="flex-row flex-wrap">
+                    {profile.equipment?.map((eq: string, index: number) => (
+                      <View key={index} className="bg-gray-100 px-3 py-1.5 rounded-full mr-2 mb-2">
+                        <Text className="text-gray-700 text-xs font-medium">{eq}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+              </View>
+
+            </ScrollView>
+          ) : null}
+        </View>
+      </View>
+    </Modal>
+  );
+};

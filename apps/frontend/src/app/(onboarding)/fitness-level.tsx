@@ -4,9 +4,17 @@ import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 
+import { useOnboarding } from '../../context/OnboardingContext';
+
 export default function FitnessLevelScreen() {
   const router = useRouter();
+  const { updateData } = useOnboarding();
   const [level, setLevel] = useState(3);
+
+  const handleNext = () => {
+    updateData({ fitnessLevel: level });
+    router.push('/(onboarding)/commitment');
+  };
 
   const getLevelText = () => {
     switch(level) {
@@ -85,7 +93,7 @@ export default function FitnessLevelScreen() {
 
           {/* Next Button */}
           <TouchableOpacity 
-            onPress={() => router.push('/(onboarding)/commitment')}
+            onPress={handleNext}
             className="bg-[#990F02] rounded-full py-4 px-8 flex-row items-center"
           >
             <Text className="text-white font-bold text-lg mr-2">Next</Text>

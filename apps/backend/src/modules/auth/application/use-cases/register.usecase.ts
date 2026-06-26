@@ -40,6 +40,8 @@ export class RegisterUseCase {
       user: {
         id: user.id,
         email: user.email,
+        hasCompletedOnboarding: user.hasCompletedOnboarding,
+        firstName: user.firstName,
       },
     };
   }

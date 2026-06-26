@@ -9,7 +9,10 @@ export class AuthRepository implements AuthRepositoryInterface {
   constructor(private readonly prisma: PrismaService) {}
 
   async findByEmail(email: string): Promise<AuthUserEntity | null> {
-    const user = await this.prisma.user.findUnique({ where: { email } });
+    const user = await this.prisma.user.findUnique({ 
+      where: { email },
+      include: { customers: true }
+    });
     if (!user) return null;
     return AuthMapper.toDomain(user);
   }
@@ -19,7 +22,9 @@ export class AuthRepository implements AuthRepositoryInterface {
       const createdUser = await this.prisma.user.create({
         data: {
           email: user.email!,
-          password: user.password!,
+          password: user.password,
+          provider: user.provider || 'LOCAL',
+          providerId: user.providerId,
         },
       });
       return AuthMapper.toDomain(createdUser as any);
@@ -30,7 +35,9 @@ export class AuthRepository implements AuthRepositoryInterface {
       const newUser = await tx.user.create({
         data: {
           email: user.email!,
-          password: user.password!,
+          password: user.password,
+          provider: user.provider || 'LOCAL',
+          providerId: user.providerId,
         },
       });
 
@@ -56,5 +63,28 @@ export class AuthRepository implements AuthRepositoryInterface {
     });
 
     return AuthMapper.toDomain(createdUser as any);
+  }
+
+  async updateCustomerProfile(userId: number, data: any): Promise<void> {
+    await this.prisma.customers.updateMany({
+      where: { userid: userId },
+      data: {
+        gender: data.gender,
+        age: data.age,
+        weight: data.weight,
+        height: data.height,
+        goal: data.goal,
+        fitnessLevel: data.fitnessLevel,
+        commitmentDays: data.commitmentDays,
+        equipment: data.equipment,
+      },
+    });
+  }
+
+  async getCustomerProfile(userId: number): Promise<any> {
+    const customer = await this.prisma.customers.findFirst({
+      where: { userid: userId },
+    });
+    return customer;
   }
 }

@@ -4,6 +4,8 @@ import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 
+import { useOnboarding } from '../../context/OnboardingContext';
+
 type GoalOption = {
   label: string;
   icon: keyof typeof Ionicons.glyphMap;
@@ -19,7 +21,15 @@ const goals: GoalOption[] = [
 
 export default function GoalScreen() {
   const router = useRouter();
+  const { updateData } = useOnboarding();
   const [selectedGoal, setSelectedGoal] = useState<string | null>('I wanna try FitSense');
+
+  const handleNext = () => {
+    if (selectedGoal) {
+      updateData({ goal: selectedGoal });
+      router.push('/(onboarding)/fitness-level');
+    }
+  };
 
   return (
     <SafeAreaView className="flex-1 bg-[#F5F5F5]">
@@ -99,7 +109,7 @@ export default function GoalScreen() {
           {/* Next Button */}
           <TouchableOpacity 
             disabled={!selectedGoal}
-            onPress={() => router.push('/(onboarding)/fitness-level')}
+            onPress={handleNext}
             style={{ backgroundColor: selectedGoal ? '#990F02' : '#9CA3AF' }}
             className="rounded-full py-4 px-8 flex-row items-center"
           >

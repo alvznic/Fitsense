@@ -34,6 +34,8 @@ export class LoginUseCase {
       user: {
         id: user.id,
         email: user.email,
+        hasCompletedOnboarding: user.hasCompletedOnboarding,
+        firstName: user.firstName,
       },
     };
   }

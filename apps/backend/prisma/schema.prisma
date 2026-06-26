@@ -52,6 +52,7 @@ model customers {
   goal           String?
   fitnessLevel   Int?
   commitmentDays Int?
+  equipment      String[]
 
   User           User     @relation(fields: [userid], references: [id], onDelete: Cascade)
 }
