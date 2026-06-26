@@ -1,36 +1,59 @@
-// Temporary in-memory storage to avoid forcing a native rebuild just for testing!
-// Replace this with actual AsyncStorage when you are ready to run `npx expo run:android`
+import * as SecureStore from 'expo-secure-store';
 
-const memoryStore: Record<string, string> = {};
-
-const TOKEN_KEY = '@fitsense_auth_token';
-const USER_KEY = '@fitsense_user_data';
+const TOKEN_KEY = 'fitsense_auth_token';
+const USER_KEY = 'fitsense_user_data';
 
 export const saveAuthToken = async (token: string) => {
-  memoryStore[TOKEN_KEY] = token;
-  console.log("✅ TOKEN SUCCESSFULLY STORED IN MEMORY:", token.substring(0, 20) + "...");
+  try {
+    await SecureStore.setItemAsync(TOKEN_KEY, token);
+    console.log("✅ TOKEN SECURELY STORED IN KEYSTORE:", token.substring(0, 20) + "...");
+  } catch (error) {
+    console.error('Error securely saving auth token:', error);
+  }
 };
 
 export const getAuthToken = async (): Promise<string | null> => {
-  return memoryStore[TOKEN_KEY] || null;
+  try {
+    return await SecureStore.getItemAsync(TOKEN_KEY);
+  } catch (error) {
+    console.error('Error securely getting auth token:', error);
+    return null;
+  }
 };
 
 export const removeAuthToken = async () => {
-  delete memoryStore[TOKEN_KEY];
+  try {
+    await SecureStore.deleteItemAsync(TOKEN_KEY);
+  } catch (error) {
+    console.error('Error securely removing auth token:', error);
+  }
 };
 
 export const saveUser = async (user: any) => {
-  memoryStore[USER_KEY] = JSON.stringify(user);
+  try {
+    await SecureStore.setItemAsync(USER_KEY, JSON.stringify(user));
+  } catch (error) {
+    console.error('Error securely saving user data:', error);
+  }
 };
 
 export const getUser = async (): Promise<any | null> => {
-  const userStr = memoryStore[USER_KEY];
-  if (userStr) {
-    return JSON.parse(userStr);
+  try {
+    const userStr = await SecureStore.getItemAsync(USER_KEY);
+    if (userStr) {
+      return JSON.parse(userStr);
+    }
+    return null;
+  } catch (error) {
+    console.error('Error securely getting user data:', error);
+    return null;
   }
-  return null;
 };
 
 export const removeUser = async () => {
-  delete memoryStore[USER_KEY];
+  try {
+    await SecureStore.deleteItemAsync(USER_KEY);
+  } catch (error) {
+    console.error('Error securely removing user data:', error);
+  }
 };

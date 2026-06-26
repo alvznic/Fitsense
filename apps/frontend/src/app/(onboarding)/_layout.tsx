@@ -10,6 +10,7 @@ export default function OnboardingLayout() {
       <Stack.Screen name="goal" />
       <Stack.Screen name="fitness-level" />
       <Stack.Screen name="commitment" />
+      <Stack.Screen name="equipment" />
     </Stack>
   );
 }

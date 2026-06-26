@@ -11,10 +11,8 @@ export default function CommitmentScreen() {
   const daysArray = [1, 2, 3, 4, 5];
 
   const handleFinish = () => {
-    // Navigate to the main app dashboard since onboarding is complete
-    // We will build the tabs layout next!
-    // router.push('/(tabs)');
-    alert("Onboarding Complete! Welcome to FitSense!");
+    // Navigate to the final equipment screen
+    router.push('/(onboarding)/equipment');
   };
 
   return (
