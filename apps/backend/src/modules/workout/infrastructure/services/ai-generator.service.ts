@@ -1,0 +1,115 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { GoogleGenAI, Type } from '@google/genai';
+import { ConfigService } from '@nestjs/config';
+
+@Injectable()
+export class AiGeneratorService {
+  private readonly logger = new Logger(AiGeneratorService.name);
+  private ai: GoogleGenAI;
+
+  constructor(private readonly configService: ConfigService) {
+    // We instantiate inside generateWorkoutPlan or use configService to be safe
+    // If config is loaded, process.env is usually also set. We can pass it safely here:
+    this.ai = new GoogleGenAI({ apiKey: this.configService.get<string>('GEMINI_API_KEY') });
+  }
+
+  async generateWorkoutPlan(customerProfile: any): Promise<any> {
+    this.logger.log(`Generating workout plan for customer ${customerProfile.id}`);
+
+    // Provide default fallbacks in case the user skipped onboarding!
+    const goal = customerProfile.goal || 'General Muscle Building & Fitness';
+    const fitnessLevel = customerProfile.fitnessLevel || 3;
+    const equipment = customerProfile.equipment?.length > 0 ? customerProfile.equipment.join(', ') : 'Full Gym';
+    const availableDays = customerProfile.availableDays?.length > 0 ? customerProfile.availableDays.join(', ') : 'Monday, Wednesday, Friday';
+    const duration = customerProfile.workoutDuration || '45-60 minutes';
+    const targetAreas = customerProfile.targetAreas?.length > 0 ? customerProfile.targetAreas.join(', ') : 'Full Body';
+    const injuries = customerProfile.injuries?.length > 0 ? customerProfile.injuries.join(', ') : 'None';
+    const age = customerProfile.age || 25;
+    const gender = customerProfile.gender || 'Any';
+    const weight = customerProfile.weight ? `${customerProfile.weight} ${customerProfile.weightUnit}` : 'Average';
+
+    const prompt = `
+      Act as an elite personal trainer and sports scientist. 
+      Generate a customized workout plan based on the following user profile:
+      
+      - Goal: ${goal}
+      - Fitness Level: ${fitnessLevel} / 5
+      - Available Equipment: ${equipment}
+      - Available Days: ${availableDays}
+      - Workout Duration: ${duration}
+      - Target Areas: ${targetAreas}
+      - Injuries/Limitations: ${injuries}
+      - Age: ${age}
+      - Gender: ${gender}
+      - Weight: ${weight}
+      
+      CRITICAL INSTRUCTION: You are ONLY allowed to build the routines using exercises from the following STRICT list. Do not invent or use any other exercises.
+      
+      [ALLOWED EXERCISE LIST]
+      Upper Body (Bodyweight): Push-ups, Pike Push-ups, Dips
+      Upper Body (Dumbbell): Bicep Curls, Lateral Raises, Dumbbell Shoulder Press, Tricep Extensions, Dumbbell Rows
+      Upper Body (Barbell): Barbell Bench Press, Barbell Overhead Press, Barbell Bent-Over Row
+      Upper Body (Resistance Band): Banded Pull-Aparts, Resistance Band Bicep Curls, Banded Face Pulls, Resistance Band Lateral Raises
+      
+      Lower Body (Bodyweight): Bodyweight Squats, Forward Lunges, Reverse Lunges, Glute Bridges, Calf Raises
+      Lower Body (Dumbbell): Goblet Squats, Dumbbell Lunges, Bulgarian Split Squats
+      Lower Body (Barbell): Barbell Back Squat, Barbell Deadlift, Barbell Romanian Deadlift
+      Lower Body (Resistance Band): Banded Glute Bridges, Banded Lateral Walks
+      
+      Core: Plank, Crunches, Bicycle Crunches, Leg Raises, Russian Twists
+      Cardio/Full Body: Jumping Jacks, High Knees, Burpees, Mountain Climbers
+      
+      Create a separate routine for EACH of their Available Days using ONLY the allowed exercises above. 
+      Ensure the exercises respect their equipment limitations and injuries!
+    `;
+
+    try {
+      const response = await this.ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: prompt,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.ARRAY,
+            description: "A list of workout routines for each available day",
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                day: { type: Type.STRING, description: "The day of the week, e.g., 'Monday'" },
+                name: { type: Type.STRING, description: "Name of the routine, e.g., 'Upper Body Strength'" },
+                description: { type: Type.STRING, description: "Brief description of the goal for this session" },
+                exercises: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      name: { type: Type.STRING, description: "Name of the exercise" },
+                      sets: { type: Type.INTEGER, description: "Number of sets" },
+                      reps: { type: Type.INTEGER, description: "Number of reps (nullable if duration based)" },
+                      durationSecs: { type: Type.INTEGER, description: "Duration in seconds (nullable if rep based)" },
+                      restSecs: { type: Type.INTEGER, description: "Rest time between sets in seconds" },
+                      notes: { type: Type.STRING, description: "Form cues or advice" }
+                    },
+                    required: ["name", "sets", "restSecs"]
+                  }
+                }
+              },
+              required: ["day", "name", "description", "exercises"]
+            }
+          }
+        }
+      });
+
+      if (!response.text) {
+        throw new Error("AI returned empty response");
+      }
+
+      // Gemini returns pure JSON text due to responseSchema
+      const plan = JSON.parse(response.text);
+      return plan;
+    } catch (error) {
+      this.logger.error('Error generating workout plan from Gemini', error);
+      throw error;
+    }
+  }
+}

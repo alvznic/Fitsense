@@ -53,6 +53,13 @@ export default function TargetAreasScreen() {
         await saveUser(user);
       }
 
+      // Trigger AI workout generation!
+      try {
+        await api.post('/workouts/generate');
+      } catch (aiError) {
+        console.error('Error generating AI plan:', aiError);
+      }
+
       // Navigate to the main app dashboard since onboarding is fully complete!
       router.replace('/(customers)/(tabs)');
     } catch (error) {

@@ -58,5 +58,33 @@ model customers {
   workoutDuration String?
   targetAreas    String[]
 
+  workoutPlans   WorkoutPlan[]
   User           User     @relation(fields: [userid], references: [id], onDelete: Cascade)
+}
+
+model WorkoutPlan {
+  id          Int      @id @default(autoincrement())
+  customerId  Int
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  name        String   // e.g., "Full Body Strength Phase 1"
+  description String?
+  day         String?  // Which day of the week this plan is for
+
+  exercises   WorkoutExercise[]
+  customer    customers @relation(fields: [customerId], references: [id], onDelete: Cascade)
+}
+
+model WorkoutExercise {
+  id            Int         @id @default(autoincrement())
+  workoutPlanId Int
+  name          String      // e.g., "Push Ups"
+  sets          Int
+  reps          Int?        // Null if duration based
+  durationSecs  Int?        // Null if rep based
+  restSecs      Int
+  order         Int         // Sequence in the workout
+  notes         String?     // e.g., "Keep core tight"
+
+  workoutPlan   WorkoutPlan @relation(fields: [workoutPlanId], references: [id], onDelete: Cascade)
 }

@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, Animated, ScrollView, SafeAreaView, Dimensions } from 'react-native';
+import { StyleSheet, Text, View, TouchableOpacity, Animated, ScrollView, Dimensions } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const { width } = Dimensions.get('window');
 

@@ -1,122 +1,238 @@
-import React, { useRef } from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, Animated, ScrollView, SafeAreaView } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, Platform } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { api } from '../../../services/api';
 
-export type ExerciseMetadata = {
-    id: string;
-    title: string;
-    description: string;
-    color: string;
-    shadowColor: string;
-};
-
-const EXERCISES: ExerciseMetadata[] = [
-    {
-        id: 'bicep_curl',
-        title: 'BICEP CURLS',
-        description: 'Build massive arms. Keep elbows tucked in and avoid swinging your body.',
-        color: '#1E1E24',
-        shadowColor: '#00F0FF', // Cyan glow
-    },
-    {
-        id: 'lateral_raise',
-        title: 'LATERAL RAISES',
-        description: 'Target your side delts. Lift smoothly and control the descent.',
-        color: '#1E1E24',
-        shadowColor: '#FF0055', // Neon Pink glow
-    },
-    {
-        id: 'shoulder_press',
-        title: 'SHOULDER PRESS',
-        description: 'Complete shoulder development. Push overhead with full range of motion.',
-        color: '#1E1E24',
-        shadowColor: '#7000FF', // Purple glow
-    },
-    {
-        id: 'pushup',
-        title: 'PUSH UPS',
-        description: 'The ultimate chest builder. Keep your core tight and body straight.',
-        color: '#1E1E24',
-        shadowColor: '#FFB800', // Gold/Orange glow
-    }
-];
-
-const ExerciseCard = ({ exercise, onPress }: { exercise: ExerciseMetadata, onPress: () => void }) => {
-    const scaleAnim = useRef(new Animated.Value(1)).current;
-
-    const handlePressIn = () => {
-        Animated.spring(scaleAnim, {
-            toValue: 0.95,
-            useNativeDriver: true,
-            speed: 20,
-            bounciness: 10,
-        }).start();
-    };
-
-    const handlePressOut = () => {
-        Animated.spring(scaleAnim, {
-            toValue: 1,
-            useNativeDriver: true,
-            speed: 20,
-            bounciness: 10,
-        }).start();
-    };
-
-    return (
-        <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
-            <TouchableOpacity 
-                activeOpacity={1}
-                onPressIn={handlePressIn}
-                onPressOut={handlePressOut}
-                onPress={onPress}
-                className="rounded-3xl p-6 w-full min-h-[160px] justify-between relative overflow-hidden shadow-lg shadow-black/30"
-                style={{ 
-                    backgroundColor: exercise.color,
-                    shadowColor: exercise.shadowColor,
-                    elevation: 15
-                }}
-            >
-                <View className="absolute top-0 left-0 right-0 bottom-0 border-2 rounded-3xl opacity-40" style={{ borderColor: exercise.shadowColor }} />
-                
-                <Text className="text-3xl font-extrabold text-white tracking-[1px] mb-3">{exercise.title}</Text>
-                <Text className="text-sm text-[#CCCCCC] leading-5 mb-5">{exercise.description}</Text>
-                
-                <View className="flex-row items-center">
-                    <Text className="text-sm font-bold tracking-[2px]" style={{ color: exercise.shadowColor }}>
-                        START TRACKING →
-                    </Text>
-                </View>
-            </TouchableOpacity>
-        </Animated.View>
-    );
+// Color Palette (Matching Home Dashboard)
+const COLORS = {
+  background: '#F5F5F5',
+  cardBg: '#FFFFFF',
+  primary: '#990F02',
+  primaryLight: '#FEE2E2', // equivalent to bg-red-100
+  textMain: '#111827', // gray-900
+  textSecondary: '#6B7280', // gray-500
+  border: '#E5E7EB', // gray-200
 };
 
 export default function WorkoutsTabScreen() {
-    const router = useRouter();
+  const router = useRouter();
+  const [plan, setPlan] = useState<any>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isGenerating, setIsGenerating] = useState(false);
+  
+  // Track expanded state for each exercise by its index
+  const [expandedIndex, setExpandedIndex] = useState<number>(0);
 
+  const fetchPlans = async () => {
+    try {
+      setIsLoading(true);
+      const response = await api.get('/workouts');
+      const plans = response.data;
+      if (plans && plans.length > 0) {
+          setPlan(plans[0]); // Select the first plan for today
+      } else {
+          setPlan(null);
+      }
+    } catch (error) {
+      console.error('Error fetching plans:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchPlans();
+  }, []);
+
+  const handleGenerate = async () => {
+      try {
+          setIsGenerating(true);
+          await api.post('/workouts/generate');
+          await fetchPlans();
+      } catch (e) {
+          console.error("Failed to generate plan:", e);
+      } finally {
+          setIsGenerating(false);
+      }
+  };
+
+  if (isLoading) {
     return (
-        <SafeAreaView className="flex-1 bg-[#050505]">
-            <ScrollView 
-                contentContainerClassName="p-5 pt-15" 
-                showsVerticalScrollIndicator={false}
-                contentContainerStyle={{ paddingBottom: 120 }} // Tab bar spacing
-            >
-                <View className="mb-10 items-center mt-8">
-                    <Text className="text-[42px] font-black text-white tracking-[4px] mb-2">FITSENSE</Text>
-                    <Text className="text-base text-[#A0A0A0] tracking-[1px] uppercase">Select your workout</Text>
-                </View>
-
-                <View className="flex-col gap-6">
-                    {EXERCISES.map((ex) => (
-                        <ExerciseCard 
-                            key={ex.id} 
-                            exercise={ex} 
-                            onPress={() => router.push(`/(customers)/workout/${ex.id}`)} 
-                        />
-                    ))}
-                </View>
-                
-            </ScrollView>
-        </SafeAreaView>
+      <View className="flex-1 justify-center items-center" style={{ backgroundColor: COLORS.background }}>
+        <ActivityIndicator size="large" color={COLORS.primary} />
+      </View>
     );
+  }
+
+  if (!plan) {
+    return (
+      <View className="flex-1 justify-center items-center px-6" style={{ backgroundColor: COLORS.background }}>
+        <Text style={{ color: COLORS.primary }} className="font-black text-center text-2xl mb-2">No Workout Found</Text>
+        <Text style={{ color: COLORS.textSecondary }} className="text-center text-base mb-8 font-medium">You haven't generated your personalized AI workout plan yet.</Text>
+        <TouchableOpacity 
+            onPress={handleGenerate} 
+            disabled={isGenerating}
+            style={{ backgroundColor: COLORS.primary, opacity: isGenerating ? 0.7 : 1 }}
+            className="px-8 py-4 rounded-full flex-row items-center shadow-sm"
+        >
+          {isGenerating ? <ActivityIndicator color="#FFF" className="mr-2" /> : <Ionicons name="sparkles" size={20} color="#FFF" className="mr-2" />}
+          <Text className="text-white font-bold uppercase tracking-wider">
+              {isGenerating ? 'Generating...' : 'Generate AI Plan'}
+          </Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  const toggleExpand = (index: number) => {
+    setExpandedIndex(expandedIndex === index ? -1 : index);
+  };
+
+  const totalExercises = plan.exercises?.length || 0;
+  const totalSets = plan.exercises?.reduce((acc: number, curr: any) => acc + curr.sets, 0) || 0;
+  const totalDuration = plan.exercises?.reduce((acc: number, curr: any) => acc + (curr.durationSecs || curr.sets * 60) + (curr.restSecs || 0), 0) / 60 || 0;
+  
+  return (
+    <SafeAreaView className="flex-1" style={{ backgroundColor: COLORS.background }}>
+      {/* Top Header */}
+      <View className="flex-row items-center justify-between px-6 pt-6 pb-4 z-10">
+        <View>
+          <Text style={{ color: COLORS.textSecondary }} className="text-[10px] font-bold tracking-widest uppercase">
+            {plan.day || 'TODAY'} • {new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+          </Text>
+          <Text style={{ color: COLORS.primary }} className="text-4xl font-black uppercase mt-1 tracking-tight">
+            {plan.name}
+          </Text>
+        </View>
+        <View style={{ backgroundColor: COLORS.primaryLight }} className="rounded-full px-3 py-1.5 flex-row items-center">
+          <Ionicons name="time-outline" size={12} color={COLORS.primary} />
+          <Text style={{ color: COLORS.primary }} className="text-xs ml-1 font-bold">00:00</Text>
+        </View>
+      </View>
+
+      <ScrollView className="flex-1" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
+        
+        {/* Stats Row */}
+        <View className="px-6 flex-row items-center mb-6 mt-2">
+          <View className="flex-row items-center mr-4">
+            <Ionicons name="flash" size={14} color={COLORS.primary} />
+            <Text style={{ color: COLORS.textMain }} className="text-xs ml-1 font-bold">{totalExercises} exercises</Text>
+          </View>
+          <View className="flex-row items-center mr-4">
+            <Ionicons name="flame" size={14} color={COLORS.primary} />
+            <Text style={{ color: COLORS.textMain }} className="text-xs ml-1 font-bold">{totalSets} sets total</Text>
+          </View>
+          <View className="flex-row items-center">
+            <Ionicons name="time" size={14} color={COLORS.primary} />
+            <Text style={{ color: COLORS.textMain }} className="text-xs ml-1 font-bold">~{Math.round(totalDuration)} min</Text>
+          </View>
+        </View>
+
+        {/* Progress Bar Area */}
+        <View className="px-6 mb-8">
+          <View className="flex-row justify-between items-end mb-2">
+            <Text style={{ color: COLORS.textSecondary }} className="text-xs font-bold">0/{totalSets} sets</Text>
+            <Text style={{ color: COLORS.primary }} className="text-[10px] font-black">0%</Text>
+          </View>
+          <View style={{ backgroundColor: COLORS.border }} className="w-full h-2 rounded-full overflow-hidden">
+            <View style={{ backgroundColor: COLORS.primary, width: '0%' }} className="h-full rounded-full" />
+          </View>
+        </View>
+
+        {/* Exercises Accordion List */}
+        <View className="px-4">
+          {plan.exercises?.map((exercise: any, index: number) => {
+            const isExpanded = expandedIndex === index;
+            
+            return (
+              <View 
+                key={exercise.id} 
+                style={{ backgroundColor: COLORS.cardBg, borderColor: COLORS.border }}
+                className="rounded-3xl mb-4 overflow-hidden border shadow-sm shadow-black/5"
+              >
+                {/* Accordion Header */}
+                <TouchableOpacity 
+                  activeOpacity={0.8}
+                  onPress={() => toggleExpand(index)}
+                  className="p-5 flex-row items-center"
+                >
+                  <View style={{ backgroundColor: COLORS.primaryLight }} className="w-12 h-12 rounded-2xl items-center justify-center mr-4">
+                    <Text style={{ color: COLORS.primary }} className="font-black text-lg">{index + 1}</Text>
+                  </View>
+                  
+                  <View className="flex-1">
+                    <Text style={{ color: COLORS.textMain }} className="font-bold text-lg mb-0.5 tracking-tight">{exercise.name}</Text>
+                    <Text style={{ color: COLORS.textSecondary }} className="text-xs font-medium">
+                      0/{exercise.sets} sets • {exercise.notes || 'Target'}
+                    </Text>
+                  </View>
+
+                  <View className="ml-2 w-8 h-8 items-center justify-center bg-gray-50 rounded-full border border-gray-100">
+                    <Ionicons 
+                      name={isExpanded ? "chevron-up" : "chevron-down"} 
+                      size={16} 
+                      color={COLORS.textSecondary} 
+                    />
+                  </View>
+                </TouchableOpacity>
+
+                {/* Accordion Body (Table) */}
+                {isExpanded && (
+                  <View className="px-6 pb-6 pt-2">
+                    {/* Table Header */}
+                    <View className="flex-row mb-4 px-2">
+                      <Text style={{ color: COLORS.textSecondary }} className="flex-1 text-[10px] font-bold tracking-wider">SET</Text>
+                      <Text style={{ color: COLORS.textSecondary }} className="flex-1 text-[10px] font-bold tracking-wider text-center">REPS</Text>
+                      <Text style={{ color: COLORS.textSecondary }} className="flex-1 text-[10px] font-bold tracking-wider text-center">KG</Text>
+                      <Text style={{ color: COLORS.textSecondary }} className="w-10 text-[10px] font-bold tracking-wider text-right">DONE</Text>
+                    </View>
+
+                    {/* Table Rows (Sets) */}
+                    {Array.from({ length: exercise.sets }).map((_, setIndex) => (
+                      <View 
+                        key={setIndex} 
+                        style={{ borderBottomColor: setIndex !== exercise.sets - 1 ? COLORS.border : 'transparent', borderBottomWidth: setIndex !== exercise.sets - 1 ? 1 : 0 }}
+                        className="flex-row items-center px-2 py-3"
+                      >
+                        <Text style={{ color: COLORS.textSecondary }} className="flex-1 text-sm font-bold">
+                          {(setIndex + 1).toString().padStart(2, '0')}
+                        </Text>
+                        <Text style={{ color: COLORS.textMain }} className="flex-1 text-base font-black text-center">
+                          {exercise.reps || '-'}
+                        </Text>
+                        <Text style={{ color: COLORS.primary }} className="flex-1 text-base font-black text-center">
+                          100
+                        </Text>
+                        <View className="w-10 items-end justify-center">
+                          <View style={{ borderColor: COLORS.border }} className="w-6 h-6 rounded-full border-2 items-center justify-center bg-gray-50">
+                            {/* Checkmark goes here when done */}
+                          </View>
+                        </View>
+                      </View>
+                    ))}
+
+                    {/* Individual Start Workout Button inside each exercise */}
+                    <TouchableOpacity 
+                      style={{ backgroundColor: COLORS.primary }}
+                      className="mt-6 py-4 rounded-xl flex-row justify-center items-center shadow-md shadow-red-900/20"
+                      onPress={() => {
+                         router.push({ pathname: '/(customers)/workout/tracker', params: { id: exercise.name } });
+                      }}
+                    >
+                      <Ionicons name="scan-outline" size={20} color="#FFF" className="mr-2" />
+                      <Text className="text-white font-bold text-base uppercase tracking-widest">
+                        Start Tracking
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </View>
+            );
+          })}
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
 }

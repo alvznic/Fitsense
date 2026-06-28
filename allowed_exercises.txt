@@ -1,0 +1,70 @@
+FITSENSE AI - ALLOWED EXERCISES LIST
+------------------------------------
+This is the strict list of exercises that the backend Gemini AI is permitted to use when generating workout plans. 
+Train your computer vision AI engine to recognize these specific movements.
+
+UPPER BODY
+-------------------
+[Bodyweight]
+- Push-ups
+- Pike Push-ups
+- Dips
+
+[Dumbbell]
+- Bicep Curls
+- Lateral Raises
+- Dumbbell Shoulder Press
+- Tricep Extensions
+- Dumbbell Rows
+
+[Barbell]
+- Barbell Bench Press
+- Barbell Overhead Press
+- Barbell Bent-Over Row
+
+[Resistance Band]
+- Banded Pull-Aparts
+- Resistance Band Bicep Curls
+- Banded Face Pulls
+- Resistance Band Lateral Raises
+
+
+LOWER BODY
+-------------------
+[Bodyweight]
+- Bodyweight Squats
+- Forward Lunges
+- Reverse Lunges
+- Glute Bridges
+- Calf Raises
+
+[Dumbbell]
+- Goblet Squats
+- Dumbbell Lunges
+- Bulgarian Split Squats
+
+[Barbell]
+- Barbell Back Squat
+- Barbell Deadlift
+- Barbell Romanian Deadlift
+
+[Resistance Band]
+- Banded Glute Bridges
+- Banded Lateral Walks
+
+
+CORE
+-------------------
+- Plank
+- Crunches
+- Bicycle Crunches
+- Leg Raises
+- Russian Twists
+
+
+CARDIO / FULL BODY
+-------------------
+- Jumping Jacks
+- High Knees
+- Burpees
+- Mountain Climbers
