@@ -52,7 +52,11 @@ model customers {
   goal           String?
   fitnessLevel   Int?
   commitmentDays Int?
+  availableDays  String[]
   equipment      String[]
+  injuries       String[]
+  workoutDuration String?
+  targetAreas    String[]
 
   User           User     @relation(fields: [userid], references: [id], onDelete: Cascade)
 }

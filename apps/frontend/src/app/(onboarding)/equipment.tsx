@@ -5,14 +5,12 @@ import React, { useState } from 'react';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { useOnboarding } from '../../context/OnboardingContext';
-import { api } from '../../services/api';
-import { getUser, saveUser } from '../../services/auth';
 
 type EquipmentType = 'Bodyweight only' | 'Dumbbells' | 'Barbells' | 'Resistance Bands';
 
 export default function EquipmentScreen() {
   const router = useRouter();
-  const { data } = useOnboarding();
+  const { data, updateData } = useOnboarding();
   const [selected, setSelected] = useState<EquipmentType[]>(['Bodyweight only']);
 
   const equipmentOptions: { label: EquipmentType; iconSet: 'ion' | 'mci'; iconName: any }[] = [
@@ -31,23 +29,9 @@ export default function EquipmentScreen() {
   };
 
   const handleNext = async () => {
-    try {
-      const payload = { ...data, equipment: selected };
-      await api.post('/auth/onboarding', payload);
-      
-      // Update local storage so the app knows onboarding is complete
-      const user = await getUser();
-      if (user) {
-        user.hasCompletedOnboarding = true;
-        await saveUser(user);
-      }
-
-      // Navigate to the main app dashboard since onboarding is fully complete!
-      router.replace('/(customers)/(tabs)');
-    } catch (error) {
-      console.error('Error submitting onboarding:', error);
-      // You could add an alert here
-    }
+    const payload = { ...data, equipment: selected };
+    updateData(payload);
+    router.push('/(onboarding)/injuries');
   };
 
   return (

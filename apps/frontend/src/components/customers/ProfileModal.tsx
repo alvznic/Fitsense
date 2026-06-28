@@ -109,12 +109,45 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ visible, onClose }) 
 
               <Text className="text-[#990F02] font-black tracking-widest text-xs mb-4">GOALS & COMMITMENT</Text>
 
-              <View className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 mb-10">
+              <View className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 mb-6">
                 <InfoRow label="Primary Goal" value={profile.goal} icon="trophy-outline" />
                 <InfoRow label="Fitness Level" value={`Level ${profile.fitnessLevel} / 5`} icon="bar-chart-outline" />
                 <InfoRow label="Commitment" value={`${profile.commitmentDays} days / week`} icon="calendar-number-outline" />
+                <InfoRow label="Duration" value={profile.workoutDuration} icon="time-outline" />
                 
-                <View className="py-4">
+                <View className="py-4 border-b border-gray-100">
+                  <View className="flex-row items-center mb-3">
+                    <View className="bg-red-50 p-2 rounded-lg mr-3">
+                      <Ionicons name="calendar-outline" size={20} color="#990F02" />
+                    </View>
+                    <Text className="text-gray-500 font-medium">Available Days</Text>
+                  </View>
+                  <View className="flex-row flex-wrap">
+                    {profile.availableDays?.map((day: string, index: number) => (
+                      <View key={index} className="bg-gray-100 px-3 py-1.5 rounded-full mr-2 mb-2">
+                        <Text className="text-gray-700 text-xs font-medium">{day}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+
+                <View className="py-4 border-b border-gray-100">
+                  <View className="flex-row items-center mb-3">
+                    <View className="bg-red-50 p-2 rounded-lg mr-3">
+                      <Ionicons name="body-outline" size={20} color="#990F02" />
+                    </View>
+                    <Text className="text-gray-500 font-medium">Target Areas</Text>
+                  </View>
+                  <View className="flex-row flex-wrap">
+                    {profile.targetAreas?.map((area: string, index: number) => (
+                      <View key={index} className="bg-[#990F02] px-3 py-1.5 rounded-full mr-2 mb-2">
+                        <Text className="text-white text-xs font-bold">{area}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+                
+                <View className="py-4 border-b border-gray-100">
                   <View className="flex-row items-center mb-3">
                     <View className="bg-red-50 p-2 rounded-lg mr-3">
                       <Ionicons name="barbell-outline" size={20} color="#990F02" />
@@ -125,6 +158,22 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ visible, onClose }) 
                     {profile.equipment?.map((eq: string, index: number) => (
                       <View key={index} className="bg-gray-100 px-3 py-1.5 rounded-full mr-2 mb-2">
                         <Text className="text-gray-700 text-xs font-medium">{eq}</Text>
+                      </View>
+                    ))}
+                  </View>
+                </View>
+
+                <View className="py-4">
+                  <View className="flex-row items-center mb-3">
+                    <View className="bg-red-50 p-2 rounded-lg mr-3">
+                      <Ionicons name="medkit-outline" size={20} color="#990F02" />
+                    </View>
+                    <Text className="text-gray-500 font-medium">Injuries / Limitations</Text>
+                  </View>
+                  <View className="flex-row flex-wrap">
+                    {profile.injuries?.map((inj: string, index: number) => (
+                      <View key={index} className="bg-red-100 px-3 py-1.5 rounded-full mr-2 mb-2 border border-red-200">
+                        <Text className="text-red-700 text-xs font-bold">{inj}</Text>
                       </View>
                     ))}
                   </View>

@@ -9,12 +9,18 @@ interface OnboardingData {
   fitnessLevel?: number;
   commitmentDays?: number;
   equipment?: string[];
+  availableDays?: string[];
+  injuries?: string[];
+  workoutDuration?: string;
+  targetAreas?: string[];
 }
 
 interface OnboardingContextType {
   data: OnboardingData;
   updateData: (newData: Partial<OnboardingData>) => void;
 }
+
+const defaultData: OnboardingData = {};
 
 const OnboardingContext = createContext<OnboardingContextType | undefined>(undefined);
 

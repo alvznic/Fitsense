@@ -8,15 +8,15 @@ import { useOnboarding } from '../../context/OnboardingContext';
 
 export default function CommitmentScreen() {
   const router = useRouter();
-  const { updateData } = useOnboarding();
+  const { updateData, data } = useOnboarding();
   const [days, setDays] = useState(5);
 
   const daysArray = [1, 2, 3, 4, 5];
 
   const handleFinish = () => {
-    updateData({ commitmentDays: days });
-    // Navigate to the final equipment screen
-    router.push('/(onboarding)/equipment');
+    const payload = { ...data, commitmentDays: days };
+    updateData(payload);
+    router.push('/(onboarding)/available-days');
   };
 
   return (

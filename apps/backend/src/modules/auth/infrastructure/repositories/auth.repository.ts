@@ -77,6 +77,10 @@ export class AuthRepository implements AuthRepositoryInterface {
         fitnessLevel: data.fitnessLevel,
         commitmentDays: data.commitmentDays,
         equipment: data.equipment,
+        availableDays: data.availableDays,
+        injuries: data.injuries,
+        workoutDuration: data.workoutDuration,
+        targetAreas: data.targetAreas,
       },
     });
   }

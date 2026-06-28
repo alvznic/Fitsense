@@ -16,6 +16,12 @@ const goals: GoalOption[] = [
   { label: 'I wanna try FitSense', icon: 'body-outline' },
   { label: 'I wanna get bulks', icon: 'fitness-outline' },
   { label: 'I wanna gain endurance', icon: 'heart-outline' },
+  { label: 'I wanna improve my posture', icon: 'person-outline' },
+  { label: 'I wanna gain flexibility', icon: 'body-outline' },
+  { label: 'I wanna get lean', icon: 'body-outline' },
+  { label: 'I wanna gain strength', icon: 'body-outline' },
+
+
   { label: 'Just trying out the app!', icon: 'phone-portrait-outline' },
 ];
 
@@ -34,7 +40,7 @@ export default function GoalScreen() {
   return (
     <SafeAreaView className="flex-1 bg-[#F5F5F5]">
       <View className="px-6 pt-16 flex-1">
-        
+
         {/* Progress Bar */}
         <View className="flex-row items-center mb-10">
           <View className="flex-1 h-1.5 bg-gray-300 rounded-full relative">
@@ -99,7 +105,7 @@ export default function GoalScreen() {
         {/* Bottom Navigation Buttons */}
         <View className="flex-row justify-between items-end pb-8 pt-4">
           {/* Back Button */}
-          <TouchableOpacity 
+          <TouchableOpacity
             onPress={() => router.back()}
             className="w-12 h-12 bg-gray-400 rounded-full items-center justify-center"
           >
@@ -107,7 +113,7 @@ export default function GoalScreen() {
           </TouchableOpacity>
 
           {/* Next Button */}
-          <TouchableOpacity 
+          <TouchableOpacity
             disabled={!selectedGoal}
             onPress={handleNext}
             style={{ backgroundColor: selectedGoal ? '#990F02' : '#9CA3AF' }}

@@ -33,4 +33,23 @@ export class OnboardingDto {
   @IsArray()
   @IsString({ each: true })
   equipment?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  availableDays?: string[];
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  injuries?: string[];
+
+  @IsOptional()
+  @IsString()
+  workoutDuration?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  targetAreas?: string[];
 }
