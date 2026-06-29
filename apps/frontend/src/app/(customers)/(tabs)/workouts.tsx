@@ -22,8 +22,12 @@ export default function WorkoutsTabScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
   
-  // Track expanded state for each exercise by its index
+  const [weeklyPlans, setWeeklyPlans] = useState<any[]>([]);
   const [expandedIndex, setExpandedIndex] = useState<number>(0);
+  const [expandedScheduleDay, setExpandedScheduleDay] = useState<string | null>(null);
+
+  const DAYS_OF_WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  const todayName = new Date().toLocaleDateString('en-US', { weekday: 'long' });
 
   const fetchPlans = async () => {
     try {
@@ -31,9 +35,17 @@ export default function WorkoutsTabScreen() {
       const response = await api.get('/workouts');
       const plans = response.data;
       if (plans && plans.length > 0) {
-          setPlan(plans[0]); // Select the first plan for today
+          setWeeklyPlans(plans);
+          const todaysPlan = plans.find((p: any) => p.day === todayName);
+          
+          if (todaysPlan) {
+              setPlan(todaysPlan);
+          } else {
+              setPlan({ isRestDay: true, todayName: todayName });
+          }
       } else {
           setPlan(null);
+          setWeeklyPlans([]);
       }
     } catch (error) {
       console.error('Error fetching plans:', error);
@@ -57,6 +69,76 @@ export default function WorkoutsTabScreen() {
           setIsGenerating(false);
       }
   };
+
+  const renderWeeklySchedule = () => (
+    <View className="px-6 mt-4 mb-8 w-full">
+      <Text style={{ color: COLORS.textMain }} className="font-bold text-lg mb-4">Your Weekly Schedule</Text>
+      {DAYS_OF_WEEK.map((day) => {
+        const dayPlan = weeklyPlans.find(p => p.day === day);
+        const isToday = day === todayName;
+        const isExpanded = expandedScheduleDay === day;
+
+        return (
+          <View key={day} className="mb-2 shadow-sm shadow-black/5">
+            <TouchableOpacity 
+              activeOpacity={dayPlan ? 0.7 : 1}
+              onPress={() => dayPlan && setExpandedScheduleDay(isExpanded ? null : day)}
+              style={{ 
+                backgroundColor: isToday ? COLORS.primaryLight : COLORS.cardBg,
+                borderColor: isToday ? COLORS.primary : COLORS.border,
+                borderBottomLeftRadius: (isExpanded && dayPlan) ? 0 : 16,
+                borderBottomRightRadius: (isExpanded && dayPlan) ? 0 : 16,
+                borderBottomWidth: (isExpanded && dayPlan) ? 0 : (isToday ? 2 : 1)
+              }}
+              className={`flex-row items-center justify-between p-4 rounded-2xl border ${isToday ? 'border-2' : ''}`}
+            >
+              <View className="flex-1 mr-2">
+                <Text style={{ color: isToday ? COLORS.primary : COLORS.textSecondary }} className="font-bold text-xs uppercase tracking-wider mb-1">
+                  {day} {isToday ? '(Today)' : ''}
+                </Text>
+                <Text style={{ color: COLORS.textMain }} className="font-bold text-base" numberOfLines={1}>
+                  {dayPlan ? dayPlan.name : 'Rest Day'}
+                </Text>
+              </View>
+              <View className="flex-row items-center justify-end min-w-[40px]">
+                <Ionicons 
+                  name={dayPlan ? "barbell" : "cafe-outline"} 
+                  size={20} 
+                  color={isToday ? COLORS.primary : COLORS.textSecondary} 
+                  style={{ opacity: dayPlan ? 1 : 0.5 }}
+                />
+                {dayPlan && (
+                  <Ionicons 
+                    name={isExpanded ? "chevron-up" : "chevron-down"} 
+                    size={16} 
+                    color={isToday ? COLORS.primary : COLORS.textSecondary} 
+                    style={{ marginLeft: 6 }}
+                  />
+                )}
+              </View>
+            </TouchableOpacity>
+            
+            {/* Dropdown Content */}
+            {isExpanded && dayPlan && (
+              <View 
+                style={{ backgroundColor: COLORS.cardBg, borderColor: isToday ? COLORS.primary : COLORS.border }}
+                className={`px-4 py-3 border border-t-0 rounded-b-2xl ${isToday ? 'border-2 border-t-0' : ''}`}
+              >
+                {dayPlan.exercises?.map((ex: any, i: number) => (
+                  <View key={i} className="flex-row items-center mb-2">
+                    <View style={{ backgroundColor: COLORS.primaryLight }} className="w-1.5 h-1.5 rounded-full mr-2" />
+                    <Text style={{ color: COLORS.textSecondary }} className="text-sm font-medium flex-1" numberOfLines={1}>
+                      <Text style={{ color: COLORS.textMain, fontWeight: 'bold' }}>{ex.name}</Text> • {ex.sets} sets
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            )}
+          </View>
+        );
+      })}
+    </View>
+  );
 
   if (isLoading) {
     return (
@@ -83,6 +165,36 @@ export default function WorkoutsTabScreen() {
           </Text>
         </TouchableOpacity>
       </View>
+    );
+  }
+
+  if (plan.isRestDay) {
+    return (
+      <ScrollView className="flex-1" style={{ backgroundColor: COLORS.background }} contentContainerStyle={{ paddingBottom: 100 }}>
+        <View className="px-6 pt-16 pb-8 items-center">
+          <Ionicons name="cafe" size={64} color={COLORS.textSecondary} className="mb-4" />
+          <Text style={{ color: COLORS.textMain }} className="font-black text-center text-3xl mb-2 tracking-tight uppercase">Rest Day</Text>
+          <Text style={{ color: COLORS.textSecondary }} className="text-center text-base mb-4 font-medium">
+            Today is {plan.todayName}. Your muscles are recovering today!
+          </Text>
+        </View>
+
+        {renderWeeklySchedule()}
+        
+        <View className="px-4">
+          <TouchableOpacity 
+              onPress={handleGenerate} 
+              disabled={isGenerating}
+              style={{ backgroundColor: COLORS.cardBg, borderColor: COLORS.border, opacity: isGenerating ? 0.7 : 1 }}
+              className="py-4 rounded-2xl flex-row items-center justify-center border border-dashed shadow-sm"
+          >
+            {isGenerating ? <ActivityIndicator color={COLORS.primary} className="mr-2" /> : <Ionicons name="refresh" size={20} color={COLORS.primary} className="mr-2" />}
+            <Text style={{ color: COLORS.primary }} className="font-bold text-sm tracking-widest uppercase">
+                {isGenerating ? 'Generating...' : 'Regenerate Weekly Plan'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
     );
   }
 
@@ -202,8 +314,8 @@ export default function WorkoutsTabScreen() {
                         <Text style={{ color: COLORS.textMain }} className="flex-1 text-base font-black text-center">
                           {exercise.reps || '-'}
                         </Text>
-                        <Text style={{ color: COLORS.primary }} className="flex-1 text-base font-black text-center">
-                          100
+                        <Text style={{ color: COLORS.textSecondary }} className="flex-1 text-base font-medium text-center">
+                          -
                         </Text>
                         <View className="w-10 items-end justify-center">
                           <View style={{ borderColor: COLORS.border }} className="w-6 h-6 rounded-full border-2 items-center justify-center bg-gray-50">
@@ -232,6 +344,29 @@ export default function WorkoutsTabScreen() {
             );
           })}
         </View>
+
+        {/* Weekly Schedule Section */}
+        {renderWeeklySchedule()}
+
+        {/* Regenerate Plan Button */}
+        <View className="px-4 mt-2 mb-12">
+          <TouchableOpacity 
+            onPress={handleGenerate}
+            disabled={isGenerating}
+            style={{ backgroundColor: COLORS.cardBg, borderColor: COLORS.border, opacity: isGenerating ? 0.7 : 1 }}
+            className="py-4 rounded-2xl flex-row justify-center items-center border border-dashed shadow-sm"
+          >
+            {isGenerating ? (
+              <ActivityIndicator color={COLORS.primary} className="mr-2" />
+            ) : (
+              <Ionicons name="refresh" size={20} color={COLORS.primary} className="mr-2" />
+            )}
+            <Text style={{ color: COLORS.primary }} className="font-bold text-sm tracking-widest uppercase">
+              {isGenerating ? 'Generating New Plan...' : 'Regenerate Weekly Plan'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
       </ScrollView>
     </SafeAreaView>
   );
