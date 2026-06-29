@@ -13,6 +13,7 @@ interface OnboardingData {
   injuries?: string[];
   workoutDuration?: string;
   targetAreas?: string[];
+  weightUnit?: 'kg' | 'lbs';
 }
 
 interface OnboardingContextType {

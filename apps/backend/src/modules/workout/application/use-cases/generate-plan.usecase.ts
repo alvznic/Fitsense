@@ -46,6 +46,7 @@ export class GeneratePlanUseCase {
               restSecs: ex.restSecs,
               order: index + 1,
               notes: ex.notes,
+              targetWeight: ex.targetWeight,
             })),
           },
         },

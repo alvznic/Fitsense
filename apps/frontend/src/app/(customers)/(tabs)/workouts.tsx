@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, Platform, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -59,19 +59,46 @@ export default function WorkoutsTabScreen() {
   }, []);
 
   const handleGenerate = async () => {
-      try {
-          setIsGenerating(true);
-          await api.post('/workouts/generate');
-          await fetchPlans();
-      } catch (e) {
-          console.error("Failed to generate plan:", e);
-      } finally {
-          setIsGenerating(false);
-      }
+    Alert.alert(
+      "Regenerate AI Plan",
+      "Are you sure? This will replace your current workouts with a fresh plan based on your latest equipment.",
+      [
+        { text: "Cancel", style: "cancel" },
+        { 
+          text: "Regenerate", 
+          style: "destructive",
+          onPress: async () => {
+            try {
+              setIsGenerating(true);
+              await api.post('/workouts/generate');
+              await fetchPlans();
+            } catch (e) {
+              console.error("Failed to generate plan:", e);
+            } finally {
+              setIsGenerating(false);
+            }
+          }
+        }
+      ]
+    );
   };
 
   const renderWeeklySchedule = () => (
     <View className="px-6 mt-4 mb-8 w-full">
+      {/* Header */}
+      <View className="flex-row items-center justify-between px-6 pt-4 pb-2 bg-[#F5F5F5]">
+        <View>
+          <Text className="text-2xl font-black text-gray-900 tracking-tight">Your AI Plan</Text>
+          <Text className="text-gray-500 font-medium mt-1">Generated for your goals</Text>
+        </View>
+        <TouchableOpacity 
+          onPress={handleGenerate}
+          className="bg-white px-3 py-2 rounded-xl shadow-sm border border-gray-200 flex-row items-center"
+        >
+          <Ionicons name="refresh-outline" size={16} color="#990F02" />
+          <Text className="text-[#990F02] font-bold text-xs ml-1">Regenerate</Text>
+        </TouchableOpacity>
+      </View>
       <Text style={{ color: COLORS.textMain }} className="font-bold text-lg mb-4">Your Weekly Schedule</Text>
       {DAYS_OF_WEEK.map((day) => {
         const dayPlan = weeklyPlans.find(p => p.day === day);
@@ -227,7 +254,7 @@ export default function WorkoutsTabScreen() {
       <ScrollView className="flex-1" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 100 }}>
         
         {/* Stats Row */}
-        <View className="px-6 flex-row items-center mb-6 mt-2">
+        <View className="px-6 flex-row items-center mb-6 mt-4">
           <View className="flex-row items-center mr-4">
             <Ionicons name="flash" size={14} color={COLORS.primary} />
             <Text style={{ color: COLORS.textMain }} className="text-xs ml-1 font-bold">{totalExercises} exercises</Text>
@@ -296,8 +323,8 @@ export default function WorkoutsTabScreen() {
                     {/* Table Header */}
                     <View className="flex-row mb-4 px-2">
                       <Text style={{ color: COLORS.textSecondary }} className="flex-1 text-[10px] font-bold tracking-wider">SET</Text>
-                      <Text style={{ color: COLORS.textSecondary }} className="flex-1 text-[10px] font-bold tracking-wider text-center">REPS</Text>
-                      <Text style={{ color: COLORS.textSecondary }} className="flex-1 text-[10px] font-bold tracking-wider text-center">KG</Text>
+                      <Text style={{ color: COLORS.textSecondary }} className="flex-1 text-[10px] font-bold tracking-wider text-center">REPS/TIME</Text>
+                      <Text style={{ color: COLORS.textSecondary }} className="flex-1 text-[10px] font-bold tracking-wider text-center">WEIGHT</Text>
                       <Text style={{ color: COLORS.textSecondary }} className="w-10 text-[10px] font-bold tracking-wider text-right">DONE</Text>
                     </View>
 
@@ -312,10 +339,10 @@ export default function WorkoutsTabScreen() {
                           {(setIndex + 1).toString().padStart(2, '0')}
                         </Text>
                         <Text style={{ color: COLORS.textMain }} className="flex-1 text-base font-black text-center">
-                          {exercise.reps || '-'}
+                          {exercise.reps ? exercise.reps : (exercise.durationSecs ? `${exercise.durationSecs}s` : '-')}
                         </Text>
                         <Text style={{ color: COLORS.textSecondary }} className="flex-1 text-base font-medium text-center">
-                          -
+                          {(!exercise.targetWeight || exercise.targetWeight === 'null') ? 'Bodyweight' : exercise.targetWeight}
                         </Text>
                         <View className="w-10 items-end justify-center">
                           <View style={{ borderColor: COLORS.border }} className="w-6 h-6 rounded-full border-2 items-center justify-center bg-gray-50">

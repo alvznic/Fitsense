@@ -72,6 +72,7 @@ export class AuthRepository implements AuthRepositoryInterface {
         gender: data.gender,
         age: data.age,
         weight: data.weight,
+        weightUnit: data.weightUnit,
         height: data.height,
         goal: data.goal,
         fitnessLevel: data.fitnessLevel,

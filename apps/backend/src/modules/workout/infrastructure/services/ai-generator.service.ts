@@ -61,6 +61,7 @@ export class AiGeneratorService {
       
       Create a separate routine for EACH of their Available Days using ONLY the allowed exercises above. 
       Ensure the exercises respect their equipment limitations and injuries!
+      IMPORTANT: For Barbell and Dumbbell exercises, you MUST suggest a specific weight in the 'targetWeight' field (e.g. '10kg', '45lbs') based strictly on what they have available in the Available Equipment list. If the exercise is bodyweight, set targetWeight to null.
     `;
 
     try {
@@ -88,6 +89,7 @@ export class AiGeneratorService {
                       reps: { type: Type.INTEGER, description: "Number of reps (nullable if duration based)" },
                       durationSecs: { type: Type.INTEGER, description: "Duration in seconds (nullable if rep based)" },
                       restSecs: { type: Type.INTEGER, description: "Rest time between sets in seconds" },
+                      targetWeight: { type: Type.STRING, description: "Suggested weight (e.g. '20kg') based strictly on user's available equipment. Null if bodyweight." },
                       notes: { type: Type.STRING, description: "Form cues or advice" }
                     },
                     required: ["name", "sets", "restSecs"]

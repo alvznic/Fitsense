@@ -25,7 +25,7 @@ export default function RootLayout() {
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="(onboarding)" options={{ headerShown: false }} />
-        {/* We will add (tabs) here later when the user is authenticated */}
+        <Stack.Screen name="(customers)" options={{ headerShown: false }} />
       </Stack>
       <StatusBar hidden={true} />
     </>

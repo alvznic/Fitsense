@@ -85,6 +85,7 @@ model WorkoutExercise {
   restSecs      Int
   order         Int         // Sequence in the workout
   notes         String?     // e.g., "Keep core tight"
+  targetWeight  String?     // e.g., "10kg", "45lbs"
 
   workoutPlan   WorkoutPlan @relation(fields: [workoutPlanId], references: [id], onDelete: Cascade)
 }

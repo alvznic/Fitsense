@@ -35,7 +35,9 @@ export default function Index() {
               user.hasCompletedOnboarding = true;
               await saveUser(user);
             }
-            router.replace('/(customers)/(tabs)');
+            // TEMPORARILY FORCING EQUIPMENT SCREEN FOR TESTING
+            router.replace('/(onboarding)/equipment');
+            // router.replace('/(customers)/(tabs)');
           }
         } catch (error) {
           console.error("Failed to fetch profile", error);

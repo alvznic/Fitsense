@@ -14,6 +14,10 @@ export class OnboardingDto {
   weight?: number;
 
   @IsOptional()
+  @IsString()
+  weightUnit?: string;
+
+  @IsOptional()
   @IsNumber()
   height?: number;
 

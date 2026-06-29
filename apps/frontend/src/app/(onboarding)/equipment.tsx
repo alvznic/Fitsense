@@ -1,6 +1,6 @@
-import { View, Text, TouchableOpacity, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, TextInput, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 
@@ -9,9 +9,38 @@ import { useOnboarding } from '../../context/OnboardingContext';
 type EquipmentType = 'Bodyweight only' | 'Dumbbells' | 'Barbells' | 'Resistance Bands';
 
 export default function EquipmentScreen() {
-  const router = useRouter();
   const { data, updateData } = useOnboarding();
   const [selected, setSelected] = useState<EquipmentType[]>(['Bodyweight only']);
+  const DUMBBELL_SIZES_KG = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22.5, 25, 27.5, 30, 35, 40];
+  const DUMBBELL_SIZES_LBS = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 80, 90, 100];
+  const BARBELL_PLATES_KG = [1.25, 2.5, 5, 10, 15, 20, 25];
+  const BARBELL_PLATES_LBS = [2.5, 5, 10, 25, 35, 45];
+
+  const [selectedDumbbells, setSelectedDumbbells] = useState<number[]>([]);
+  const [plateCounts, setPlateCounts] = useState<Record<number, number>>({});
+  const [localUnit, setLocalUnit] = useState<'kg' | 'lbs'>(data.weightUnit === 'lbs' ? 'lbs' : 'kg');
+
+  const handleUnitToggle = (unit: 'kg' | 'lbs') => {
+    if (unit !== localUnit) {
+      setLocalUnit(unit);
+    }
+  };
+
+  const toggleDumbbell = (w: number) => {
+    if (selectedDumbbells.includes(w)) setSelectedDumbbells(selectedDumbbells.filter(x => x !== w));
+    else setSelectedDumbbells([...selectedDumbbells, w].sort((a,b)=>a-b));
+  };
+
+  const togglePlate = (w: number) => {
+    setPlateCounts(prev => {
+      const current = prev[w] || 0;
+      const next = current >= 10 ? 0 : current + 2;
+      const copy = { ...prev };
+      if (next === 0) delete copy[w];
+      else copy[w] = next;
+      return copy;
+    });
+  };
 
   const equipmentOptions: { label: EquipmentType; iconSet: 'ion' | 'mci'; iconName: any }[] = [
     { label: 'Bodyweight only', iconSet: 'ion', iconName: 'accessibility' },
@@ -29,7 +58,18 @@ export default function EquipmentScreen() {
   };
 
   const handleNext = async () => {
-    const payload = { ...data, equipment: selected };
+    const formattedEquipment = selected.map(item => {
+      if (item === 'Dumbbells' && selectedDumbbells.length > 0) {
+        return `Dumbbells (Pairs of ${selectedDumbbells.join(', ')} ${localUnit})`;
+      }
+      if (item === 'Barbells' && Object.keys(plateCounts).length > 0) {
+        const platesStr = Object.entries(plateCounts).map(([weight, count]) => `${count}x${weight}${localUnit}`).join(', ');
+        return `Barbells (Plates: ${platesStr})`;
+      }
+      return item;
+    });
+
+    const payload = { ...data, equipment: formattedEquipment, weightUnit: localUnit };
     updateData(payload);
     router.push('/(onboarding)/injuries');
   };
@@ -46,16 +86,38 @@ export default function EquipmentScreen() {
           </View>
         </View>
 
-        {/* Title */}
-        <View className="items-center mb-4">
-          <Text className="text-3xl font-bold text-[#990F02] mb-3 text-center tracking-tight">
-            What's in your home{"\n"}gym?
-          </Text>
+        {/* Title & Unit Toggle */}
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 8 }}>
+          <View style={{ flex: 1, marginRight: 16 }}>
+            <Text style={{ fontSize: 30, fontWeight: 'bold', color: '#990F02', marginBottom: 12 }}>
+              What's in your home{"\n"}gym?
+            </Text>
+          </View>
+          <View style={{ flexDirection: 'row', backgroundColor: '#E5E7EB', borderRadius: 999, padding: 4, marginTop: 8 }}>
+            <Pressable 
+              onPress={() => handleUnitToggle('kg')}
+              style={{
+                paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999,
+                backgroundColor: localUnit === 'kg' ? 'white' : 'transparent',
+              }}
+            >
+              <Text style={{ fontWeight: 'bold', fontSize: 12, color: localUnit === 'kg' ? '#990F02' : '#6B7280' }}>KG</Text>
+            </Pressable>
+            <Pressable 
+              onPress={() => handleUnitToggle('lbs')}
+              style={{
+                paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999,
+                backgroundColor: localUnit === 'lbs' ? 'white' : 'transparent',
+              }}
+            >
+              <Text style={{ fontWeight: 'bold', fontSize: 12, color: localUnit === 'lbs' ? '#990F02' : '#6B7280' }}>LBS</Text>
+            </Pressable>
+          </View>
         </View>
 
         {/* Subtitle */}
-        <View className="items-center mb-8">
-          <Text className="text-gray-500 text-center text-base px-2">
+        <View className="mb-8">
+          <Text className="text-gray-500 text-base">
             Select all the equipment you have available. We'll personalize your workout plan accordingly.
           </Text>
         </View>
@@ -106,6 +168,71 @@ export default function EquipmentScreen() {
               );
             })}
           </View>
+          
+          {selected.includes('Dumbbells') && (
+            <View className="mb-6 bg-white p-5 rounded-3xl border-2 border-[#E5E7EB] shadow-sm">
+              <Text className="text-gray-700 font-bold mb-1 text-center text-lg">Select Your Dumbbells ({localUnit})</Text>
+              <Text className="text-gray-400 font-medium mb-4 text-center text-xs">(Assuming you have pairs)</Text>
+              
+              <View className="flex-row flex-wrap justify-center">
+                {(localUnit === 'kg' ? DUMBBELL_SIZES_KG : DUMBBELL_SIZES_LBS).map(w => {
+                  const isActive = selectedDumbbells.includes(w);
+                  return (
+                    <TouchableOpacity 
+                      key={w}
+                      onPress={() => toggleDumbbell(w)}
+                      className={`w-14 h-14 rounded-2xl m-1 items-center justify-center border-2 ${isActive ? 'bg-[#990F02] border-[#990F02]' : 'bg-gray-50 border-gray-200'}`}
+                    >
+                      <Text className={`font-bold text-base ${isActive ? 'text-white' : 'text-gray-500'}`}>{w}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+          )}
+
+          {selected.includes('Barbells') && (
+            <View className="mb-6 bg-white p-5 rounded-3xl border-2 border-[#E5E7EB] shadow-sm">
+              <View className="flex-row items-center justify-between mb-1 px-2">
+                <Text className="text-gray-700 font-bold text-lg text-center flex-1">Select Your Plates ({localUnit})</Text>
+                {Object.keys(plateCounts).length > 0 && (
+                  <Pressable onPress={() => setPlateCounts({})} className="absolute right-2">
+                    <Text className="text-[#990F02] font-semibold text-sm">Clear</Text>
+                  </Pressable>
+                )}
+              </View>
+              <Text className="text-gray-400 font-medium mb-4 text-center text-xs">Tap to add pairs (0x, 2x, 4x...)</Text>
+              
+              <View className="flex-row flex-wrap justify-center">
+                {(localUnit === 'kg' ? BARBELL_PLATES_KG : BARBELL_PLATES_LBS).map(w => {
+                  const count = plateCounts[w] || 0;
+                  const isActive = count > 0;
+                  return (
+                    <Pressable 
+                      key={w}
+                      onPress={() => togglePlate(w)}
+                      onLongPress={() => {
+                        setPlateCounts(prev => {
+                          const copy = { ...prev };
+                          delete copy[w];
+                          return copy;
+                        });
+                      }}
+                      delayLongPress={400}
+                      className={`w-14 h-14 rounded-2xl m-1 items-center justify-center border-2 ${isActive ? 'bg-[#990F02] border-[#990F02]' : 'bg-gray-50 border-gray-200'} relative`}
+                    >
+                      <Text className={`font-bold text-base ${isActive ? 'text-white' : 'text-gray-500'}`}>{w}</Text>
+                      {isActive && (
+                        <View className="absolute -top-2 -right-2 bg-black rounded-full w-5 h-5 items-center justify-center border-2 border-white">
+                          <Text className="text-white text-[9px] font-black">{count}</Text>
+                        </View>
+                      )}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          )}
         </ScrollView>
 
         {/* Bottom Navigation Buttons */}

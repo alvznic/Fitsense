@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useState, useCallback } from 'react';
+import { useFocusEffect } from 'expo-router';
 import { DashboardData } from '../types/dashboard';
 import { getDashboardData } from '../services/customers.service';
 
@@ -7,21 +8,35 @@ export const useDashboard = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setIsLoading(true);
-        const dashboardData = await getDashboardData();
-        setData(dashboardData);
-      } catch (err) {
-        setError('Failed to load dashboard data');
-      } finally {
-        setIsLoading(false);
-      }
-    };
+  useFocusEffect(
+    useCallback(() => {
+      let isActive = true;
 
-    fetchData();
-  }, []);
+      const fetchData = async () => {
+        try {
+          setIsLoading(true);
+          const dashboardData = await getDashboardData();
+          if (isActive) {
+            setData(dashboardData);
+          }
+        } catch (err) {
+          if (isActive) {
+            setError('Failed to load dashboard data');
+          }
+        } finally {
+          if (isActive) {
+            setIsLoading(false);
+          }
+        }
+      };
+
+      fetchData();
+
+      return () => {
+        isActive = false;
+      };
+    }, [])
+  );
 
   return { data, isLoading, error };
 };
