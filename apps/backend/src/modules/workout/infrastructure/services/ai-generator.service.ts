@@ -59,6 +59,10 @@ export class AiGeneratorService {
       Core: Plank, Crunches, Bicycle Crunches, Leg Raises, Russian Twists
       Cardio/Full Body: Jumping Jacks, High Knees, Burpees, Mountain Climbers
       
+      ${injuries.toLowerCase().includes('knee') ? "CRITICAL INJURY RULE: The user has a Knee injury. You MUST absolutely AVOID recommending ANY Squats, Lunges, or high-impact cardio. Furthermore, AVOID Leg Raises and Bicycle Crunches, as engaging the quads/hip flexors can still agitate the knee. Stick strictly to Planks, Crunches, Russian Twists, Glute Bridges, and Upper Body." : ""}
+      ${injuries.toLowerCase().includes('lower back') ? "CRITICAL INJURY RULE: The user has a Lower Back injury. You MUST absolutely AVOID recommending Deadlifts, Barbell Back Squats, or heavy bent-over rows. Focus on supported exercises and core stability." : ""}
+      ${injuries.toLowerCase().includes('shoulder') ? "CRITICAL INJURY RULE: The user has a Shoulder injury. You MUST absolutely AVOID recommending Overhead Presses, Dips, or heavy Bench Presses. Focus on lower body, core, and safe movements." : ""}
+
       Create a separate routine for EACH of their Available Days using ONLY the allowed exercises above. 
       Ensure the exercises respect their equipment limitations and injuries!
       IMPORTANT: For Barbell and Dumbbell exercises, you MUST suggest a specific weight in the 'targetWeight' field (e.g. '10kg', '45lbs') based strictly on what they have available in the Available Equipment list. If the exercise is bodyweight, set targetWeight to null.

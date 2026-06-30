@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { api } from '../../../services/api';
 import { removeAuthToken, removeUser } from '../../../services/auth';
 
@@ -12,9 +12,11 @@ export default function ProfileScreen() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetchProfile();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      fetchProfile();
+    }, [])
+  );
 
   const fetchProfile = async () => {
     try {
@@ -62,9 +64,15 @@ export default function ProfileScreen() {
       {/* Header */}
       <View className="flex-row justify-between items-center px-6 pt-4 pb-4 bg-[#F5F5F5]">
         <Text className="text-2xl font-black text-gray-900">Your Profile</Text>
-        <TouchableOpacity onPress={handleLogout} className="bg-red-100 p-2 rounded-full">
-          <Ionicons name="log-out-outline" size={24} color="#990F02" />
-        </TouchableOpacity>
+        <View className="flex-row space-x-3">
+          <TouchableOpacity onPress={() => router.push('/profile/edit')} className="bg-white border border-gray-200 px-4 py-2 rounded-full flex-row items-center shadow-sm">
+            <Ionicons name="pencil-outline" size={16} color="#111827" />
+            <Text className="text-gray-900 font-bold ml-1 text-sm">Edit</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={handleLogout} className="bg-red-100 p-2 rounded-full">
+            <Ionicons name="log-out-outline" size={20} color="#990F02" />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {isLoading ? (
