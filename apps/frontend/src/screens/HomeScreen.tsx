@@ -12,7 +12,7 @@ export type ExerciseMetadata = {
     shadowColor: string;
 };
 
-const EXERCISES: ExerciseMetadata[] = [
+export const EXERCISES: ExerciseMetadata[] = [
     {
         id: 'bicep_curl',
         title: 'BICEP CURLS',

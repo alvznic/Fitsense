@@ -151,14 +151,35 @@ export default function WorkoutsTabScreen() {
                 style={{ backgroundColor: COLORS.cardBg, borderColor: isToday ? COLORS.primary : COLORS.border }}
                 className={`px-4 py-3 border border-t-0 rounded-b-2xl ${isToday ? 'border-2 border-t-0' : ''}`}
               >
-                {dayPlan.exercises?.map((ex: any, i: number) => (
-                  <View key={i} className="flex-row items-center mb-2">
-                    <View style={{ backgroundColor: COLORS.primaryLight }} className="w-1.5 h-1.5 rounded-full mr-2" />
-                    <Text style={{ color: COLORS.textSecondary }} className="text-sm font-medium flex-1" numberOfLines={1}>
-                      <Text style={{ color: COLORS.textMain, fontWeight: 'bold' }}>{ex.name}</Text> • {ex.sets} sets
-                    </Text>
-                  </View>
-                ))}
+                {dayPlan.exercises?.map((ex: any, i: number) => {
+                  // Determine if the exercise has an AI Tracking model
+                  const nameLower = ex.name.toLowerCase();
+                  let supportedModelId = null;
+                  if (nameLower.includes('bicep curl')) {
+                    supportedModelId = 'bicep_curl';
+                  }
+
+                  return (
+                    <View key={i} className="flex-row items-center mb-2 justify-between">
+                      <View className="flex-row items-center flex-1 pr-2">
+                        <View style={{ backgroundColor: COLORS.primaryLight }} className="w-1.5 h-1.5 rounded-full mr-2" />
+                        <Text style={{ color: COLORS.textSecondary }} className="text-sm font-medium flex-1" numberOfLines={1}>
+                          <Text style={{ color: COLORS.textMain, fontWeight: 'bold' }}>{ex.name}</Text> • {ex.sets} sets
+                        </Text>
+                      </View>
+                      
+                      {supportedModelId && (
+                        <TouchableOpacity 
+                          onPress={() => router.push({ pathname: '/(customers)/workout/tracker', params: { id: supportedModelId } })}
+                          className="bg-black px-3 py-1.5 rounded-full flex-row items-center shadow-sm"
+                        >
+                          <Ionicons name="scan-outline" size={12} color="#00F0FF" className="mr-1" />
+                          <Text className="text-white text-xs font-bold tracking-wider">AI TRACK</Text>
+                        </TouchableOpacity>
+                      )}
+                    </View>
+                  );
+                })}
               </View>
             )}
           </View>
@@ -352,19 +373,31 @@ export default function WorkoutsTabScreen() {
                       </View>
                     ))}
 
-                    {/* Individual Start Workout Button inside each exercise */}
-                    <TouchableOpacity 
-                      style={{ backgroundColor: COLORS.primary }}
-                      className="mt-6 py-4 rounded-xl flex-row justify-center items-center shadow-md shadow-red-900/20"
-                      onPress={() => {
-                         router.push({ pathname: '/(customers)/workout/tracker', params: { id: exercise.name } });
-                      }}
-                    >
-                      <Ionicons name="scan-outline" size={20} color="#FFF" className="mr-2" />
-                      <Text className="text-white font-bold text-base uppercase tracking-widest">
-                        Start Tracking
-                      </Text>
-                    </TouchableOpacity>
+                    {/* Individual Start Tracking Button inside each exercise */}
+                    {(() => {
+                      const nameLower = exercise.name.toLowerCase();
+                      let supportedModelId = null;
+                      if (nameLower.includes('bicep curl')) {
+                        supportedModelId = 'bicep_curl';
+                      }
+                      
+                      if (!supportedModelId) return null;
+                      
+                      return (
+                        <TouchableOpacity 
+                          style={{ backgroundColor: COLORS.primary }}
+                          className="mt-6 py-4 rounded-xl flex-row justify-center items-center shadow-md shadow-red-900/20"
+                          onPress={() => {
+                             router.push({ pathname: '/(customers)/workout/tracker', params: { id: supportedModelId } });
+                          }}
+                        >
+                          <Ionicons name="scan-outline" size={20} color="#FFF" className="mr-2" />
+                          <Text className="text-white font-bold text-base uppercase tracking-widest">
+                            Start AI Tracking
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })()}
                   </View>
                 )}
               </View>
