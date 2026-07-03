@@ -1,35 +1,24 @@
 import { Controller, Post, Get, Body, HttpCode, HttpStatus, UseGuards, Req } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
-import { RegisterDto } from '../../application/dto/register.dto';
-import { LoginDto } from '../../application/dto/login.dto';
 import { OnboardingDto } from '../../application/dto/onboarding.dto';
-import { LoginUseCase } from '../../application/use-cases/login.usecase';
-import { RegisterUseCase } from '../../application/use-cases/register.usecase';
 import { CompleteOnboardingUseCase } from '../../application/use-cases/complete-onboarding.usecase';
 import { GoogleAuthUseCase } from '../../application/use-cases/google-auth.usecase';
+import { TikTokAuthUseCase } from '../../application/use-cases/tiktok-auth.usecase';
+import { RefreshTokenUseCase } from '../../application/use-cases/refresh-token.usecase';
 import { GetProfileUseCase } from '../../application/use-cases/get-profile.usecase';
 import { GoogleAuthDto } from '../../application/dto/google-auth.dto';
+import { TikTokAuthDto } from '../../application/dto/tiktok-auth.dto';
+import { RefreshTokenDto } from '../../application/dto/refresh-token.dto';
 
 @Controller('auth')
 export class AuthController {
   constructor(
-    private readonly loginUseCase: LoginUseCase,
-    private readonly registerUseCase: RegisterUseCase,
     private readonly completeOnboardingUseCase: CompleteOnboardingUseCase,
     private readonly googleAuthUseCase: GoogleAuthUseCase,
+    private readonly tiktokAuthUseCase: TikTokAuthUseCase,
     private readonly getProfileUseCase: GetProfileUseCase,
+    private readonly refreshTokenUseCase: RefreshTokenUseCase,
   ) {}
-
-  @Post('register')
-  register(@Body() signUpDto: RegisterDto) {
-    return this.registerUseCase.execute(signUpDto);
-  }
-
-  @HttpCode(HttpStatus.OK)
-  @Post('login')
-  login(@Body() signInDto: LoginDto) {
-    return this.loginUseCase.execute(signInDto);
-  }
 
   @UseGuards(AuthGuard('jwt'))
   @Post('onboarding')
@@ -41,6 +30,18 @@ export class AuthController {
   @Post('google')
   googleLogin(@Body() googleAuthDto: GoogleAuthDto) {
     return this.googleAuthUseCase.execute(googleAuthDto);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('tiktok')
+  tiktokLogin(@Body() tiktokAuthDto: TikTokAuthDto) {
+    return this.tiktokAuthUseCase.execute(tiktokAuthDto);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('refresh')
+  refresh(@Body() refreshTokenDto: RefreshTokenDto) {
+    return this.refreshTokenUseCase.execute(refreshTokenDto.refresh_token);
   }
 
   @UseGuards(AuthGuard('jwt'))

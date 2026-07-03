@@ -20,7 +20,7 @@ export default function EditProfileScreen() {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  
+
   const [formData, setFormData] = useState<any>({
     goal: '',
     fitnessLevel: 1,
@@ -44,7 +44,7 @@ export default function EditProfileScreen() {
       setIsLoading(true);
       const response = await api.get('/auth/profile');
       const data = response.data;
-      
+
       setLocalUnit(data.weightUnit === 'lbs' ? 'lbs' : 'kg');
 
       // Parse Equipment Strings back into state
@@ -66,7 +66,7 @@ export default function EditProfileScreen() {
             const plates = match[1].split(', ');
             plates.forEach(p => {
               const [countStr, weightStr] = p.split('x');
-              const weight = parseFloat(weightStr.replace('kg','').replace('lbs',''));
+              const weight = parseFloat(weightStr.replace('kg', '').replace('lbs', ''));
               parsedPlates[weight] = parseInt(countStr);
             });
           }
@@ -113,7 +113,7 @@ export default function EditProfileScreen() {
 
   const toggleDumbbell = (w: number) => {
     if (selectedDumbbells.includes(w)) setSelectedDumbbells(selectedDumbbells.filter(x => x !== w));
-    else setSelectedDumbbells([...selectedDumbbells, w].sort((a,b)=>a-b));
+    else setSelectedDumbbells([...selectedDumbbells, w].sort((a, b) => a - b));
   };
 
   const togglePlate = (w: number) => {
@@ -130,7 +130,7 @@ export default function EditProfileScreen() {
   const handleSave = async () => {
     try {
       setIsSaving(true);
-      
+
       const finalEquipment = formData.equipment.map((eq: string) => {
         if (eq === 'Dumbbells' && selectedDumbbells.length > 0) {
           return `Dumbbells (Pairs of ${selectedDumbbells.join(', ')} ${localUnit})`;
@@ -155,17 +155,19 @@ export default function EditProfileScreen() {
       Alert.alert(
         "Profile Updated",
         "Because your settings have changed, we are regenerating your workout plan to keep it 100% accurate. Please wait a moment...",
-        [{ text: "OK", onPress: async () => {
-          try {
-            setIsSaving(true);
-            await api.post('/workouts/generate');
-            router.back();
-          } catch (e) {
-            console.error("Failed to regenerate plan:", e);
-            Alert.alert("Error", "Failed to generate new plan.");
-            setIsSaving(false);
+        [{
+          text: "OK", onPress: async () => {
+            try {
+              setIsSaving(true);
+              await api.post('/workouts/generate');
+              router.back();
+            } catch (e) {
+              console.error("Failed to regenerate plan:", e);
+              Alert.alert("Error", "Failed to generate new plan.");
+              setIsSaving(false);
+            }
           }
-        }}]
+        }]
       );
     } catch (err) {
       console.error('Error saving profile:', err);
@@ -205,14 +207,14 @@ export default function EditProfileScreen() {
       </View>
 
       <ScrollView className="flex-1 px-6" contentContainerStyle={{ paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
-        
+
         {/* Goal */}
         <Text className="text-[#990F02] font-black tracking-widest text-xs mt-6 mb-3">PRIMARY GOAL</Text>
         <View className="flex-row flex-wrap">
           {GOALS.map((goal) => (
-            <TouchableOpacity 
+            <TouchableOpacity
               key={goal}
-              onPress={() => setFormData({...formData, goal})}
+              onPress={() => setFormData({ ...formData, goal })}
               className={`px-4 py-3 rounded-xl mr-2 mb-2 border ${formData.goal === goal ? 'bg-[#990F02] border-[#990F02]' : 'bg-white border-gray-200'}`}
             >
               <Text className={`font-bold ${formData.goal === goal ? 'text-white' : 'text-gray-700'}`}>{goal}</Text>
@@ -224,9 +226,9 @@ export default function EditProfileScreen() {
         <Text className="text-[#990F02] font-black tracking-widest text-xs mt-6 mb-3">FITNESS LEVEL</Text>
         <View className="flex-row justify-between mb-2">
           {FITNESS_LEVELS.map((level) => (
-            <TouchableOpacity 
+            <TouchableOpacity
               key={level}
-              onPress={() => setFormData({...formData, fitnessLevel: level})}
+              onPress={() => setFormData({ ...formData, fitnessLevel: level })}
               className={`w-[18%] aspect-square rounded-2xl items-center justify-center border-2 ${formData.fitnessLevel === level ? 'bg-[#990F02] border-[#990F02]' : 'bg-white border-gray-200'}`}
             >
               <Text className={`font-bold text-lg ${formData.fitnessLevel === level ? 'text-white' : 'text-gray-500'}`}>{level}</Text>
@@ -242,9 +244,9 @@ export default function EditProfileScreen() {
         <Text className="text-[#990F02] font-black tracking-widest text-xs mt-8 mb-3">WORKOUT DURATION</Text>
         <View className="flex-row flex-wrap">
           {['15-30 min', '30-45 min', '45-60 min', '60-90 min', '90+ min'].map((dur) => (
-            <TouchableOpacity 
+            <TouchableOpacity
               key={dur}
-              onPress={() => setFormData({...formData, workoutDuration: dur})}
+              onPress={() => setFormData({ ...formData, workoutDuration: dur })}
               className={`px-4 py-3 rounded-xl mr-2 mb-2 border ${formData.workoutDuration === dur ? 'bg-[#990F02] border-[#990F02]' : 'bg-white border-gray-200'}`}
             >
               <Text className={`font-bold ${formData.workoutDuration === dur ? 'text-white' : 'text-gray-700'}`}>{dur}</Text>
@@ -258,9 +260,9 @@ export default function EditProfileScreen() {
           <View className="flex-1">
             <Text className="text-gray-500 font-bold mb-2">Weight</Text>
             <View className="bg-white px-4 py-3 rounded-xl border border-gray-200 flex-row items-center">
-              <TextInput 
+              <TextInput
                 value={formData.weight}
-                onChangeText={(text) => setFormData({...formData, weight: text})}
+                onChangeText={(text) => setFormData({ ...formData, weight: text })}
                 keyboardType="numeric"
                 className="flex-1 font-bold text-gray-900 text-base"
               />
@@ -269,9 +271,9 @@ export default function EditProfileScreen() {
           <View className="flex-1">
             <Text className="text-gray-500 font-bold mb-2">Height (cm)</Text>
             <View className="bg-white px-4 py-3 rounded-xl border border-gray-200 flex-row items-center">
-              <TextInput 
+              <TextInput
                 value={formData.height}
-                onChangeText={(text) => setFormData({...formData, height: text})}
+                onChangeText={(text) => setFormData({ ...formData, height: text })}
                 keyboardType="numeric"
                 className="flex-1 font-bold text-gray-900 text-base"
               />
@@ -285,7 +287,7 @@ export default function EditProfileScreen() {
           {DAYS_OF_WEEK.map((day) => {
             const isSelected = formData.availableDays.includes(day);
             return (
-              <TouchableOpacity 
+              <TouchableOpacity
                 key={day}
                 onPress={() => toggleArrayItem('availableDays', day)}
                 className={`px-4 py-2 rounded-full mr-2 mb-2 border ${isSelected ? 'bg-[#990F02] border-[#990F02]' : 'bg-white border-gray-200'}`}
@@ -300,13 +302,13 @@ export default function EditProfileScreen() {
         <View className="flex-row items-center justify-between mt-8 mb-3">
           <Text className="text-[#990F02] font-black tracking-widest text-xs">EQUIPMENT</Text>
           <View className="flex-row bg-gray-200 rounded-full p-1">
-            <Pressable 
+            <Pressable
               onPress={() => handleUnitToggle('kg')}
               style={{ paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, backgroundColor: localUnit === 'kg' ? 'white' : 'transparent' }}
             >
               <Text className={`font-bold text-xs ${localUnit === 'kg' ? 'text-[#990F02]' : 'text-gray-500'}`}>KG</Text>
             </Pressable>
-            <Pressable 
+            <Pressable
               onPress={() => handleUnitToggle('lbs')}
               style={{ paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, backgroundColor: localUnit === 'lbs' ? 'white' : 'transparent' }}
             >
@@ -319,7 +321,7 @@ export default function EditProfileScreen() {
           {COMMON_EQUIPMENT.map((eq) => {
             const isSelected = formData.equipment.includes(eq);
             return (
-              <TouchableOpacity 
+              <TouchableOpacity
                 key={eq}
                 onPress={() => toggleArrayItem('equipment', eq)}
                 className={`px-4 py-2 rounded-full mr-2 mb-2 border ${isSelected ? 'bg-gray-800 border-gray-800' : 'bg-white border-gray-200'}`}
@@ -334,12 +336,12 @@ export default function EditProfileScreen() {
         {isDumbbellsSelected && (
           <View className="mt-4 mb-4 p-4 bg-white rounded-xl border border-gray-200">
             <Text className="text-gray-900 font-bold mb-1">Dumbbell Pairs Available ({localUnit})</Text>
-            <Text className="text-gray-500 text-xs mb-3">Select the specific weights you have.</Text>
+            <Text className="text-gray-500 text-xs mb-3">Select the specific weights you have, assume you have pair/s</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row">
               {dSizes.map(w => {
                 const sel = selectedDumbbells.includes(w);
                 return (
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     key={w} onPress={() => toggleDumbbell(w)}
                     className={`mr-2 w-14 h-14 rounded-full items-center justify-center border-2 ${sel ? 'bg-gray-800 border-gray-800' : 'bg-white border-gray-200'}`}
                   >
@@ -367,8 +369,8 @@ export default function EditProfileScreen() {
               {bPlates.map(w => {
                 const count = plateCounts[w] || 0;
                 return (
-                  <TouchableOpacity 
-                    key={w} 
+                  <TouchableOpacity
+                    key={w}
                     onPress={() => togglePlate(w)}
                     onLongPress={() => {
                       setPlateCounts(prev => {
@@ -378,10 +380,10 @@ export default function EditProfileScreen() {
                       });
                     }}
                     delayLongPress={400}
-                    className={`mr-2 w-14 h-14 rounded-full items-center justify-center border-2 ${count>0 ? 'bg-gray-800 border-gray-800' : 'bg-white border-gray-200'}`}
+                    className={`mr-2 w-14 h-14 rounded-full items-center justify-center border-2 ${count > 0 ? 'bg-gray-800 border-gray-800' : 'bg-white border-gray-200'}`}
                   >
-                    <Text className={`font-bold ${count>0 ? 'text-white' : 'text-gray-600'}`}>{w}</Text>
-                    {count>0 && (
+                    <Text className={`font-bold ${count > 0 ? 'text-white' : 'text-gray-600'}`}>{w}</Text>
+                    {count > 0 && (
                       <View className="absolute -top-1 -right-1 bg-[#990F02] w-5 h-5 rounded-full items-center justify-center">
                         <Text className="text-white text-[10px] font-bold">{count}</Text>
                       </View>
@@ -399,17 +401,17 @@ export default function EditProfileScreen() {
           {COMMON_INJURIES.map((inj) => {
             const isSelected = formData.injuries.includes(inj);
             return (
-              <TouchableOpacity 
+              <TouchableOpacity
                 key={inj}
                 onPress={() => {
                   if (inj === 'None') {
-                    setFormData({...formData, injuries: ['None']});
+                    setFormData({ ...formData, injuries: ['None'] });
                   } else {
                     const newInjuries = formData.injuries.filter((i: string) => i !== 'None');
                     if (newInjuries.includes(inj)) {
-                      setFormData({...formData, injuries: newInjuries.filter((i: string) => i !== inj)});
+                      setFormData({ ...formData, injuries: newInjuries.filter((i: string) => i !== inj) });
                     } else {
-                      setFormData({...formData, injuries: [...newInjuries, inj]});
+                      setFormData({ ...formData, injuries: [...newInjuries, inj] });
                     }
                   }
                 }}

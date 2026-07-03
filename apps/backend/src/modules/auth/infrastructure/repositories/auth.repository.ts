@@ -6,11 +6,20 @@ import { AuthMapper } from '../mappers/auth.mapper';
 
 @Injectable()
 export class AuthRepository implements AuthRepositoryInterface {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   async findByEmail(email: string): Promise<AuthUserEntity | null> {
-    const user = await this.prisma.user.findUnique({ 
+    const user = await this.prisma.user.findUnique({
       where: { email },
+      include: { customers: true }
+    });
+    if (!user) return null;
+    return AuthMapper.toDomain(user);
+  }
+
+  async findById(id: number): Promise<AuthUserEntity | null> {
+    const user = await this.prisma.user.findUnique({
+      where: { id },
       include: { customers: true }
     });
     if (!user) return null;
@@ -22,7 +31,6 @@ export class AuthRepository implements AuthRepositoryInterface {
       const createdUser = await this.prisma.user.create({
         data: {
           email: user.email!,
-          password: user.password,
           provider: user.provider || 'LOCAL',
           providerId: user.providerId,
         },
@@ -35,7 +43,6 @@ export class AuthRepository implements AuthRepositoryInterface {
       const newUser = await tx.user.create({
         data: {
           email: user.email!,
-          password: user.password,
           provider: user.provider || 'LOCAL',
           providerId: user.providerId,
         },
@@ -91,5 +98,29 @@ export class AuthRepository implements AuthRepositoryInterface {
       where: { userid: userId },
     });
     return customer;
+  }
+
+  async createSession(userId: number, refreshToken: string, expiresAt: Date, deviceInfo?: string): Promise<void> {
+    await this.prisma.authSession.create({
+      data: {
+        userId,
+        refreshToken,
+        expiresAt,
+        deviceInfo,
+      }
+    });
+  }
+
+  async findSessionByToken(refreshToken: string): Promise<{ userId: number, expiresAt: Date } | null> {
+    const session = await this.prisma.authSession.findUnique({
+      where: { refreshToken }
+    });
+    return session ? { userId: session.userId, expiresAt: session.expiresAt } : null;
+  }
+
+  async deleteSession(refreshToken: string): Promise<void> {
+    await this.prisma.authSession.deleteMany({
+      where: { refreshToken }
+    });
   }
 }

@@ -17,7 +17,7 @@ export default function FitnessLevelScreen() {
   };
 
   const getLevelText = () => {
-    switch(level) {
+    switch (level) {
       case 1: return "Beginner";
       case 2: return "Novice";
       case 3: return "Somewhat Athletic";
@@ -30,7 +30,7 @@ export default function FitnessLevelScreen() {
   return (
     <SafeAreaView className="flex-1 bg-[#F5F5F5]">
       <View className="px-6 pt-16 flex-1">
-        
+
         {/* Progress Bar */}
         <View className="flex-row items-center mb-12">
           <View className="flex-1 h-1.5 bg-gray-300 rounded-full relative">
@@ -61,7 +61,7 @@ export default function FitnessLevelScreen() {
                 activeOpacity={0.8}
                 className="flex-1 h-12 justify-center items-center mx-1 z-10"
               >
-                <View 
+                <View
                   style={{ backgroundColor: isActive ? '#990F02' : 'transparent' }}
                   className="w-full h-full rounded-xl items-center justify-center"
                 >
@@ -76,7 +76,7 @@ export default function FitnessLevelScreen() {
             <Text className="text-[10px] text-gray-400 font-bold">ELITE</Text>
           </View>
         </View>
-        
+
         <Text className="text-center text-gray-400 text-xs mt-4">
           <Ionicons name="hand-left" size={12} /> Tap to adjust
         </Text>
@@ -84,7 +84,7 @@ export default function FitnessLevelScreen() {
         {/* Bottom Navigation Buttons */}
         <View className="flex-1 justify-end pb-8 flex-row items-end">
           {/* Back Button */}
-          <TouchableOpacity 
+          <TouchableOpacity
             onPress={() => router.back()}
             className="w-12 h-12 bg-gray-400 rounded-full items-center justify-center mr-auto"
           >
@@ -92,7 +92,7 @@ export default function FitnessLevelScreen() {
           </TouchableOpacity>
 
           {/* Next Button */}
-          <TouchableOpacity 
+          <TouchableOpacity
             onPress={handleNext}
             className="bg-[#990F02] rounded-full py-4 px-8 flex-row items-center"
           >

@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, Platform, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../../services/api';
+import { useCallback } from 'react';
 
 // Color Palette (Matching Home Dashboard)
 const COLORS = {
@@ -54,9 +55,11 @@ export default function WorkoutsTabScreen() {
     }
   };
 
-  useEffect(() => {
-    fetchPlans();
-  }, []);
+  useFocusEffect(
+    useCallback(() => {
+      fetchPlans();
+    }, [])
+  );
 
   const handleGenerate = async () => {
     Alert.alert(

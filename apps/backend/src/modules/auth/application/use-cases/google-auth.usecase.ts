@@ -41,6 +41,10 @@ export class GoogleAuthUseCase {
     let user = await this.authRepository.findByEmail(email);
 
     if (!user) {
+      if (dto.intent === 'login') {
+        throw new UnauthorizedException('Account not found. Please sign up first.');
+      }
+      
       // Create new user automatically
       user = await this.authRepository.create(
         {
@@ -55,18 +59,30 @@ export class GoogleAuthUseCase {
         },
       );
     } else {
+      if (dto.intent === 'signup') {
+        throw new UnauthorizedException('An account with this email already exists. Please log in.');
+      }
       // If user exists but used a different provider, we could update or reject, but for simplicity we log them in
     }
 
     const accessToken = await this.tokenService.generateToken({ sub: user.id, email: user.email });
+    
+    // Generate a long-lived refresh token
+    const crypto = require('crypto');
+    const refreshToken = crypto.randomBytes(32).toString('hex');
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + 30); // 30 days expiry
+
+    await this.authRepository.createSession(user.id, refreshToken, expiresAt);
 
     return {
       access_token: accessToken,
+      refresh_token: refreshToken,
       user: {
         id: user.id,
         email: user.email,
         hasCompletedOnboarding: user.hasCompletedOnboarding,
-        firstName: user.firstName,
+        firstName: user.firstName || null,
       },
     };
   }

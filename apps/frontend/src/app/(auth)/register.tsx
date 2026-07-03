@@ -76,7 +76,7 @@ export default function RegisterScreen() {
         throw new Error('No ID token found');
       }
 
-      const response = await api.post('/auth/google', { idToken });
+      const response = await api.post('/auth/google', { idToken, intent: 'signup' });
 
       await saveAuthToken(response.data.access_token);
       await saveUser(response.data.user);
@@ -95,7 +95,8 @@ export default function RegisterScreen() {
       } else if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
         Alert.alert('Error', 'Google Play Services not available or outdated.');
       } else {
-        Alert.alert('Google Login Failed', error.message || 'An unexpected error occurred');
+        const errorMessage = error.response?.data?.message || error.message || 'An unexpected error occurred';
+        Alert.alert('Google Sign Up Failed', errorMessage);
       }
     } finally {
       setIsLoading(false);

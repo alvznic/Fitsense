@@ -29,6 +29,33 @@ export const removeAuthToken = async () => {
   }
 };
 
+const REFRESH_TOKEN_KEY = 'fitsense_refresh_token';
+
+export const saveRefreshToken = async (token: string) => {
+  try {
+    await SecureStore.setItemAsync(REFRESH_TOKEN_KEY, token);
+  } catch (error) {
+    console.error('Error securely saving refresh token:', error);
+  }
+};
+
+export const getRefreshToken = async (): Promise<string | null> => {
+  try {
+    return await SecureStore.getItemAsync(REFRESH_TOKEN_KEY);
+  } catch (error) {
+    console.error('Error securely getting refresh token:', error);
+    return null;
+  }
+};
+
+export const removeRefreshToken = async () => {
+  try {
+    await SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
+  } catch (error) {
+    console.error('Error securely removing refresh token:', error);
+  }
+};
+
 export const saveUser = async (user: any) => {
   try {
     await SecureStore.setItemAsync(USER_KEY, JSON.stringify(user));

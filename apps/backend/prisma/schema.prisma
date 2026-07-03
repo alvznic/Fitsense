@@ -8,23 +8,16 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
-enum AuthProvider {
-  LOCAL
-  GOOGLE
-  FACEBOOK
-}
-
 model User {
   id         Int          @id @default(autoincrement())
   email      String       @unique
-  password   String?
-  provider   AuthProvider @default(LOCAL)
-  providerId String?      @unique
   createdAt  DateTime     @default(now())
   updatedAt  DateTime     @updatedAt
-
+  provider   AuthProvider @default(LOCAL)
+  providerId String?      @unique
   admin      admin[]
   customers  customers[]
+  sessions   AuthSession[]
 }
 
 model admin {
@@ -34,58 +27,74 @@ model admin {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   userid    Int
-  User      User     @relation(fields: [userid], references: [id], onDelete: Cascade)
+  User      User     @relation(fields: [userid], references: [id], onDelete: Cascade, map: "admin_userId_fkey")
 }
 
 model customers {
-  id             Int      @id @default(autoincrement())
-  firstName      String
-  lastName       String
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  userid         Int
-  gender         String?
-  age            Int?
-  weight         Float?
-  weightUnit     String?  @default("kg")
-  height         Float?
-  goal           String?
-  fitnessLevel   Int?
-  commitmentDays Int?
-  availableDays  String[]
-  equipment      String[]
-  injuries       String[]
+  id              Int           @id(map: "customer_pkey") @default(autoincrement())
+  firstName       String
+  lastName        String
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  userid          Int
+  gender          String?
+  age             Int?
+  weight          Float?
+  weightUnit      String?       @default("kg")
+  height          Float?
+  goal            String?
+  fitnessLevel    Int?
+  commitmentDays  Int?
+  equipment       String[]      @default([])
+  availableDays   String[]
+  injuries        String[]
   workoutDuration String?
-  targetAreas    String[]
-
-  workoutPlans   WorkoutPlan[]
-  User           User     @relation(fields: [userid], references: [id], onDelete: Cascade)
+  targetAreas     String[]
+  workoutPlans    WorkoutPlan[]
+  User            User          @relation(fields: [userid], references: [id], onDelete: Cascade, map: "customers_userId_fkey")
 }
 
 model WorkoutPlan {
-  id          Int      @id @default(autoincrement())
+  id          Int               @id @default(autoincrement())
   customerId  Int
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-  name        String   // e.g., "Full Body Strength Phase 1"
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  name        String
   description String?
-  day         String?  // Which day of the week this plan is for
-
+  day         String?
   exercises   WorkoutExercise[]
-  customer    customers @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  customer    customers         @relation(fields: [customerId], references: [id], onDelete: Cascade)
 }
 
 model WorkoutExercise {
   id            Int         @id @default(autoincrement())
   workoutPlanId Int
-  name          String      // e.g., "Push Ups"
+  name          String
   sets          Int
-  reps          Int?        // Null if duration based
-  durationSecs  Int?        // Null if rep based
+  reps          Int?
+  durationSecs  Int?
   restSecs      Int
-  order         Int         // Sequence in the workout
-  notes         String?     // e.g., "Keep core tight"
-  targetWeight  String?     // e.g., "10kg", "45lbs"
-
+  order         Int
+  notes         String?
+  targetWeight  String?
   workoutPlan   WorkoutPlan @relation(fields: [workoutPlanId], references: [id], onDelete: Cascade)
+}
+
+model AuthSession {
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  refreshToken String   @unique
+  deviceInfo   String?
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+  
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+enum AuthProvider {
+  LOCAL
+  GOOGLE
+  FACEBOOK
+  APPLE
+  TIKTOK
 }
