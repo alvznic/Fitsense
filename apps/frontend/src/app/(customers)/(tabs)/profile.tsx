@@ -118,6 +118,8 @@ export default function ProfileScreen() {
             <InfoRow label="Fitness Level" value={`Level ${profile.fitnessLevel} / 5`} icon="bar-chart-outline" />
             <InfoRow label="Commitment" value={`${profile.commitmentDays} days / week`} icon="calendar-number-outline" />
             <InfoRow label="Duration" value={profile.workoutDuration} icon="time-outline" />
+            <InfoRow label="Environment" value={profile.environment || 'N/A'} icon="home-outline" />
+            <InfoRow label="Pacing" value={profile.pacing || 'N/A'} icon="speedometer-outline" />
             
             <View className="py-4 border-b border-gray-100">
               <View className="flex-row items-center mb-3">
@@ -146,6 +148,22 @@ export default function ProfileScreen() {
                 {profile.targetAreas?.map((area: string, index: number) => (
                   <View key={index} className="bg-[#990F02] px-3 py-1.5 rounded-full mr-2 mb-2">
                     <Text className="text-white text-xs font-bold">{area}</Text>
+                  </View>
+                ))}
+              </View>
+            </View>
+
+            <View className="py-4 border-b border-gray-100">
+              <View className="flex-row items-center mb-3">
+                <View className="bg-red-50 p-2 rounded-lg mr-3">
+                  <Ionicons name="close-circle-outline" size={20} color="#990F02" />
+                </View>
+                <Text className="text-gray-500 font-medium">Dislikes</Text>
+              </View>
+              <View className="flex-row flex-wrap">
+                {profile.dislikes?.map((item: string, index: number) => (
+                  <View key={index} className="bg-gray-100 px-3 py-1.5 rounded-full mr-2 mb-2 border border-gray-200">
+                    <Text className="text-gray-700 text-xs font-bold">{item}</Text>
                   </View>
                 ))}
               </View>

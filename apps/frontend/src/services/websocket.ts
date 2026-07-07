@@ -14,9 +14,9 @@ export class FitSenseWebSocket {
     private onMessageCallback: ((data: FeedbackData) => void) | null = null;
     private shouldReconnect = true;
     private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
-    
+
     // Use local IP for wireless connection
-    private url = "wss://illinois-resorts-tech-commands.trycloudflare.com/ws/exercise"; 
+    private url = "wss://planner-consortium-blacks-reaction.trycloudflare.com/ws/exercise";
 
     connect(url?: string) {
         if (url) this.url = url;
@@ -27,7 +27,7 @@ export class FitSenseWebSocket {
     private _connect() {
         // Don't reconnect if we already have an open connection
         if (this.ws && this.ws.readyState === WebSocket.OPEN) return;
-        
+
         console.log("[WS] Connecting to", this.url);
         try {
             this.ws = new WebSocket(this.url);

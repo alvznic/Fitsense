@@ -2,7 +2,7 @@ import axios from 'axios';
 import { getAuthToken, getRefreshToken, saveAuthToken, saveRefreshToken, removeAuthToken, removeRefreshToken } from './auth';
 
 // Using highly stable Cloudflare Tunnel to perfectly bypass router isolation
-export const BACKEND_URL = 'https://detection-celebration-pale-terrorists.trycloudflare.com';
+export const BACKEND_URL = 'https://tournament-cite-satisfied-campbell.trycloudflare.com';
 
 export const api = axios.create({
   baseURL: BACKEND_URL,
@@ -41,10 +41,10 @@ api.interceptors.response.use(
       if (refreshToken) {
         try {
           const res = await axios.post(`${BACKEND_URL}/auth/refresh`, { refresh_token: refreshToken });
-          
+
           if (res.data && res.data.access_token) {
             await saveAuthToken(res.data.access_token);
-            
+
             // Optionally, the backend returned a new refresh token (rolling)
             if (res.data.refresh_token) {
               await saveRefreshToken(res.data.refresh_token);

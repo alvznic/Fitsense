@@ -29,6 +29,10 @@ export default function EditProfileScreen() {
     availableDays: [],
     equipment: [],
     injuries: [],
+    targetAreas: ['Full Body'],
+    environment: 'Commercial Gym',
+    dislikes: ['None'],
+    pacing: 'Balanced',
   });
 
   const [localUnit, setLocalUnit] = useState<'kg' | 'lbs'>('kg');
@@ -87,6 +91,10 @@ export default function EditProfileScreen() {
         equipment: cleanEquipment,
         injuries: data.injuries || [],
         workoutDuration: data.workoutDuration || '',
+        targetAreas: data.targetAreas?.length > 0 ? data.targetAreas : ['Full Body'],
+        environment: data.environment || 'Commercial Gym',
+        dislikes: data.dislikes?.length > 0 ? data.dislikes : ['None'],
+        pacing: data.pacing || 'Balanced',
       });
     } catch (err) {
       console.error('Error fetching profile:', err);
@@ -109,6 +117,36 @@ export default function EditProfileScreen() {
 
   const handleUnitToggle = (unit: 'kg' | 'lbs') => {
     if (unit !== localUnit) setLocalUnit(unit);
+  };
+
+  const toggleTargetArea = (area: string) => {
+    setFormData((prev: any) => {
+      const current = prev.targetAreas || [];
+      if (area === 'Full Body') return { ...prev, targetAreas: ['Full Body'] };
+      
+      let newSelected = current.includes('Full Body') ? [] : [...current];
+      if (newSelected.includes(area)) {
+         newSelected = newSelected.filter((i: string) => i !== area);
+      } else {
+         newSelected.push(area);
+      }
+      return { ...prev, targetAreas: newSelected.length === 0 ? ['Full Body'] : newSelected };
+    });
+  };
+
+  const toggleDislike = (item: string) => {
+    setFormData((prev: any) => {
+      const current = prev.dislikes || [];
+      if (item === 'None') return { ...prev, dislikes: ['None'] };
+      
+      let newSelected = current.includes('None') ? [] : [...current];
+      if (newSelected.includes(item)) {
+         newSelected = newSelected.filter((i: string) => i !== item);
+      } else {
+         newSelected.push(item);
+      }
+      return { ...prev, dislikes: newSelected.length === 0 ? ['None'] : newSelected };
+    });
   };
 
   const toggleDumbbell = (w: number) => {
@@ -250,6 +288,68 @@ export default function EditProfileScreen() {
               className={`px-4 py-3 rounded-xl mr-2 mb-2 border ${formData.workoutDuration === dur ? 'bg-[#990F02] border-[#990F02]' : 'bg-white border-gray-200'}`}
             >
               <Text className={`font-bold ${formData.workoutDuration === dur ? 'text-white' : 'text-gray-700'}`}>{dur}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {/* Target Areas */}
+        <Text className="text-[#990F02] font-black tracking-widest text-xs mt-8 mb-3">TARGET AREAS</Text>
+        <View className="flex-row flex-wrap">
+          {['Full Body', 'Upper Body', 'Core', 'Lower Body', 'Glutes'].map((area) => {
+            const isSelected = (formData.targetAreas || []).includes(area);
+            return (
+              <TouchableOpacity
+                key={area}
+                onPress={() => toggleTargetArea(area)}
+                className={`px-4 py-3 rounded-xl mr-2 mb-2 border ${isSelected ? 'bg-[#990F02] border-[#990F02]' : 'bg-white border-gray-200'}`}
+              >
+                <Text className={`font-bold ${isSelected ? 'text-white' : 'text-gray-700'}`}>{area}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {/* Workout Environment */}
+        <Text className="text-[#990F02] font-black tracking-widest text-xs mt-8 mb-3">WORKOUT ENVIRONMENT</Text>
+        <View className="flex-row flex-wrap">
+          {['Commercial Gym', 'Home Gym', 'Apartment/Small Space', 'Outdoors'].map((env) => (
+            <TouchableOpacity
+              key={env}
+              onPress={() => setFormData({ ...formData, environment: env })}
+              className={`px-4 py-3 rounded-xl mr-2 mb-2 border ${formData.environment === env ? 'bg-[#990F02] border-[#990F02]' : 'bg-white border-gray-200'}`}
+            >
+              <Text className={`font-bold ${formData.environment === env ? 'text-white' : 'text-gray-700'}`}>{env}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        {/* Dislikes */}
+        <Text className="text-[#990F02] font-black tracking-widest text-xs mt-8 mb-3">STYLES TO AVOID</Text>
+        <View className="flex-row flex-wrap">
+          {['Heavy Lifting', 'High-Intensity/Jumping', 'Long Cardio', 'None'].map((item) => {
+            const isSelected = (formData.dislikes || []).includes(item);
+            return (
+              <TouchableOpacity
+                key={item}
+                onPress={() => toggleDislike(item)}
+                className={`px-4 py-3 rounded-xl mr-2 mb-2 border ${isSelected ? 'bg-[#990F02] border-[#990F02]' : 'bg-white border-gray-200'}`}
+              >
+                <Text className={`font-bold ${isSelected ? 'text-white' : 'text-gray-700'}`}>{item}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+
+        {/* Pacing */}
+        <Text className="text-[#990F02] font-black tracking-widest text-xs mt-8 mb-3">PREFERRED PACING</Text>
+        <View className="flex-row flex-wrap">
+          {['Fast & Sweaty / Minimal Rest', 'Balanced', 'Slow & Heavy / Maximum Rest'].map((pace) => (
+            <TouchableOpacity
+              key={pace}
+              onPress={() => setFormData({ ...formData, pacing: pace })}
+              className={`px-4 py-3 rounded-xl mr-2 mb-2 border ${formData.pacing === pace ? 'bg-[#990F02] border-[#990F02]' : 'bg-white border-gray-200'}`}
+            >
+              <Text className={`font-bold ${formData.pacing === pace ? 'text-white' : 'text-gray-700'}`}>{pace}</Text>
             </TouchableOpacity>
           ))}
         </View>

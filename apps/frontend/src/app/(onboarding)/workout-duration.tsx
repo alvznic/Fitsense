@@ -16,7 +16,7 @@ export default function WorkoutDurationScreen() {
 
   const handleNext = () => {
     updateData({ workoutDuration: selected });
-    router.push('/(onboarding)/target-areas');
+    router.push('/(onboarding)/workout-environment');
   };
 
   return (

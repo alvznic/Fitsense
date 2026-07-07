@@ -11,7 +11,7 @@ export default function InjuriesScreen() {
   const [selected, setSelected] = useState<string[]>([]);
 
   const injuriesOptions = [
-    'None', 'Lower Back', 'Knees', 'Shoulders', 'Wrists', 'Ankles', 'Neck'
+    'None', 'Lower Back', 'Knees', 'Shoulders', 'Wrists', 'Ankles', 'Neck', 'Chests', 'Elbows', 'Obliques', 'Abs', 'Hips'
   ];
 
   const toggleSelection = (injury: string) => {
@@ -19,15 +19,15 @@ export default function InjuriesScreen() {
       setSelected(['None']);
       return;
     }
-    
+
     let newSelected = selected.includes('None') ? [] : [...selected];
-    
+
     if (newSelected.includes(injury)) {
       newSelected = newSelected.filter((i) => i !== injury);
     } else {
       newSelected.push(injury);
     }
-    
+
     if (newSelected.length === 0) {
       setSelected(['None']);
     } else {
@@ -44,7 +44,7 @@ export default function InjuriesScreen() {
   return (
     <SafeAreaView className="flex-1 bg-[#F5F5F5]">
       <View className="px-6 pt-16 flex-1">
-        
+
         {/* Progress Bar */}
         <View className="flex-row items-center mb-10">
           <View className="flex-1 h-1.5 bg-gray-300 rounded-full relative">
@@ -86,7 +86,7 @@ export default function InjuriesScreen() {
                   }}
                   className="items-center justify-center p-4 py-6"
                 >
-                  <Text 
+                  <Text
                     className="text-center text-base font-semibold"
                     style={{ color: isSelected ? '#990F02' : '#4B5563' }}
                   >
@@ -100,14 +100,14 @@ export default function InjuriesScreen() {
 
         {/* Bottom Navigation Buttons */}
         <View className="pt-4 pb-8 flex-row items-center">
-          <TouchableOpacity 
+          <TouchableOpacity
             onPress={() => router.back()}
             className="w-14 h-14 bg-[#A3A3A3] rounded-full items-center justify-center mr-auto"
           >
             <Ionicons name="arrow-back" size={28} color="white" />
           </TouchableOpacity>
 
-          <TouchableOpacity 
+          <TouchableOpacity
             onPress={handleNext}
             className="bg-[#990F02] rounded-full h-14 px-8 flex-row items-center justify-center"
           >

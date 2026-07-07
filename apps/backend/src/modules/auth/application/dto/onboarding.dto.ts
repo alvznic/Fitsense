@@ -56,4 +56,17 @@ export class OnboardingDto {
   @IsArray()
   @IsString({ each: true })
   targetAreas?: string[];
+
+  @IsOptional()
+  @IsString()
+  environment?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsString({ each: true })
+  dislikes?: string[];
+
+  @IsOptional()
+  @IsString()
+  pacing?: string;
 }

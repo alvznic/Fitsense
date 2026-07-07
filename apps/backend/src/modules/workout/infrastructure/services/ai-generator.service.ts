@@ -27,6 +27,9 @@ export class AiGeneratorService {
     const age = customerProfile.age || 25;
     const gender = customerProfile.gender || 'Any';
     const weight = customerProfile.weight ? `${customerProfile.weight} ${customerProfile.weightUnit}` : 'Average';
+    const environment = customerProfile.environment || 'Commercial Gym';
+    const dislikes = customerProfile.dislikes?.length > 0 ? customerProfile.dislikes.join(', ') : 'None';
+    const pacing = customerProfile.pacing || 'Balanced';
 
     const prompt = `
       Act as an elite personal trainer and sports scientist. 
@@ -35,10 +38,13 @@ export class AiGeneratorService {
       - Goal: ${goal}
       - Fitness Level: ${fitnessLevel} / 5
       - Available Equipment: ${equipment}
+      - Workout Environment: ${environment}
       - Available Days: ${availableDays}
       - Workout Duration: ${duration}
       - Target Areas: ${targetAreas}
       - Injuries/Limitations: ${injuries}
+      - Dislikes (AVOID these exercise styles): ${dislikes}
+      - Preferred Pacing: ${pacing}
       - Age: ${age}
       - Gender: ${gender}
       - Weight: ${weight}

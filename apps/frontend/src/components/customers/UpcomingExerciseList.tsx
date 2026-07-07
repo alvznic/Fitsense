@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, Image, TouchableOpacity } from 'react-native';
 import { UpcomingExercise } from '../../types/dashboard';
+import { getExerciseImage } from '../../utils/exerciseImages';
 
 interface Props {
   exercises: UpcomingExercise[];
@@ -23,7 +24,7 @@ export const UpcomingExerciseList: React.FC<Props> = ({ exercises }) => {
           className="bg-white rounded-2xl p-3 mb-3 flex-row items-center shadow-sm"
         >
           <Image 
-            source={{ uri: exercise.imageUrl }} 
+            source={{ uri: exercise.imageUrl || getExerciseImage(exercise.title) }} 
             className="w-16 h-16 rounded-xl mr-4 bg-gray-200"
           />
           <View className="flex-1">

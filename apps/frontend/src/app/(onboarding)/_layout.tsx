@@ -16,6 +16,9 @@ export default function OnboardingLayout() {
         <Stack.Screen name="available-days" />
         <Stack.Screen name="injuries" />
         <Stack.Screen name="workout-duration" />
+        <Stack.Screen name="workout-environment" />
+        <Stack.Screen name="dislikes" />
+        <Stack.Screen name="pacing" />
         <Stack.Screen name="target-areas" />
       </Stack>
     </OnboardingProvider>

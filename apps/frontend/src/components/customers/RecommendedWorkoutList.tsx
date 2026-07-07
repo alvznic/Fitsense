@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, ImageBackground, ScrollView, TouchableOpacity } from 'react-native';
 import { RecommendedWorkout } from '../../types/dashboard';
+import { getWorkoutImage } from '../../utils/exerciseImages';
 
 interface Props {
   workouts: RecommendedWorkout[];
@@ -25,7 +26,7 @@ export const RecommendedWorkoutList: React.FC<Props> = ({ workouts }) => {
           >
             <View className="w-full h-36 rounded-2xl overflow-hidden mb-3 bg-gray-200">
               <ImageBackground 
-                source={{ uri: workout.imageUrl }} 
+                source={{ uri: workout.imageUrl || getWorkoutImage(workout.title) }} 
                 className="w-full h-full justify-end p-3"
                 imageStyle={{ borderRadius: 16 }}
               >

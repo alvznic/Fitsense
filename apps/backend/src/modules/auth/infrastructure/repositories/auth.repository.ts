@@ -89,6 +89,9 @@ export class AuthRepository implements AuthRepositoryInterface {
         injuries: data.injuries,
         workoutDuration: data.workoutDuration,
         targetAreas: data.targetAreas,
+        environment: data.environment,
+        dislikes: data.dislikes,
+        pacing: data.pacing,
       },
     });
   }
