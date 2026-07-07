@@ -7,7 +7,7 @@ import { api } from '../../../services/api';
 
 const DAYS_OF_WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const COMMON_EQUIPMENT = ['Bodyweight only', 'Dumbbells', 'Barbells', 'Kettlebells', 'Resistance Bands', 'Pull-up Bar', 'Bench'];
-const COMMON_INJURIES = ['None', 'Knee', 'Lower Back', 'Shoulder', 'Wrist', 'Ankle'];
+const COMMON_INJURIES = ['None', 'Lower Back', 'Knees', 'Shoulders', 'Wrists', 'Ankles', 'Neck', 'Chests', 'Elbows', 'Obliques', 'Abs', 'Hips'];
 const GOALS = ['I wanna lose weight', 'I wanna get lean', 'I wanna build muscle'];
 const FITNESS_LEVELS = [1, 2, 3, 4, 5];
 
@@ -15,6 +15,8 @@ const DUMBBELL_SIZES_KG = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22.5, 25, 27.5, 3
 const DUMBBELL_SIZES_LBS = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 80, 90, 100];
 const BARBELL_PLATES_KG = [1.25, 2.5, 5, 10, 15, 20, 25];
 const BARBELL_PLATES_LBS = [2.5, 5, 10, 25, 35, 45];
+const KETTLEBELL_SIZES_KG = [4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 36, 40];
+const KETTLEBELL_SIZES_LBS = [9, 13, 18, 22, 26, 31, 35, 44, 53, 62, 70, 79, 88];
 
 export default function EditProfileScreen() {
   const router = useRouter();
@@ -38,6 +40,10 @@ export default function EditProfileScreen() {
   const [localUnit, setLocalUnit] = useState<'kg' | 'lbs'>('kg');
   const [selectedDumbbells, setSelectedDumbbells] = useState<number[]>([]);
   const [plateCounts, setPlateCounts] = useState<Record<number, number>>({});
+  const [selectedBenches, setSelectedBenches] = useState<string[]>([]);
+  const [selectedKettlebells, setSelectedKettlebells] = useState<number[]>([]);
+
+  const BENCH_TYPES = ['Flat', 'Incline', 'Decline', 'Adjustable'];
 
   useEffect(() => {
     fetchProfile();
@@ -54,6 +60,8 @@ export default function EditProfileScreen() {
       // Parse Equipment Strings back into state
       let parsedDumbbells: number[] = [];
       let parsedPlates: Record<number, number> = {};
+      let parsedBenches: string[] = [];
+      let parsedKettlebells: number[] = [];
       let cleanEquipment: string[] = [];
 
       data.equipment?.forEach((eq: string) => {
@@ -74,6 +82,18 @@ export default function EditProfileScreen() {
               parsedPlates[weight] = parseInt(countStr);
             });
           }
+        } else if (eq.startsWith('Bench (Types:')) {
+          cleanEquipment.push('Bench');
+          const match = eq.match(/\(Types: ([^)]+)\)/);
+          if (match) {
+            parsedBenches = match[1].split(', ');
+          }
+        } else if (eq.startsWith('Kettlebells (Sizes:')) {
+          cleanEquipment.push('Kettlebells');
+          const match = eq.match(/\(Sizes: ([\d, .]+) (kg|lbs)\)/);
+          if (match) {
+            parsedKettlebells = match[1].split(', ').map(Number);
+          }
         } else {
           cleanEquipment.push(eq);
         }
@@ -81,6 +101,8 @@ export default function EditProfileScreen() {
 
       setSelectedDumbbells(parsedDumbbells);
       setPlateCounts(parsedPlates);
+      setSelectedBenches(parsedBenches);
+      setSelectedKettlebells(parsedKettlebells);
 
       setFormData({
         goal: data.goal || '',
@@ -123,12 +145,12 @@ export default function EditProfileScreen() {
     setFormData((prev: any) => {
       const current = prev.targetAreas || [];
       if (area === 'Full Body') return { ...prev, targetAreas: ['Full Body'] };
-      
+
       let newSelected = current.includes('Full Body') ? [] : [...current];
       if (newSelected.includes(area)) {
-         newSelected = newSelected.filter((i: string) => i !== area);
+        newSelected = newSelected.filter((i: string) => i !== area);
       } else {
-         newSelected.push(area);
+        newSelected.push(area);
       }
       return { ...prev, targetAreas: newSelected.length === 0 ? ['Full Body'] : newSelected };
     });
@@ -138,12 +160,12 @@ export default function EditProfileScreen() {
     setFormData((prev: any) => {
       const current = prev.dislikes || [];
       if (item === 'None') return { ...prev, dislikes: ['None'] };
-      
+
       let newSelected = current.includes('None') ? [] : [...current];
       if (newSelected.includes(item)) {
-         newSelected = newSelected.filter((i: string) => i !== item);
+        newSelected = newSelected.filter((i: string) => i !== item);
       } else {
-         newSelected.push(item);
+        newSelected.push(item);
       }
       return { ...prev, dislikes: newSelected.length === 0 ? ['None'] : newSelected };
     });
@@ -165,6 +187,16 @@ export default function EditProfileScreen() {
     });
   };
 
+  const toggleBench = (b: string) => {
+    if (selectedBenches.includes(b)) setSelectedBenches(selectedBenches.filter(x => x !== b));
+    else setSelectedBenches([...selectedBenches, b]);
+  };
+
+  const toggleKettlebell = (w: number) => {
+    if (selectedKettlebells.includes(w)) setSelectedKettlebells(selectedKettlebells.filter(x => x !== w));
+    else setSelectedKettlebells([...selectedKettlebells, w].sort((a, b) => a - b));
+  };
+
   const handleSave = async () => {
     try {
       setIsSaving(true);
@@ -176,6 +208,12 @@ export default function EditProfileScreen() {
         if (eq === 'Barbells' && Object.keys(plateCounts).length > 0) {
           const platesStr = Object.entries(plateCounts).map(([weight, count]) => `${count}x${weight}${localUnit}`).join(', ');
           return `Barbells (Plates: ${platesStr})`;
+        }
+        if (eq === 'Bench' && selectedBenches.length > 0) {
+          return `Bench (Types: ${selectedBenches.join(', ')})`;
+        }
+        if (eq === 'Kettlebells' && selectedKettlebells.length > 0) {
+          return `Kettlebells (Sizes: ${selectedKettlebells.join(', ')} ${localUnit})`;
         }
         return eq;
       });
@@ -224,8 +262,10 @@ export default function EditProfileScreen() {
 
   const isDumbbellsSelected = formData.equipment.includes('Dumbbells');
   const isBarbellsSelected = formData.equipment.includes('Barbells');
+  const isKettlebellsSelected = formData.equipment.includes('Kettlebells');
   const dSizes = localUnit === 'kg' ? DUMBBELL_SIZES_KG : DUMBBELL_SIZES_LBS;
   const bPlates = localUnit === 'kg' ? BARBELL_PLATES_KG : BARBELL_PLATES_LBS;
+  const kSizes = localUnit === 'kg' ? KETTLEBELL_SIZES_KG : KETTLEBELL_SIZES_LBS;
 
   return (
     <SafeAreaView className="flex-1 bg-[#F5F5F5]" edges={['top']}>
@@ -488,6 +528,48 @@ export default function EditProfileScreen() {
                         <Text className="text-white text-[10px] font-bold">{count}</Text>
                       </View>
                     )}
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        )}
+
+        {/* Bench Selector */}
+        {formData.equipment.includes('Bench') && (
+          <View className="mt-2 mb-4 p-4 bg-white rounded-xl border border-gray-200">
+            <Text className="text-gray-900 font-bold mb-1">Bench Types</Text>
+            <Text className="text-gray-500 text-xs mb-3">Select the types of benches you have</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row">
+              {BENCH_TYPES.map(b => {
+                const sel = selectedBenches.includes(b);
+                return (
+                  <TouchableOpacity
+                    key={b} onPress={() => toggleBench(b)}
+                    className={`mr-2 px-4 py-2 rounded-full border-2 ${sel ? 'bg-gray-800 border-gray-800' : 'bg-white border-gray-200'}`}
+                  >
+                    <Text className={`font-bold ${sel ? 'text-white' : 'text-gray-600'}`}>{b}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        )}
+
+        {/* Kettlebells Selector */}
+        {isKettlebellsSelected && (
+          <View className="mt-2 mb-4 p-4 bg-white rounded-xl border border-gray-200">
+            <Text className="text-gray-900 font-bold mb-1">Kettlebell Sizes Available ({localUnit})</Text>
+            <Text className="text-gray-500 text-xs mb-3">Select the specific weights you have</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row">
+              {kSizes.map(w => {
+                const sel = selectedKettlebells.includes(w);
+                return (
+                  <TouchableOpacity
+                    key={w} onPress={() => toggleKettlebell(w)}
+                    className={`mr-2 w-14 h-14 rounded-full items-center justify-center border-2 ${sel ? 'bg-gray-800 border-gray-800' : 'bg-white border-gray-200'}`}
+                  >
+                    <Text className={`font-bold ${sel ? 'text-white' : 'text-gray-600'}`}>{w}</Text>
                   </TouchableOpacity>
                 );
               })}

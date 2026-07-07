@@ -16,9 +16,15 @@ UPPER BODY
 - Dumbbell Shoulder Press
 - Tricep Extensions
 - Dumbbell Rows
+- Dumbbell Bench Press
+- Incline Dumbbell Press
+- Decline Dumbbell Press
+- Dumbbell Pullover
 
 [Barbell]
 - Barbell Bench Press
+- Incline Barbell Bench Press
+- Decline Barbell Bench Press
 - Barbell Overhead Press
 - Barbell Bent-Over Row
 
@@ -27,6 +33,10 @@ UPPER BODY
 - Resistance Band Bicep Curls
 - Banded Face Pulls
 - Resistance Band Lateral Raises
+
+[Kettlebell]
+- Kettlebell Overhead Press
+- Kettlebell Rows
 
 
 LOWER BODY
@@ -52,6 +62,12 @@ LOWER BODY
 - Banded Glute Bridges
 - Banded Lateral Walks
 
+[Kettlebell]
+- Kettlebell Swings
+- Goblet Squats (Kettlebell)
+- Kettlebell Romanian Deadlift
+- Kettlebell Lunges
+
 
 CORE
 -------------------
@@ -60,6 +76,7 @@ CORE
 - Bicycle Crunches
 - Leg Raises
 - Russian Twists
+- Kettlebell Russian Twists
 
 
 CARDIO / FULL BODY
@@ -68,3 +85,16 @@ CARDIO / FULL BODY
 - High Knees
 - Burpees
 - Mountain Climbers
+
+
+INJURY RESTRICTIONS (FORBIDDEN EXERCISES)
+-----------------------------------------
+- KNEE: Squats (all), Lunges (all), High-impact cardio (Jumping Jacks, High Knees, Burpees, Mountain Climbers), Leg Raises, Bicycle Crunches.
+- LOWER BACK: Deadlifts (all), Barbell Back Squat, Barbell Bent-Over Row, Kettlebell Swings.
+- SHOULDER: Overhead Presses (all), Dips, Bench Presses (all variants), Push-ups, Pike Push-ups, Lateral Raises, Dumbbell/Barbell Rows, Tricep Extensions, Planks, Mountain Climbers, Burpees, Banded Pull-Aparts/Face Pulls.
+- NECK: Barbell Back Squats, Crunches.
+- CHESTS: Bench Presses (all variants), Push-ups, Pike Push-ups, Dips.
+- ELBOWS: Tricep Extensions, Overhead Presses (all), Bench Presses (all variants), Dumbbell/Barbell/Kettlebell Rows.
+- OBLIQUES: Crunches, Bicycle Crunches, Leg Raises, Russian Twists, Plank, Heavy Squats, Heavy Deadlifts.
+- ABS: Crunches, Bicycle Crunches, Leg Raises, Russian Twists, Plank, Heavy Squats, Heavy Deadlifts.
+- HIPS: Squats (all), Lunges (all), Deadlifts (all), Kettlebell Swings, Leg Raises, Mountain Climbers.

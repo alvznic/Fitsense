@@ -18,7 +18,13 @@ export default function EquipmentScreen() {
 
   const [selectedDumbbells, setSelectedDumbbells] = useState<number[]>([]);
   const [plateCounts, setPlateCounts] = useState<Record<number, number>>({});
+  const [selectedBenches, setSelectedBenches] = useState<string[]>([]);
+  const [selectedKettlebells, setSelectedKettlebells] = useState<number[]>([]);
   const [localUnit, setLocalUnit] = useState<'kg' | 'lbs'>(data.weightUnit === 'lbs' ? 'lbs' : 'kg');
+
+  const BENCH_TYPES = ['Flat', 'Incline', 'Decline', 'Adjustable'];
+  const KETTLEBELL_SIZES_KG = [4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 36, 40];
+  const KETTLEBELL_SIZES_LBS = [9, 13, 18, 22, 26, 31, 35, 44, 53, 62, 70, 79, 88];
 
   const handleUnitToggle = (unit: 'kg' | 'lbs') => {
     if (unit !== localUnit) {
@@ -28,7 +34,7 @@ export default function EquipmentScreen() {
 
   const toggleDumbbell = (w: number) => {
     if (selectedDumbbells.includes(w)) setSelectedDumbbells(selectedDumbbells.filter(x => x !== w));
-    else setSelectedDumbbells([...selectedDumbbells, w].sort((a,b)=>a-b));
+    else setSelectedDumbbells([...selectedDumbbells, w].sort((a, b) => a - b));
   };
 
   const togglePlate = (w: number) => {
@@ -42,11 +48,27 @@ export default function EquipmentScreen() {
     });
   };
 
+  const toggleBench = (b: string) => {
+    if (selectedBenches.includes(b)) setSelectedBenches(selectedBenches.filter(x => x !== b));
+    else setSelectedBenches([...selectedBenches, b]);
+  };
+
+  const toggleKettlebell = (w: number) => {
+    if (selectedKettlebells.includes(w)) setSelectedKettlebells(selectedKettlebells.filter(x => x !== w));
+    else setSelectedKettlebells([...selectedKettlebells, w].sort((a, b) => a - b));
+  };
+
   const equipmentOptions: { label: EquipmentType; iconSet: 'ion' | 'mci'; iconName: any }[] = [
     { label: 'Bodyweight only', iconSet: 'ion', iconName: 'accessibility' },
     { label: 'Dumbbells', iconSet: 'mci', iconName: 'dumbbell' },
     { label: 'Barbells', iconSet: 'ion', iconName: 'barbell' },
     { label: 'Resistance Bands', iconSet: 'mci', iconName: 'all-inclusive' },
+    { label: 'Kettlebells', iconSet: 'mci', iconName: 'kettlebell' },
+    { label: 'Pull-up Bar', iconSet: 'mci', iconName: 'pull-up' },
+    { label: 'Bench', iconSet: 'mci', iconName: 'bench' }
+
+
+
   ];
 
   const toggleSelection = (item: EquipmentType) => {
@@ -66,6 +88,12 @@ export default function EquipmentScreen() {
         const platesStr = Object.entries(plateCounts).map(([weight, count]) => `${count}x${weight}${localUnit}`).join(', ');
         return `Barbells (Plates: ${platesStr})`;
       }
+      if (item === 'Bench' && selectedBenches.length > 0) {
+        return `Bench (Types: ${selectedBenches.join(', ')})`;
+      }
+      if (item === 'Kettlebells' && selectedKettlebells.length > 0) {
+        return `Kettlebells (Sizes: ${selectedKettlebells.join(', ')} ${localUnit})`;
+      }
       return item;
     });
 
@@ -77,7 +105,7 @@ export default function EquipmentScreen() {
   return (
     <SafeAreaView className="flex-1 bg-[#F5F5F5]">
       <View className="px-6 pt-16 flex-1">
-        
+
         {/* Progress Bar */}
         <View className="flex-row items-center mb-10">
           <View className="flex-1 h-1.5 bg-gray-300 rounded-full relative">
@@ -94,7 +122,7 @@ export default function EquipmentScreen() {
             </Text>
           </View>
           <View style={{ flexDirection: 'row', backgroundColor: '#E5E7EB', borderRadius: 999, padding: 4, marginTop: 8 }}>
-            <Pressable 
+            <Pressable
               onPress={() => handleUnitToggle('kg')}
               style={{
                 paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999,
@@ -103,7 +131,7 @@ export default function EquipmentScreen() {
             >
               <Text style={{ fontWeight: 'bold', fontSize: 12, color: localUnit === 'kg' ? '#990F02' : '#6B7280' }}>KG</Text>
             </Pressable>
-            <Pressable 
+            <Pressable
               onPress={() => handleUnitToggle('lbs')}
               style={{
                 paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999,
@@ -145,20 +173,20 @@ export default function EquipmentScreen() {
                 >
                   <View className="mb-4">
                     {item.iconSet === 'ion' ? (
-                      <Ionicons 
-                        name={item.iconName} 
-                        size={64} 
-                        color={isSelected ? '#990F02' : '#6B7280'} 
+                      <Ionicons
+                        name={item.iconName}
+                        size={64}
+                        color={isSelected ? '#990F02' : '#6B7280'}
                       />
                     ) : (
-                      <MaterialCommunityIcons 
-                        name={item.iconName} 
-                        size={64} 
-                        color={isSelected ? '#990F02' : '#6B7280'} 
+                      <MaterialCommunityIcons
+                        name={item.iconName}
+                        size={64}
+                        color={isSelected ? '#990F02' : '#6B7280'}
                       />
                     )}
                   </View>
-                  <Text 
+                  <Text
                     className="text-center text-sm font-semibold"
                     style={{ color: isSelected ? '#990F02' : '#4B5563' }}
                   >
@@ -168,19 +196,41 @@ export default function EquipmentScreen() {
               );
             })}
           </View>
-          
+
           {selected.includes('Dumbbells') && (
             <View className="mb-6 bg-white p-5 rounded-3xl border-2 border-[#E5E7EB] shadow-sm">
               <Text className="text-gray-700 font-bold mb-1 text-center text-lg">Select Your Dumbbells ({localUnit})</Text>
               <Text className="text-gray-400 font-medium mb-4 text-center text-xs">(Assuming you have pairs)</Text>
-              
+
               <View className="flex-row flex-wrap justify-center">
                 {(localUnit === 'kg' ? DUMBBELL_SIZES_KG : DUMBBELL_SIZES_LBS).map(w => {
                   const isActive = selectedDumbbells.includes(w);
                   return (
-                    <TouchableOpacity 
+                    <TouchableOpacity
                       key={w}
                       onPress={() => toggleDumbbell(w)}
+                      className={`w-14 h-14 rounded-2xl m-1 items-center justify-center border-2 ${isActive ? 'bg-[#990F02] border-[#990F02]' : 'bg-gray-50 border-gray-200'}`}
+                    >
+                      <Text className={`font-bold text-base ${isActive ? 'text-white' : 'text-gray-500'}`}>{w}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+          )}
+
+          {selected.includes('Kettlebells') && (
+            <View className="mb-6 bg-white p-5 rounded-3xl border-2 border-[#E5E7EB] shadow-sm">
+              <Text className="text-gray-700 font-bold mb-1 text-center text-lg">Select Your Kettlebells ({localUnit})</Text>
+              <Text className="text-gray-400 font-medium mb-4 text-center text-xs">Select the sizes you have</Text>
+
+              <View className="flex-row flex-wrap justify-center">
+                {(localUnit === 'kg' ? KETTLEBELL_SIZES_KG : KETTLEBELL_SIZES_LBS).map(w => {
+                  const isActive = selectedKettlebells.includes(w);
+                  return (
+                    <TouchableOpacity
+                      key={w}
+                      onPress={() => toggleKettlebell(w)}
                       className={`w-14 h-14 rounded-2xl m-1 items-center justify-center border-2 ${isActive ? 'bg-[#990F02] border-[#990F02]' : 'bg-gray-50 border-gray-200'}`}
                     >
                       <Text className={`font-bold text-base ${isActive ? 'text-white' : 'text-gray-500'}`}>{w}</Text>
@@ -202,13 +252,13 @@ export default function EquipmentScreen() {
                 )}
               </View>
               <Text className="text-gray-400 font-medium mb-4 text-center text-xs">Tap to add pairs (0x, 2x, 4x...)</Text>
-              
+
               <View className="flex-row flex-wrap justify-center">
                 {(localUnit === 'kg' ? BARBELL_PLATES_KG : BARBELL_PLATES_LBS).map(w => {
                   const count = plateCounts[w] || 0;
                   const isActive = count > 0;
                   return (
-                    <Pressable 
+                    <Pressable
                       key={w}
                       onPress={() => togglePlate(w)}
                       onLongPress={() => {
@@ -233,12 +283,33 @@ export default function EquipmentScreen() {
               </View>
             </View>
           )}
+
+          {/* Bench Selector */}
+          {selected.includes('Bench') && (
+            <View className="mb-6 bg-white p-5 rounded-3xl border-2 border-[#E5E7EB] shadow-sm">
+              <Text className="text-gray-700 font-bold mb-1 text-center text-lg">Select Bench Types</Text>
+              <Text className="text-gray-400 font-medium mb-4 text-center text-xs">Select all benches you have available</Text>
+              <View className="flex-row flex-wrap justify-center">
+                {BENCH_TYPES.map(b => {
+                  const sel = selectedBenches.includes(b);
+                  return (
+                    <TouchableOpacity
+                      key={b} onPress={() => toggleBench(b)}
+                      className={`mr-2 mb-2 px-4 py-2 rounded-xl border-2 ${sel ? 'bg-[#990F02] border-[#990F02]' : 'bg-gray-50 border-gray-200'}`}
+                    >
+                      <Text className={`font-bold text-sm ${sel ? 'text-white' : 'text-gray-600'}`}>{b}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+          )}
         </ScrollView>
 
         {/* Bottom Navigation Buttons */}
         <View className="pt-4 pb-8 flex-row items-center">
           {/* Back Button */}
-          <TouchableOpacity 
+          <TouchableOpacity
             onPress={() => router.back()}
             className="w-14 h-14 bg-[#A3A3A3] rounded-full items-center justify-center mr-auto"
           >
@@ -246,7 +317,7 @@ export default function EquipmentScreen() {
           </TouchableOpacity>
 
           {/* Next Button */}
-          <TouchableOpacity 
+          <TouchableOpacity
             onPress={handleNext}
             className="bg-[#990F02] rounded-full h-14 px-8 flex-row items-center justify-center"
           >

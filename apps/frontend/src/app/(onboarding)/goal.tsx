@@ -13,16 +13,9 @@ type GoalOption = {
 
 const goals: GoalOption[] = [
   { label: 'I wanna lose weight', icon: 'barbell-outline' },
-  { label: 'I wanna try FitSense', icon: 'body-outline' },
   { label: 'I wanna get bulks', icon: 'fitness-outline' },
-  { label: 'I wanna gain endurance', icon: 'heart-outline' },
-  { label: 'I wanna improve my posture', icon: 'person-outline' },
-  { label: 'I wanna gain flexibility', icon: 'body-outline' },
   { label: 'I wanna get lean', icon: 'body-outline' },
-  { label: 'I wanna gain strength', icon: 'body-outline' },
 
-
-  { label: 'Just trying out the app!', icon: 'phone-portrait-outline' },
 ];
 
 export default function GoalScreen() {
