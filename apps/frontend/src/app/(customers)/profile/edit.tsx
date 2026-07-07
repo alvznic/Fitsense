@@ -335,7 +335,7 @@ export default function EditProfileScreen() {
         {/* Target Areas */}
         <Text className="text-[#990F02] font-black tracking-widest text-xs mt-8 mb-3">TARGET AREAS</Text>
         <View className="flex-row flex-wrap">
-          {['Full Body', 'Upper Body', 'Core', 'Lower Body', 'Glutes'].map((area) => {
+          {['Full Body', 'Upper Body', 'Core', 'Lower Body', 'Glutes', 'Chest', 'Back', 'Arms', 'Shoulders'].map((area) => {
             const isSelected = (formData.targetAreas || []).includes(area);
             return (
               <TouchableOpacity

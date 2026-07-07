@@ -14,7 +14,8 @@ export default function TargetAreasScreen() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const targetOptions = [
-    'Full Body', 'Upper Body', 'Core', 'Lower Body', 'Glutes'
+    'Full Body', 'Upper Body', 'Core', 'Lower Body', 'Glutes',
+    'Chest', 'Back', 'Arms', 'Shoulders'
   ];
 
   const toggleSelection = (area: string) => {
