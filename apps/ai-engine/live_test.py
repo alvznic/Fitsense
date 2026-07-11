@@ -161,5 +161,6 @@ while cap.isOpened():
 
 # ─── Cleanup ─────────────────────────────────────────────────────────────
 landmarker.close()
+voice.close()
 cap.release()
 cv2.destroyAllWindows()

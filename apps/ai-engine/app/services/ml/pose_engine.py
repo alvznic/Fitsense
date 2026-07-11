@@ -129,6 +129,22 @@ def calculate_angle(a, b, c):
     return angle
 
 
+def calculate_angle_3d(a, b, c):
+    """
+    Calculate the 3D angle (in degrees) between three points (a, b, c) using their x, y, and z coordinates.
+    Point 'b' is the vertex. This is invariant to camera perspective!
+    """
+    a_vec = np.array([a.x, a.y, a.z])
+    b_vec = np.array([b.x, b.y, b.z])
+    c_vec = np.array([c.x, c.y, c.z])
+
+    ba = a_vec - b_vec
+    bc = c_vec - b_vec
+
+    cosine_angle = np.dot(ba, bc) / (np.linalg.norm(ba) * np.linalg.norm(bc) + 1e-6)
+    angle = np.arccos(np.clip(cosine_angle, -1.0, 1.0))
+    return np.degrees(angle)
+
 def calculate_distance(a, b):
     """Calculate the 2D Euclidean distance between two points (a, b)."""
     return np.sqrt((a.x - b.x)**2 + (a.y - b.y)**2)

@@ -20,8 +20,8 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 BACKEND_DIR = os.path.dirname(SCRIPT_DIR)
 PROJECT_ROOT = os.path.dirname(BACKEND_DIR)
 
-VIDEOS_ROOT = os.path.join(PROJECT_ROOT, "training_videos")
-DATASETS_DIR = os.path.join(PROJECT_ROOT, "datasets")
+VIDEOS_ROOT = os.path.join(BACKEND_DIR, "data", "training_videos")
+DATASETS_DIR = os.path.join(BACKEND_DIR, "data", "datasets")
 PROCESSOR_SCRIPT = os.path.join(SCRIPT_DIR, "video_processor.py")
 
 # Use the venv Python if available, otherwise system Python

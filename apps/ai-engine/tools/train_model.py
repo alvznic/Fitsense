@@ -22,7 +22,7 @@ from collections import Counter
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 BACKEND_DIR = os.path.dirname(SCRIPT_DIR)
 PROJECT_ROOT = os.path.dirname(BACKEND_DIR)
-MODELS_DIR = os.path.join(PROJECT_ROOT, "models")
+MODELS_DIR = os.path.join(BACKEND_DIR, "data", "models")
 
 parser = argparse.ArgumentParser(description="Train FitSense model")
 parser.add_argument("--dataset", type=str, required=True,

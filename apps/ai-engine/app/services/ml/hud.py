@@ -34,7 +34,7 @@ class HUD:
         """
         color = feedback_colors.get(current_prediction, (255, 255, 255))
         msg = feedback_messages.get(current_prediction, "")
-        reps = rep_state.get("rep_count", 0)
+        reps = rep_state.get("reps", rep_state.get("rep_count", 0))
 
         # Background panel
         cv2.rectangle(img, (10, 10), (500, 140), (0, 0, 0), -1)

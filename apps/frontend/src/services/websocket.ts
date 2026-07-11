@@ -16,7 +16,7 @@ export class FitSenseWebSocket {
     private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
     // Use local IP for wireless connection
-    private url = "wss://planner-consortium-blacks-reaction.trycloudflare.com/ws/exercise";
+    private url = "wss://fits-window-loved-territory.trycloudflare.com/ws/exercise";
 
     connect(url?: string) {
         if (url) this.url = url;
