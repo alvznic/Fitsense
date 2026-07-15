@@ -170,10 +170,24 @@ async def exercise_websocket(websocket: WebSocket):
                 
                 response_data["reps"] = rep_state.get("reps", 0)
                 response_data["state"] = rep_state.get("stage", "idle")
-                response_data["feedback"] = exercise_module.FEEDBACK_MESSAGES.get(current_prediction, current_prediction.replace("_", " ").title())
                 response_data["confidence"] = confidence
-                response_data["raw_label"] = current_prediction
-
+                
+                if isinstance(current_prediction, list):
+                    response_data["raw_labels"] = current_prediction
+                    response_data["feedbacks"] = [
+                        exercise_module.FEEDBACK_MESSAGES.get(p, p.replace("_", " ").title())
+                        for p in current_prediction
+                    ]
+                    # Fallback for older frontend
+                    response_data["raw_label"] = current_prediction[0] if current_prediction else "idling"
+                    response_data["feedback"] = response_data["feedbacks"][0] if response_data["feedbacks"] else "No feedback"
+                else:
+                    response_data["raw_labels"] = [current_prediction]
+                    fb = exercise_module.FEEDBACK_MESSAGES.get(current_prediction, current_prediction.replace("_", " ").title())
+                    response_data["feedbacks"] = [fb]
+                    # Fallback for older frontend
+                    response_data["raw_label"] = current_prediction
+                    response_data["feedback"] = fb
             await websocket.send_json(response_data)
             
     except WebSocketDisconnect:

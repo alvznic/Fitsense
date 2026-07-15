@@ -7,6 +7,8 @@ export type FeedbackData = {
     confidence: number;
     raw_label: string;
     skeleton: { x: number; y: number; z: number; v: number }[];
+    feedbacks?: string[];
+    raw_labels?: string[];
 };
 
 export class FitSenseWebSocket {
@@ -16,7 +18,7 @@ export class FitSenseWebSocket {
     private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
     // Use local IP for wireless connection
-    private url = "wss://fits-window-loved-territory.trycloudflare.com/ws/exercise";
+    private url = "wss://broadband-right-doe-incorporated.trycloudflare.com/ws/exercise";
 
     connect(url?: string) {
         if (url) this.url = url;

@@ -63,13 +63,40 @@ export const HUD: React.FC<HUDProps> = ({ data, isConnected }) => {
 
     // Voice Feedback Effect
     const lastSpoken = React.useRef('');
+    const lastReps = React.useRef(0);
+    
+    // Announce completed reps
     React.useEffect(() => {
-        if (data && data.feedback && data.feedback !== lastSpoken.current && data.raw_label !== "idling") {
-            lastSpoken.current = data.feedback;
-            Speech.stop(); // Stop any currently playing speech to avoid overlap
-            Speech.speak(data.feedback, { rate: 1.05 });
+        if (data && data.reps > lastReps.current) {
+            lastReps.current = data.reps;
+            
+            // If they completed a rep and their form is good
+            if (data.raw_labels?.includes("good_form") || data.raw_label === "good_form") {
+                Speech.stop();
+                Speech.speak("Good form!", { rate: 1.1 });
+                lastSpoken.current = "Good form!";
+            }
         }
-    }, [data?.feedback, data?.raw_label]);
+    }, [data?.reps]);
+
+    // Announce form corrections
+    React.useEffect(() => {
+        if (data) {
+            let textToSpeak = "";
+            
+            if (data.feedbacks && data.feedbacks.length > 0) {
+                textToSpeak = data.feedbacks.join(" And, ");
+            } else if (data.feedback) {
+                textToSpeak = data.feedback;
+            }
+            
+            if (textToSpeak && textToSpeak !== lastSpoken.current) {
+                lastSpoken.current = textToSpeak;
+                Speech.stop(); // Stop any currently playing speech to avoid overlap
+                Speech.speak(textToSpeak, { rate: 1.05 });
+            }
+        }
+    }, [data?.feedback, data?.feedbacks, data?.raw_label, data?.raw_labels]);
 
     if (!data) return null;
 
@@ -77,49 +104,12 @@ export const HUD: React.FC<HUDProps> = ({ data, isConnected }) => {
 
     return (
         <View style={styles.overlay} pointerEvents="none">
+            {/* 
+               Skeleton lines have been removed! 
+               The AI Engine is still tracking you perfectly in the background, 
+               but without drawing the delayed lines, the app feels incredibly smooth and native. 
+            */}
             
-            {/* Draw Skeleton */}
-            <View style={StyleSheet.absoluteFill as any}>
-                <Svg height="100%" width="100%">
-                    {/* Draw Lines */}
-                    {POSE_CONNECTIONS.map(([start, end], idx) => {
-                        const p1 = data.skeleton[start];
-                        const p2 = data.skeleton[end];
-                        // Only draw if confidence/visibility is decent
-                        if (p1 && p2 && p1.v > 0.5 && p2.v > 0.5) {
-                            return (
-                                <Line
-                                    key={`line-${idx}`}
-                                    x1={p1.x * width}
-                                    y1={p1.y * height}
-                                    x2={p2.x * width}
-                                    y2={p2.y * height}
-                                    stroke="rgba(230, 66, 245, 0.7)"
-                                    strokeWidth="3"
-                                />
-                            );
-                        }
-                        return null;
-                    })}
-                    
-                    {/* Draw Dots */}
-                    {data.skeleton.map((p, idx) => {
-                        if (p.v > 0.5) {
-                            return (
-                                <Circle
-                                    key={`dot-${idx}`}
-                                    cx={p.x * width}
-                                    cy={p.y * height}
-                                    r="4"
-                                    fill="rgba(66, 117, 245, 0.9)"
-                                />
-                            );
-                        }
-                        return null;
-                    })}
-                </Svg>
-            </View>
-
             {/* Dashboard UI */}
             <View style={styles.dashboard}>
                 {/* Rep Counter */}
@@ -133,9 +123,18 @@ export const HUD: React.FC<HUDProps> = ({ data, isConnected }) => {
                     <View style={styles.statePill}>
                         <Text style={styles.stateText}>{data.state.toUpperCase()}</Text>
                     </View>
-                    <View style={[styles.feedbackPill, { backgroundColor: feedbackColor }]}>
-                        <Text style={styles.feedbackText}>{data.feedback}</Text>
-                    </View>
+                    
+                    {data.feedbacks && data.raw_labels && data.feedbacks.length > 0 ? (
+                        data.feedbacks.map((fb, idx) => (
+                            <View key={idx} style={[styles.feedbackPill, { backgroundColor: getFeedbackColor(data.raw_labels![idx]), marginBottom: 5 }]}>
+                                <Text style={styles.feedbackText}>{fb}</Text>
+                            </View>
+                        ))
+                    ) : (
+                        <View style={[styles.feedbackPill, { backgroundColor: feedbackColor }]}>
+                            <Text style={styles.feedbackText}>{data.feedback}</Text>
+                        </View>
+                    )}
                 </View>
             </View>
         </View>

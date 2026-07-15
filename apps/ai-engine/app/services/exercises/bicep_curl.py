@@ -16,7 +16,7 @@ import os
 
 # Add ai-engine root to path so imports work
 sys.path.insert(0, os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")))
-from app.services.ml.pose_engine import calculate_angle, calculate_distance
+from app.services.ml.pose_engine import calculate_angle, calculate_distance, calculate_angle_3d
 
 EXERCISE_NAME = "bicep_curl"
 DISPLAY_NAME = "Bicep Curl"
@@ -34,6 +34,8 @@ FEEDBACK_MESSAGES = {
     "palm_down": "Keep your palms facing UP!",
     "too_fast": "Slow down your reps!",
     "idling": "Start by straighten your posture, Arms fully extended, and Elbows close to body",
+    "not_ready": "Please face the camera to start!",
+    "arms_hidden": "Please step back to show your full arms!"
 }
 
 # ─── HUD Colors (BGR) ───────────────────────────────────────────────────
@@ -49,6 +51,8 @@ FEEDBACK_COLORS = {
     "palm_down": (0, 165, 255),      # Orange
     "too_fast": (0, 0, 255), # Red
     "idling": (150, 150, 150),       # Gray
+    "not_ready": (0, 0, 0),          # Black / Hidden
+    "arms_hidden": (0, 0, 255)       # Red
 }
 
 
@@ -56,6 +60,12 @@ class DummyPoint:
     def __init__(self, x, y):
         self.x = x
         self.y = y
+
+class DummyPoint3D:
+    def __init__(self, x, y, z):
+        self.x = x
+        self.y = y
+        self.z = z
 
 
 def analyze_form(pose_landmarks, state, current_prediction):
@@ -76,6 +86,8 @@ def analyze_form(pose_landmarks, state, current_prediction):
         state["depth_baseline"] = None
         state["override_error"] = None
         state["override_frames"] = 0
+        state["is_rep_valid"] = True
+        state["last_error"] = None
 
     final_prediction = current_prediction
 
@@ -87,19 +99,34 @@ def analyze_form(pose_landmarks, state, current_prediction):
     rs, re, rw, r_index = pose_landmarks[12], pose_landmarks[14], pose_landmarks[16], pose_landmarks[20]
     lh, rh = pose_landmarks[23], pose_landmarks[24]
 
-    left_vis = (ls.visibility > 0.4 and le.visibility > 0.4 and lw.visibility > 0.4)
-    right_vis = (rs.visibility > 0.4 and re.visibility > 0.4 and rw.visibility > 0.4)
+    # Lowered visibility threshold to 0.1 because at the top of a curl, wrists overlap the torso
+    # causing MediaPipe's confidence score to drop naturally.
+    left_vis = (ls.visibility > 0.1 and le.visibility > 0.1 and lw.visibility > 0.1)
+    right_vis = (rs.visibility > 0.1 and re.visibility > 0.1 and rw.visibility > 0.1)
 
     if not (left_vis and right_vis):
         state["both_arms_warning"] = True
-        return state, final_prediction
+        return state, "arms_hidden"
     
     state["both_arms_warning"] = False
 
-    # Calculate metrics
+    # Calculate metrics FIRST so we can use them to dynamically adjust the ratio strictness
     l_elbow_angle = calculate_angle(ls, le, lw)
     r_elbow_angle = calculate_angle(rs, re, rw)
     avg_elbow_angle = (l_elbow_angle + r_elbow_angle) / 2.0
+
+    # Check if user is facing away/sideways (not ready)
+    nose = pose_landmarks[0]
+    shoulder_width = calculate_distance(ls, rs)
+    torso_height = calculate_distance(ls, lh)
+    ratio = shoulder_width / (torso_height + 0.0001)
+    
+    # We require a ratio of at least 0.45 to ensure you are facing the camera.
+    # HOWEVER, we ONLY enforce this when your arms are relatively straight (> 120 deg).
+    # When you curl the weight up, your arms occlude your chest and cause MediaPipe's
+    # shoulder width estimation to shrink artificially, which was breaking the rep counter!
+    if nose.visibility < 0.4 or (ratio < 0.45 and avg_elbow_angle > 120.0):
+        return state, "not_ready"
 
     l_wrist_angle = calculate_angle(le, lw, l_index)
     r_wrist_angle = calculate_angle(re, rw, r_index)
@@ -108,18 +135,49 @@ def analyze_form(pose_landmarks, state, current_prediction):
     state["min_angle"] = min(state["min_angle"], avg_elbow_angle)
     state["max_angle"] = max(state["max_angle"], avg_elbow_angle)
 
-    # Establish shoulder baseline on first frame
-    avg_shoulder_y = (ls.y + rs.y) / 2.0
-    if state["shoulder_baseline"] is None:
-        state["shoulder_baseline"] = avg_shoulder_y
-    else:
-        # Slowly adapt the baseline to avoid getting stuck if user steps back
-        state["shoulder_baseline"] = state["shoulder_baseline"] * 0.99 + avg_shoulder_y * 0.01
-
     # --- RULE CHECKS (Priority order) ---
-    rule_error = None
+    active_errors = []
 
-    # 1. Body Posture & Swinging: Check torso angle deviation from baseline
+    # 1. Single Arm Detected: Both arms must curl together
+    if abs(l_elbow_angle - r_elbow_angle) > 30.0:
+        active_errors.append("bad_posture")
+
+    # 2. Elbows Flaring: Distance between elbows > 1.60x shoulder width
+    # Shoulders are the pivot point. Elbows should stay relatively tucked to the torso.
+    # (Using 1.60x to provide a generous gap for natural shoulder width and comfortable stance)
+    elbow_dist = calculate_distance(le, re)
+    shoulder_dist = calculate_distance(ls, rs)
+    if elbow_dist > shoulder_dist * 1.60:
+        active_errors.append("elbows_flaring")
+
+    # 3. Shoulder Shrugging: Ear-to-Shoulder Distance!
+    # Anatomical breakthrough: We used to measure Nose-to-Shoulder, but head nodding
+    # causes the nose to swing down in a large arc, triggering massive false positives.
+    # The head pivots on the atlas joint (exactly between the ears). So when you nod,
+    # your ears simply rotate in place—they do NOT move up or down!
+    # This makes Ear-to-Shoulder distance completely immune to head nodding!
+    if len(pose_landmarks) > 8:
+        l_ear, r_ear = pose_landmarks[7], pose_landmarks[8]
+        l_neck_len = calculate_distance(l_ear, ls)
+        r_neck_len = calculate_distance(r_ear, rs)
+        avg_neck_len = (l_neck_len + r_neck_len) / 2.0
+        
+        # Normalize by torso height to make it immune to camera distance changes
+        ear_ratio = avg_neck_len / (torso_height + 0.0001)
+        
+        if state.get("ear_ratio_baseline") is None:
+            state["ear_ratio_baseline"] = ear_ratio
+        else:
+            state["ear_ratio_baseline"] = state["ear_ratio_baseline"] * 0.999 + ear_ratio * 0.001
+            
+        # We use a 16% drop gap (0.84) to balance between stopping false positives 
+        # from leaning, and catching actual shrugs.
+        if ear_ratio < state["ear_ratio_baseline"] * 0.84:
+            active_errors.append("shoulder_shrugging")
+
+    # 4. Body Posture & Swinging: Check 2D torso angle deviation from baseline
+    # We use 2D here because the 3D depth sensor (Z-axis) gets extremely confused
+    # when the arms cross in front of the body during a bicep curl, causing false positives.
     v_left = DummyPoint(lh.x, 0)
     v_right = DummyPoint(rh.x, 0)
     l_torso_angle = calculate_angle(v_left, lh, ls)
@@ -133,40 +191,44 @@ def analyze_form(pose_landmarks, state, current_prediction):
         
     torso_deviation = abs(avg_torso_angle - state["torso_baseline"])
     
-    if rule_error is None:
-        if torso_deviation > 15.0:
-            rule_error = "swinging_body"   
-        elif torso_deviation > 10.0:
-            rule_error = "bad_posture"     
+    if torso_deviation > 15.0:
+        active_errors.append("swinging_body")   
+    elif torso_deviation > 10.0:
+        active_errors.append("bad_posture")     
 
-    # 1.5 Single Arm Detected: Both arms must curl together
-    if rule_error is None and abs(l_elbow_angle - r_elbow_angle) > 30.0:
-        rule_error = "bad_posture" # or a specific error if we add one in FEEDBACK_MESSAGES
-
-    # 2. Elbows Flaring: Distance between elbows > 2.0x shoulder width (More forgiving)
-    elbow_dist = calculate_distance(le, re)
-    shoulder_dist = calculate_distance(ls, rs)
-    if rule_error is None and elbow_dist > shoulder_dist * 2.0:
-        rule_error = "elbows_flaring"
-
-    # 3. Shoulder Shrugging: Shoulders move significantly UP (Y decreases)
-    if rule_error is None and avg_shoulder_y < state["shoulder_baseline"] - 0.15:
-        rule_error = "shoulder_shrugging"
-
-    # 4. Wrist Position & Orientation
-    # Palm Down check: if pinky is further outside than thumb, the palm is facing down
-    # Extremely forgiving now (0.25)
-    l_thumb, l_pinky = pose_landmarks[21], pose_landmarks[17]
-    r_thumb, r_pinky = pose_landmarks[22], pose_landmarks[18]
-    l_pronated = abs(l_pinky.x - ls.x) > abs(l_thumb.x - ls.x) + 0.25
-    r_pronated = abs(r_pinky.x - rs.x) > abs(r_thumb.x - rs.x) + 0.25
-    
-    if rule_error is None and (l_pronated or r_pronated):
-        rule_error = "palm_down"
+    # 5. Wrist Position & Orientation 
+    # Only enforce grip checks when they are actively curling (arms bent)
+    # because it is natural to hold a neutral grip when arms are fully resting down.
+    if avg_elbow_angle < 120.0:
+        l_thumb, l_pinky = pose_landmarks[21], pose_landmarks[17]
+        r_thumb, r_pinky = pose_landmarks[22], pose_landmarks[18]
         
-    # Wrist bent check: Perfect is 180. Wider range = more forgiving.
-    if rule_error is None and (not (90 < l_wrist_angle < 270) or not (90 < r_wrist_angle < 270)):
-        rule_error = "bad_wrist_posture"
+        # New Vector-Based Supination Check!
+        # Instead of measuring distance to the shoulder, we compare the thumb and pinky directly.
+        # 1. Hammer Curl Check: In a hammer curl, the hand is vertical (thumb points up, pinky points down).
+        # If the vertical Y distance is greater than the horizontal X distance, it's a hammer curl!
+        # (We multiply by 2.0 to allow up to a 63-degree tilt, which is very generous)
+        l_is_hammer = abs(l_thumb.y - l_pinky.y) > abs(l_thumb.x - l_pinky.x) * 2.0
+        r_is_hammer = abs(r_thumb.y - r_pinky.y) > abs(r_thumb.x - r_pinky.x) * 2.0
+        
+        # 2. Reverse Curl Check (Pronation): In a reverse curl, the palms face down.
+        # This puts the pinky on the OUTSIDE, and the thumb on the INSIDE.
+        # We subtract 0.03 to create a generous tolerance gap for 2D camera jitter!
+        center_x = (ls.x + rs.x) / 2.0
+        l_is_reverse = abs(l_thumb.x - center_x) < abs(l_pinky.x - center_x) - 0.03
+        r_is_reverse = abs(r_thumb.x - center_x) < abs(r_pinky.x - center_x) - 0.03
+        
+        if l_is_hammer or r_is_hammer or l_is_reverse or r_is_reverse:
+            active_errors.append("palm_down")
+            
+        # Wrist bent check: Perfect is 180. Wider range = more forgiving.
+        if not (90 < l_wrist_angle < 270) or not (90 < r_wrist_angle < 270):
+            active_errors.append("bad_wrist_posture")
+
+    # Track if the rep was broken at ANY point during the motion
+    if active_errors:
+        state["is_rep_valid"] = False
+        state["last_error"] = active_errors[0]
 
     # --- REP COUNTING & RANGE OF MOTION ---
     # Down state logic (extension)
@@ -175,9 +237,13 @@ def analyze_form(pose_landmarks, state, current_prediction):
         if state["stage"] == "idle":
             # First full extension detected — now we're ready to count reps
             state["stage"] = "down"
+            state["is_rep_valid"] = True
+            state["last_error"] = None
         elif state["stage"] == "up":
             state["last_rep_time"] = time.time()
             state["stage"] = "down"
+            state["is_rep_valid"] = True
+            state["last_error"] = None
 
     # Up state logic (curl)
     # The angle must drop below this number to count as a full curl. 
@@ -188,8 +254,10 @@ def analyze_form(pose_landmarks, state, current_prediction):
             # 1.5 Single Arm Detected: Both arms must curl together
             if abs(l_elbow_angle - r_elbow_angle) > 30.0:
                 print(f"  >> Bad rep ignored! (Single arm curl detected)")
-            elif rule_error is not None:
-                print(f"  >> Bad rep ignored! (Rule Break: {rule_error})")
+            elif not state.get("is_rep_valid", True):
+                print(f"  >> Bad rep ignored! (Rule Break: {state.get('last_error', 'unknown')})")
+            elif active_errors:
+                print(f"  >> Bad rep ignored! (Rule Break: {active_errors[0]})")
             elif current_prediction not in ["good_form", "idling"]:
                 print(f"  >> Bad rep ignored! (ML Form: {current_prediction})")
             else:
@@ -217,13 +285,16 @@ def analyze_form(pose_landmarks, state, current_prediction):
 
     # --- FINAL VERDICT ---
     # If a rule was broken, override the ML prediction!
-    if rule_error:
-        final_prediction = rule_error
+    if active_errors:
+        final_prediction = active_errors
         
     # Apply instantaneous UI warnings (too fast, incomplete extension) so they stay on screen for 1 second
     if state["override_frames"] > 0:
-        final_prediction = state["override_error"]
+        final_prediction = [state["override_error"]]
         state["override_frames"] -= 1
+
+    if not isinstance(final_prediction, list):
+        final_prediction = [final_prediction]
 
     return state, final_prediction
 

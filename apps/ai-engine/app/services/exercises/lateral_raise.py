@@ -18,11 +18,13 @@ DISPLAY_NAME = "Lateral Raise"
 # ─── Voice Feedback ──────────────────────────────────────────────────────
 FEEDBACK_MESSAGES = {
     "good_form": "Good form! Keep it up!",
-    "idling": "Lift all the way to your shoulders then slowly bring them down",
+    "idling": "Let's do some lateral raises!",
+    "lazy_idling": "Start doing lateral raises now!",
     "arms_too_high": "Don't lift higher than your shoulders!",
     "bent_arms": "Keep your arms mostly straight!",
     "swinging_body": "Stop swinging your body!",
-    "bad_posture": "Keep your back straight, don't lean!",
+    "leaning_forward": "Stand up straight, don't lean forward!",
+    "leaning_backward": "Keep your back straight, don't lean backward!",
     "incomplete_rep": "Lift all the way to your shoulders!",
     "crouching": "Stand up straight, don't crouch!",
     "not_ready": "Please face the camera to start!",
@@ -33,10 +35,12 @@ FEEDBACK_MESSAGES = {
 FEEDBACK_COLORS = {
     "good_form": (0, 255, 0),       # Green
     "idling": (150, 150, 150),       # Gray
+    "lazy_idling": (150, 150, 150),  # Gray
     "arms_too_high": (0, 0, 255),    # Red
     "bent_arms": (0, 165, 255),      # Orange
     "swinging_body": (0, 0, 255),    # Red
-    "bad_posture": (0, 0, 255),      # Red
+    "leaning_forward": (0, 0, 255),  # Red
+    "leaning_backward": (0, 0, 255), # Red
     "incomplete_rep": (0, 255, 255), # Yellow
     "crouching": (0, 0, 255),        # Red
     "not_ready": (0, 0, 0),          # Black / Hidden
@@ -97,7 +101,8 @@ def analyze_form(pose_landmarks, state, current_prediction):
     torso_height = calculate_distance(ls, lh)
     ratio = shoulder_width / (torso_height + 0.0001)
     
-    if nose.visibility < 0.4 or ratio < 0.35:
+    # We require a ratio of at least 0.5. If it's less, they are turned sideways!
+    if nose.visibility < 0.4 or ratio < 0.5:
         return state, "not_ready"
 
     # Calculate Torso Sway (swinging body)
@@ -152,50 +157,80 @@ def analyze_form(pose_landmarks, state, current_prediction):
     r_torso_lean = calculate_angle_3d(v_right_yz, rh_yz, rs_yz)
     avg_torso_lean = (l_torso_lean + r_torso_lean) / 2.0
     
-    # Un-cheat-able baseline: Only update the baseline if they stand *straighter*
+    # Self-healing baseline: Slowly adapts over a few seconds.
+    # This prevents Z-coordinate noise from permanently locking the baseline,
+    # and allows the user to change positions (e.g., sitting down) without being spammed.
     if state["lean_baseline"] is None:
         state["lean_baseline"] = avg_torso_lean
-    elif avg_torso_lean < state["lean_baseline"]:
-        state["lean_baseline"] = avg_torso_lean
+    else:
+        state["lean_baseline"] = state["lean_baseline"] * 0.99 + avg_torso_lean * 0.01
         
     lean_deviation = abs(avg_torso_lean - state["lean_baseline"])
 
     # --- PYTHON RULES (Priority Order) ---
     rule_error = None
+    active_errors = []
     
-    # 0. Crouching (Knees excessively bent)
+    # 1. CRITICAL PRIORITY: Arm Mechanics (Only enforce strictly when actually lifting)
+    if not both_down:
+        # Check arms independently! If we use an average, a perfect right arm hides a cheating left arm!
+        if l_elbow_angle < 145.0 or r_elbow_angle < 145.0:
+            active_errors.append("bent_arms")
+            
+        shoulder_width = calculate_distance(ls, rs)
+        if (lw.y < ls.y - (shoulder_width * 0.25) or rw.y < rs.y - (shoulder_width * 0.25)):
+            active_errors.append("arms_too_high")
+            
+    # 2. Crouching (Knees excessively bent)
     if avg_knee_angle < 160.0:
-        rule_error = "crouching"
+        active_errors.append("crouching")
+        
+    # 1. Posture & Core (Always check)
+    # Increased tolerance to allow for natural movement during heavy lifts
+    if torso_deviation > 25.0:
+        active_errors.append("swinging_body")
     
-    # 1. Swinging Body (Deviation from upright posture in X/Y plane)
-    if rule_error is None and torso_deviation > 12.0:
-        rule_error = "swinging_body"
-        
-    # 1.5 Absolute 3D Posture (Leaning forward/backward)
-    # Give it a generous gap of 20 degrees deviation from their straightest posture
-    if rule_error is None and lean_deviation > 20.0:
-        rule_error = "bad_posture"
-        
-    # 2. Bent Arms (Angle should be mostly straight, usually > 135 for lat raise)
-    if rule_error is None and avg_elbow_angle < 135.0:
-        rule_error = "bent_arms"
-        
-    # 3. Arms Too High (Wrists going significantly above shoulders. Y decreases as it goes UP)
-    if rule_error is None and (lw.y < ls.y - 0.15 or rw.y < rs.y - 0.15):
-        rule_error = "arms_too_high"
-
+    # Directional Leaning Checks
+    # In MediaPipe, Z is negative when closer to the camera.
+    if ls.z < lh.z: 
+        # Leaning Forward: Generous 40 degree tolerance for natural hip hinge
+        if lean_deviation > 40.0:
+            active_errors.append("leaning_forward")
+    else:
+        # Leaning Backward: This usually indicates lower-back momentum cheating, but we give a 25 degree gap
+        # to allow for natural chest puffing at the top of the rep.
+        if lean_deviation > 25.0:
+            active_errors.append("leaning_backward")
     # Track if the rep was broken at ANY point during the motion
-    if rule_error:
+    if active_errors:
         state["is_rep_valid"] = False
-        state["last_error"] = rule_error
-        final_prediction = rule_error
+        state["last_error"] = active_errors[0]
+        final_prediction = active_errors
+        state["idling_start"] = None  # Reset the idle timer if they are correcting their form!
     elif final_prediction == "idling" and not both_down:
         # If the ML model mistakenly calls the active motion "idling", force it to good_form
         # as long as they are actively lifting (not in the bottom position).
-        final_prediction = "good_form"
+        final_prediction = ["good_form"]
+        state["idling_start"] = None
+    elif both_down:
+        # Track how long they have been standing still at the bottom
+        if state.get("idling_start") is None:
+            state["idling_start"] = time.time()
+            final_prediction = [final_prediction]
+        elif time.time() - state["idling_start"] > 3.0:
+            final_prediction = ["lazy_idling"]
+        else:
+            # Let it show good_form while they briefly rest between reps
+            final_prediction = [final_prediction]
+    else:
+        final_prediction = [final_prediction]
+        state["idling_start"] = None
 
     # --- STAGE TRACKING & REP COUNTING ---
-    both_up = (lw.y < ls.y + 0.15) and (rw.y < rs.y + 0.15)
+    # Ensure arms are extended horizontally (lateral) not just up (prevents ghost reps when touching face/phone)
+    shoulder_width = calculate_distance(ls, rs)
+    arms_extended = (abs(lw.x - ls.x) > shoulder_width * 0.8) and (abs(rw.x - rs.x) > shoulder_width * 0.8)
+    both_up = (lw.y < ls.y + 0.15) and (rw.y < rs.y + 0.15) and arms_extended
     
     if both_down:
         if state["stage"] == "up":

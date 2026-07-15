@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import { Camera, useCameraDevice, useCameraPermission, usePhotoOutput } from 'react-native-vision-camera';
 import * as FileSystem from 'expo-file-system/legacy';
+import * as ImageManipulator from 'expo-image-manipulator';
 import { wsService, FeedbackData } from '../../../services/websocket';
 import { HUD } from '../../../components/HUD';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -34,12 +35,15 @@ export default function WorkoutTrackingScreen() {
     const [isConnected, setIsConnected] = useState(false);
     
     // Manage WebSocket Connection
+    const isAwaitingResponse = useRef(false);
+
     useEffect(() => {
         wsService.connect();
         setIsConnected(true);
         
         wsService.onMessage((data) => {
             setFeedbackData(data);
+            isAwaitingResponse.current = false; // Free the lock when we get the AI response
         });
 
         return () => {
@@ -57,9 +61,14 @@ export default function WorkoutTrackingScreen() {
         const captureFrame = async () => {
             if (!active || !isTracking || !isConnected) return;
             
-            if (!isCapturing.current) {
-                isCapturing.current = true;
-                try {
+            // Backpressure: Don't capture if we are still processing a frame, OR waiting for the AI backend to respond!
+            if (isCapturing.current || isAwaitingResponse.current) {
+                if (active) setTimeout(captureFrame, 50); // Check again soon
+                return;
+            }
+
+            isCapturing.current = true;
+            try {
                     const photoFile = await photoOutput.capturePhotoToFile({
                         qualityPrioritization: 'speed',
                         flashMode: 'off',
@@ -67,25 +76,32 @@ export default function WorkoutTrackingScreen() {
                     }, {});
                     
                     if (photoFile && active) {
-                        const base64 = await FileSystem.readAsStringAsync(`file://${photoFile.filePath}`, {
-                            encoding: 'base64',
-                        });
-                        wsService.sendFrame(id, base64);
+                        const manipResult = await ImageManipulator.manipulateAsync(
+                            `file://${photoFile.filePath}`,
+                            [{ resize: { width: 480 } }],
+                            { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG, base64: true }
+                        );
+                        
+                        if (manipResult.base64) {
+                            isAwaitingResponse.current = true; // Lock the network!
+                            wsService.sendFrame(id, manipResult.base64);
+                        }
                     }
                 } catch (e) {
                     console.log("Failed to capture frame:", e);
+                    isAwaitingResponse.current = false; // Free lock on error
                 } finally {
                     isCapturing.current = false;
                 }
-            }
+            
             
             if (active) {
-                setTimeout(captureFrame, 800); 
+                setTimeout(captureFrame, 30); // Loop very fast, but the locks above will prevent spam
             }
         };
 
         if (isTracking && isConnected) {
-            setTimeout(captureFrame, 800);
+            setTimeout(captureFrame, 30);
         }
 
         return () => {

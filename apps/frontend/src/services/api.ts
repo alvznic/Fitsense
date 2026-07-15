@@ -2,7 +2,7 @@ import axios from 'axios';
 import { getAuthToken, getRefreshToken, saveAuthToken, saveRefreshToken, removeAuthToken, removeRefreshToken } from './auth';
 
 // Using highly stable Cloudflare Tunnel to perfectly bypass router isolation
-export const BACKEND_URL = 'https://pig-activated-gave-alpine.trycloudflare.com';
+export const BACKEND_URL = 'https://symbols-venues-phil-best.trycloudflare.com';
 
 export const api = axios.create({
   baseURL: BACKEND_URL,

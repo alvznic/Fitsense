@@ -160,6 +160,8 @@ export default function WorkoutsTabScreen() {
                   let supportedModelId = null;
                   if (nameLower.includes('bicep curl')) {
                     supportedModelId = 'bicep_curl';
+                  } else if (nameLower.includes('lateral raise')) {
+                    supportedModelId = 'lateral_raise';
                   }
 
                   return (
@@ -382,6 +384,8 @@ export default function WorkoutsTabScreen() {
                       let supportedModelId = null;
                       if (nameLower.includes('bicep curl')) {
                         supportedModelId = 'bicep_curl';
+                      } else if (nameLower.includes('lateral raise')) {
+                        supportedModelId = 'lateral_raise';
                       }
                       
                       if (!supportedModelId) return null;
