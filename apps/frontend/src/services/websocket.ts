@@ -17,8 +17,8 @@ export class FitSenseWebSocket {
     private shouldReconnect = true;
     private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
-    // Use local IP for wireless connection
-    private url = "wss://broadband-right-doe-incorporated.trycloudflare.com/ws/exercise";
+    // Can be overridden by creating a .env file with EXPO_PUBLIC_WS_URL
+    private url = process.env.EXPO_PUBLIC_WS_URL || "wss://hygiene-chronicle-sword-rights.trycloudflare.com/ws/exercise";
 
     connect(url?: string) {
         if (url) this.url = url;
@@ -48,8 +48,10 @@ export class FitSenseWebSocket {
                 const data = JSON.parse(event.data);
                 if (data.error) {
                     console.error("[WS] AI Engine Error:", data.error);
-                    return;
                 }
+                
+                // We MUST call the callback even if there is an error!
+                // Otherwise, the `isAwaitingResponse` lock in tracker.tsx will permanently freeze the camera!
                 if (this.onMessageCallback) {
                     this.onMessageCallback(data as FeedbackData);
                 }

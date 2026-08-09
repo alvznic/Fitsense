@@ -34,6 +34,20 @@ export default function WorkoutTrackingScreen() {
     const [feedbackData, setFeedbackData] = useState<FeedbackData | null>(null);
     const [isConnected, setIsConnected] = useState(false);
     
+    const [countdown, setCountdown] = useState<number | null>(null);
+
+    // Countdown Timer Logic
+    useEffect(() => {
+        if (countdown === null) return;
+        if (countdown > 0) {
+            const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
+            return () => clearTimeout(timer);
+        } else {
+            setIsTracking(true);
+            setCountdown(null);
+        }
+    }, [countdown]);
+
     // Manage WebSocket Connection
     const isAwaitingResponse = useRef(false);
 
@@ -84,6 +98,16 @@ export default function WorkoutTrackingScreen() {
                         
                         if (manipResult.base64) {
                             isAwaitingResponse.current = true; // Lock the network!
+                            
+                            // Safety timeout: If the AI Engine drops the packet or the network lags,
+                            // force-unlock the camera after 2 seconds so the app doesn't freeze permanently!
+                            setTimeout(() => {
+                                if (isAwaitingResponse.current) {
+                                    console.log("Forcing frame unlock (Network Timeout)");
+                                    isAwaitingResponse.current = false;
+                                }
+                            }, 2000);
+                            
                             wsService.sendFrame(id, manipResult.base64);
                         }
                     }
@@ -152,6 +176,13 @@ export default function WorkoutTrackingScreen() {
                 </View>
             )}
             
+            {/* Countdown Overlay (Draws directly on top of camera before tracking starts) */}
+            {countdown !== null && countdown > 0 && (
+                <View style={[StyleSheet.absoluteFill, { justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.3)' }]} pointerEvents="none">
+                    <Text style={{ fontSize: 120, fontWeight: '900', color: 'white', textShadowColor: 'black', textShadowRadius: 10 }}>{countdown}</Text>
+                </View>
+            )}
+            
             {/* Top Bar with Back Button */}
             <View className="absolute top-[50px] left-5 right-5">
                 <View className="flex-row items-center">
@@ -166,10 +197,22 @@ export default function WorkoutTrackingScreen() {
                 <TouchableOpacity 
                     className={`px-8 py-4 rounded-[30px] shadow-md shadow-black/50 ${isTracking ? 'bg-[#F44336]' : ''}`}
                     style={[!isTracking ? { backgroundColor: exercise.shadowColor } : {}, { elevation: 5 }]}
-                    onPress={() => setIsTracking(!isTracking)}
+                    onPress={() => {
+                        if (isTracking) {
+                            setIsTracking(false);
+                            setCountdown(null);
+                        } else {
+                            setCountdown(3);
+                        }
+                    }}
+                    disabled={countdown !== null}
                 >
                     <Text className="text-white text-base font-bold">
-                        {isTracking ? "END TRACKING" : `START ${exercise.title}`}
+                        {countdown !== null 
+                            ? `STARTING IN ${countdown}...` 
+                            : isTracking 
+                                ? "END TRACKING" 
+                                : `START ${exercise.title}`}
                     </Text>
                 </TouchableOpacity>
             </View>

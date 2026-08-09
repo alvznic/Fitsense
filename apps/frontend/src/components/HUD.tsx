@@ -99,6 +99,17 @@ export const HUD: React.FC<HUDProps> = ({ data, isConnected }) => {
     }, [data?.feedback, data?.feedbacks, data?.raw_label, data?.raw_labels]);
 
     if (!data) return null;
+    
+    // Display fatal backend crashes directly on the screen
+    if (data.error) {
+        return (
+            <View style={styles.overlay} pointerEvents="none">
+                <View style={[styles.pill, { backgroundColor: '#F44336' }]}>
+                    <Text style={styles.pillText}>{data.error}</Text>
+                </View>
+            </View>
+        );
+    }
 
     const feedbackColor = getFeedbackColor(data.raw_label);
 

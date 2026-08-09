@@ -101,8 +101,8 @@ def analyze_form(pose_landmarks, state, current_prediction):
     torso_height = calculate_distance(ls, lh)
     ratio = shoulder_width / (torso_height + 0.0001)
     
-    # We require a ratio of at least 0.5. If it's less, they are turned sideways!
-    if nose.visibility < 0.4 or ratio < 0.5:
+    # We require a ratio of at least 0.45. If it's less, they are turned sideways!
+    if nose.visibility < 0.4 or ratio < 0.45:
         return state, "not_ready"
 
     # Calculate Torso Sway (swinging body)

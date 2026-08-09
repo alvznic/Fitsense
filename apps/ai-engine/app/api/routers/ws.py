@@ -163,6 +163,7 @@ async def exercise_websocket(websocket: WebSocket):
                     prediction_history.pop(0)
                 current_prediction = Counter(prediction_history).most_common(1)[0][0]
                 
+            try:
                 if hasattr(exercise_module, "analyze_form"):
                     rep_state, current_prediction = exercise_module.analyze_form(pose_landmarks, rep_state, current_prediction)
                 elif hasattr(exercise_module, "count_reps"):
@@ -188,9 +189,16 @@ async def exercise_websocket(websocket: WebSocket):
                     # Fallback for older frontend
                     response_data["raw_label"] = current_prediction
                     response_data["feedback"] = fb
-            await websocket.send_json(response_data)
+                await websocket.send_json(response_data)
+            except Exception as inner_e:
+                import traceback
+                print(f"CRASH in AI Loop: {inner_e}")
+                traceback.print_exc()
+                await websocket.send_json({"error": f"BACKEND CRASH: {str(inner_e)}"})
             
     except WebSocketDisconnect:
         print("Client disconnected")
     except Exception as e:
+        import traceback
         print(f"WebSocket error: {e}")
+        traceback.print_exc()
