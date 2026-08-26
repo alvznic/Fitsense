@@ -41,11 +41,7 @@ export class GoogleAuthUseCase {
     let user = await this.authRepository.findByEmail(email);
 
     if (!user) {
-      if (dto.intent === 'login') {
-        throw new UnauthorizedException('Account not found. Please sign up first.');
-      }
-      
-      // Create new user automatically
+      // Create new user automatically regardless of intent
       user = await this.authRepository.create(
         {
           email,
@@ -58,11 +54,6 @@ export class GoogleAuthUseCase {
           role: 'customer',
         },
       );
-    } else {
-      if (dto.intent === 'signup') {
-        throw new UnauthorizedException('An account with this email already exists. Please log in.');
-      }
-      // If user exists but used a different provider, we could update or reject, but for simplicity we log them in
     }
 
     const accessToken = await this.tokenService.generateToken({ sub: user.id, email: user.email });
