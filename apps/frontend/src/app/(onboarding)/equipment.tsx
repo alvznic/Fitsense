@@ -64,7 +64,7 @@ export default function EquipmentScreen() {
     { label: 'Barbells', iconSet: 'ion', iconName: 'barbell' },
     { label: 'Resistance Bands', iconSet: 'mci', iconName: 'all-inclusive' },
     { label: 'Kettlebells', iconSet: 'mci', iconName: 'kettlebell' },
-    { label: 'Pull-up Bar', iconSet: 'mci', iconName: 'pull-up' },
+    { label: 'Pull-up Bar', iconSet: 'mci', iconName: 'arm-flex' },
     { label: 'Bench', iconSet: 'mci', iconName: 'bench' }
 
 

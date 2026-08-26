@@ -3,6 +3,7 @@ import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import { Camera, useCameraDevice, useCameraPermission, usePhotoOutput } from 'react-native-vision-camera';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as ImageManipulator from 'expo-image-manipulator';
+import { api } from '../../../services/api';
 import { wsService, FeedbackData } from '../../../services/websocket';
 import { HUD } from '../../../components/HUD';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -35,6 +36,47 @@ export default function WorkoutTrackingScreen() {
     const [isConnected, setIsConnected] = useState(false);
     
     const [countdown, setCountdown] = useState<number | null>(null);
+    const [sessionStartTime, setSessionStartTime] = useState<number | null>(null);
+
+    // Save session to backend
+    const handleStopTracking = async () => {
+        setIsTracking(false);
+        setCountdown(null);
+        
+        if (sessionStartTime) {
+            const durationSecs = Math.floor((Date.now() - sessionStartTime) / 1000);
+            const reps = feedbackData?.reps || 0;
+            
+            // If they didn't even do a single rep or the duration was under 5 seconds, don't save it
+            if (durationSecs < 5 || reps === 0) {
+                setSessionStartTime(null);
+                return;
+            }
+
+            const energyKcal = Math.floor(durationSecs * 0.15); // Rough calorie estimate
+            const accuracy = Math.floor((feedbackData?.confidence || 0) * 100);
+            
+            try {
+                await api.post('/workouts/sessions', {
+                    name: `Quick Start: ${exercise.title}`,
+                    durationSecs,
+                    energyKcal,
+                    averageAccuracy: accuracy,
+                    exercises: [
+                        {
+                            exerciseName: exercise.title,
+                            repsCompleted: reps,
+                            accuracyScore: accuracy,
+                        }
+                    ]
+                });
+                console.log("Workout session saved to history!");
+            } catch (e) {
+                console.error("Failed to save session:", e);
+            }
+        }
+        setSessionStartTime(null);
+    };
 
     // Countdown Timer Logic
     useEffect(() => {
@@ -44,6 +86,7 @@ export default function WorkoutTrackingScreen() {
             return () => clearTimeout(timer);
         } else {
             setIsTracking(true);
+            setSessionStartTime(Date.now());
             setCountdown(null);
         }
     }, [countdown]);
@@ -186,7 +229,10 @@ export default function WorkoutTrackingScreen() {
             {/* Top Bar with Back Button */}
             <View className="absolute top-[50px] left-5 right-5">
                 <View className="flex-row items-center">
-                    <TouchableOpacity className="bg-black/60 px-4 py-2.5 rounded-full border border-white/20" onPress={() => router.back()}>
+                    <TouchableOpacity className="bg-black/60 px-4 py-2.5 rounded-full border border-white/20" onPress={() => {
+                        if (isTracking) handleStopTracking();
+                        router.back();
+                    }}>
                         <Text className="text-white text-sm font-bold tracking-[1px]">← BACK</Text>
                     </TouchableOpacity>
                 </View>
@@ -199,8 +245,7 @@ export default function WorkoutTrackingScreen() {
                     style={[!isTracking ? { backgroundColor: exercise.shadowColor } : {}, { elevation: 5 }]}
                     onPress={() => {
                         if (isTracking) {
-                            setIsTracking(false);
-                            setCountdown(null);
+                            handleStopTracking();
                         } else {
                             setCountdown(3);
                         }

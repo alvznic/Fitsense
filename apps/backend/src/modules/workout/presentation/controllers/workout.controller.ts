@@ -1,4 +1,4 @@
-import { Controller, Post, Get, UseGuards, Request } from '@nestjs/common';
+import { Controller, Post, Get, UseGuards, Request, Body } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { GeneratePlanUseCase } from '../../application/use-cases/generate-plan.usecase';
 import { PrismaService } from '../../../../database/prisma.service';
@@ -35,6 +35,62 @@ export class WorkoutController {
   }
 
   @UseGuards(AuthGuard('jwt'))
+  @Post('sessions')
+  async createSession(@Request() req: any, @Body() body: any) {
+    const customer = await this.prisma.customers.findFirst({
+      where: { userid: req.user.userId },
+    });
+    if (!customer) return null;
+
+    const { workoutPlanId, name, durationSecs, energyKcal, averageAccuracy, completedAt, exercises } = body;
+
+    const session = await this.prisma.workoutSession.create({
+      data: {
+        customerId: customer.id,
+        workoutPlanId,
+        name: name || 'Freestyle Workout',
+        durationSecs: durationSecs || 0,
+        energyKcal: energyKcal || 0,
+        averageAccuracy: averageAccuracy || 0,
+        completedAt: completedAt ? new Date(completedAt) : new Date(),
+        exercises: {
+          create: exercises?.map((ex: any) => ({
+            workoutExerciseId: ex.workoutExerciseId,
+            exerciseName: ex.exerciseName || 'Unknown Exercise',
+            repsCompleted: ex.repsCompleted || 0,
+            accuracyScore: ex.accuracyScore || 0,
+          })) || []
+        }
+      },
+      include: { exercises: true }
+    });
+    
+    return { message: 'Workout session saved', data: session };
+  }
+
+  @UseGuards(AuthGuard('jwt'))
+  @Get('sessions')
+  async getSessions(@Request() req: any) {
+    const customer = await this.prisma.customers.findFirst({
+      where: { userid: req.user.userId },
+    });
+    if (!customer) return [];
+
+    const sessions = await this.prisma.workoutSession.findMany({
+      where: { customerId: customer.id },
+      include: { 
+        exercises: true,
+        workoutPlan: {
+          include: { exercises: true }
+        }
+      },
+      orderBy: { completedAt: 'desc' }
+    });
+    
+    return sessions;
+  }
+
+  @UseGuards(AuthGuard('jwt'))
   @Get(':id')
   async getPlanById(@Request() req: any) {
     const customer = await this.prisma.customers.findFirst({
@@ -50,4 +106,6 @@ export class WorkoutController {
     });
     return plan;
   }
+
+
 }

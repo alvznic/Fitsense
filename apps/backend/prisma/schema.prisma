@@ -54,6 +54,7 @@ model customers {
   dislikes        String[]
   pacing          String?
   workoutPlans    WorkoutPlan[]
+  workoutSessions WorkoutSession[]
   User            User          @relation(fields: [userid], references: [id], onDelete: Cascade, map: "customers_userId_fkey")
 }
 
@@ -64,9 +65,10 @@ model WorkoutPlan {
   updatedAt   DateTime          @updatedAt
   name        String
   description String?
-  day         String?
-  exercises   WorkoutExercise[]
-  customer    customers         @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  day             String?
+  exercises       WorkoutExercise[]
+  workoutSessions WorkoutSession[]
+  customer        customers         @relation(fields: [customerId], references: [id], onDelete: Cascade)
 }
 
 model WorkoutExercise {
@@ -79,8 +81,9 @@ model WorkoutExercise {
   restSecs      Int
   order         Int
   notes         String?
-  targetWeight  String?
-  workoutPlan   WorkoutPlan @relation(fields: [workoutPlanId], references: [id], onDelete: Cascade)
+  targetWeight     String?
+  workoutPlan      WorkoutPlan       @relation(fields: [workoutPlanId], references: [id], onDelete: Cascade)
+  exerciseSessions ExerciseSession[]
 }
 
 model AuthSession {
@@ -100,4 +103,34 @@ enum AuthProvider {
   FACEBOOK
   APPLE
   TIKTOK
+}
+
+model WorkoutSession {
+  id              Int               @id @default(autoincrement())
+  customerId      Int
+  workoutPlanId   Int?
+  name            String
+  durationSecs    Int
+  energyKcal      Int
+  averageAccuracy Int
+  completedAt     DateTime          @default(now())
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  customer        customers         @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  workoutPlan     WorkoutPlan?      @relation(fields: [workoutPlanId], references: [id], onDelete: SetNull)
+  exercises       ExerciseSession[]
+}
+
+model ExerciseSession {
+  id                Int               @id @default(autoincrement())
+  workoutSessionId  Int
+  workoutExerciseId Int?
+  exerciseName      String
+  repsCompleted     Int
+  accuracyScore     Int
+  createdAt         DateTime          @default(now())
+
+  workoutSession    WorkoutSession    @relation(fields: [workoutSessionId], references: [id], onDelete: Cascade)
+  workoutExercise   WorkoutExercise?  @relation(fields: [workoutExerciseId], references: [id], onDelete: SetNull)
 }
