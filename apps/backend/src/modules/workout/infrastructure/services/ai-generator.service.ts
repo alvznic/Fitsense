@@ -103,11 +103,11 @@ export class AiGeneratorService {
                     properties: {
                       name: { type: Type.STRING, description: "Name of the exercise" },
                       sets: { type: Type.INTEGER, description: "Number of sets" },
-                      reps: { type: Type.INTEGER, description: "Number of reps (nullable if duration based)" },
-                      durationSecs: { type: Type.INTEGER, description: "Duration in seconds (nullable if rep based)" },
+                      reps: { type: Type.INTEGER, description: "Number of reps (nullable if duration based)", nullable: true },
+                      durationSecs: { type: Type.INTEGER, description: "Duration in seconds (nullable if rep based)", nullable: true },
                       restSecs: { type: Type.INTEGER, description: "Rest time between sets in seconds" },
-                      targetWeight: { type: Type.STRING, description: "Suggested weight (e.g. '20kg') based strictly on user's available equipment. Null if bodyweight." },
-                      notes: { type: Type.STRING, description: "Form cues or advice" }
+                      targetWeight: { type: Type.STRING, description: "Suggested weight (e.g. '20kg') based strictly on user's available equipment. Null if bodyweight.", nullable: true },
+                      notes: { type: Type.STRING, description: "Form cues or advice", nullable: true }
                     },
                     required: ["name", "sets", "restSecs"]
                   }
