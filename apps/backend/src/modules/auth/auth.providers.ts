@@ -8,6 +8,8 @@ import { GoogleAuthUseCase } from './application/use-cases/google-auth.usecase';
 import { TikTokAuthUseCase } from './application/use-cases/tiktok-auth.usecase';
 import { GetProfileUseCase } from './application/use-cases/get-profile.usecase';
 import { RefreshTokenUseCase } from './application/use-cases/refresh-token.usecase';
+import { LocalRegisterUseCase } from './application/use-cases/local-register.usecase';
+import { LocalLoginUseCase } from './application/use-cases/local-login.usecase';
 
 export const authProviders: Provider[] = [
   {
@@ -23,4 +25,6 @@ export const authProviders: Provider[] = [
   TikTokAuthUseCase,
   GetProfileUseCase,
   RefreshTokenUseCase,
+  LocalRegisterUseCase,
+  LocalLoginUseCase,
 ];

@@ -9,6 +9,9 @@ import { GetProfileUseCase } from '../../application/use-cases/get-profile.useca
 import { GoogleAuthDto } from '../../application/dto/google-auth.dto';
 import { TikTokAuthDto } from '../../application/dto/tiktok-auth.dto';
 import { RefreshTokenDto } from '../../application/dto/refresh-token.dto';
+import { LocalRegisterDto, LocalLoginDto } from '../../application/dto/local-auth.dto';
+import { LocalRegisterUseCase } from '../../application/use-cases/local-register.usecase';
+import { LocalLoginUseCase } from '../../application/use-cases/local-login.usecase';
 
 @Controller('auth')
 export class AuthController {
@@ -18,12 +21,25 @@ export class AuthController {
     private readonly tiktokAuthUseCase: TikTokAuthUseCase,
     private readonly getProfileUseCase: GetProfileUseCase,
     private readonly refreshTokenUseCase: RefreshTokenUseCase,
+    private readonly localRegisterUseCase: LocalRegisterUseCase,
+    private readonly localLoginUseCase: LocalLoginUseCase,
   ) {}
 
   @UseGuards(AuthGuard('jwt'))
   @Post('onboarding')
   completeOnboarding(@Req() req: any, @Body() onboardingDto: OnboardingDto) {
     return this.completeOnboardingUseCase.execute(req.user.userId, onboardingDto);
+  }
+
+  @Post('register')
+  register(@Body() registerDto: LocalRegisterDto) {
+    return this.localRegisterUseCase.execute(registerDto);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('login')
+  login(@Body() loginDto: LocalLoginDto) {
+    return this.localLoginUseCase.execute(loginDto);
   }
 
   @HttpCode(HttpStatus.OK)

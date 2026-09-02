@@ -15,6 +15,7 @@ model User {
   updatedAt  DateTime     @updatedAt
   provider   AuthProvider @default(LOCAL)
   providerId String?      @unique
+  password   String?
   admin      admin[]
   customers  customers[]
   sessions   AuthSession[]

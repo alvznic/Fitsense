@@ -1,4 +1,4 @@
-import { View, Text, TouchableOpacity, Alert, ActivityIndicator, ImageBackground, Image } from 'react-native';
+import { View, Text, TouchableOpacity, Alert, ActivityIndicator, ImageBackground, Image, TextInput, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import React, { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { api } from '../../services/api';
@@ -10,6 +10,48 @@ import { Ionicons } from '@expo/vector-icons';
 export default function LoginScreen() {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
+  
+  // Local Auth State
+  const [isRegistering, setIsRegistering] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+
+  const handleLocalAuth = async () => {
+    if (!email || !password || (isRegistering && (!firstName || !lastName))) {
+      Alert.alert('Error', 'Please fill in all fields.');
+      return;
+    }
+
+    try {
+      setIsLoading(true);
+      const endpoint = isRegistering ? '/auth/register' : '/auth/login';
+      const payload = isRegistering 
+        ? { email, password, firstName, lastName }
+        : { email, password };
+
+      const response = await api.post(endpoint, payload);
+
+      await saveAuthToken(response.data.access_token);
+      if (response.data.refresh_token) {
+        await saveRefreshToken(response.data.refresh_token);
+      }
+      await saveUser(response.data.user);
+
+      if (response.data.user.hasCompletedOnboarding) {
+        router.replace('/(customers)/(tabs)');
+      } else {
+        router.replace('/(onboarding)/gender');
+      }
+    } catch (error: any) {
+      console.error('Local Auth error:', error);
+      const errorMessage = error.response?.data?.message || 'Authentication failed. Please try again.';
+      Alert.alert('Login Failed', Array.isArray(errorMessage) ? errorMessage.join('\n') : errorMessage);
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleGoogleLogin = async () => {
     try {
@@ -55,7 +97,10 @@ export default function LoginScreen() {
   };
 
   return (
-    <View className="flex-1 bg-black">
+    <KeyboardAvoidingView 
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'} 
+      className="flex-1 bg-black"
+    >
       {/* Full Screen Background Image */}
       <ImageBackground
         source={{ uri: 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?q=80&w=1000&auto=format&fit=crop' }}
@@ -65,92 +110,129 @@ export default function LoginScreen() {
         {/* Dark Gradient Overlay */}
         <LinearGradient
           colors={['transparent', 'rgba(0,0,0,0.6)', 'rgba(10,10,10,1)', 'rgba(10,10,10,1)']}
-          locations={[0, 0.4, 0.75, 1]}
+          locations={[0, 0.4, 0.65, 1]}
           className="absolute w-full h-full"
         />
       </ImageBackground>
 
-      <View className="flex-1 px-8 pt-16 pb-10 justify-between">
-
-        {/* Top Centered Logo Pill */}
-        <View className="items-center">
-          <View className="bg-white/95 px-5 py-2 rounded-full shadow-lg border border-white/20 flex-row items-center">
-            <Image
-              source={require('../../../assets/images/logo-fitsense.png')}
-              className="w-52 h-14"
-              resizeMode="contain"
-            />
-          </View>
-        </View>
-
-        {/* Bottom Content Area */}
-        <View className="w-full">
-
-          {/* Bold Header Typography */}
-          <View className="mb-6">
-            <Text
-              className="font-black text-white tracking-tighter uppercase"
-              style={{ fontSize: 48, lineHeight: 48 }}
-            >
-              MOVE SMARTER.
-            </Text>
-            <Text
-              className="font-black text-[#CC0000] tracking-tighter uppercase"
-              style={{ fontSize: 48, lineHeight: 48 }}
-            >
-              TRAIN BETTER.
-            </Text>
-            <Text
-              className="font-black text-white tracking-tighter uppercase"
-              style={{ fontSize: 48, lineHeight: 48 }}
-            >
-              FEEL STRONGER.
-            </Text>
+      <ScrollView contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>
+        <View className="flex-1 px-8 pt-16 pb-10 justify-between">
+          
+          {/* Top Centered Logo Pill */}
+          <View className="items-center mt-4">
+            <View className="bg-white/95 px-5 py-2 rounded-full shadow-lg border border-white/20 flex-row items-center">
+              <Image
+                source={require('../../../assets/images/logo-fitsense.png')}
+                className="w-40 h-10"
+                resizeMode="contain"
+              />
+            </View>
           </View>
 
-          {/* Subtext */}
-          <Text className="text-gray-300 text-base mb-10 leading-relaxed pr-6 font-medium">
-            Join thousands of athletes tracking their progress, smashing goals, and building habits that last.
-          </Text>
+          {/* Bottom Content Area */}
+          <View className="w-full mt-auto">
 
-          {/* Divider */}
-          <View className="flex-row items-center mb-8">
-            <View className="flex-1 h-[1px] bg-gray-800" />
-            <Text className="text-gray-500 text-xs font-bold tracking-widest px-4">GET STARTED</Text>
-            <View className="flex-1 h-[1px] bg-gray-800" />
-          </View>
+            {/* Bold Header Typography */}
+            <View className="mb-6">
+              <Text className="font-black text-white tracking-tighter uppercase text-[40px] leading-[40px]">
+                MOVE SMARTER.
+              </Text>
+              <Text className="font-black text-[#CC0000] tracking-tighter uppercase text-[40px] leading-[40px]">
+                TRAIN BETTER.
+              </Text>
+            </View>
 
-          {/* Google Button */}
-          <TouchableOpacity
-            onPress={handleGoogleLogin}
-            disabled={isLoading}
-            activeOpacity={0.8}
-            className="bg-white rounded-full flex-row items-center justify-center py-4 px-6 w-full shadow-lg"
-          >
-            {isLoading ? (
-              <ActivityIndicator color="#000000" />
-            ) : (
-              <>
-                <Ionicons name="logo-google" size={24} color="#000000" />
-                <Text className="text-black font-extrabold text-lg ml-3 tracking-wide">
-                  Continue with Google
+            {/* Input Form */}
+            <View className="bg-white/10 p-5 rounded-3xl border border-white/10 mb-6">
+              {isRegistering && (
+                <View className="flex-row justify-between mb-3">
+                  <TextInput
+                    placeholder="First Name"
+                    placeholderTextColor="#9ca3af"
+                    value={firstName}
+                    onChangeText={setFirstName}
+                    className="bg-black/50 text-white flex-1 mr-2 rounded-xl px-4 py-3 font-semibold"
+                  />
+                  <TextInput
+                    placeholder="Last Name"
+                    placeholderTextColor="#9ca3af"
+                    value={lastName}
+                    onChangeText={setLastName}
+                    className="bg-black/50 text-white flex-1 ml-2 rounded-xl px-4 py-3 font-semibold"
+                  />
+                </View>
+              )}
+
+              <TextInput
+                placeholder="Email Address"
+                placeholderTextColor="#9ca3af"
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
+                autoCapitalize="none"
+                className="bg-black/50 text-white rounded-xl px-4 py-3 font-semibold mb-3"
+              />
+
+              <TextInput
+                placeholder="Password"
+                placeholderTextColor="#9ca3af"
+                value={password}
+                onChangeText={setPassword}
+                secureTextEntry
+                className="bg-black/50 text-white rounded-xl px-4 py-3 font-semibold mb-5"
+              />
+
+              <TouchableOpacity
+                onPress={handleLocalAuth}
+                disabled={isLoading}
+                activeOpacity={0.8}
+                className="bg-[#CC0000] rounded-xl flex-row items-center justify-center py-4 shadow-lg"
+              >
+                {isLoading ? (
+                  <ActivityIndicator color="#ffffff" />
+                ) : (
+                  <Text className="text-white font-extrabold text-[15px] tracking-wide">
+                    {isRegistering ? 'CREATE ACCOUNT' : 'SIGN IN'}
+                  </Text>
+                )}
+              </TouchableOpacity>
+
+              <View className="flex-row justify-center items-center mt-4">
+                <Text className="text-gray-400 text-xs font-semibold mr-1">
+                  {isRegistering ? 'Already have an account?' : "Don't have an account?"}
                 </Text>
-              </>
-            )}
-          </TouchableOpacity>
+                <TouchableOpacity onPress={() => setIsRegistering(!isRegistering)}>
+                  <Text className="text-white text-xs font-bold underline">
+                    {isRegistering ? 'Log in' : 'Sign up'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
 
-          {/* Terms and Privacy Footer */}
-          <View className="mt-8 items-center">
-            <Text className="text-center text-gray-500 text-xs leading-relaxed">
-              By continuing, you agree to our <Text className="text-white font-bold underline">Terms of Service</Text>
-            </Text>
-            <Text className="text-center text-gray-500 text-xs leading-relaxed mt-1">
-              and <Text className="text-white font-bold underline">Privacy Policy</Text>.
-            </Text>
+            {/* Divider */}
+            <View className="flex-row items-center mb-6">
+              <View className="flex-1 h-[1px] bg-gray-800" />
+              <Text className="text-gray-500 text-[10px] font-bold tracking-widest px-4">OR CONTINUE WITH</Text>
+              <View className="flex-1 h-[1px] bg-gray-800" />
+            </View>
+
+            {/* Google Button */}
+            <TouchableOpacity
+              onPress={handleGoogleLogin}
+              disabled={isLoading}
+              activeOpacity={0.8}
+              className="bg-white rounded-2xl flex-row items-center justify-center py-3 w-full shadow-lg"
+            >
+              <Ionicons name="logo-google" size={20} color="#000000" />
+              <Text className="text-black font-extrabold text-[14px] ml-2 tracking-wide">
+                Google
+              </Text>
+            </TouchableOpacity>
+
           </View>
-
         </View>
-      </View>
-    </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
+

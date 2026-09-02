@@ -1,0 +1,68 @@
+import { Injectable, UnauthorizedException, NotFoundException, Inject } from '@nestjs/common';
+import { PrismaService } from '../../../../database/prisma.service';
+import { LocalLoginDto } from '../dto/local-auth.dto';
+import * as bcrypt from 'bcrypt';
+import { TOKEN_SERVICE } from '../../domain/services/token.service.interface';
+import type { TokenServiceInterface } from '../../domain/services/token.service.interface';
+
+@Injectable()
+export class LocalLoginUseCase {
+  constructor(
+    private prisma: PrismaService,
+    @Inject(TOKEN_SERVICE) private jwtTokenService: TokenServiceInterface
+  ) {}
+
+  async execute(dto: LocalLoginDto) {
+    const user = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+      include: { customers: true }
+    });
+
+    if (!user) {
+      throw new NotFoundException('Account not found. Please sign up.');
+    }
+
+    if (!user.password || user.provider !== 'LOCAL') {
+      throw new UnauthorizedException(`This email is associated with ${user.provider} login. Please sign in with ${user.provider}.`);
+    }
+
+    const isPasswordValid = await bcrypt.compare(dto.password, user.password);
+
+    if (!isPasswordValid) {
+      throw new UnauthorizedException('Incorrect password.');
+    }
+
+    const accessToken = await this.jwtTokenService.generateToken({
+      sub: user.id,
+      email: user.email,
+    });
+
+    const crypto = require('crypto');
+    const refreshToken = crypto.randomBytes(32).toString('hex');
+
+    // Save refresh token
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + 30);
+    await this.prisma.authSession.create({
+      data: {
+        userId: user.id,
+        refreshToken: refreshToken,
+        expiresAt
+      }
+    });
+
+    const hasCompletedOnboarding = user.customers[0]?.gender !== null;
+
+    return {
+      access_token: accessToken,
+      refresh_token: refreshToken,
+      user: {
+        id: user.id,
+        email: user.email,
+        firstName: user.customers[0]?.firstName,
+        lastName: user.customers[0]?.lastName,
+        hasCompletedOnboarding
+      }
+    };
+  }
+}
