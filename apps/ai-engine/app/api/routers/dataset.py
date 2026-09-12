@@ -29,36 +29,37 @@ async def upload_training_video(
         # Read the video file bytes
         file_content = await video.read()
         
-        # 1. LOCAL DUAL-WRITE
-        # Define the base directory for training videos
-        base_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__)))), "data", "training_videos")
-        target_dir = os.path.join(base_dir, exercise_id, label)
-        os.makedirs(target_dir, exist_ok=True)
-        
-        # Generate a timestamp filename
-        timestamp = int(time.time() * 1000)
-        filename = f"video_{timestamp}.webm"
-        local_filepath = os.path.join(target_dir, filename)
-        
-        # Save locally so training scripts can access it
-        with open(local_filepath, "wb") as f:
-            f.write(file_content)
-        
-        # 2. CLOUDINARY UPLOAD
-        folder_path = f"fitsense_datasets/{exercise_id}/{label}"
-        
-        result = cloudinary.uploader.upload_large(
-            local_filepath,
-            resource_type="video",
-            folder=folder_path,
-            public_id=f"video_{timestamp}"
-        )
-        
-        hosted_url = result.get("secure_url")
+        # 1. TEMPORARY FILE FOR CLOUDINARY UPLOAD
+        # Since Render's disk is ephemeral, we don't save to data/training_videos here.
+        import tempfile
+        fd, local_filepath = tempfile.mkstemp(suffix=".webm")
+        try:
+            with os.fdopen(fd, 'wb') as f:
+                f.write(file_content)
+                
+            # Generate a timestamp filename
+            timestamp = int(time.time() * 1000)
+            
+            # 2. CLOUDINARY UPLOAD
+            folder_path = f"fitsense_datasets/{exercise_id}/{label}"
+            
+            result = cloudinary.uploader.upload_large(
+                local_filepath,
+                resource_type="video",
+                folder=folder_path,
+                public_id=f"video_{timestamp}"
+            )
+            
+            hosted_url = result.get("secure_url")
+            
+        finally:
+            # Always delete the temporary file to save server space!
+            if os.path.exists(local_filepath):
+                os.remove(local_filepath)
         
         return {
             "status": "success", 
-            "message": "Video uploaded to both local storage and Cloudinary successfully", 
+            "message": "Video uploaded to Cloudinary successfully", 
             "path": hosted_url
         }
         
@@ -124,3 +125,22 @@ async def list_training_videos():
         
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+@router.get("/exercises")
+async def list_available_exercises():
+    try:
+        import json
+        base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
+        json_path = os.path.join(base_dir, "data", "exercises.json")
+        
+        if not os.path.exists(json_path):
+            return {"status": "success", "exercises": []}
+            
+        with open(json_path, "r") as f:
+            exercises = json.load(f)
+            
+        return {"status": "success", "exercises": exercises}
+        
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+

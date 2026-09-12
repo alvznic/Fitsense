@@ -8,21 +8,10 @@ export function cn(...inputs: (string | undefined | null | false)[]) {
   return twMerge(clsx(inputs));
 }
 
-const EXERCISES = [
-  { id: 'bicep_curl', name: 'Bicep Curl' },
-  { id: 'squat', name: 'Barbell Squat' },
-  { id: 'pushup', name: 'Push Up' },
-  { id: 'shoulder_press', name: 'Shoulder Press' },
-  { id: 'lateral_raise', name: 'Lateral Raise' },
-];
-
-const LABELS = [
-  { id: 'good_form', name: 'Good Form (Perfect)', color: 'bg-green-500/10 text-green-500 border-green-500/20' },
-  { id: 'knees_caving', name: 'Knees Caving In', color: 'bg-red-500/10 text-red-500 border-red-500/20' },
-  { id: 'not_low_enough', name: 'Not Low Enough', color: 'bg-yellow-500/10 text-yellow-500 border-yellow-500/20' },
-  { id: 'back_rounded', name: 'Back Rounded', color: 'bg-orange-500/10 text-orange-500 border-orange-500/20' },
-  { id: 'swinging', name: 'Swinging / Momentum', color: 'bg-purple-500/10 text-purple-500 border-purple-500/20' },
-];
+interface Exercise {
+  id: string;
+  name: string;
+}
 
 interface CloudVideo {
   id: string;
@@ -35,9 +24,11 @@ interface CloudVideo {
 function App() {
   const [activeTab, setActiveTab] = useState<'upload' | 'gallery'>('upload');
   
+  // Dynamic Exercises State
+  const [exercises, setExercises] = useState<Exercise[]>([]);
+  
   // Upload State
-  const [selectedExercise, setSelectedExercise] = useState(EXERCISES[0].id);
-  const [selectedLabel, setSelectedLabel] = useState(LABELS[0].id);
+  const [selectedExercise, setSelectedExercise] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [uploadStatus, setUploadStatus] = useState<'idle' | 'uploading' | 'success' | 'error'>('idle');
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -48,6 +39,22 @@ function App() {
   const [filterExercise, setFilterExercise] = useState<string>('all');
 
   const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+
+  // Fetch dynamic exercises from the backend
+  useEffect(() => {
+    const fetchExercises = async () => {
+      try {
+        const res = await axios.get(`${apiUrl}/dataset/exercises`);
+        if (res.data.status === 'success' && res.data.exercises.length > 0) {
+          setExercises(res.data.exercises);
+          setSelectedExercise(res.data.exercises[0].id);
+        }
+      } catch (err) {
+        console.error("Failed to fetch exercises:", err);
+      }
+    };
+    fetchExercises();
+  }, [apiUrl]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
@@ -62,7 +69,7 @@ function App() {
     
     const formData = new FormData();
     formData.append('exercise_id', selectedExercise);
-    formData.append('label', selectedLabel);
+    formData.append('label', 'good_form'); // Automatically hardcoded to good_form
     formData.append('video', selectedFile, selectedFile.name);
     
     try {
@@ -99,7 +106,6 @@ function App() {
     }
     try {
       await axios.delete(`${apiUrl}/dataset/delete?public_id=${encodeURIComponent(public_id)}`);
-      // Re-fetch the gallery list
       fetchGallery();
     } catch (err) {
       console.error("Failed to delete video:", err);
@@ -185,7 +191,7 @@ function App() {
                     </div>
                     <h3 className="text-xl font-black text-white mb-2">Select a Video File</h3>
                     <p className="text-zinc-400 font-medium text-sm max-w-sm mx-auto">
-                      Click here to browse your computer and select a video to upload securely.
+                      Click here to select a training video. It will be automatically labeled as "Good Form".
                     </p>
                   </div>
                 ) : (
@@ -244,15 +250,15 @@ function App() {
             
             {/* Right Side: Controls */}
             <div className="w-full md:w-[400px] flex flex-col gap-6 pt-4">
-              <div className="bg-zinc-900/50 border border-zinc-800 rounded-3xl p-6 backdrop-blur-xl">
-                <h2 className="text-xs font-black tracking-widest text-zinc-500 mb-4 uppercase">1. Target Exercise</h2>
-                <div className="flex flex-col gap-2">
-                  {EXERCISES.map((ex) => (
+              <div className="bg-zinc-900/50 border border-zinc-800 rounded-3xl p-6 backdrop-blur-xl max-h-[500px] flex flex-col">
+                <h2 className="text-xs font-black tracking-widest text-zinc-500 mb-4 uppercase shrink-0">Target Exercise</h2>
+                <div className="flex flex-col gap-2 overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-zinc-700">
+                  {exercises.map((ex) => (
                     <button
                       key={ex.id}
                       onClick={() => setSelectedExercise(ex.id)}
                       className={cn(
-                        "px-4 py-3 rounded-xl text-sm font-bold text-left transition-all",
+                        "px-4 py-3 rounded-xl text-sm font-bold text-left transition-all shrink-0",
                         selectedExercise === ex.id 
                           ? "bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 shadow-[0_0_15px_rgba(6,182,212,0.1)]" 
                           : "bg-zinc-800/50 text-zinc-400 hover:bg-zinc-800 border border-transparent hover:border-zinc-700"
@@ -261,26 +267,9 @@ function App() {
                       {ex.name}
                     </button>
                   ))}
-                </div>
-              </div>
-              
-              <div className="bg-zinc-900/50 border border-zinc-800 rounded-3xl p-6 backdrop-blur-xl">
-                <h2 className="text-xs font-black tracking-widest text-zinc-500 mb-4 uppercase">2. Form Label</h2>
-                <div className="flex flex-col gap-2">
-                  {LABELS.map((lbl) => (
-                    <button
-                      key={lbl.id}
-                      onClick={() => setSelectedLabel(lbl.id)}
-                      className={cn(
-                        "px-4 py-3 rounded-xl text-sm font-bold text-left transition-all border",
-                        selectedLabel === lbl.id 
-                          ? lbl.color 
-                          : "bg-zinc-800/50 text-zinc-400 border-transparent hover:bg-zinc-800 hover:border-zinc-700"
-                      )}
-                    >
-                      {lbl.name}
-                    </button>
-                  ))}
+                  {exercises.length === 0 && (
+                    <p className="text-zinc-500 text-sm text-center py-4">Loading exercises...</p>
+                  )}
                 </div>
               </div>
             </div>
@@ -304,7 +293,7 @@ function App() {
               >
                 All Exercises
               </button>
-              {EXERCISES.map(ex => (
+              {exercises.map(ex => (
                 <button
                   key={ex.id}
                   onClick={() => setFilterExercise(ex.id)}
@@ -334,15 +323,13 @@ function App() {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {filteredVideos.map((video) => {
-                  const labelColor = LABELS.find(l => l.id === video.label)?.color || 'text-zinc-400';
-                  const labelName = LABELS.find(l => l.id === video.label)?.name || video.label;
-                  const exerciseName = EXERCISES.find(e => e.id === video.exercise_id)?.name || video.exercise_id;
+                  const exerciseName = exercises.find(e => e.id === video.exercise_id)?.name || video.exercise_id;
 
                   return (
-                    <div key={video.id} className="group bg-zinc-900 rounded-3xl overflow-hidden border border-zinc-800 hover:border-zinc-700 transition-all shadow-xl hover:shadow-2xl hover:-translate-y-1">
+                    <div key={video.id} className="group bg-zinc-900 rounded-3xl overflow-hidden border border-zinc-800 hover:border-zinc-700 transition-all shadow-xl hover:shadow-2xl hover:-translate-y-1 flex flex-col">
                       
                       {/* Video Player */}
-                      <div className="relative aspect-video bg-black overflow-hidden flex items-center justify-center">
+                      <div className="relative aspect-video bg-black overflow-hidden flex items-center justify-center shrink-0">
                         <video 
                           src={video.url} 
                           className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-700"
@@ -367,15 +354,10 @@ function App() {
                       </div>
 
                       {/* Metadata */}
-                      <div className="p-5">
-                        <div className="flex items-start justify-between mb-3">
-                          <h3 className="font-black text-lg text-white">{exerciseName}</h3>
-                          <div className={cn("px-3 py-1 rounded-full text-xs font-bold border", labelColor)}>
-                            {labelName}
-                          </div>
-                        </div>
+                      <div className="p-5 flex-1 flex flex-col justify-between">
+                        <h3 className="font-black text-lg text-white mb-2">{exerciseName}</h3>
                         <p className="text-xs font-medium text-zinc-500 font-mono truncate">
-                          {new Date(video.created_at).toLocaleString()}
+                          Uploaded: {new Date(video.created_at).toLocaleString()}
                         </p>
                       </div>
                       

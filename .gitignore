@@ -41,11 +41,10 @@ yarn-error.log*
 *.csv
 apps/ai-engine/data/datasets/
 
-# Heavy Machine Learning Models (These exceed Git limits)
-*.task
-*.pkl
+# Heavy Machine Learning Models
+# NOTE: We are no longer ignoring .pkl and .task files because Render needs them!
+# *.tflite is still ignored if present since it can be massive.
 *.tflite
-apps/ai-engine/pose_landmarker_heavy.task
 
 # Note: We DO NOT ignore `apps/ai-engine/data/models/**/labels.json` 
 # because that's small text config we want to keep in version control!
