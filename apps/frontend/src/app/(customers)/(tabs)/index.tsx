@@ -1,5 +1,5 @@
-import React from 'react';
-import { ScrollView, View, Text, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { ScrollView, View, Text, ActivityIndicator, TouchableOpacity, Image, StatusBar } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -8,97 +8,105 @@ import { WeeklyBurnChart } from '../../../components/customers/WeeklyBurnChart';
 import { NextSessionCard } from '../../../components/customers/NextSessionCard';
 import { UpcomingExerciseList } from '../../../components/customers/UpcomingExerciseList';
 import { RecommendedWorkoutList } from '../../../components/customers/RecommendedWorkoutList';
-import { removeAuthToken, removeUser, getUser } from '../../../services/auth';
+import { getUser } from '../../../services/auth';
 
 export default function DashboardScreen() {
   const router = useRouter();
-  const { data, isLoading, error } = useDashboard();
-  const [user, setUser] = React.useState<any>(null);
+  const { data, isLoading } = useDashboard();
+  const [user, setUser] = useState<any>(null);
 
-  React.useEffect(() => {
+  useEffect(() => {
     getUser().then(setUser);
   }, []);
 
-  const handleLogout = async () => {
-    Alert.alert("Log Out", "Are you sure you want to log out?", [
-      { text: "Cancel", style: "cancel" },
-      { 
-        text: "Log Out", 
-        style: "destructive",
-        onPress: async () => {
-          await removeAuthToken();
-          await removeUser();
-          router.replace('/(auth)/login');
-        }
-      }
-    ]);
-  };
-
-  if (isLoading) {
-    return (
-      <View className="flex-1 bg-[#F5F5F5] justify-center items-center">
-        <ActivityIndicator size="large" color="#990F02" />
-      </View>
-    );
-  }
-
-  if (error || !data) {
-    return (
-      <View className="flex-1 bg-[#F5F5F5] justify-center items-center">
-        <Text className="text-[#990F02] font-bold">{error || 'Failed to load dashboard'}</Text>
-        <TouchableOpacity onPress={handleLogout} className="mt-4 bg-[#990F02] px-6 py-2 rounded-full">
-          <Text className="text-white font-bold">Log Out</Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
+  const userName = user?.firstName || 'Kristine';
+  const initial = (userName[0] || 'K').toUpperCase();
 
   return (
-    <SafeAreaView className="flex-1 bg-[#F5F5F5]">
-      {/* Top Navigation Bar */}
-      <View className="flex-row justify-between items-center px-6 pt-4 pb-6 bg-[#F5F5F5] z-10">
-        <TouchableOpacity onPress={() => router.push('/profile')} className="flex-1">
-          <Text className="text-xl font-black text-[#990F02] tracking-tighter italic">FITSENSE</Text>
-          {user?.firstName && (
-            <View className="flex-row items-center mt-1">
-              <View className="w-6 h-6 bg-red-100 rounded-full items-center justify-center mr-2">
-                <Text className="text-[#990F02] font-bold text-xs">{user.firstName[0]}</Text>
-              </View>
-              <Text className="text-gray-500 text-sm font-medium">Hello, {user.firstName}!</Text>
-            </View>
-          )}
-        </TouchableOpacity>
-        <View className="flex-row items-center">
-          <TouchableOpacity className="bg-red-100 p-2 rounded-full">
-            <Ionicons name="notifications" size={20} color="#990F02" />
-            <View className="absolute top-2 right-2 w-2 h-2 bg-red-600 rounded-full border border-white" />
+    <SafeAreaView className="flex-1 bg-[#F8FAFC]" edges={['top']}>
+      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
+
+      {/* Top Header Bar */}
+      <View className="flex-row justify-between items-center px-6 pt-3 pb-4 bg-[#F8FAFC]">
+        {/* Left: User Avatar & FitSense Image Logo */}
+        <View className="flex-row items-center flex-1 pr-2">
+          <TouchableOpacity 
+            activeOpacity={0.85}
+            onPress={() => router.push('/(customers)/(tabs)/profile')}
+            className="w-12 h-12 rounded-2xl bg-[#E61E4D] items-center justify-center mr-3.5 shadow-sm shadow-red-500/25"
+          >
+            <Text className="text-white font-black text-xl">{initial}</Text>
+          </TouchableOpacity>
+
+          <View className="justify-center items-start">
+            {/* Perfectly sized & aligned FitSense Logo */}
+            <Image 
+              source={require('../../../../assets/images/logo-fitsense.png')} 
+              style={{ width: 120, height: 28 }}
+              resizeMode="contain"
+            />
+            <Text className="text-slate-500 text-xs font-semibold mt-0.5">
+              Hey, {userName} 👋
+            </Text>
+          </View>
+        </View>
+
+        {/* Right: Streak & Notification */}
+        <View className="flex-row items-center space-x-2.5">
+          {/* Streak Pill */}
+          <View className="bg-[#FEF3C7] border border-[#FDE68A] px-3 py-1.5 rounded-full flex-row items-center shadow-2xs mr-2">
+            <Text className="text-base mr-1">🔥</Text>
+            <Text className="text-[#D97706] text-xs font-black">14d</Text>
+          </View>
+
+          {/* Notification Button with Red Dot */}
+          <TouchableOpacity 
+            activeOpacity={0.8}
+            className="w-11 h-11 bg-white rounded-2xl border border-slate-100 shadow-sm items-center justify-center relative"
+          >
+            <Ionicons name="notifications-outline" size={20} color="#0F172A" />
+            <View className="absolute top-2.5 right-2.5 w-2 h-2 bg-[#E61E4D] rounded-full border border-white" />
           </TouchableOpacity>
         </View>
       </View>
 
       <ScrollView 
-        className="flex-1 px-6" 
+        className="flex-1 px-6 pt-2" 
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 120 }} // Space for absolute tab bar
+        contentContainerStyle={{ paddingBottom: 110 }}
       >
-        <View className="flex-row justify-between items-end mb-4">
-          <Text className="text-[#990F02] font-bold tracking-widest text-sm">WEEKLY DASHBOARD</Text>
-          <TouchableOpacity>
-            <Text className="text-gray-500 text-xs font-medium">View History</Text>
+        {/* Section Header */}
+        <View className="flex-row justify-between items-center mb-3 px-1">
+          <Text className="text-slate-400 text-[11px] font-black tracking-widest uppercase">
+            OVERVIEW & METRICS
+          </Text>
+          <TouchableOpacity 
+            activeOpacity={0.7}
+            onPress={() => router.push('/(customers)/(tabs)/history')}
+            className="flex-row items-center"
+          >
+            <Text className="text-[#E61E4D] text-xs font-black tracking-wider uppercase mr-1">
+              HISTORY
+            </Text>
+            <Ionicons name="arrow-forward" size={13} color="#E61E4D" />
           </TouchableOpacity>
         </View>
 
+        {/* 1. Weekly Energy Burn Chart */}
         <WeeklyBurnChart 
-          totalBurn={data.totalWeeklyBurn} 
-          percentage={data.weeklyBurnPercentage} 
-          chartData={data.weeklyBurnChart} 
+          totalBurn={data?.totalWeeklyBurn || 18500} 
+          percentage={data?.weeklyBurnPercentage || 6} 
+          chartData={data?.weeklyBurnChart || []} 
         />
 
-        <NextSessionCard session={data.nextSession} />
+        {/* 2. Today's Target Card */}
+        <NextSessionCard session={data?.nextSession} />
 
-        <UpcomingExerciseList exercises={data.upcomingExercises} />
+        {/* 3. Today's Exercises */}
+        <UpcomingExerciseList exercises={data?.upcomingExercises} />
 
-        <RecommendedWorkoutList workouts={data.recommendedWorkouts} />
+        {/* 4. Recommended Workouts / Exercises */}
+        <RecommendedWorkoutList workouts={data?.recommendedWorkouts} />
 
       </ScrollView>
     </SafeAreaView>

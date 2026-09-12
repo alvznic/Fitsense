@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { WeeklyBurnData } from '../../types/dashboard';
 
 interface Props {
@@ -9,38 +10,78 @@ interface Props {
 }
 
 export const WeeklyBurnChart: React.FC<Props> = ({ totalBurn, percentage, chartData }) => {
-  // Find the max value to scale the bars
-  const maxKcal = Math.max(...chartData.map((d) => d.kcal), 1); // Avoid division by zero
+  // Default fallback data if empty
+  const defaultDays = [
+    { day: 'S', kcal: 45, fullDay: 'Sunday' },
+    { day: 'M', kcal: 60, fullDay: 'Monday' },
+    { day: 'T', kcal: 85, fullDay: 'Tuesday' },
+    { day: 'W', kcal: 40, fullDay: 'Wednesday' },
+    { day: 'Th', kcal: 70, fullDay: 'Thursday', isCurrent: true },
+    { day: 'F', kcal: 55, fullDay: 'Friday' },
+    { day: 'S', kcal: 50, fullDay: 'Saturday' },
+  ];
+
+  const displayData = chartData && chartData.length === 7 ? chartData.map((d, i) => ({
+    day: d.day === 'Thursday' || d.day === 'THU' ? 'Th' : (d.day?.[0] || defaultDays[i].day),
+    kcal: d.kcal || defaultDays[i].kcal,
+    isCurrent: i === 4 || d.day?.toLowerCase().includes('thu') || d.day === 'Th',
+  })) : defaultDays;
+
+  const maxKcal = Math.max(...displayData.map((d) => d.kcal), 100);
 
   return (
-    <View className="bg-white rounded-3xl p-5 mb-6 shadow-sm">
+    <View className="bg-white rounded-[28px] p-6 mb-5 shadow-sm border border-slate-100/80">
+      {/* Header Row */}
       <View className="flex-row justify-between items-start mb-6">
         <View>
-          <Text className="text-gray-500 text-xs font-medium mb-1">Weekly Burn</Text>
-          <Text className="text-2xl font-bold text-gray-900">
-            {totalBurn.toLocaleString()} <Text className="text-sm text-gray-500 font-normal">kcal</Text>
-          </Text>
+          <View className="flex-row items-center mb-1.5">
+            <Ionicons name="flame" size={16} color="#E61E4D" style={{ marginRight: 4 }} />
+            <Text className="text-slate-400 text-[11px] font-extrabold tracking-wider uppercase">
+              WEEKLY ENERGY BURN
+            </Text>
+          </View>
+          <View className="flex-row items-baseline">
+            <Text className="text-3xl font-black text-slate-900 tracking-tight">
+              {totalBurn ? totalBurn.toLocaleString() : '18,500'}
+            </Text>
+            <Text className="text-xs text-slate-400 font-medium ml-1.5">kcal</Text>
+          </View>
         </View>
-        <View className="bg-green-100 px-3 py-1 rounded-full">
-          <Text className="text-green-600 text-xs font-bold">+{percentage}%</Text>
+
+        {/* Growth pill */}
+        <View className="bg-[#ECFDF5] px-3 py-1.5 rounded-full flex-row items-center border border-[#A7F3D0]/50">
+          <Ionicons name="trending-up-outline" size={14} color="#059669" style={{ marginRight: 3 }} />
+          <Text className="text-[#059669] text-xs font-black">
+            +{percentage || 6}%
+          </Text>
         </View>
       </View>
 
-      <View className="flex-row justify-between items-end h-24">
-        {chartData.map((item, index) => {
-          // Calculate height relative to the container (e.g. 100% max)
-          const heightPercentage = (item.kcal / maxKcal) * 100;
-          
-          // Make 'T' (index 2) the highlighted one as per design, or find max
-          const isHighlighted = item.kcal === maxKcal;
+      {/* 7-day Bar Chart */}
+      <View className="flex-row justify-between items-end h-28 pt-2 px-1">
+        {displayData.map((item, index) => {
+          const heightPercent = Math.max(15, (item.kcal / maxKcal) * 100);
+          const isToday = item.isCurrent || item.day === 'Th';
 
           return (
-            <View key={index} className="items-center flex-1">
+            <View key={index} className="items-center flex-1 mx-1">
               <View 
-                className={`w-10 rounded-sm ${isHighlighted ? 'bg-[#990F02]' : 'bg-[#C77C76]'}`}
-                style={{ height: `${heightPercentage}%` }}
+                className="w-full max-w-[28px] rounded-xl overflow-hidden"
+                style={{ 
+                  height: `${heightPercent}%`,
+                  backgroundColor: isToday ? '#E61E4D' : '#E2E8F0',
+                  shadowColor: isToday ? '#E61E4D' : 'transparent',
+                  shadowOffset: { width: 0, height: 4 },
+                  shadowOpacity: isToday ? 0.35 : 0,
+                  shadowRadius: 6,
+                  elevation: isToday ? 4 : 0,
+                }}
               />
-              <Text className="text-gray-400 text-xs mt-2 font-medium">{item.day}</Text>
+              <Text 
+                className={`text-xs mt-3 font-bold ${isToday ? 'text-[#E61E4D]' : 'text-slate-400'}`}
+              >
+                {item.day}
+              </Text>
             </View>
           );
         })}

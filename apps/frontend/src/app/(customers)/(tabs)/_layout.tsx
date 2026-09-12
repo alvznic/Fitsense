@@ -1,33 +1,27 @@
 import React from 'react';
-import { View, TouchableOpacity, StyleSheet } from 'react-native';
-import { Tabs } from 'expo-router';
+import { View, TouchableOpacity, StyleSheet, Text, Platform } from 'react-native';
+import { Tabs, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
-// Custom Tab Bar Button specifically for the AI SCAN button
-const CustomTabBarButton = ({ children, onPress }: any) => (
+// Custom Floating Center Tab Button for AI SCAN
+const CustomAiScanButton = ({ onPress }: any) => (
   <TouchableOpacity
-    style={{
-      top: -20,
-      justifyContent: 'center',
-      alignItems: 'center',
-    }}
+    style={styles.scanButtonContainer}
     onPress={onPress}
-    activeOpacity={0.8}
+    activeOpacity={0.85}
   >
-    <View style={{
-      width: 70,
-      height: 70,
-      borderRadius: 35,
-      backgroundColor: '#990F02',
-      borderWidth: 5,
-      borderColor: '#F5F5F5', // Match the app background to look like a cutout
-    }}>
-      {children}
+    <View style={styles.scanOuterGlow}>
+      <View style={styles.scanButtonInner}>
+        <Ionicons name="scan-outline" size={28} color="#FFFFFF" />
+      </View>
     </View>
+    <Text style={styles.scanButtonLabel}>AI SCAN</Text>
   </TouchableOpacity>
 );
 
 export default function TabsLayout() {
+  const router = useRouter();
+
   return (
     <Tabs
       screenOptions={{
@@ -38,21 +32,28 @@ export default function TabsLayout() {
           bottom: 0,
           left: 0,
           right: 0,
-          elevation: 0,
-          backgroundColor: '#ffffff',
+          elevation: 12,
+          backgroundColor: '#FFFFFF',
           borderTopWidth: 1,
-          borderTopColor: '#f3f4f6',
-          height: 80,
-          paddingBottom: 20,
-          paddingTop: 10,
+          borderTopColor: '#F1F5F9',
+          height: Platform.OS === 'ios' ? 88 : 74,
+          paddingBottom: Platform.OS === 'ios' ? 24 : 10,
+          paddingTop: 8,
+          borderTopLeftRadius: 24,
+          borderTopRightRadius: 24,
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: -4 },
+          shadowOpacity: 0.05,
+          shadowRadius: 10,
         },
-        tabBarActiveTintColor: '#990F02',
-        tabBarInactiveTintColor: '#9CA3AF',
+        tabBarActiveTintColor: '#E61E4D',
+        tabBarInactiveTintColor: '#94A3B8',
         tabBarLabelStyle: {
           fontSize: 10,
-          fontWeight: 'bold',
-          marginTop: 4,
-        }
+          fontWeight: '700',
+          marginTop: 2,
+          letterSpacing: 0.4,
+        },
       }}
     >
       <Tabs.Screen
@@ -60,7 +61,7 @@ export default function TabsLayout() {
         options={{
           title: 'HOME',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'home' : 'home-outline'} size={24} color={color} />
+            <Ionicons name={focused ? 'grid' : 'grid-outline'} size={22} color={color} />
           ),
         }}
       />
@@ -74,21 +75,18 @@ export default function TabsLayout() {
         }}
       />
       
-      {/* AI SCAN Prominent Button */}
+      {/* AI SCAN Center Floating Button */}
       <Tabs.Screen
         name="scan"
-        options={{
-          title: 'AI SCAN',
-          tabBarLabelStyle: {
-            fontSize: 10,
-            fontWeight: 'bold',
-            marginTop: 20, // Push label down since icon is raised
-            color: '#990F02',
+        listeners={{
+          tabPress: (e) => {
+            // Can open directly or let router handle it
           },
-          tabBarIcon: ({ focused }) => (
-            <Ionicons name="scan" size={32} color="#ffffff" />
-          ),
-          tabBarButton: (props) => <CustomTabBarButton {...props} />,
+        }}
+        options={{
+          title: '',
+          tabBarLabel: () => null,
+          tabBarButton: (props) => <CustomAiScanButton {...props} />,
         }}
       />
       
@@ -97,7 +95,7 @@ export default function TabsLayout() {
         options={{
           title: 'HISTORY',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'time' : 'time-outline'} size={24} color={color} />
+            <Ionicons name={focused ? 'stats-chart' : 'stats-chart-outline'} size={22} color={color} />
           ),
         }}
       />
@@ -106,10 +104,49 @@ export default function TabsLayout() {
         options={{
           title: 'PROFILE',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? 'person' : 'person-outline'} size={24} color={color} />
+            <Ionicons name={focused ? 'person' : 'person-outline'} size={22} color={color} />
           ),
         }}
       />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  scanButtonContainer: {
+    top: -18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: 76,
+  },
+  scanOuterGlow: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: '#FFE4E9',
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#E61E4D',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.35,
+    shadowRadius: 8,
+    elevation: 8,
+  },
+  scanButtonInner: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: '#E61E4D',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
+  scanButtonLabel: {
+    fontSize: 9,
+    fontWeight: '800',
+    color: '#E61E4D',
+    marginTop: 4,
+    letterSpacing: 0.3,
+  },
+});

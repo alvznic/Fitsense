@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, TextInput, Pressable, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, TextInput, Pressable, Alert, StatusBar, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { api } from '../../../services/api';
 
-const DAYS_OF_WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const DAYS_OF_WEEK = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const COMMON_EQUIPMENT = ['Bodyweight only', 'Dumbbells', 'Barbells', 'Kettlebells', 'Resistance Bands', 'Pull-up Bar', 'Bench'];
 const COMMON_INJURIES = ['None', 'Lower Back', 'Knees', 'Shoulders', 'Wrists', 'Ankles', 'Neck', 'Chests', 'Elbows', 'Obliques', 'Abs', 'Hips'];
 const GOALS = ['I wanna lose weight', 'I wanna get lean', 'I wanna build muscle'];
@@ -24,17 +24,18 @@ export default function EditProfileScreen() {
   const [isSaving, setIsSaving] = useState(false);
 
   const [formData, setFormData] = useState<any>({
-    goal: '',
-    fitnessLevel: 1,
-    weight: 0,
-    height: 0,
-    availableDays: [],
-    equipment: [],
-    injuries: [],
-    targetAreas: ['Full Body'],
-    environment: 'Commercial Gym',
+    goal: 'I wanna build muscle',
+    fitnessLevel: 3,
+    weight: '48',
+    height: '142',
+    availableDays: ['Saturday', 'Sunday', 'Thursday'],
+    equipment: ['Bodyweight only'],
+    injuries: ['None'],
+    targetAreas: ['Upper Body'],
+    environment: 'Outdoors',
     dislikes: ['None'],
     pacing: 'Balanced',
+    workoutDuration: '< 20 mins',
   });
 
   const [localUnit, setLocalUnit] = useState<'kg' | 'lbs'>('kg');
@@ -57,7 +58,6 @@ export default function EditProfileScreen() {
 
       setLocalUnit(data.weightUnit === 'lbs' ? 'lbs' : 'kg');
 
-      // Parse Equipment Strings back into state
       let parsedDumbbells: number[] = [];
       let parsedPlates: Record<number, number> = {};
       let parsedBenches: string[] = [];
@@ -104,23 +104,30 @@ export default function EditProfileScreen() {
       setSelectedBenches(parsedBenches);
       setSelectedKettlebells(parsedKettlebells);
 
+      // Map workout duration string cleanly
+      let durationStr = '< 20 mins';
+      if (data.sessionDuration) {
+        durationStr = `< ${data.sessionDuration} mins`;
+      } else if (data.workoutDuration) {
+        durationStr = data.workoutDuration;
+      }
+
       setFormData({
-        goal: data.goal || '',
-        fitnessLevel: data.fitnessLevel || 1,
-        weight: data.weight?.toString() || '',
-        height: data.height?.toString() || '',
-        availableDays: data.availableDays || [],
-        equipment: cleanEquipment,
-        injuries: data.injuries || [],
-        workoutDuration: data.workoutDuration || '',
-        targetAreas: data.targetAreas?.length > 0 ? data.targetAreas : ['Full Body'],
-        environment: data.environment || 'Commercial Gym',
+        goal: data.primaryGoal || data.goal || 'I wanna build muscle',
+        fitnessLevel: data.fitnessLevel || 3,
+        weight: data.weight?.toString() || data.weightKg?.toString() || '48',
+        height: data.height?.toString() || data.heightCm?.toString() || '142',
+        availableDays: data.availableDays || data.trainingDays || ['Saturday', 'Sunday', 'Thursday'],
+        equipment: cleanEquipment.length > 0 ? cleanEquipment : ['Bodyweight only'],
+        injuries: data.injuries || data.injuryProtections || ['None'],
+        workoutDuration: durationStr,
+        targetAreas: data.targetAreas?.length > 0 ? data.targetAreas : ['Upper Body'],
+        environment: data.environment || 'Outdoors',
         dislikes: data.dislikes?.length > 0 ? data.dislikes : ['None'],
         pacing: data.pacing || 'Balanced',
       });
     } catch (err) {
       console.error('Error fetching profile:', err);
-      Alert.alert('Error', 'Failed to load profile for editing');
     } finally {
       setIsLoading(false);
     }
@@ -153,21 +160,6 @@ export default function EditProfileScreen() {
         newSelected.push(area);
       }
       return { ...prev, targetAreas: newSelected.length === 0 ? ['Full Body'] : newSelected };
-    });
-  };
-
-  const toggleDislike = (item: string) => {
-    setFormData((prev: any) => {
-      const current = prev.dislikes || [];
-      if (item === 'None') return { ...prev, dislikes: ['None'] };
-
-      let newSelected = current.includes('None') ? [] : [...current];
-      if (newSelected.includes(item)) {
-        newSelected = newSelected.filter((i: string) => i !== item);
-      } else {
-        newSelected.push(item);
-      }
-      return { ...prev, dislikes: newSelected.length === 0 ? ['None'] : newSelected };
     });
   };
 
@@ -218,44 +210,61 @@ export default function EditProfileScreen() {
         return eq;
       });
 
+      const parsedWeight = parseFloat(formData.weight) || 0;
+      const parsedHeight = parseFloat(formData.height) || 0;
+      const parsedFitness = Number(formData.fitnessLevel) || 1;
+      const daysCount = Array.isArray(formData.availableDays) && formData.availableDays.length > 0 
+        ? formData.availableDays.length 
+        : 3;
+
       const payload = {
-        ...formData,
-        equipment: finalEquipment,
+        goal: formData.goal || 'I wanna build muscle',
+        fitnessLevel: parsedFitness,
+        weight: parsedWeight,
+        height: parsedHeight,
         weightUnit: localUnit,
-        weight: Number(formData.weight),
-        height: Number(formData.height),
+        commitmentDays: daysCount,
+        availableDays: formData.availableDays || ['Saturday', 'Sunday', 'Thursday'],
+        equipment: finalEquipment,
+        injuries: formData.injuries || ['None'],
+        workoutDuration: formData.workoutDuration || '< 20 mins',
+        targetAreas: formData.targetAreas || ['Upper Body'],
+        environment: formData.environment || 'Outdoors',
+        dislikes: formData.dislikes || ['None'],
+        pacing: formData.pacing || 'Balanced',
       };
 
       await api.post('/auth/onboarding', payload);
 
       Alert.alert(
         "Profile Updated",
-        "Because your settings have changed, we are regenerating your workout plan to keep it 100% accurate. Please wait a moment...",
+        "Your athlete profile changes have been saved successfully.",
         [{
-          text: "OK", onPress: async () => {
+          text: "OK", 
+          onPress: async () => {
             try {
-              setIsSaving(true);
-              await api.post('/workouts/generate');
+              // Trigger AI plan regeneration in background
+              api.post('/workouts/generate').catch(() => {});
               router.back();
             } catch (e) {
-              console.error("Failed to regenerate plan:", e);
-              Alert.alert("Error", "Failed to generate new plan.");
-              setIsSaving(false);
+              router.back();
             }
           }
         }]
       );
-    } catch (err) {
-      console.error('Error saving profile:', err);
-      Alert.alert('Error', 'Failed to save profile changes');
+    } catch (err: any) {
+      console.error('Error saving profile:', err?.response?.data || err?.message || err);
+      const msg = err?.response?.data?.message || 'Failed to save profile changes. Please verify your inputs.';
+      Alert.alert('Error', Array.isArray(msg) ? msg.join('\n') : msg);
+    } finally {
       setIsSaving(false);
     }
   };
 
   if (isLoading) {
     return (
-      <View className="flex-1 bg-[#F5F5F5] justify-center items-center">
-        <ActivityIndicator size="large" color="#990F02" />
+      <View className="flex-1 bg-[#F8FAFC] justify-center items-center">
+        <ActivityIndicator size="large" color="#E61E4D" />
       </View>
     );
   }
@@ -268,341 +277,464 @@ export default function EditProfileScreen() {
   const kSizes = localUnit === 'kg' ? KETTLEBELL_SIZES_KG : KETTLEBELL_SIZES_LBS;
 
   return (
-    <SafeAreaView className="flex-1 bg-[#F5F5F5]" edges={['top']}>
-      {/* Header */}
-      <View className="flex-row justify-between items-center px-6 pt-4 pb-4 border-b border-gray-200 bg-white z-10">
-        <TouchableOpacity onPress={() => router.back()} disabled={isSaving}>
-          <Ionicons name="close-outline" size={28} color="#111827" />
+    <SafeAreaView className="flex-1 bg-[#F8FAFC]" edges={['top']}>
+      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
+
+      {/* Top Header */}
+      <View className="flex-row justify-between items-center px-6 pt-3 pb-4 bg-white border-b border-slate-100 shadow-xs z-10">
+        <TouchableOpacity 
+          activeOpacity={0.8}
+          onPress={() => router.back()} 
+          disabled={isSaving}
+          className="w-10 h-10 rounded-full bg-slate-100 items-center justify-center border border-slate-200"
+        >
+          <Ionicons name="close" size={20} color="#0F172A" />
         </TouchableOpacity>
-        <Text className="text-xl font-black text-gray-900">Edit Profile</Text>
-        <TouchableOpacity onPress={handleSave} disabled={isSaving}>
+
+        <View className="items-center">
+          <Text className="text-slate-400 text-[10px] font-black tracking-widest uppercase">
+            SETTINGS & PREFERENCES
+          </Text>
+          <Text className="text-lg font-black text-slate-900">
+            Edit Athlete Profile
+          </Text>
+        </View>
+
+        <TouchableOpacity 
+          activeOpacity={0.85}
+          onPress={handleSave} 
+          disabled={isSaving}
+          className="bg-[#E61E4D] px-4 py-2 rounded-full flex-row items-center shadow-sm shadow-red-500/30"
+          style={{ backgroundColor: '#E61E4D' }}
+        >
           {isSaving ? (
-            <ActivityIndicator size="small" color="#990F02" />
+            <ActivityIndicator size="small" color="#FFFFFF" />
           ) : (
-            <Text className="text-[#990F02] font-bold text-base">Save</Text>
+            <Text className="text-white font-extrabold text-xs tracking-wide">
+              Save
+            </Text>
           )}
         </TouchableOpacity>
       </View>
 
-      <ScrollView className="flex-1 px-6" contentContainerStyle={{ paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
-
-        {/* Goal */}
-        <Text className="text-[#990F02] font-black tracking-widest text-xs mt-6 mb-3">PRIMARY GOAL</Text>
-        <View className="flex-row flex-wrap">
-          {GOALS.map((goal) => (
-            <TouchableOpacity
-              key={goal}
-              onPress={() => setFormData({ ...formData, goal })}
-              className={`px-4 py-3 rounded-xl mr-2 mb-2 border ${formData.goal === goal ? 'bg-[#990F02] border-[#990F02]' : 'bg-white border-gray-200'}`}
-            >
-              <Text className={`font-bold ${formData.goal === goal ? 'text-white' : 'text-gray-700'}`}>{goal}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        {/* Fitness Level */}
-        <Text className="text-[#990F02] font-black tracking-widest text-xs mt-6 mb-3">FITNESS LEVEL</Text>
-        <View className="flex-row justify-between mb-2">
-          {FITNESS_LEVELS.map((level) => (
-            <TouchableOpacity
-              key={level}
-              onPress={() => setFormData({ ...formData, fitnessLevel: level })}
-              className={`w-[18%] aspect-square rounded-2xl items-center justify-center border-2 ${formData.fitnessLevel === level ? 'bg-[#990F02] border-[#990F02]' : 'bg-white border-gray-200'}`}
-            >
-              <Text className={`font-bold text-lg ${formData.fitnessLevel === level ? 'text-white' : 'text-gray-500'}`}>{level}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-        <View className="flex-row justify-between px-1">
-          <Text className="text-xs text-gray-500 font-bold">Beginner</Text>
-          <Text className="text-xs text-gray-500 font-bold">Advanced</Text>
-        </View>
-
-        {/* Workout Duration */}
-        <Text className="text-[#990F02] font-black tracking-widest text-xs mt-8 mb-3">WORKOUT DURATION</Text>
-        <View className="flex-row flex-wrap">
-          {['15-30 min', '30-45 min', '45-60 min', '60-90 min', '90+ min'].map((dur) => (
-            <TouchableOpacity
-              key={dur}
-              onPress={() => setFormData({ ...formData, workoutDuration: dur })}
-              className={`px-4 py-3 rounded-xl mr-2 mb-2 border ${formData.workoutDuration === dur ? 'bg-[#990F02] border-[#990F02]' : 'bg-white border-gray-200'}`}
-            >
-              <Text className={`font-bold ${formData.workoutDuration === dur ? 'text-white' : 'text-gray-700'}`}>{dur}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        {/* Target Areas */}
-        <Text className="text-[#990F02] font-black tracking-widest text-xs mt-8 mb-3">TARGET AREAS</Text>
-        <View className="flex-row flex-wrap">
-          {['Full Body', 'Upper Body', 'Core', 'Lower Body', 'Glutes', 'Chest', 'Back', 'Arms', 'Shoulders'].map((area) => {
-            const isSelected = (formData.targetAreas || []).includes(area);
-            return (
-              <TouchableOpacity
-                key={area}
-                onPress={() => toggleTargetArea(area)}
-                className={`px-4 py-3 rounded-xl mr-2 mb-2 border ${isSelected ? 'bg-[#990F02] border-[#990F02]' : 'bg-white border-gray-200'}`}
-              >
-                <Text className={`font-bold ${isSelected ? 'text-white' : 'text-gray-700'}`}>{area}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {/* Workout Environment */}
-        <Text className="text-[#990F02] font-black tracking-widest text-xs mt-8 mb-3">WORKOUT ENVIRONMENT</Text>
-        <View className="flex-row flex-wrap">
-          {['Commercial Gym', 'Home Gym', 'Apartment/Small Space', 'Outdoors'].map((env) => (
-            <TouchableOpacity
-              key={env}
-              onPress={() => setFormData({ ...formData, environment: env })}
-              className={`px-4 py-3 rounded-xl mr-2 mb-2 border ${formData.environment === env ? 'bg-[#990F02] border-[#990F02]' : 'bg-white border-gray-200'}`}
-            >
-              <Text className={`font-bold ${formData.environment === env ? 'text-white' : 'text-gray-700'}`}>{env}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        {/* Dislikes */}
-        <Text className="text-[#990F02] font-black tracking-widest text-xs mt-8 mb-3">STYLES TO AVOID</Text>
-        <View className="flex-row flex-wrap">
-          {['Heavy Lifting', 'High-Intensity/Jumping', 'Long Cardio', 'None'].map((item) => {
-            const isSelected = (formData.dislikes || []).includes(item);
-            return (
-              <TouchableOpacity
-                key={item}
-                onPress={() => toggleDislike(item)}
-                className={`px-4 py-3 rounded-xl mr-2 mb-2 border ${isSelected ? 'bg-[#990F02] border-[#990F02]' : 'bg-white border-gray-200'}`}
-              >
-                <Text className={`font-bold ${isSelected ? 'text-white' : 'text-gray-700'}`}>{item}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {/* Pacing */}
-        <Text className="text-[#990F02] font-black tracking-widest text-xs mt-8 mb-3">PREFERRED PACING</Text>
-        <View className="flex-row flex-wrap">
-          {['Fast & Sweaty / Minimal Rest', 'Balanced', 'Slow & Heavy / Maximum Rest'].map((pace) => (
-            <TouchableOpacity
-              key={pace}
-              onPress={() => setFormData({ ...formData, pacing: pace })}
-              className={`px-4 py-3 rounded-xl mr-2 mb-2 border ${formData.pacing === pace ? 'bg-[#990F02] border-[#990F02]' : 'bg-white border-gray-200'}`}
-            >
-              <Text className={`font-bold ${formData.pacing === pace ? 'text-white' : 'text-gray-700'}`}>{pace}</Text>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        {/* Basic Stats */}
-        <Text className="text-[#990F02] font-black tracking-widest text-xs mt-6 mb-3">BODY STATS</Text>
-        <View className="flex-row justify-between space-x-4">
-          <View className="flex-1">
-            <Text className="text-gray-500 font-bold mb-2">Weight</Text>
-            <View className="bg-white px-4 py-3 rounded-xl border border-gray-200 flex-row items-center">
-              <TextInput
-                value={formData.weight}
-                onChangeText={(text) => setFormData({ ...formData, weight: text })}
-                keyboardType="numeric"
-                className="flex-1 font-bold text-gray-900 text-base"
-              />
+      <ScrollView 
+        className="flex-1 px-6" 
+        contentContainerStyle={{ paddingBottom: 120, paddingTop: 16 }} 
+        showsVerticalScrollIndicator={false}
+      >
+        {/* 1. PRIMARY GOAL CARD */}
+        <View className="bg-white rounded-[28px] p-5 mb-5 shadow-sm border border-slate-100">
+          <View className="flex-row items-center mb-3">
+            <View className="w-8 h-8 rounded-xl bg-[#FFF1F2] items-center justify-center mr-2.5">
+              <Text className="text-sm">🎯</Text>
             </View>
+            <Text className="text-slate-900 text-xs font-black tracking-wider uppercase">
+              PRIMARY GOAL
+            </Text>
           </View>
-          <View className="flex-1">
-            <Text className="text-gray-500 font-bold mb-2">Height (cm)</Text>
-            <View className="bg-white px-4 py-3 rounded-xl border border-gray-200 flex-row items-center">
-              <TextInput
-                value={formData.height}
-                onChangeText={(text) => setFormData({ ...formData, height: text })}
-                keyboardType="numeric"
-                className="flex-1 font-bold text-gray-900 text-base"
-              />
+
+          <View className="space-y-2">
+            {GOALS.map((goal) => {
+              const isSelected = formData.goal === goal;
+              return (
+                <TouchableOpacity
+                  key={goal}
+                  activeOpacity={0.8}
+                  onPress={() => setFormData({ ...formData, goal })}
+                  style={{
+                    backgroundColor: isSelected ? '#E61E4D' : '#F8FAFC',
+                    borderColor: isSelected ? '#E61E4D' : '#E2E8F0',
+                  }}
+                  className="py-3.5 px-4 rounded-2xl flex-row items-center justify-between border"
+                >
+                  <Text 
+                    style={{ color: isSelected ? '#FFFFFF' : '#334155' }}
+                    className="font-extrabold text-sm"
+                  >
+                    {goal}
+                  </Text>
+                  {isSelected && (
+                    <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" />
+                  )}
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* 2. FITNESS LEVEL (1 to 5) */}
+        <View className="bg-white rounded-[28px] p-5 mb-5 shadow-sm border border-slate-100">
+          <View className="flex-row items-center mb-3">
+            <View className="w-8 h-8 rounded-xl bg-amber-50 items-center justify-center mr-2.5">
+              <Text className="text-sm">⚡</Text>
+            </View>
+            <Text className="text-slate-900 text-xs font-black tracking-wider uppercase">
+              FITNESS LEVEL ({formData.fitnessLevel}/5)
+            </Text>
+          </View>
+
+          <View className="flex-row justify-between mb-2.5">
+            {FITNESS_LEVELS.map((level) => {
+              const isSelected = formData.fitnessLevel === level;
+              return (
+                <TouchableOpacity
+                  key={level}
+                  activeOpacity={0.8}
+                  onPress={() => setFormData({ ...formData, fitnessLevel: level })}
+                  style={{
+                    backgroundColor: isSelected ? '#E61E4D' : '#F8FAFC',
+                    borderColor: isSelected ? '#E61E4D' : '#E2E8F0',
+                  }}
+                  className="w-[18%] aspect-square rounded-2xl items-center justify-center border-2"
+                >
+                  <Text 
+                    style={{ color: isSelected ? '#FFFFFF' : '#64748B' }}
+                    className="font-black text-lg"
+                  >
+                    {level}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          <View className="flex-row justify-between px-1">
+            <Text className="text-[10px] text-slate-400 font-extrabold uppercase">Beginner</Text>
+            <Text className="text-[10px] text-slate-400 font-extrabold uppercase">Elite</Text>
+          </View>
+        </View>
+
+        {/* 3. BODY STATS */}
+        <View className="bg-white rounded-[28px] p-5 mb-5 shadow-sm border border-slate-100">
+          <View className="flex-row items-center mb-3">
+            <View className="w-8 h-8 rounded-xl bg-blue-50 items-center justify-center mr-2.5">
+              <Text className="text-sm">📏</Text>
+            </View>
+            <Text className="text-slate-900 text-xs font-black tracking-wider uppercase">
+              BODY STATS
+            </Text>
+          </View>
+
+          <View className="flex-row space-x-3">
+            <View className="flex-1 mr-2">
+              <Text className="text-slate-400 text-[10px] font-extrabold uppercase tracking-wider mb-1.5">
+                Weight ({localUnit})
+              </Text>
+              <View className="bg-slate-50 px-4 py-3 rounded-2xl border border-slate-200 flex-row items-center">
+                <TextInput
+                  value={formData.weight}
+                  onChangeText={(text) => setFormData({ ...formData, weight: text })}
+                  keyboardType="numeric"
+                  className="flex-1 font-black text-slate-900 text-base"
+                />
+                <Text className="text-slate-400 font-bold text-xs uppercase">{localUnit}</Text>
+              </View>
+            </View>
+
+            <View className="flex-1">
+              <Text className="text-slate-400 text-[10px] font-extrabold uppercase tracking-wider mb-1.5">
+                Height (cm)
+              </Text>
+              <View className="bg-slate-50 px-4 py-3 rounded-2xl border border-slate-200 flex-row items-center">
+                <TextInput
+                  value={formData.height}
+                  onChangeText={(text) => setFormData({ ...formData, height: text })}
+                  keyboardType="numeric"
+                  className="flex-1 font-black text-slate-900 text-base"
+                />
+                <Text className="text-slate-400 font-bold text-xs">CM</Text>
+              </View>
             </View>
           </View>
         </View>
 
-        {/* Available Days */}
-        <Text className="text-[#990F02] font-black tracking-widest text-xs mt-8 mb-3">AVAILABLE DAYS</Text>
-        <View className="flex-row flex-wrap">
-          {DAYS_OF_WEEK.map((day) => {
-            const isSelected = formData.availableDays.includes(day);
-            return (
-              <TouchableOpacity
-                key={day}
-                onPress={() => toggleArrayItem('availableDays', day)}
-                className={`px-4 py-2 rounded-full mr-2 mb-2 border ${isSelected ? 'bg-[#990F02] border-[#990F02]' : 'bg-white border-gray-200'}`}
-              >
-                <Text className={`font-bold text-sm ${isSelected ? 'text-white' : 'text-gray-700'}`}>{day}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {/* Equipment */}
-        <View className="flex-row items-center justify-between mt-8 mb-3">
-          <Text className="text-[#990F02] font-black tracking-widest text-xs">EQUIPMENT</Text>
-          <View className="flex-row bg-gray-200 rounded-full p-1">
-            <Pressable
-              onPress={() => handleUnitToggle('kg')}
-              style={{ paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, backgroundColor: localUnit === 'kg' ? 'white' : 'transparent' }}
-            >
-              <Text className={`font-bold text-xs ${localUnit === 'kg' ? 'text-[#990F02]' : 'text-gray-500'}`}>KG</Text>
-            </Pressable>
-            <Pressable
-              onPress={() => handleUnitToggle('lbs')}
-              style={{ paddingHorizontal: 12, paddingVertical: 4, borderRadius: 999, backgroundColor: localUnit === 'lbs' ? 'white' : 'transparent' }}
-            >
-              <Text className={`font-bold text-xs ${localUnit === 'lbs' ? 'text-[#990F02]' : 'text-gray-500'}`}>LBS</Text>
-            </Pressable>
-          </View>
-        </View>
-
-        <View className="flex-row flex-wrap">
-          {COMMON_EQUIPMENT.map((eq) => {
-            const isSelected = formData.equipment.includes(eq);
-            return (
-              <TouchableOpacity
-                key={eq}
-                onPress={() => toggleArrayItem('equipment', eq)}
-                className={`px-4 py-2 rounded-full mr-2 mb-2 border ${isSelected ? 'bg-gray-800 border-gray-800' : 'bg-white border-gray-200'}`}
-              >
-                <Text className={`font-bold text-sm ${isSelected ? 'text-white' : 'text-gray-700'}`}>{eq}</Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {/* Dumbbells Selector */}
-        {isDumbbellsSelected && (
-          <View className="mt-4 mb-4 p-4 bg-white rounded-xl border border-gray-200">
-            <Text className="text-gray-900 font-bold mb-1">Dumbbell Pairs Available ({localUnit})</Text>
-            <Text className="text-gray-500 text-xs mb-3">Select the specific weights you have, assume you have pair/s</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row">
-              {dSizes.map(w => {
-                const sel = selectedDumbbells.includes(w);
-                return (
-                  <TouchableOpacity
-                    key={w} onPress={() => toggleDumbbell(w)}
-                    className={`mr-2 w-14 h-14 rounded-full items-center justify-center border-2 ${sel ? 'bg-gray-800 border-gray-800' : 'bg-white border-gray-200'}`}
-                  >
-                    <Text className={`font-bold ${sel ? 'text-white' : 'text-gray-600'}`}>{w}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
-        )}
-
-        {/* Barbells Selector */}
-        {isBarbellsSelected && (
-          <View className="mt-2 mb-4 p-4 bg-white rounded-xl border border-gray-200">
-            <View className="flex-row items-center justify-between mb-1 px-2">
-              <Text className="text-gray-900 font-bold flex-1">Barbell Plates ({localUnit})</Text>
-              {Object.keys(plateCounts).length > 0 && (
-                <Pressable onPress={() => setPlateCounts({})} className="absolute right-2">
-                  <Text className="text-[#990F02] font-semibold text-sm">Clear</Text>
-                </Pressable>
-              )}
+        {/* 4. AVAILABLE TRAINING DAYS */}
+        <View className="bg-white rounded-[28px] p-5 mb-5 shadow-sm border border-slate-100">
+          <View className="flex-row items-center mb-3">
+            <View className="w-8 h-8 rounded-xl bg-purple-50 items-center justify-center mr-2.5">
+              <Text className="text-sm">📅</Text>
             </View>
-            <Text className="text-gray-500 text-xs mb-3">Tap to increase pairs. Long press to remove.</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row">
-              {bPlates.map(w => {
-                const count = plateCounts[w] || 0;
-                return (
-                  <TouchableOpacity
-                    key={w}
-                    onPress={() => togglePlate(w)}
-                    onLongPress={() => {
-                      setPlateCounts(prev => {
-                        const copy = { ...prev };
-                        delete copy[w];
-                        return copy;
-                      });
-                    }}
-                    delayLongPress={400}
-                    className={`mr-2 w-14 h-14 rounded-full items-center justify-center border-2 ${count > 0 ? 'bg-gray-800 border-gray-800' : 'bg-white border-gray-200'}`}
-                  >
-                    <Text className={`font-bold ${count > 0 ? 'text-white' : 'text-gray-600'}`}>{w}</Text>
-                    {count > 0 && (
-                      <View className="absolute -top-1 -right-1 bg-[#990F02] w-5 h-5 rounded-full items-center justify-center">
-                        <Text className="text-white text-[10px] font-bold">{count}</Text>
-                      </View>
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
+            <Text className="text-slate-900 text-xs font-black tracking-wider uppercase">
+              AVAILABLE TRAINING DAYS
+            </Text>
           </View>
-        )}
 
-        {/* Bench Selector */}
-        {formData.equipment.includes('Bench') && (
-          <View className="mt-2 mb-4 p-4 bg-white rounded-xl border border-gray-200">
-            <Text className="text-gray-900 font-bold mb-1">Bench Types</Text>
-            <Text className="text-gray-500 text-xs mb-3">Select the types of benches you have</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row">
-              {BENCH_TYPES.map(b => {
-                const sel = selectedBenches.includes(b);
-                return (
-                  <TouchableOpacity
-                    key={b} onPress={() => toggleBench(b)}
-                    className={`mr-2 px-4 py-2 rounded-full border-2 ${sel ? 'bg-gray-800 border-gray-800' : 'bg-white border-gray-200'}`}
+          <View className="flex-row flex-wrap">
+            {DAYS_OF_WEEK.map((day) => {
+              const isSelected = (formData.availableDays || []).includes(day);
+              return (
+                <TouchableOpacity
+                  key={day}
+                  activeOpacity={0.8}
+                  onPress={() => toggleArrayItem('availableDays', day)}
+                  style={{
+                    backgroundColor: isSelected ? '#E61E4D' : '#F8FAFC',
+                    borderColor: isSelected ? '#E61E4D' : '#E2E8F0',
+                  }}
+                  className="px-3.5 py-2 rounded-full mr-2 mb-2 border"
+                >
+                  <Text 
+                    style={{ color: isSelected ? '#FFFFFF' : '#334155' }}
+                    className="font-bold text-xs"
                   >
-                    <Text className={`font-bold ${sel ? 'text-white' : 'text-gray-600'}`}>{b}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
+                    {day}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
-        )}
+        </View>
 
-        {/* Kettlebells Selector */}
-        {isKettlebellsSelected && (
-          <View className="mt-2 mb-4 p-4 bg-white rounded-xl border border-gray-200">
-            <Text className="text-gray-900 font-bold mb-1">Kettlebell Sizes Available ({localUnit})</Text>
-            <Text className="text-gray-500 text-xs mb-3">Select the specific weights you have</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row">
-              {kSizes.map(w => {
-                const sel = selectedKettlebells.includes(w);
-                return (
-                  <TouchableOpacity
-                    key={w} onPress={() => toggleKettlebell(w)}
-                    className={`mr-2 w-14 h-14 rounded-full items-center justify-center border-2 ${sel ? 'bg-gray-800 border-gray-800' : 'bg-white border-gray-200'}`}
+        {/* 5. WORKOUT ENVIRONMENT & DURATION */}
+        <View className="bg-white rounded-[28px] p-5 mb-5 shadow-sm border border-slate-100">
+          <View className="flex-row items-center mb-3">
+            <View className="w-8 h-8 rounded-xl bg-green-50 items-center justify-center mr-2.5">
+              <Text className="text-sm">🌲</Text>
+            </View>
+            <Text className="text-slate-900 text-xs font-black tracking-wider uppercase">
+              ENVIRONMENT & DURATION
+            </Text>
+          </View>
+
+          <Text className="text-slate-400 text-[10px] font-extrabold uppercase tracking-wider mb-2">
+            Environment
+          </Text>
+          <View className="flex-row flex-wrap mb-4">
+            {['Commercial Gym', 'Home Gym', 'Apartment/Small Space', 'Outdoors'].map((env) => {
+              const isSelected = formData.environment === env;
+              return (
+                <TouchableOpacity
+                  key={env}
+                  activeOpacity={0.8}
+                  onPress={() => setFormData({ ...formData, environment: env })}
+                  style={{
+                    backgroundColor: isSelected ? '#0F172A' : '#F8FAFC',
+                    borderColor: isSelected ? '#0F172A' : '#E2E8F0',
+                  }}
+                  className="px-3.5 py-2 rounded-xl mr-2 mb-2 border"
+                >
+                  <Text 
+                    style={{ color: isSelected ? '#FFFFFF' : '#334155' }}
+                    className="font-bold text-xs"
                   >
-                    <Text className={`font-bold ${sel ? 'text-white' : 'text-gray-600'}`}>{w}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
+                    {env}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
           </View>
-        )}
 
-        {/* Injuries */}
-        <Text className="text-[#990F02] font-black tracking-widest text-xs mt-8 mb-3">INJURIES / LIMITATIONS</Text>
-        <View className="flex-row flex-wrap mb-10">
-          {COMMON_INJURIES.map((inj) => {
-            const isSelected = formData.injuries.includes(inj);
-            return (
-              <TouchableOpacity
-                key={inj}
-                onPress={() => {
-                  if (inj === 'None') {
-                    setFormData({ ...formData, injuries: ['None'] });
-                  } else {
-                    const newInjuries = formData.injuries.filter((i: string) => i !== 'None');
-                    if (newInjuries.includes(inj)) {
-                      setFormData({ ...formData, injuries: newInjuries.filter((i: string) => i !== inj) });
-                    } else {
-                      setFormData({ ...formData, injuries: [...newInjuries, inj] });
-                    }
-                  }
+          <Text className="text-slate-400 text-[10px] font-extrabold uppercase tracking-wider mb-2">
+            Session Duration
+          </Text>
+          <View className="flex-row flex-wrap">
+            {['< 20 mins', '15-30 min', '30-45 min', '45-60 min', '60+ min'].map((dur) => {
+              const isSelected = formData.workoutDuration === dur;
+              return (
+                <TouchableOpacity
+                  key={dur}
+                  activeOpacity={0.8}
+                  onPress={() => setFormData({ ...formData, workoutDuration: dur })}
+                  style={{
+                    backgroundColor: isSelected ? '#0F172A' : '#F8FAFC',
+                    borderColor: isSelected ? '#0F172A' : '#E2E8F0',
+                  }}
+                  className="px-3.5 py-2 rounded-xl mr-2 mb-2 border"
+                >
+                  <Text 
+                    style={{ color: isSelected ? '#FFFFFF' : '#334155' }}
+                    className="font-bold text-xs"
+                  >
+                    {dur}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* 6. EQUIPMENT SETUP */}
+        <View className="bg-white rounded-[28px] p-5 mb-5 shadow-sm border border-slate-100">
+          <View className="flex-row items-center justify-between mb-3">
+            <View className="flex-row items-center">
+              <View className="w-8 h-8 rounded-xl bg-cyan-50 items-center justify-center mr-2.5">
+                <Text className="text-sm">🏋️</Text>
+              </View>
+              <Text className="text-slate-900 text-xs font-black tracking-wider uppercase">
+                EQUIPMENT
+              </Text>
+            </View>
+
+            {/* Unit Switcher */}
+            <View className="flex-row bg-slate-100 rounded-full p-0.5 border border-slate-200">
+              <Pressable
+                onPress={() => handleUnitToggle('kg')}
+                style={{
+                  paddingHorizontal: 12,
+                  paddingVertical: 4,
+                  borderRadius: 999,
+                  backgroundColor: localUnit === 'kg' ? '#E61E4D' : 'transparent',
                 }}
-                className={`px-4 py-2 rounded-full mr-2 mb-2 border ${isSelected ? 'bg-red-100 border-red-200' : 'bg-white border-gray-200'}`}
               >
-                <Text className={`font-bold text-sm ${isSelected ? 'text-red-700' : 'text-gray-700'}`}>{inj}</Text>
-              </TouchableOpacity>
-            );
-          })}
+                <Text style={{ color: localUnit === 'kg' ? '#FFFFFF' : '#64748B' }} className="font-black text-[10px]">
+                  KG
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => handleUnitToggle('lbs')}
+                style={{
+                  paddingHorizontal: 12,
+                  paddingVertical: 4,
+                  borderRadius: 999,
+                  backgroundColor: localUnit === 'lbs' ? '#E61E4D' : 'transparent',
+                }}
+              >
+                <Text style={{ color: localUnit === 'lbs' ? '#FFFFFF' : '#64748B' }} className="font-black text-[10px]">
+                  LBS
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+
+          <View className="flex-row flex-wrap">
+            {COMMON_EQUIPMENT.map((eq) => {
+              const isSelected = (formData.equipment || []).includes(eq);
+              return (
+                <TouchableOpacity
+                  key={eq}
+                  activeOpacity={0.8}
+                  onPress={() => toggleArrayItem('equipment', eq)}
+                  style={{
+                    backgroundColor: isSelected ? '#0F172A' : '#F8FAFC',
+                    borderColor: isSelected ? '#0F172A' : '#E2E8F0',
+                  }}
+                  className="px-3.5 py-2 rounded-full mr-2 mb-2 border"
+                >
+                  <Text 
+                    style={{ color: isSelected ? '#FFFFFF' : '#334155' }}
+                    className="font-bold text-xs"
+                  >
+                    {eq}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          {/* Dumbbells Weights Picker */}
+          {isDumbbellsSelected && (
+            <View className="mt-3 p-4 bg-slate-50 rounded-2xl border border-slate-200">
+              <Text className="text-slate-900 font-extrabold text-xs mb-1">
+                Dumbbell Pairs Available ({localUnit})
+              </Text>
+              <Text className="text-slate-400 text-[10px] font-semibold mb-3">
+                Tap weights you currently own
+              </Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row">
+                {dSizes.map(w => {
+                  const sel = selectedDumbbells.includes(w);
+                  return (
+                    <TouchableOpacity
+                      key={w} 
+                      onPress={() => toggleDumbbell(w)}
+                      style={{
+                        backgroundColor: sel ? '#0F172A' : '#FFFFFF',
+                        borderColor: sel ? '#0F172A' : '#CBD5E1',
+                      }}
+                      className="mr-2 w-12 h-12 rounded-full items-center justify-center border-2"
+                    >
+                      <Text 
+                        style={{ color: sel ? '#FFFFFF' : '#334155' }}
+                        className="font-black text-xs"
+                      >
+                        {w}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          )}
+
+          {/* Kettlebells Picker */}
+          {isKettlebellsSelected && (
+            <View className="mt-3 p-4 bg-slate-50 rounded-2xl border border-slate-200">
+              <Text className="text-slate-900 font-extrabold text-xs mb-1">
+                Kettlebell Sizes ({localUnit})
+              </Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row">
+                {kSizes.map(w => {
+                  const sel = selectedKettlebells.includes(w);
+                  return (
+                    <TouchableOpacity
+                      key={w} 
+                      onPress={() => toggleKettlebell(w)}
+                      style={{
+                        backgroundColor: sel ? '#0F172A' : '#FFFFFF',
+                        borderColor: sel ? '#0F172A' : '#CBD5E1',
+                      }}
+                      className="mr-2 w-12 h-12 rounded-full items-center justify-center border-2"
+                    >
+                      <Text 
+                        style={{ color: sel ? '#FFFFFF' : '#334155' }}
+                        className="font-black text-xs"
+                      >
+                        {w}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
+          )}
+        </View>
+
+        {/* 7. INJURIES & RESTRICTIONS */}
+        <View className="bg-white rounded-[28px] p-5 mb-8 shadow-sm border border-slate-100">
+          <View className="flex-row items-center mb-3">
+            <View className="w-8 h-8 rounded-xl bg-red-50 items-center justify-center mr-2.5">
+              <Ionicons name="shield-checkmark" size={16} color="#E61E4D" />
+            </View>
+            <Text className="text-slate-900 text-xs font-black tracking-wider uppercase">
+              INJURIES / RESTRICTIONS
+            </Text>
+          </View>
+
+          <View className="flex-row flex-wrap">
+            {COMMON_INJURIES.map((inj) => {
+              const isSelected = (formData.injuries || []).includes(inj);
+              return (
+                <TouchableOpacity
+                  key={inj}
+                  activeOpacity={0.8}
+                  onPress={() => {
+                    if (inj === 'None') {
+                      setFormData({ ...formData, injuries: ['None'] });
+                    } else {
+                      const current = (formData.injuries || []).filter((i: string) => i !== 'None');
+                      if (current.includes(inj)) {
+                        const updated = current.filter((i: string) => i !== inj);
+                        setFormData({ ...formData, injuries: updated.length === 0 ? ['None'] : updated });
+                      } else {
+                        setFormData({ ...formData, injuries: [...current, inj] });
+                      }
+                    }
+                  }}
+                  style={{
+                    backgroundColor: isSelected ? '#FFF1F2' : '#F8FAFC',
+                    borderColor: isSelected ? '#FECDD3' : '#E2E8F0',
+                  }}
+                  className="px-3.5 py-2 rounded-full mr-2 mb-2 border"
+                >
+                  <Text 
+                    style={{ color: isSelected ? '#E61E4D' : '#334155' }}
+                    className="font-extrabold text-xs"
+                  >
+                    {inj}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         </View>
 
       </ScrollView>

@@ -3,7 +3,8 @@ import { getAuthToken, getRefreshToken, saveAuthToken, saveRefreshToken, removeA
 
 // Using highly stable Cloudflare Tunnel to perfectly bypass router isolation
 // Can be overridden by creating a .env file with EXPO_PUBLIC_API_URL
-export const BACKEND_URL = process.env.EXPO_PUBLIC_API_URL || 'https://strikes-focusing-trails-entrepreneur.trycloudflare.com';
+export const BACKEND_URL = process.env.EXPO_PUBLIC_API_URL || 'https://conclusion-metals-latest-measuring.trycloudflare.com';
+
 
 export const api = axios.create({
   baseURL: BACKEND_URL,

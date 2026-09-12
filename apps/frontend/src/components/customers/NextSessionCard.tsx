@@ -1,51 +1,95 @@
 import React from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
 import { NextSession } from '../../types/dashboard';
 
 interface Props {
-  session: NextSession;
+  session?: NextSession;
 }
 
 export const NextSessionCard: React.FC<Props> = ({ session }) => {
+  const router = useRouter();
+
+  const title = session?.title || 'Outdoor Upper Body Builder Blitz';
+  const duration = session?.durationMins || 45;
+  const focus = session?.focus || 'A focused bodyweight session ...';
+  const intensity = session?.intensity || 'Medium';
+
   return (
-    <View className="bg-black rounded-3xl p-5 mb-8 relative overflow-hidden">
-      {/* Decorative gradient effect (Approximated with absolute views for tailwind) */}
-      <View className="absolute top-0 right-0 w-48 h-48 bg-[#990F02] opacity-30 rounded-full blur-3xl -mr-10 -mt-10" />
+    <View 
+      className="bg-[#11162B] rounded-[28px] p-6 mb-6 relative overflow-hidden shadow-lg shadow-indigo-950/20"
+      style={{
+        backgroundColor: '#11162B',
+      }}
+    >
+      {/* Decorative Radial Glows in Background */}
+      <View 
+        className="absolute -top-10 -right-10 w-44 h-44 rounded-full bg-[#E61E4D]/25"
+        style={{ transform: [{ scale: 1.2 }] }}
+      />
+      <View className="absolute -bottom-10 -left-10 w-40 h-40 rounded-full bg-indigo-600/20" />
 
-      {/* Header */}
-      <View className="flex-row justify-between items-center mb-4">
-        <View className="bg-[#990F02] px-3 py-1 rounded-full">
-          <Text className="text-white text-[10px] font-bold tracking-widest">NEXT SESSION</Text>
+      {/* Top Badge Row */}
+      <View className="flex-row justify-between items-center mb-4 z-10">
+        <View className="bg-[#FF2E63] px-3.5 py-1.5 rounded-full flex-row items-center shadow-sm">
+          <Ionicons name="sparkles" size={12} color="#FFFFFF" style={{ marginRight: 4 }} />
+          <Text className="text-white text-[10px] font-black tracking-wider uppercase">
+            TODAY'S TARGET
+          </Text>
         </View>
-        <View className="flex-row items-center">
-          <Ionicons name="time-outline" size={14} color="#A3A3A3" />
-          <Text className="text-gray-300 text-xs font-medium ml-1">{session.durationMins} mins</Text>
+
+        <View className="bg-white/10 px-3 py-1.5 rounded-full flex-row items-center border border-white/10">
+          <Ionicons name="time" size={13} color="#CBD5E1" style={{ marginRight: 4 }} />
+          <Text className="text-slate-200 text-xs font-bold">
+            {duration} mins
+          </Text>
         </View>
       </View>
 
-      {/* Title */}
-      <Text className="text-white text-xl font-bold mb-6">{session.title}</Text>
+      {/* Headline Title */}
+      <Text className="text-white text-2xl font-black mb-5 tracking-tight leading-7 z-10">
+        {title}
+      </Text>
 
-      {/* Details Grid */}
-      <View className="flex-row mb-6">
-        <View className="mr-8">
-          <Text className="text-gray-400 text-[10px] uppercase tracking-wider mb-1">Focus</Text>
-          <Text className="text-white font-medium">{session.focus}</Text>
+      {/* Sub-Card Box */}
+      <View className="bg-white/5 border border-white/10 rounded-2xl p-4 flex-row mb-6 z-10">
+        <View className="flex-1 pr-3">
+          <Text className="text-slate-400 text-[10px] font-extrabold uppercase tracking-wider mb-1">
+            FOCUS AREA
+          </Text>
+          <Text className="text-slate-200 text-xs font-medium leading-4" numberOfLines={2}>
+            {focus}
+          </Text>
         </View>
-        <View className="border-l border-gray-700 pl-8">
-          <Text className="text-gray-400 text-[10px] uppercase tracking-wider mb-1">Intensity</Text>
-          <Text className="text-white font-medium">{session.intensity}</Text>
+
+        <View className="border-l border-white/10 pl-4 justify-center">
+          <Text className="text-slate-400 text-[10px] font-extrabold uppercase tracking-wider mb-1">
+            INTENSITY
+          </Text>
+          <View className="flex-row items-center">
+            <Ionicons name="flash" size={13} color="#FBBF24" style={{ marginRight: 3 }} />
+            <Text className="text-[#FBBF24] text-xs font-black">
+              {intensity}
+            </Text>
+          </View>
         </View>
       </View>
 
-      {/* Action Button */}
+      {/* Giant CTA Button */}
       <TouchableOpacity 
-        activeOpacity={0.8}
-        className="bg-[#990F02] rounded-xl py-4 flex-row items-center justify-center"
+        activeOpacity={0.88}
+        onPress={() => router.push('/(customers)/(tabs)/workouts')}
+        className="bg-[#E61E4D] rounded-2xl py-4 flex-row items-center justify-center shadow-lg shadow-red-500/30 z-10"
+        style={{
+          backgroundColor: '#E61E4D',
+        }}
       >
-        <Text className="text-white font-bold text-sm mr-2">Start Workout</Text>
-        <Ionicons name="chevron-forward" size={16} color="white" />
+        <Ionicons name="play" size={16} color="#FFFFFF" style={{ marginRight: 8 }} />
+        <Text className="text-white font-black text-sm tracking-wider uppercase mr-1">
+          START SESSION NOW
+        </Text>
+        <Ionicons name="chevron-forward" size={16} color="#FFFFFF" />
       </TouchableOpacity>
     </View>
   );

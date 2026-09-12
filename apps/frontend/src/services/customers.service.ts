@@ -53,11 +53,11 @@ const EXERCISE_IMAGES: Record<string, string> = {
 const getExerciseImage = (title: string): string => {
   const t = title?.toLowerCase().trim() || '';
   const id = EXERCISE_IMAGES[t];
-  
+
   if (id) {
     return `https://images.unsplash.com/photo-${id}?q=80&w=600&auto=format&fit=crop`;
   }
-  
+
   // Fallback keyword logic for generated variations
   if (t.includes('push-up') || t.includes('dip') || t.includes('press')) return 'https://images.unsplash.com/photo-1598971639058-fab3c3109a00?q=80&w=600&auto=format&fit=crop';
   if (t.includes('row') || t.includes('pull') || t.includes('deadlift')) return 'https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?q=80&w=600&auto=format&fit=crop';
@@ -65,7 +65,7 @@ const getExerciseImage = (title: string): string => {
   if (t.includes('curl') || t.includes('tricep') || t.includes('extension')) return 'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?q=80&w=600&auto=format&fit=crop';
   if (t.includes('plank') || t.includes('crunch') || t.includes('core')) return 'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?q=80&w=600&auto=format&fit=crop';
   if (t.includes('jump') || t.includes('cardio')) return 'https://images.unsplash.com/photo-1552674605-152f90786815?q=80&w=600&auto=format&fit=crop';
-  
+
   return 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?q=80&w=600&auto=format&fit=crop';
 };
 
@@ -121,13 +121,13 @@ export const getDashboardData = async (): Promise<DashboardData> => {
         imageUrl: getExerciseImage(ex.name),
       })) : [],
       // 4. Render the rest of the week's AI plans as recommended workouts
-      recommendedWorkouts: plans.map((p: any) => ({
+      recommendedWorkouts: plans.map((p: any, idx: number) => ({
         id: p.id.toString(),
         title: p.name,
         level: p.day || 'AI Plan',
         durationMins: 45,
         focus: p.description || 'Custom',
-        imageUrl: getWorkoutImage(p.name),
+        imageUrl: getWorkoutImage(p.name, idx),
       }))
     };
   } catch (error) {

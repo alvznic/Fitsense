@@ -21,7 +21,7 @@ const getExerciseMeta = (id: string) => {
 };
 
 export default function WorkoutTrackingScreen() {
-    const { id } = useLocalSearchParams<{ id: string }>();
+    const { id, planId, planName } = useLocalSearchParams<{ id: string, planId?: string, planName?: string }>();
     const router = useRouter();
     const exercise = getExerciseMeta(id);
 
@@ -58,7 +58,8 @@ export default function WorkoutTrackingScreen() {
             
             try {
                 await api.post('/workouts/sessions', {
-                    name: `Quick Start: ${exercise.title}`,
+                    name: planName ? planName : `Quick Start: ${exercise.title}`,
+                    workoutPlanId: planId ? parseInt(planId) : undefined,
                     durationSecs,
                     energyKcal,
                     averageAccuracy: accuracy,
