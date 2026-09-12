@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app.api.routers import ws
+from app.api.routers import ws, dataset
 
 app = FastAPI(title="FitSense AI Engine")
 
@@ -15,6 +15,7 @@ app.add_middleware(
 
 # Include Routers
 app.include_router(ws.router)
+app.include_router(dataset.router)
 
 @app.get("/health")
 def health_check():
