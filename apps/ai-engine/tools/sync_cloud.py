@@ -17,7 +17,7 @@ cloudinary.config(
 
 def sync_cloud_datasets():
     print("=============================================")
-    print(" FitSense Cloud Sync: Downloading Datasets...")
+    print(" FitSense True Cloud Sync Started...")
     print("=============================================")
     
     base_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "training_videos")
@@ -37,7 +37,9 @@ def sync_cloud_datasets():
         
         downloaded = 0
         skipped = 0
+        valid_local_filepaths = set()
         
+        # 1. DOWNLOAD NEW VIDEOS
         for resource in resources:
             public_id = resource.get("public_id", "")
             secure_url = resource.get("secure_url", "")
@@ -53,7 +55,8 @@ def sync_cloud_datasets():
             target_dir = os.path.join(base_dir, exercise_id, label)
             os.makedirs(target_dir, exist_ok=True)
             
-            local_filepath = os.path.join(target_dir, filename)
+            local_filepath = os.path.abspath(os.path.join(target_dir, filename))
+            valid_local_filepaths.add(local_filepath)
             
             if os.path.exists(local_filepath):
                 skipped += 1
@@ -66,10 +69,22 @@ def sync_cloud_datasets():
             except Exception as e:
                 print(f"  [ERROR] Failed to download {filename}: {e}")
                 
+        # 2. DELETE ORPHANED LOCAL VIDEOS
+        deleted = 0
+        for root, dirs, files in os.walk(base_dir):
+            for file in files:
+                if file.endswith(".webm"):
+                    local_path = os.path.abspath(os.path.join(root, file))
+                    if local_path not in valid_local_filepaths:
+                        print(f"Deleting orphaned local file: {file} ...")
+                        os.remove(local_path)
+                        deleted += 1
+                
         print("\n=============================================")
         print(f" Sync Complete!")
         print(f" Downloaded: {downloaded} new videos")
-        print(f" Skipped: {skipped} already existing videos")
+        print(f" Deleted: {deleted} old/removed videos")
+        print(f" Skipped: {skipped} already synced videos")
         print("=============================================")
         
     except Exception as e:
