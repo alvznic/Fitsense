@@ -81,54 +81,64 @@ export class AiGeneratorService {
       IMPORTANT: For Barbell and Dumbbell exercises, you MUST suggest a specific weight in the 'targetWeight' field (e.g. '10kg', '45lbs') based strictly on what they have available in the Available Equipment list. If the exercise is bodyweight, set targetWeight to null.
     `;
 
-    try {
-      const response = await this.ai.models.generateContent({
-        model: 'gemini-2.5-flash',
-        contents: prompt,
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.ARRAY,
-            description: "A list of workout routines for each available day",
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                day: { type: Type.STRING, description: "The day of the week, e.g., 'Monday'" },
-                name: { type: Type.STRING, description: "Name of the routine, e.g., 'Upper Body Strength'" },
-                description: { type: Type.STRING, description: "Brief description of the goal for this session" },
-                exercises: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      name: { type: Type.STRING, description: "Name of the exercise" },
-                      sets: { type: Type.INTEGER, description: "Number of sets" },
-                      reps: { type: Type.INTEGER, description: "Number of reps (nullable if duration based)", nullable: true },
-                      durationSecs: { type: Type.INTEGER, description: "Duration in seconds (nullable if rep based)", nullable: true },
-                      restSecs: { type: Type.INTEGER, description: "Rest time between sets in seconds" },
-                      targetWeight: { type: Type.STRING, description: "Suggested weight (e.g. '20kg') based strictly on user's available equipment. Null if bodyweight.", nullable: true },
-                      notes: { type: Type.STRING, description: "Form cues or advice", nullable: true }
-                    },
-                    required: ["name", "sets", "restSecs"]
+    let retries = 3;
+    while (retries > 0) {
+      try {
+        const response = await this.ai.models.generateContent({
+          model: 'gemini-2.5-flash',
+          contents: prompt,
+          config: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.ARRAY,
+              description: "A list of workout routines for each available day",
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  day: { type: Type.STRING, description: "The day of the week, e.g., 'Monday'" },
+                  name: { type: Type.STRING, description: "Name of the routine, e.g., 'Upper Body Strength'" },
+                  description: { type: Type.STRING, description: "Brief description of the goal for this session" },
+                  exercises: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        name: { type: Type.STRING, description: "Name of the exercise" },
+                        sets: { type: Type.INTEGER, description: "Number of sets" },
+                        reps: { type: Type.INTEGER, description: "Number of reps (nullable if duration based)", nullable: true },
+                        durationSecs: { type: Type.INTEGER, description: "Duration in seconds (nullable if rep based)", nullable: true },
+                        restSecs: { type: Type.INTEGER, description: "Rest time between sets in seconds" },
+                        targetWeight: { type: Type.STRING, description: "Suggested weight (e.g. '20kg') based strictly on user's available equipment. Null if bodyweight.", nullable: true },
+                        notes: { type: Type.STRING, description: "Form cues or advice", nullable: true }
+                      },
+                      required: ["name", "sets", "restSecs"]
+                    }
                   }
-                }
-              },
-              required: ["day", "name", "description", "exercises"]
+                },
+                required: ["day", "name", "description", "exercises"]
+              }
             }
           }
+        });
+
+        if (!response.text) {
+          throw new Error("AI returned empty response");
         }
-      });
 
-      if (!response.text) {
-        throw new Error("AI returned empty response");
+        // Gemini returns pure JSON text due to responseSchema
+        const plan = JSON.parse(response.text);
+        return plan;
+      } catch (error: any) {
+        if (error?.status === 503 && retries > 1) {
+          this.logger.warn(`Gemini API 503 Overloaded. Retrying in 2 seconds... (${retries - 1} attempts left)`);
+          await new Promise(res => setTimeout(res, 2000));
+          retries--;
+          continue;
+        }
+        
+        this.logger.error('Error generating workout plan from Gemini', error);
+        throw error;
       }
-
-      // Gemini returns pure JSON text due to responseSchema
-      const plan = JSON.parse(response.text);
-      return plan;
-    } catch (error) {
-      this.logger.error('Error generating workout plan from Gemini', error);
-      throw error;
     }
   }
 }
