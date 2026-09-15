@@ -8,6 +8,7 @@ import { api } from '../../../services/api';
 const DAYS_OF_WEEK = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const COMMON_EQUIPMENT = ['Bodyweight only', 'Dumbbells', 'Barbells', 'Kettlebells', 'Resistance Bands', 'Pull-up Bar', 'Bench'];
 const COMMON_INJURIES = ['None', 'Lower Back', 'Knees', 'Shoulders', 'Wrists', 'Ankles', 'Neck', 'Chests', 'Elbows', 'Obliques', 'Abs', 'Hips'];
+const TARGET_AREAS = ['Full Body', 'Upper Body', 'Lower Body', 'Core', 'Chest', 'Back', 'Arms', 'Legs'];
 const GOALS = ['I wanna lose weight', 'I wanna get lean', 'I wanna build muscle'];
 const FITNESS_LEVELS = [1, 2, 3, 4, 5];
 
@@ -730,6 +731,43 @@ export default function EditProfileScreen() {
                     className="font-extrabold text-xs"
                   >
                     {inj}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* 8. TARGET MUSCLE AREAS */}
+        <View className="bg-white rounded-[28px] p-5 mb-8 shadow-sm border border-slate-100">
+          <View className="flex-row items-center mb-3">
+            <View className="w-8 h-8 rounded-xl bg-indigo-50 items-center justify-center mr-2.5">
+              <Text className="text-sm">💪</Text>
+            </View>
+            <Text className="text-slate-900 text-xs font-black tracking-wider uppercase">
+              TARGET MUSCLE AREAS
+            </Text>
+          </View>
+
+          <View className="flex-row flex-wrap">
+            {TARGET_AREAS.map((area) => {
+              const isSelected = (formData.targetAreas || []).includes(area);
+              return (
+                <TouchableOpacity
+                  key={area}
+                  activeOpacity={0.8}
+                  onPress={() => toggleTargetArea(area)}
+                  style={{
+                    backgroundColor: isSelected ? '#0F172A' : '#F8FAFC',
+                    borderColor: isSelected ? '#0F172A' : '#E2E8F0',
+                  }}
+                  className="px-3.5 py-2 rounded-full mr-2 mb-2 border"
+                >
+                  <Text 
+                    style={{ color: isSelected ? '#FFFFFF' : '#334155' }}
+                    className="font-extrabold text-xs"
+                  >
+                    {area}
                   </Text>
                 </TouchableOpacity>
               );

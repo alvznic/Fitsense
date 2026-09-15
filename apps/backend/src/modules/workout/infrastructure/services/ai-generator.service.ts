@@ -104,8 +104,8 @@ export class AiGeneratorService {
                 type: Type.OBJECT,
                 properties: {
                   day: { type: Type.STRING, description: "The day of the week, e.g., 'Monday'" },
-                  name: { type: Type.STRING, description: "Name of the routine, e.g., 'Upper Body Strength'" },
-                  description: { type: Type.STRING, description: "Brief description of the goal for this session" },
+                  name: { type: Type.STRING, description: "Short name of the routine (MAX 5 WORDS), e.g., 'Upper Body Strength'" },
+                  description: { type: Type.STRING, description: "Very brief description of the goal for this session (MAX 1 SENTENCE)" },
                   exercises: {
                     type: Type.ARRAY,
                     items: {
