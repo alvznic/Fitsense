@@ -16,6 +16,7 @@ const getExerciseMeta = (id: string) => {
         'lateral_raise': { title: 'LATERAL RAISES', shadowColor: '#FF0055' },
         'shoulder_press': { title: 'SHOULDER PRESS', shadowColor: '#7000FF' },
         'pushup': { title: 'PUSH UPS', shadowColor: '#FFB800' },
+        'bodyweight_squats': { title: 'BODYWEIGHT SQUATS', shadowColor: '#FF0055' },
     };
     return map[id] || { title: 'WORKOUT', shadowColor: '#FFFFFF' };
 };

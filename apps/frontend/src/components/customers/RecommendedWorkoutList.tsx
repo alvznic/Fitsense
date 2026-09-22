@@ -95,7 +95,7 @@ export const RecommendedWorkoutList: React.FC<Props> = ({ workouts }) => {
           const modelId = workout.id?.toLowerCase().includes('lateral') 
             ? 'lateral_raise'
             : workout.id?.toLowerCase().includes('squat')
-              ? 'squat'
+              ? 'bodyweight_squats'
               : workout.id?.toLowerCase().includes('shoulder') || workout.title?.toLowerCase().includes('shoulder')
                 ? 'shoulder_press'
                 : 'bicep_curl';
