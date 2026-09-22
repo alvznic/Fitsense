@@ -33,7 +33,7 @@ FEEDBACK_MESSAGES = {
     "bad_wrist_posture": "Keep your wrists straight!",
     "palm_down": "Keep your palms facing UP!",
     "too_fast": "Slow down your reps!",
-    "idling": "Start by straighten your posture, Arms fully extended, and Elbows close to body",
+    "idling": "Start your bicep curls! Keep posture straight, arms fully extended, and elbows close to body.",
     "not_ready": "Please face the camera to start!",
     "arms_hidden": "Please step back to show your full arms!"
 }
