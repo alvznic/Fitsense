@@ -63,40 +63,45 @@ export const HUD: React.FC<HUDProps> = ({ data, isConnected }) => {
 
     // Voice Feedback Effect
     const lastSpoken = React.useRef('');
-    const lastReps = React.useRef(0);
+    const lastReps = React.useRef(data ? data.reps : 0);
     
-    // Announce completed reps
     React.useEffect(() => {
-        if (data && data.reps > lastReps.current) {
+        if (!data) return;
+
+        let textToSpeak = "";
+        
+        // 1. Check if a rep was just completed
+        if (data.reps > lastReps.current) {
             lastReps.current = data.reps;
             
-            // If they completed a rep and their form is good
+            // If it was a good rep, prioritize saying the rep number!
             if (data.raw_labels?.includes("good_form") || data.raw_label === "good_form") {
-                Speech.stop();
-                Speech.speak("Good form!", { rate: 1.1 });
-                lastSpoken.current = "Good form!";
+                textToSpeak = data.reps.toString();
             }
-        }
-    }, [data?.reps]);
-
-    // Announce form corrections
-    React.useEffect(() => {
-        if (data) {
-            let textToSpeak = "";
-            
+        } 
+        
+        // 2. If no rep was completed, or it was a bad rep, check for form feedback
+        if (!textToSpeak) {
             if (data.feedbacks && data.feedbacks.length > 0) {
                 textToSpeak = data.feedbacks.join(" And, ");
             } else if (data.feedback) {
                 textToSpeak = data.feedback;
             }
-            
-            if (textToSpeak && textToSpeak !== lastSpoken.current) {
-                lastSpoken.current = textToSpeak;
-                Speech.stop(); // Stop any currently playing speech to avoid overlap
-                Speech.speak(textToSpeak, { rate: 1.05 });
-            }
         }
-    }, [data?.feedback, data?.feedbacks, data?.raw_label, data?.raw_labels]);
+
+        // 3. Speak the text if it's new
+        // (We also ignore "Good form!" if we are already saying it or just said a rep count, to avoid spam)
+        if (textToSpeak && textToSpeak !== lastSpoken.current) {
+            // Don't interrupt a rep count with a generic "Good form!"
+            if (textToSpeak.includes("Good form") && !isNaN(Number(lastSpoken.current))) {
+                return; 
+            }
+            
+            lastSpoken.current = textToSpeak;
+            Speech.stop(); 
+            Speech.speak(textToSpeak, { rate: 1.05 });
+        }
+    }, [data]);
 
     if (!data) return null;
     
