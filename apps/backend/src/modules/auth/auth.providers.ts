@@ -10,6 +10,7 @@ import { GetProfileUseCase } from './application/use-cases/get-profile.usecase';
 import { RefreshTokenUseCase } from './application/use-cases/refresh-token.usecase';
 import { LocalRegisterUseCase } from './application/use-cases/local-register.usecase';
 import { LocalLoginUseCase } from './application/use-cases/local-login.usecase';
+import { AdminLoginUseCase } from './application/use-cases/admin-login.usecase';
 
 export const authProviders: Provider[] = [
   {
@@ -27,4 +28,5 @@ export const authProviders: Provider[] = [
   RefreshTokenUseCase,
   LocalRegisterUseCase,
   LocalLoginUseCase,
+  AdminLoginUseCase,
 ];

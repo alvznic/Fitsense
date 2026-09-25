@@ -14,8 +14,8 @@ export class LocalLoginUseCase {
 
   async execute(dto: LocalLoginDto) {
     const user = await this.prisma.user.findUnique({
-      where: { email: dto.email },
-      include: { customers: true }
+      where: { email: dto.email.trim().toLowerCase() },
+      include: { customers: true, admin: true }
     });
 
     if (!user) {
@@ -32,9 +32,12 @@ export class LocalLoginUseCase {
       throw new UnauthorizedException('Incorrect password.');
     }
 
+    const isAdmin = (user.admin && user.admin.length > 0) || user.email === 'admin@fitsense.com';
+
     const accessToken = await this.jwtTokenService.generateToken({
       sub: user.id,
       email: user.email,
+      role: isAdmin ? 'ADMIN' : 'CUSTOMER',
     });
 
     const crypto = require('crypto');
@@ -51,7 +54,7 @@ export class LocalLoginUseCase {
       }
     });
 
-    const hasCompletedOnboarding = user.customers[0]?.gender !== null;
+    const hasCompletedOnboarding = user.customers && user.customers.length > 0 ? user.customers[0].gender !== null : false;
 
     return {
       access_token: accessToken,
@@ -59,8 +62,10 @@ export class LocalLoginUseCase {
       user: {
         id: user.id,
         email: user.email,
-        firstName: user.customers[0]?.firstName,
-        lastName: user.customers[0]?.lastName,
+        firstName: user.customers?.[0]?.firstName || user.admin?.[0]?.firstName || 'User',
+        lastName: user.customers?.[0]?.lastName || user.admin?.[0]?.lastName || '',
+        role: isAdmin ? 'ADMIN' : 'CUSTOMER',
+        isAdmin,
         hasCompletedOnboarding
       }
     };

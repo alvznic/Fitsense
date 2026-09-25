@@ -12,6 +12,7 @@ import { RefreshTokenDto } from '../../application/dto/refresh-token.dto';
 import { LocalRegisterDto, LocalLoginDto } from '../../application/dto/local-auth.dto';
 import { LocalRegisterUseCase } from '../../application/use-cases/local-register.usecase';
 import { LocalLoginUseCase } from '../../application/use-cases/local-login.usecase';
+import { AdminLoginUseCase } from '../../application/use-cases/admin-login.usecase';
 
 @Controller('auth')
 export class AuthController {
@@ -23,6 +24,7 @@ export class AuthController {
     private readonly refreshTokenUseCase: RefreshTokenUseCase,
     private readonly localRegisterUseCase: LocalRegisterUseCase,
     private readonly localLoginUseCase: LocalLoginUseCase,
+    private readonly adminLoginUseCase: AdminLoginUseCase,
   ) {}
 
   @UseGuards(AuthGuard('jwt'))
@@ -40,6 +42,12 @@ export class AuthController {
   @Post('login')
   login(@Body() loginDto: LocalLoginDto) {
     return this.localLoginUseCase.execute(loginDto);
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('admin/login')
+  adminLogin(@Body() loginDto: LocalLoginDto) {
+    return this.adminLoginUseCase.execute(loginDto);
   }
 
   @HttpCode(HttpStatus.OK)

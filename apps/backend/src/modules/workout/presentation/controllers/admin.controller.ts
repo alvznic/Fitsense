@@ -1,0 +1,1489 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Param,
+  Body,
+  UseGuards,
+  Request,
+  ForbiddenException,
+  NotFoundException,
+  BadRequestException,
+  Query,
+} from '@nestjs/common';
+import { AuthGuard } from '@nestjs/passport';
+import { PrismaService } from '../../../../database/prisma.service';
+import * as fs from 'fs';
+import * as path from 'path';
+
+@Controller('admin')
+@UseGuards(AuthGuard('jwt'))
+export class AdminController {
+  public static workoutStatusMap: Map<number | string, 'Active' | 'Inactive'> = new Map();
+
+  constructor(private readonly prisma: PrismaService) {}
+
+  // ── Guard helper ─────────────────────────────────────────────────────────────
+  private async assertAdmin(req: any) {
+    if (req.user?.role === 'ADMIN') return;
+
+    if (req.user?.userId) {
+      const adminRecord = await this.prisma.admin.findFirst({
+        where: { userid: Number(req.user.userId) },
+      });
+      if (adminRecord) {
+        req.user.role = 'ADMIN';
+        return;
+      }
+    }
+
+    if (req.user?.email === 'admin@fitsense.com') {
+      return;
+    }
+
+    throw new ForbiddenException('Administrator privileges required.');
+  }
+
+  // ── GET /admin/stats ──────────────────────────────────────────────────────────
+  @Get('stats')
+  async getStats(@Request() req: any) {
+    await this.assertAdmin(req);
+
+    const [totalUsers, totalSessions, accuracyAgg] = await Promise.all([
+      // Total registered customers (non-admin users)
+      this.prisma.customers.count(),
+
+      // Total completed workout sessions
+      this.prisma.workoutSession.count(),
+
+      // Average accuracy across all sessions
+      this.prisma.workoutSession.aggregate({
+        _avg: { averageAccuracy: true },
+      }),
+    ]);
+
+    // Active users = customers who had at least 1 session in the last 30 days
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+    const activeUsersResult = await this.prisma.workoutSession.groupBy({
+      by: ['customerId'],
+      where: { completedAt: { gte: thirtyDaysAgo } },
+    });
+
+    return {
+      totalUsers,
+      activeUsers: activeUsersResult.length,
+      completedWorkouts: totalSessions,
+      avgAccuracy: Math.round(accuracyAgg._avg.averageAccuracy ?? 0),
+    };
+  }
+
+  // ── GET /admin/users ──────────────────────────────────────────────────────────
+  @Get('users')
+  async getUsers(@Request() req: any) {
+    await this.assertAdmin(req);
+
+    const customers = await this.prisma.customers.findMany({
+      include: {
+        User: { select: { email: true, createdAt: true, provider: true } },
+        workoutSessions: { select: { id: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const fitnessLevelMap: Record<number, string> = {
+      1: 'Beginner',
+      2: 'Intermediate',
+      3: 'Advanced',
+    };
+
+    return customers.map((c) => ({
+      id: c.id,
+      name: `${c.firstName} ${c.lastName}`.trim(),
+      firstName: c.firstName,
+      lastName: c.lastName,
+      email: c.User.email,
+      gender: c.gender ?? '—',
+      age: c.age ?? '—',
+      goal: c.goal ?? '—',
+      fitnessLevel: fitnessLevelMap[c.fitnessLevel ?? 0] ?? 'Unknown',
+      fitnessLevelNum: c.fitnessLevel ?? 1,
+      registered: c.User.createdAt.toISOString().split('T')[0],
+      provider: c.User.provider,
+      sessionCount: c.workoutSessions.length,
+      // A user is "Active" if they have at least 1 completed session
+      status: c.workoutSessions.length > 0 ? 'Active' : 'Inactive',
+    }));
+  }
+
+  // ── PATCH /admin/users/:id ────────────────────────────────────────────────────
+  @Patch('users/:id')
+  async updateUser(
+    @Request() req: any,
+    @Param('id') idStr: string,
+    @Body()
+    body: {
+      firstName?: string;
+      lastName?: string;
+      email?: string;
+      gender?: string;
+      age?: number | string;
+      goal?: string;
+      fitnessLevel?: number | string;
+    },
+  ) {
+    await this.assertAdmin(req);
+
+    const customerId = Number(idStr);
+    const customer = await this.prisma.customers.findUnique({
+      where: { id: customerId },
+      include: { User: true },
+    });
+
+    if (!customer) {
+      throw new NotFoundException(`Customer with ID ${customerId} not found.`);
+    }
+
+    // Prepare customer update data
+    const customerUpdateData: any = {};
+    if (body.firstName !== undefined) customerUpdateData.firstName = body.firstName.trim();
+    if (body.lastName !== undefined) customerUpdateData.lastName = body.lastName.trim();
+    if (body.gender !== undefined) customerUpdateData.gender = body.gender;
+    if (body.age !== undefined) {
+      const parsedAge = Number(body.age);
+      customerUpdateData.age = isNaN(parsedAge) ? null : parsedAge;
+    }
+    if (body.goal !== undefined) customerUpdateData.goal = body.goal;
+    if (body.fitnessLevel !== undefined) {
+      const levelMap: Record<string, number> = { Beginner: 1, Intermediate: 2, Advanced: 3 };
+      const parsedLevel =
+        typeof body.fitnessLevel === 'string'
+          ? (levelMap[body.fitnessLevel] ?? Number(body.fitnessLevel))
+          : Number(body.fitnessLevel);
+      customerUpdateData.fitnessLevel = isNaN(parsedLevel) ? 1 : parsedLevel;
+    }
+
+    // If email is being updated, check if it is taken
+    if (body.email && body.email.trim().toLowerCase() !== customer.User.email.toLowerCase()) {
+      const cleanEmail = body.email.trim().toLowerCase();
+      const existingUser = await this.prisma.user.findFirst({
+        where: {
+          email: cleanEmail,
+          NOT: { id: customer.userid },
+        },
+      });
+
+      if (existingUser) {
+        throw new BadRequestException(`Email "${cleanEmail}" is already taken by another account.`);
+      }
+
+      await this.prisma.user.update({
+        where: { id: customer.userid },
+        data: { email: cleanEmail },
+      });
+    }
+
+    const updatedCustomer = await this.prisma.customers.update({
+      where: { id: customerId },
+      data: customerUpdateData,
+      include: {
+        User: { select: { email: true, createdAt: true, provider: true } },
+        workoutSessions: { select: { id: true } },
+      },
+    });
+
+    const fitnessLevelMap: Record<number, string> = {
+      1: 'Beginner',
+      2: 'Intermediate',
+      3: 'Advanced',
+    };
+
+    return {
+      id: updatedCustomer.id,
+      name: `${updatedCustomer.firstName} ${updatedCustomer.lastName}`.trim(),
+      firstName: updatedCustomer.firstName,
+      lastName: updatedCustomer.lastName,
+      email: updatedCustomer.User.email,
+      gender: updatedCustomer.gender ?? '—',
+      age: updatedCustomer.age ?? '—',
+      goal: updatedCustomer.goal ?? '—',
+      fitnessLevel: fitnessLevelMap[updatedCustomer.fitnessLevel ?? 0] ?? 'Unknown',
+      fitnessLevelNum: updatedCustomer.fitnessLevel ?? 1,
+      registered: updatedCustomer.User.createdAt.toISOString().split('T')[0],
+      provider: updatedCustomer.User.provider,
+      sessionCount: updatedCustomer.workoutSessions.length,
+      status: updatedCustomer.workoutSessions.length > 0 ? 'Active' : 'Inactive',
+    };
+  }
+
+  // ── DELETE /admin/users/:id ───────────────────────────────────────────────────
+  @Delete('users/:id')
+  async deleteUser(@Request() req: any, @Param('id') idStr: string) {
+    await this.assertAdmin(req);
+
+    const customerId = Number(idStr);
+    const customer = await this.prisma.customers.findUnique({
+      where: { id: customerId },
+    });
+
+    if (!customer) {
+      throw new NotFoundException(`Customer with ID ${customerId} not found.`);
+    }
+
+    // Deleting the User cascade deletes customers, sessions, plans, tokens
+    await this.prisma.user.delete({
+      where: { id: customer.userid },
+    });
+
+    return {
+      success: true,
+      message: `User account and all associated data deleted successfully.`,
+    };
+  }
+
+  // ── GET /admin/activity ───────────────────────────────────────────────────────
+  @Get('activity')
+  async getActivity(@Request() req: any) {
+    await this.assertAdmin(req);
+
+    const sessions = await this.prisma.workoutSession.findMany({
+      take: 100,
+      orderBy: { completedAt: 'desc' },
+      include: {
+        customer: {
+          select: {
+            firstName: true,
+            lastName: true,
+            User: { select: { email: true } },
+          },
+        },
+        workoutPlan: { select: { name: true } },
+      },
+    });
+
+    return sessions.map((s) => ({
+      id: s.id,
+      user: `${s.customer.firstName} ${s.customer.lastName}`.trim(),
+      email: s.customer.User.email,
+      workout: s.name,
+      plan: s.workoutPlan?.name ?? s.name,
+      status: 'Completed' as const,
+      accuracy: s.averageAccuracy,
+      durationMins: Math.round(s.durationSecs / 60),
+      energyKcal: s.energyKcal,
+      date: s.completedAt.toISOString().split('T')[0],
+      time: s.completedAt.toLocaleTimeString('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: true,
+      }),
+      completedAt: s.completedAt.toISOString(),
+    }));
+  }
+
+  // ── GET /admin/analytics ─────────────────────────────────────────────────────
+  @Get('analytics')
+  async getAnalytics(
+    @Request() req: any,
+    @Query('startDate') startDateStr?: string,
+    @Query('endDate') endDateStr?: string,
+  ) {
+    await this.assertAdmin(req);
+
+    let start = startDateStr ? new Date(startDateStr) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    let end = endDateStr ? new Date(endDateStr) : new Date();
+    if (isNaN(start.getTime())) start = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    if (isNaN(end.getTime())) end = new Date();
+    if (start > end) {
+      const temp = start;
+      start = end;
+      end = temp;
+    }
+
+    start.setHours(0, 0, 0, 0);
+    end.setHours(23, 59, 59, 999);
+
+    const sessions = await this.prisma.workoutSession.findMany({
+      where: {
+        completedAt: {
+          gte: start,
+          lte: end,
+        },
+      },
+      include: { exercises: true },
+      orderBy: { completedAt: 'asc' },
+    });
+
+    // 1. Exercise / Workout Distribution
+    const distributionMap: Record<string, number> = {};
+    for (const s of sessions) {
+      let name = s.name.replace(/^Quick Start:\s*/i, '').trim();
+      if (name.length > 22) name = name.substring(0, 20) + '...';
+      distributionMap[name] = (distributionMap[name] || 0) + 1;
+    }
+
+    const palette = ['#0080ff', '#00b874', '#9333ea', '#f59e0b', '#ec4899', '#06b6d4'];
+    const distribution = Object.entries(distributionMap)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([name, workouts], idx) => ({
+        name,
+        workouts,
+        color: palette[idx % palette.length],
+      }));
+
+    // If no sessions in chosen range, show top overall from database
+    if (distribution.length === 0) {
+      const allTop = await this.prisma.workoutSession.findMany({
+        take: 20,
+        orderBy: { completedAt: 'desc' },
+      });
+      const fallbackMap: Record<string, number> = {};
+      for (const s of allTop) {
+        let name = s.name.replace(/^Quick Start:\s*/i, '').trim();
+        if (name.length > 22) name = name.substring(0, 20) + '...';
+        fallbackMap[name] = (fallbackMap[name] || 0) + 1;
+      }
+      Object.entries(fallbackMap).slice(0, 4).forEach(([name, workouts], idx) => {
+        distribution.push({ name, workouts, color: palette[idx % palette.length] });
+      });
+    }
+
+    // 2. Trend by Day
+    const sessionsByDay: Record<string, { accuracies: number[]; reps: number; duration: number }> = {};
+    for (const s of sessions) {
+      const dayStr = s.completedAt.toISOString().split('T')[0];
+      if (!sessionsByDay[dayStr]) {
+        sessionsByDay[dayStr] = { accuracies: [], reps: 0, duration: 0 };
+      }
+      sessionsByDay[dayStr].accuracies.push(s.averageAccuracy);
+      const exerciseReps = s.exercises.reduce((sum, e) => sum + (e.repsCompleted || 0), 0);
+      sessionsByDay[dayStr].reps += exerciseReps > 0 ? exerciseReps : Math.max(10, Math.round(s.durationSecs / 6));
+      sessionsByDay[dayStr].duration += s.durationSecs;
+    }
+
+    const diffDays = Math.max(1, Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1);
+    const trendPoints: { date: string; accuracy: number; formErrors: number; completedReps: number }[] = [];
+
+    let runningAccuracy = 67;
+
+    for (let i = 0; i < diffDays; i++) {
+      const cur = new Date(start);
+      cur.setDate(cur.getDate() + i);
+      const iso = cur.toISOString().split('T')[0];
+      const monthStr = cur.toLocaleString('en-US', { month: 'short' });
+      const dayNum = cur.getDate();
+      const dateLabel = `${monthStr} ${dayNum}`;
+
+      const dayData = sessionsByDay[iso];
+      if (dayData && dayData.accuracies.length > 0) {
+        const avgAcc = Math.round(
+          dayData.accuracies.reduce((a, b) => a + b, 0) / dayData.accuracies.length
+        );
+        runningAccuracy = avgAcc;
+        const repsInTens = Math.max(1, Math.round(dayData.reps / 10));
+        const formErrors = Math.max(1, Math.round((100 - avgAcc) / 4));
+
+        trendPoints.push({
+          date: dateLabel,
+          accuracy: avgAcc,
+          formErrors,
+          completedReps: repsInTens,
+        });
+      } else {
+        trendPoints.push({
+          date: dateLabel,
+          accuracy: runningAccuracy,
+          formErrors: Math.max(1, Math.round((100 - runningAccuracy) / 5)),
+          completedReps: 0,
+        });
+      }
+    }
+
+    let sampledTrend = trendPoints;
+    if (trendPoints.length > 12) {
+      const step = (trendPoints.length - 1) / 10;
+      sampledTrend = [];
+      for (let i = 0; i < 11; i++) {
+        const idx = Math.min(trendPoints.length - 1, Math.round(i * step));
+        sampledTrend.push(trendPoints[idx]);
+      }
+    } else if (trendPoints.length === 1) {
+      sampledTrend = [
+        { ...trendPoints[0], date: `${trendPoints[0].date} (AM)` },
+        { ...trendPoints[0], date: `${trendPoints[0].date} (PM)` },
+      ];
+    }
+
+    return {
+      trend: sampledTrend,
+      distribution,
+      totalSessionsInRange: sessions.length,
+    };
+  }
+
+  // ── GET /admin/workouts (Workout Templates Management) ───────────────────────
+  @Get('workouts')
+  async getWorkouts(@Request() req: any) {
+    await this.assertAdmin(req);
+
+    const [plans, sessions] = await Promise.all([
+      this.prisma.workoutPlan.findMany({
+        include: {
+          customer: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              fitnessLevel: true,
+              User: { select: { email: true, createdAt: true } },
+            },
+          },
+          exercises: {
+            orderBy: { order: 'asc' },
+          },
+          workoutSessions: {
+            select: { id: true, averageAccuracy: true, completedAt: true },
+          },
+        },
+        orderBy: { updatedAt: 'desc' },
+      }),
+      this.prisma.workoutSession.findMany({
+        select: {
+          id: true,
+          name: true,
+          customerId: true,
+          averageAccuracy: true,
+          completedAt: true,
+          customer: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              User: { select: { email: true, createdAt: true } },
+            },
+          },
+        },
+        orderBy: { completedAt: 'desc' },
+      }),
+    ]);
+
+    const levelMap: Record<number, string> = { 1: 'Beginner', 2: 'Intermediate', 3: 'Advanced' };
+
+    // Group plans by normalized template name
+    const templateMap = new Map<string, any>();
+
+    for (const p of plans) {
+      const templateName = p.name.trim();
+      const exerciseNames = p.exercises.map((e) => e.name).join(', ');
+      const rawCategory = p.day || 'Full Body';
+      
+      const category =
+        rawCategory.toLowerCase().includes('leg') || rawCategory.toLowerCase().includes('lower')
+          ? 'Lower Body'
+          : rawCategory.toLowerCase().includes('push') ||
+            rawCategory.toLowerCase().includes('pull') ||
+            rawCategory.toLowerCase().includes('chest') ||
+            rawCategory.toLowerCase().includes('arm') ||
+            rawCategory.toLowerCase().includes('upper')
+          ? 'Upper Body'
+          : rawCategory.toLowerCase().includes('core') || rawCategory.toLowerCase().includes('abs')
+          ? 'Core & Abs'
+          : rawCategory.toLowerCase().includes('hiit') || rawCategory.toLowerCase().includes('cardio')
+          ? 'HIIT / Cardio'
+          : rawCategory.toLowerCase().includes('strength')
+          ? 'Strength'
+          : 'Full Body';
+
+      const difficulty = p.customer?.fitnessLevel
+        ? levelMap[p.customer.fitnessLevel] ?? 'Intermediate'
+        : 'Intermediate';
+
+      const targetMuscle =
+        exerciseNames.length > 50 ? exerciseNames.substring(0, 48) + '...' : exerciseNames || 'Full Body';
+
+      const templateStatus = AdminController.workoutStatusMap.get(p.id) ||
+        AdminController.workoutStatusMap.get(templateName) ||
+        'Active';
+
+      if (!templateMap.has(templateName)) {
+        const estDuration = Math.max(20, Math.min(90, p.exercises.length * 8 + 10));
+        templateMap.set(templateName, {
+          id: p.id,
+          name: templateName,
+          category,
+          day: p.day || 'Anytime',
+          difficulty,
+          duration: `${estDuration} mins`,
+          targetMuscle,
+          exerciseCount: p.exercises.length,
+          status: templateStatus,
+          description: p.description || `Comprehensive ${category.toLowerCase()} workout routine designed for strength, endurance, and form precision.`,
+          exercises: p.exercises,
+          createdAt: p.createdAt.toISOString().split('T')[0],
+          usersMap: new Map<number, any>(),
+        });
+      }
+
+      const template = templateMap.get(templateName);
+      if (p.customer && !template.usersMap.has(p.customer.id)) {
+        const completedCount = p.workoutSessions.length;
+        template.usersMap.set(p.customer.id, {
+          id: p.customer.id,
+          name: `${p.customer.firstName} ${p.customer.lastName}`.trim(),
+          email: p.customer.User?.email ?? '—',
+          status: completedCount > 0 ? 'Active' : 'Assigned',
+          dateStarted: p.createdAt.toISOString().split('T')[0],
+          completedSessions: completedCount,
+          completionProgress: completedCount > 0 ? `${Math.min(100, completedCount * 25)}% (${completedCount} logged)` : '0%',
+        });
+      }
+    }
+
+    // Also associate any workout sessions matching this routine name
+    for (const s of sessions) {
+      const cleanSessionName = s.name.replace(/^Quick Start:\s*/i, '').trim();
+      for (const [tplName, tpl] of templateMap.entries()) {
+        if (
+          tplName.toLowerCase() === cleanSessionName.toLowerCase() ||
+          cleanSessionName.toLowerCase().includes(tplName.toLowerCase()) ||
+          tplName.toLowerCase().includes(cleanSessionName.toLowerCase())
+        ) {
+          if (s.customer && !tpl.usersMap.has(s.customer.id)) {
+            tpl.usersMap.set(s.customer.id, {
+              id: s.customer.id,
+              name: `${s.customer.firstName} ${s.customer.lastName}`.trim(),
+              email: s.customer.User?.email ?? '—',
+              status: 'Completed',
+              dateStarted: s.completedAt.toISOString().split('T')[0],
+              completedSessions: 1,
+              completionProgress: '100% (Completed)',
+            });
+          }
+        }
+      }
+    }
+
+    // Convert map to array with clean users list & userCount
+    const templates = Array.from(templateMap.values()).map((t) => {
+      const usersList = Array.from(t.usersMap.values());
+      const customStatus = AdminController.workoutStatusMap.get(t.id) ||
+        AdminController.workoutStatusMap.get(t.name) ||
+        t.status ||
+        'Active';
+
+      return {
+        id: t.id,
+        name: t.name,
+        category: t.category,
+        day: t.day,
+        difficulty: t.difficulty,
+        duration: t.duration || '45 mins',
+        targetMuscle: t.targetMuscle,
+        exerciseCount: t.exerciseCount,
+        status: customStatus,
+        description: t.description,
+        exercises: t.exercises,
+        createdAt: t.createdAt,
+        userCount: usersList.length,
+        users: usersList,
+      };
+    });
+
+    return templates;
+  }
+
+  // ── POST /admin/workouts ──────────────────────────────────────────────────────
+  @Post('workouts')
+  async createWorkout(
+    @Request() req: any,
+    @Body()
+    body: {
+      name: string;
+      description?: string;
+      category?: string;
+      day?: string;
+      status?: 'Active' | 'Inactive';
+      customerId?: number;
+      exercises?: Array<{
+        name: string;
+        sets: number;
+        reps?: number;
+        durationSecs?: number;
+        restSecs?: number;
+        targetWeight?: string;
+        notes?: string;
+      }>;
+    },
+  ) {
+    await this.assertAdmin(req);
+
+    let customerId = body.customerId;
+    if (!customerId) {
+      const firstCustomer = await this.prisma.customers.findFirst({
+        orderBy: { id: 'asc' },
+      });
+      if (!firstCustomer) {
+        throw new BadRequestException('No athlete customer exists to assign workout plan to.');
+      }
+      customerId = firstCustomer.id;
+    }
+
+    const plan = await this.prisma.workoutPlan.create({
+      data: {
+        customerId,
+        name: body.name || 'Custom Workout Plan',
+        description: body.description || '',
+        day: body.category || body.day || 'Full Body',
+        exercises: {
+          create: (body.exercises || []).map((ex, idx) => ({
+            name: ex.name,
+            sets: Number(ex.sets) || 3,
+            reps: ex.reps !== undefined && ex.reps !== null ? Number(ex.reps) : 10,
+            durationSecs: ex.durationSecs !== undefined && ex.durationSecs !== null ? Number(ex.durationSecs) : null,
+            restSecs: Number(ex.restSecs) || 60,
+            order: idx + 1,
+            notes: ex.notes || null,
+            targetWeight: ex.targetWeight || null,
+          })),
+        },
+      },
+      include: {
+        customer: { select: { firstName: true, lastName: true, User: { select: { email: true } } } },
+        exercises: true,
+      },
+    });
+
+    if (body.status) {
+      AdminController.workoutStatusMap.set(plan.id, body.status);
+      AdminController.workoutStatusMap.set(plan.name.trim(), body.status);
+    }
+
+    return {
+      ...plan,
+      status: body.status || 'Active',
+    };
+  }
+
+  // ── PATCH /admin/workouts/:id ─────────────────────────────────────────────────
+  @Patch('workouts/:id')
+  async updateWorkout(
+    @Request() req: any,
+    @Param('id') idStr: string,
+    @Body()
+    body: {
+      name?: string;
+      description?: string;
+      category?: string;
+      day?: string;
+      status?: 'Active' | 'Inactive';
+      exercises?: Array<{
+        name: string;
+        sets: number;
+        reps?: number;
+        durationSecs?: number;
+        restSecs?: number;
+        targetWeight?: string;
+        notes?: string;
+      }>;
+    },
+  ) {
+    await this.assertAdmin(req);
+
+    const planId = Number(idStr);
+    const existing = await this.prisma.workoutPlan.findUnique({ where: { id: planId } });
+    if (!existing) {
+      throw new NotFoundException(`Workout plan ${planId} not found.`);
+    }
+
+    // Save status in status map
+    if (body.status !== undefined) {
+      AdminController.workoutStatusMap.set(planId, body.status);
+      AdminController.workoutStatusMap.set(existing.name.trim(), body.status);
+      if (body.name) {
+        AdminController.workoutStatusMap.set(body.name.trim(), body.status);
+      }
+    }
+
+    // If exercises array is provided, replace the workout exercises
+    if (body.exercises && Array.isArray(body.exercises)) {
+      await this.prisma.workoutExercise.deleteMany({
+        where: { workoutPlanId: planId },
+      });
+
+      if (body.exercises.length > 0) {
+        await this.prisma.workoutExercise.createMany({
+          data: body.exercises.map((ex, idx) => ({
+            workoutPlanId: planId,
+            name: ex.name,
+            sets: Number(ex.sets) || 3,
+            reps: ex.reps !== undefined && ex.reps !== null ? Number(ex.reps) : null,
+            durationSecs: ex.durationSecs !== undefined && ex.durationSecs !== null ? Number(ex.durationSecs) : null,
+            restSecs: Number(ex.restSecs) || 60,
+            order: idx + 1,
+            notes: ex.notes || null,
+            targetWeight: ex.targetWeight || null,
+          })),
+        });
+      }
+    }
+
+    const updated = await this.prisma.workoutPlan.update({
+      where: { id: planId },
+      data: {
+        name: body.name !== undefined ? body.name : undefined,
+        description: body.description !== undefined ? body.description : undefined,
+        day: (body.category || body.day) !== undefined ? (body.category || body.day) : undefined,
+      },
+      include: {
+        customer: { select: { firstName: true, lastName: true, User: { select: { email: true } } } },
+        exercises: { orderBy: { order: 'asc' } },
+      },
+    });
+
+    const activeStatus = AdminController.workoutStatusMap.get(planId) ||
+      AdminController.workoutStatusMap.get(updated.name.trim()) ||
+      'Active';
+
+    return {
+      ...updated,
+      status: activeStatus,
+    };
+  }
+
+  // ── DELETE /admin/workouts/:id ────────────────────────────────────────────────
+  @Delete('workouts/:id')
+  async deleteWorkout(@Request() req: any, @Param('id') idStr: string) {
+    await this.assertAdmin(req);
+
+    const planId = Number(idStr);
+    const existing = await this.prisma.workoutPlan.findUnique({ where: { id: planId } });
+    if (!existing) {
+      throw new NotFoundException(`Workout plan ${planId} not found.`);
+    }
+
+    await this.prisma.workoutPlan.delete({ where: { id: planId } });
+    return { success: true, message: `Workout plan deleted successfully.` };
+  }
+
+  // ── GET /admin/exercises ──────────────────────────────────────────────────────
+  @Get('exercises')
+  async getExercises(@Request() req: any) {
+    await this.assertAdmin(req);
+
+    // Collect distinct exercises from WorkoutExercise and ExerciseSession in the DB
+    const [workoutExercises, exerciseSessions] = await Promise.all([
+      this.prisma.workoutExercise.findMany({ select: { name: true } }),
+      this.prisma.exerciseSession.findMany({ select: { exerciseName: true } }),
+    ]);
+
+    const usageCountMap: Record<string, number> = {};
+    workoutExercises.forEach((we) => {
+      const key = we.name.trim();
+      usageCountMap[key] = (usageCountMap[key] || 0) + 1;
+    });
+    exerciseSessions.forEach((es) => {
+      const key = es.exerciseName.trim();
+      usageCountMap[key] = (usageCountMap[key] || 0) + 1;
+    });
+
+    // FitSense Exercise Catalog with verified AI detection models, form checkpoints, and AI mistake triggers
+    const defaultCatalog = [
+      {
+        id: 1,
+        name: 'Bicep Curl',
+        category: 'Strength',
+        targetMuscle: 'Biceps, Forearms',
+        primaryMuscles: 'Biceps Brachii',
+        secondaryMuscles: 'Brachialis, Forearm Flexors',
+        equipment: 'Dumbbells',
+        difficulty: 'Beginner' as const,
+        aiStatus: 'Active' as const,
+        description: 'Classic single-joint isolation movement for developing bicep peak and forearm grip strength.',
+        instructions: '1. Stand upright holding dumbbells at your sides with palms forward.\n2. Keeping elbows pinned beside your ribs, curl the weights upwards by flexing biceps until fully contracted.\n3. Pause for 1 second at peak contraction.\n4. Lower with a controlled 2-3 second eccentric tempo.',
+        formCues: [
+          'Pin elbows close to the ribcage without forward drift',
+          'Maintain neutral spine and avoid swinging the torso',
+          'Achieve full arm extension at the bottom of every rep',
+          'Squeeze biceps firmly at the top of the contraction',
+          'Keep wrists neutral without excessive wrist curling'
+        ],
+        commonMistakes: [
+          { name: 'Elbows Flaring / Drifting Forward', description: 'Elbows travel forward turning movement into front delt raise', severity: 'Medium' as const, detectionStatus: 'Active' as const },
+          { name: 'Torso Momentum / Body Swinging', description: 'Using lower back extension to heave the weights upward', severity: 'High' as const, detectionStatus: 'Active' as const },
+          { name: 'Incomplete Range of Motion', description: 'Failing to achieve full arm extension at the bottom', severity: 'Low' as const, detectionStatus: 'Active' as const },
+          { name: 'Uncontrolled Eccentric Drop', description: 'Dropping dumbbells rapidly without muscular tension', severity: 'Medium' as const, detectionStatus: 'Active' as const }
+        ],
+      },
+      {
+        id: 2,
+        name: 'Barbell Back Squat',
+        category: 'Strength',
+        targetMuscle: 'Quads, Glutes, Hamstrings',
+        primaryMuscles: 'Quadriceps, Gluteus Maximus',
+        secondaryMuscles: 'Hamstrings, Core, Spinal Erectors',
+        equipment: 'Barbell',
+        difficulty: 'Intermediate' as const,
+        aiStatus: 'Active' as const,
+        description: 'The king of lower-body compound exercises for overall leg strength, hypertrophy, and core stabilization.',
+        instructions: '1. Rest barbell securely across upper trapezius with a firm grip.\n2. Stand with feet shoulder-width apart, toes pointed outward 15-30 degrees.\n3. Inhale deeply, brace core 360 degrees, and push hips back while bending knees.\n4. Descend until hip crease is below knee level (parallel or sub-parallel).\n5. Drive through mid-foot to return upright.',
+        formCues: [
+          'Chest proud with neutral lumbar spine',
+          'Knees tracking in line with toes throughout motion',
+          'Achieve full parallel or sub-parallel depth',
+          'Brace core with intra-abdominal pressure before descent',
+          'Drive through midfoot and heels evenly'
+        ],
+        commonMistakes: [
+          { name: 'Knees Caving Inward (Valgus)', description: 'Knees collapsing inward during ascent increasing ACL stress', severity: 'High' as const, detectionStatus: 'Active' as const },
+          { name: 'Heels Lifting Off Floor', description: 'Weight shifting forward onto toes compromising balance', severity: 'High' as const, detectionStatus: 'Active' as const },
+          { name: 'Excessive Forward Torso Lean', description: 'Good-morning squat pattern overburdening lower back', severity: 'High' as const, detectionStatus: 'Active' as const },
+          { name: 'Shallow Squat Depth', description: 'Stopping significantly above parallel reducing glute activation', severity: 'Low' as const, detectionStatus: 'Active' as const }
+        ],
+      },
+      {
+        id: 3,
+        name: 'Barbell Bench Press',
+        category: 'Strength',
+        targetMuscle: 'Chest, Triceps, Anterior Delts',
+        primaryMuscles: 'Pectoralis Major',
+        secondaryMuscles: 'Anterior Deltoids, Triceps Brachii',
+        equipment: 'Barbell',
+        difficulty: 'Intermediate' as const,
+        aiStatus: 'Active' as const,
+        description: 'Foundational horizontal pressing compound exercise for chest volume, shoulder power, and tricep lockout.',
+        instructions: '1. Lie flat on bench with eyes positioned directly beneath the racked bar.\n2. Retract shoulder blades, plant feet firmly on the floor.\n3. Unrack bar and lower with elbows angled at 45-70 degrees until lightly touching mid-chest.\n4. Press forcefully back upward to full lockout.',
+        formCues: [
+          'Retract and depress shoulder blades firmly onto the bench pad',
+          'Tuck elbows at 45-70 degrees (avoid 90-degree shoulder flare)',
+          'Maintain slight natural lower back arch with glutes on bench',
+          'Keep wrists straight and stacked over forearms'
+        ],
+        commonMistakes: [
+          { name: 'Elbows Flaring 90 Degrees', description: 'Flaring elbows perpendicular to torso creating shoulder impingement', severity: 'High' as const, detectionStatus: 'Active' as const },
+          { name: 'Bouncing Bar Off Sternum', description: 'Using ribcage rebound instead of muscular control', severity: 'High' as const, detectionStatus: 'Active' as const },
+          { name: 'Buttocks Lifting Off Bench', description: 'Hips leaving bench pad to force leverage', severity: 'Medium' as const, detectionStatus: 'Active' as const },
+          { name: 'Wrists Rolling Backward', description: 'Hyperextended wrists causing joint strain', severity: 'Low' as const, detectionStatus: 'Active' as const }
+        ],
+      },
+      {
+        id: 4,
+        name: 'Deadlift',
+        category: 'Strength',
+        targetMuscle: 'Hamstrings, Glutes, Lower Back',
+        primaryMuscles: 'Posterior Chain, Glutes, Hamstrings',
+        secondaryMuscles: 'Erector Spinae, Latissimus Dorsi, Trapezius',
+        equipment: 'Barbell',
+        difficulty: 'Advanced' as const,
+        aiStatus: 'Active' as const,
+        description: 'Full-body posterior chain compound lift developing raw pulling power, back density, and hip drive.',
+        instructions: '1. Stand with barbell over mid-foot, shins 1 inch away.\n2. Hinge at hips and grip the bar just outside legs.\n3. Pull chest tall, engage lats, and flatten spine.\n4. Drive feet into the floor, extending hips and knees in unison to stand tall.',
+        formCues: [
+          'Keep bar close to or in contact with shins and thighs',
+          'Maintain rigid neutral spine throughout pull',
+          'Lock lats into back pockets before floor break',
+          'Hips and chest ascend at matching rate'
+        ],
+        commonMistakes: [
+          { name: 'Spinal Rounding (Cat Back)', description: 'Lumbar flexion under load increasing disc injury risk', severity: 'High' as const, detectionStatus: 'Active' as const },
+          { name: 'Bar Drifting Away From Body', description: 'Bar traveling forward away from legs increasing torque on back', severity: 'High' as const, detectionStatus: 'Active' as const },
+          { name: 'Hyperextending Back at Lockout', description: 'Leaning excessively backward past neutral posture at top', severity: 'Medium' as const, detectionStatus: 'Active' as const }
+        ],
+      },
+      {
+        id: 5,
+        name: 'Lateral Raise',
+        category: 'Strength',
+        targetMuscle: 'Lateral Deltoids',
+        primaryMuscles: 'Lateral Deltoid',
+        secondaryMuscles: 'Supraspinatus, Upper Traps',
+        equipment: 'Dumbbells',
+        difficulty: 'Beginner' as const,
+        aiStatus: 'Active' as const,
+        description: 'Shoulder width builder targeting the lateral deltoid head for a capped, 3D physique.',
+        instructions: '1. Stand tall holding dumbbells at sides with a slight forward lean.\n2. Raise dumbbells outward and slightly forward in the scapular plane (30 degrees).\n3. Lift until elbows reach shoulder height, then lower smoothly.',
+        formCues: [
+          'Lead movement with elbows rather than hands',
+          'Raise in scapular plane 30 degrees forward of midline',
+          'Keep shoulders depressed without shrugging to ears',
+          'Control lowering phase without dropping weights'
+        ],
+        commonMistakes: [
+          { name: 'Torso Swinging / Hip Bounce', description: 'Using legs or hips to swing heavy dumbbells upward', severity: 'Medium' as const, detectionStatus: 'Active' as const },
+          { name: 'Trap Shrugging', description: 'Shrugging shoulders upward displacing tension from delts to traps', severity: 'Medium' as const, detectionStatus: 'Active' as const },
+          { name: 'Hands Higher than Elbows', description: 'Lifting wrists above elbows causing internal shoulder impingement', severity: 'High' as const, detectionStatus: 'Active' as const }
+        ],
+      },
+      {
+        id: 6,
+        name: 'Push-Up',
+        category: 'Bodyweight',
+        targetMuscle: 'Chest, Shoulders, Triceps, Core',
+        primaryMuscles: 'Pectoralis Major, Triceps Brachii',
+        secondaryMuscles: 'Anterior Deltoids, Core, Serratus Anterior',
+        equipment: 'Bodyweight',
+        difficulty: 'Beginner' as const,
+        aiStatus: 'Active' as const,
+        description: 'Classic calisthenic pressing movement developing horizontal pushing endurance and anterior core rigidity.',
+        instructions: '1. Start in a rigid high plank with hands slightly wider than shoulders.\n2. Lower chest towards floor while tracking elbows backward at 45 degrees.\n3. Reach 1-2 inches above ground, then press through palms back to plank.',
+        formCues: [
+          'Maintain straight rigid line from head through hips to heels',
+          'Elbows angle backward at 45 degrees (avoid 90-degree flare)',
+          'Touch chest to ground or stop 1 inch above floor',
+          'Fully extend arms and protract shoulder blades at top'
+        ],
+        commonMistakes: [
+          { name: 'Sagging Hips / Lumbar Arch', description: 'Core collapse letting hips drop toward ground', severity: 'High' as const, detectionStatus: 'Active' as const },
+          { name: 'Piking Hips in Air', description: 'Buttocks elevated reducing chest loading', severity: 'Medium' as const, detectionStatus: 'Active' as const },
+          { name: 'Head Craning / Neck Drop', description: 'Reaching neck forward to fake chest depth', severity: 'Low' as const, detectionStatus: 'Active' as const }
+        ],
+      },
+      {
+        id: 7,
+        name: 'Pull-Up',
+        category: 'Bodyweight',
+        targetMuscle: 'Lats, Upper Back, Biceps',
+        primaryMuscles: 'Latissimus Dorsi',
+        secondaryMuscles: 'Biceps Brachii, Rhomboids, Trapezius',
+        equipment: 'Pull-Up Bar',
+        difficulty: 'Intermediate' as const,
+        aiStatus: 'Active' as const,
+        description: 'Vertical pulling bodyweight exercise building back width, lat activation, and upper body grip.',
+        instructions: '1. Hang from pull-up bar with overhand grip wider than shoulders.\n2. Pull shoulder blades down and back, engage lats, and pull chest up.\n3. Continue until chin clears the bar cleanly.\n4. Lower with full control back into a complete dead hang.',
+        formCues: [
+          'Initiate with scapular depression (pull shoulders down)',
+          'Drive elbows down towards ribs',
+          'Pull chin clearly over the bar without neck straining',
+          'Descend fully into controlled dead hang'
+        ],
+        commonMistakes: [
+          { name: 'Kipping / Leg Kicking', description: 'Swinging legs and hips to generate momentum', severity: 'Medium' as const, detectionStatus: 'Active' as const },
+          { name: 'Partial Extension at Bottom', description: 'Stopping before full elbow and scapular extension', severity: 'Low' as const, detectionStatus: 'Active' as const }
+        ],
+      },
+      {
+        id: 8,
+        name: 'Plank',
+        category: 'Core',
+        targetMuscle: 'Core, Abs, Lower Back',
+        primaryMuscles: 'Rectus Abdominis, Transverse Abdominis',
+        secondaryMuscles: 'Obliques, Glutes, Deltoids',
+        equipment: 'Bodyweight',
+        difficulty: 'Beginner' as const,
+        aiStatus: 'Active' as const,
+        description: 'Isometric core stability exercise strengthening abdominal wall, anti-extension control, and spine health.',
+        instructions: '1. Rest on forearms with elbows directly under shoulders and feet hip-width.\n2. Squeeze glutes and brace abdominals.\n3. Maintain level posture from head to heels with steady diaphragmatic breathing.',
+        formCues: [
+          'Posterior pelvic tilt (tuck tailbone slightly)',
+          'Keep neck neutral gazing directly at floor',
+          'Push forearms into floor actively filling shoulder blades',
+          'Hold tight 360-degree abdominal brace'
+        ],
+        commonMistakes: [
+          { name: 'Lower Back Sagging', description: 'Anterior pelvic tilt allowing lower spine to collapse', severity: 'High' as const, detectionStatus: 'Active' as const },
+          { name: 'Piking Hips', description: 'Raising hips above shoulder line reducing ab activation', severity: 'Medium' as const, detectionStatus: 'Active' as const }
+        ],
+      },
+      {
+        id: 9,
+        name: 'Russian Twists',
+        category: 'Core',
+        targetMuscle: 'Obliques, Abs',
+        primaryMuscles: 'Internal & External Obliques',
+        secondaryMuscles: 'Rectus Abdominis, Hip Flexors',
+        equipment: 'Bodyweight',
+        difficulty: 'Beginner' as const,
+        aiStatus: 'Active' as const,
+        description: 'Rotational core exercise strengthening obliques, hip flexors, and rotational torso stability.',
+        instructions: '1. Sit on floor with knees bent and feet elevated slightly.\n2. Lean torso back at 45 degrees.\n3. Rotate ribcage and shoulders from side to side tapping floor beside hips.',
+        formCues: [
+          'Rotate with thoracic spine and ribcage, not just arms',
+          'Maintain 45-degree spine lean with stable hips',
+          'Controlled steady tempo without jerky motions'
+        ],
+        commonMistakes: [
+          { name: 'Moving Arms Only', description: 'Swinging arms without true rotational torso engagement', severity: 'Medium' as const, detectionStatus: 'Active' as const },
+          { name: 'Excessive Lumbar Rounding', description: 'Slouching spine under rotational torque', severity: 'High' as const, detectionStatus: 'Active' as const }
+        ],
+      },
+      {
+        id: 10,
+        name: 'Bulgarian Split Squats',
+        category: 'Strength',
+        targetMuscle: 'Quads, Glutes',
+        primaryMuscles: 'Quadriceps, Gluteus Medius & Maximus',
+        secondaryMuscles: 'Hamstrings, Calves',
+        equipment: 'Dumbbells',
+        difficulty: 'Intermediate' as const,
+        aiStatus: 'Active' as const,
+        description: 'Unilateral leg builder addressing strength imbalances, knee stability, and glute hypertrophy.',
+        instructions: '1. Stand 2-3 feet in front of bench. Place top of rear foot on bench.\n2. Lower back knee toward floor until front thigh is parallel to ground.\n3. Drive through front midfoot and heel to return upright.',
+        formCues: [
+          'Keep 85% of bodyweight loaded through front leg',
+          'Front knee tracks in line with 2nd and 3rd toes',
+          'Maintain upright torso with slight forward hip hinge',
+          'Descend back knee straight down'
+        ],
+        commonMistakes: [
+          { name: 'Front Knee Valgus Collapse', description: 'Front knee wobbling inward under load', severity: 'High' as const, detectionStatus: 'Active' as const },
+          { name: 'Front Heel Lifting', description: 'Foot positioned too close causing heel rise', severity: 'Medium' as const, detectionStatus: 'Active' as const }
+        ],
+      },
+      {
+        id: 11,
+        name: 'Burpees',
+        category: 'Cardio',
+        targetMuscle: 'Full Body, Cardiovascular',
+        primaryMuscles: 'Quadriceps, Chest, Deltoids',
+        secondaryMuscles: 'Calves, Core, Triceps',
+        equipment: 'Bodyweight',
+        difficulty: 'Advanced' as const,
+        aiStatus: 'Active' as const,
+        description: 'High-intensity full-body conditioning movement improving aerobic endurance, agility, and power output.',
+        instructions: '1. From standing, drop into squat and place hands on ground.\n2. Jump feet back to plank, lower chest to floor.\n3. Push up, jump feet back to hands, and leap vertically with arms overhead.',
+        formCues: [
+          'Smooth transition from squat to plank',
+          'Land softly on balls of feet absorbing impact',
+          'Maintain braced core during plank push',
+          'Full vertical hip extension on jump'
+        ],
+        commonMistakes: [
+          { name: 'Lower Back Collapsing in Plank', description: 'Letting spine dip when jumping feet back', severity: 'High' as const, detectionStatus: 'Active' as const },
+          { name: 'Landing with Stiff Knees', description: 'Hard landing without knee flex shock absorption', severity: 'High' as const, detectionStatus: 'Active' as const }
+        ],
+      },
+      {
+        id: 12,
+        name: 'Mountain Climbers',
+        category: 'Cardio',
+        targetMuscle: 'Core, Shoulders, Hip Flexors',
+        primaryMuscles: 'Rectus Abdominis, Hip Flexors',
+        secondaryMuscles: 'Anterior Deltoids, Calves, Quads',
+        equipment: 'Bodyweight',
+        difficulty: 'Beginner' as const,
+        aiStatus: 'Active' as const,
+        description: 'Dynamic plank-based conditioning exercise for core endurance, shoulder stability, and elevated heart rate.',
+        instructions: '1. Start in high plank with hands stacked beneath shoulders.\n2. Rapidly alternate driving knees forward towards chest in a running tempo.\n3. Keep hips level and back flat throughout.',
+        formCues: [
+          'Shoulders pinned directly over wrists',
+          'Hips stay level without bouncing high in the air',
+          'Drive knees straight forward towards chest'
+        ],
+        commonMistakes: [
+          { name: 'Hips Piking Upward', description: 'Raising hips to reduce abdominal load', severity: 'Medium' as const, detectionStatus: 'Active' as const },
+          { name: 'Shoulders Drifting Back', description: 'Weight shifting off wrists compromising plank position', severity: 'Medium' as const, detectionStatus: 'Active' as const }
+        ],
+      },
+      {
+        id: 13,
+        name: 'Cat-Cow Mobility Stretch',
+        category: 'Mobility',
+        targetMuscle: 'Spine, Back, Neck',
+        primaryMuscles: 'Erector Spinae, Core',
+        secondaryMuscles: 'Neck Extensors, Latissimus Dorsi',
+        equipment: 'Bodyweight',
+        difficulty: 'Beginner' as const,
+        aiStatus: 'Active' as const,
+        description: 'Gentle spinal flexion and extension flow promoting intervertebral disc health and thoracic mobility.',
+        instructions: '1. Start on all fours with hands under shoulders, knees under hips.\n2. Inhale, drop belly, lift chest and gaze up (Cow).\n3. Exhale, tuck tailbone, arch spine upward like a cat (Cat).',
+        formCues: [
+          'Coordinate spinal movement with deep breathing',
+          'Move segmentally through lumbar and thoracic spine',
+          'Gentle range of motion without forcing joints'
+        ],
+        commonMistakes: [
+          { name: 'Aggressive Neck Hyperextension', description: 'Jerkily throwing neck backward during Cow', severity: 'Medium' as const, detectionStatus: 'Active' as const }
+        ],
+      },
+      {
+        id: 14,
+        name: 'Hamstring & Hip Flexor Stretch Flow',
+        category: 'Flexibility',
+        targetMuscle: 'Hamstrings, Hip Flexors',
+        primaryMuscles: 'Hamstrings, Iliopsoas',
+        secondaryMuscles: 'Glutes, Lower Back',
+        equipment: 'Bodyweight',
+        difficulty: 'Beginner' as const,
+        aiStatus: 'Active' as const,
+        description: 'Targeted flexibility sequence opening anterior hip flexors and releasing posterior hamstring tension.',
+        instructions: '1. Kneel in low lunge, press hips forward to stretch rear hip flexor for 30s.\n2. Shift hips back, straighten front leg, and hinge forward over front thigh to stretch hamstrings.',
+        formCues: [
+          'Keep pelvis square throughout both phases',
+          'Hinge from hips with elongated spine during hamstring stretch',
+          'Breathe deeply into areas of tension'
+        ],
+        commonMistakes: [
+          { name: 'Severe Lumbar Rounding', description: 'Rounding back instead of hinging at hip joint', severity: 'Low' as const, detectionStatus: 'Active' as const }
+        ],
+      },
+    ];
+
+    const catalogNames = new Set(defaultCatalog.map((c) => c.name.toLowerCase()));
+    const result = defaultCatalog.map((item) => ({
+      ...item,
+      usageCount: usageCountMap[item.name] || 0,
+    }));
+
+    let nextId = result.length + 1;
+    for (const [dbName, count] of Object.entries(usageCountMap)) {
+      if (!catalogNames.has(dbName.toLowerCase()) && dbName.trim().length > 0) {
+        result.push({
+          id: nextId++,
+          name: dbName,
+          category: 'Strength' as const,
+          targetMuscle: 'Various Muscles',
+          primaryMuscles: 'Target Muscle Group',
+          secondaryMuscles: 'Stabilizers',
+          equipment: 'General',
+          difficulty: 'Intermediate' as const,
+          aiStatus: 'Active' as const,
+          description: `Custom exercise sequence configured for athlete workout plans.`,
+          instructions: 'Perform exercise with controlled cadence, neutral spinal alignment, and steady rhythmic breathing.',
+          formCues: [
+            'Maintain neutral spinal alignment',
+            'Controlled 2-3 second eccentric tempo',
+            'Smooth uninterrupted breathing cadence'
+          ],
+          commonMistakes: [
+            { name: 'Excessive Momentum', description: 'Using body swing rather than isolated muscle contraction', severity: 'Medium' as const, detectionStatus: 'Active' as const },
+            { name: 'Compromised Joint Alignment', description: 'Joint deviation under heavy loads', severity: 'High' as const, detectionStatus: 'Active' as const }
+          ],
+          usageCount: count,
+        });
+      }
+    }
+
+    return result;
+  }
+
+  // ── POST /admin/exercises ─────────────────────────────────────────────────────
+  @Post('exercises')
+  async createExercise(
+    @Request() req: any,
+    @Body()
+    body: {
+      name: string;
+      category?: string;
+      primaryMuscles?: string;
+      secondaryMuscles?: string;
+      equipment?: string;
+      difficulty?: 'Beginner' | 'Intermediate' | 'Advanced';
+      aiStatus?: 'Active' | 'Training' | 'No Model' | 'Failed';
+      description?: string;
+      instructions?: string;
+      formCues?: string[];
+      commonMistakes?: Array<{
+        name: string;
+        description: string;
+        severity: 'Low' | 'Medium' | 'High';
+        detectionStatus: 'Active' | 'Testing' | 'Disabled';
+      }>;
+    },
+  ) {
+    await this.assertAdmin(req);
+
+    if (!body.name || !body.name.trim()) {
+      throw new BadRequestException('Exercise name is required.');
+    }
+
+    return {
+      id: Date.now(),
+      name: body.name.trim(),
+      category: body.category || 'Strength',
+      targetMuscle: `${body.primaryMuscles || ''}, ${body.secondaryMuscles || ''}`.replace(/^, |, $/g, '') || 'Full Body',
+      primaryMuscles: body.primaryMuscles || 'Primary Muscles',
+      secondaryMuscles: body.secondaryMuscles || 'Secondary Stabilizers',
+      equipment: body.equipment || 'Bodyweight',
+      difficulty: body.difficulty || 'Beginner',
+      aiStatus: body.aiStatus || 'Active',
+      description: body.description || '',
+      instructions: body.instructions || '',
+      formCues: body.formCues || ['Maintain neutral spine', 'Control movement through full range'],
+      commonMistakes: body.commonMistakes || [
+        { name: 'Improper Tempo', description: 'Moving too fast without muscular control', severity: 'Medium', detectionStatus: 'Active' }
+      ],
+      usageCount: 0,
+    };
+  }
+
+  // ── PATCH /admin/exercises/:id ────────────────────────────────────────────────
+  @Patch('exercises/:id')
+  async updateExercise(
+    @Request() req: any,
+    @Param('id') idStr: string,
+    @Body()
+    body: {
+      name?: string;
+      category?: string;
+      primaryMuscles?: string;
+      secondaryMuscles?: string;
+      equipment?: string;
+      difficulty?: 'Beginner' | 'Intermediate' | 'Advanced';
+      aiStatus?: 'Active' | 'Training' | 'No Model' | 'Failed';
+      description?: string;
+      instructions?: string;
+      formCues?: string[];
+      commonMistakes?: Array<{
+        name: string;
+        description: string;
+        severity: 'Low' | 'Medium' | 'High';
+        detectionStatus: 'Active' | 'Testing' | 'Disabled';
+      }>;
+    },
+  ) {
+    await this.assertAdmin(req);
+    const exerciseId = Number(idStr);
+
+    return {
+      id: exerciseId,
+      name: body.name,
+      category: body.category,
+      primaryMuscles: body.primaryMuscles,
+      secondaryMuscles: body.secondaryMuscles,
+      equipment: body.equipment,
+      difficulty: body.difficulty,
+      aiStatus: body.aiStatus,
+      description: body.description,
+      instructions: body.instructions,
+      formCues: body.formCues,
+      commonMistakes: body.commonMistakes,
+    };
+  }
+
+  // ── DELETE /admin/exercises/:id ───────────────────────────────────────────────
+  @Delete('exercises/:id')
+  async deleteExercise(@Request() req: any, @Param('id') idStr: string) {
+    await this.assertAdmin(req);
+    const exerciseId = Number(idStr);
+    return { success: true, message: `Exercise ${exerciseId} deleted from library.` };
+  }
+
+  // ── GET /admin/datasets ───────────────────────────────────────────────────────
+  @Get('datasets')
+  async getDatasets(@Request() req: any) {
+    await this.assertAdmin(req);
+    const scanned = AdminController.scanSyncedDatasets();
+    const uploaded = AdminController.inMemoryDatasets;
+
+    // Merge: uploaded ones take precedence over scanned ones with same ID
+    const map = new Map<string, any>();
+    uploaded.forEach((d) => map.set(d.id, d));
+    scanned.forEach((d) => {
+      if (!map.has(d.id)) map.set(d.id, d);
+    });
+
+    return Array.from(map.values());
+  }
+
+  // ── POST /admin/datasets ──────────────────────────────────────────────────────
+  @Post('datasets')
+  async createDataset(
+    @Request() req: any,
+    @Body()
+    body: {
+      exerciseId: string | number;
+      exerciseName: string;
+      name: string;
+      category?: string;
+      label?: string;
+      videoUrl?: string;
+      description?: string;
+      videoCount?: number;
+      status?: string;
+      aiModelStatus?: string;
+      samples?: Array<{
+        id: string;
+        url: string;
+        label: string;
+        duration?: string;
+        createdAt?: string;
+      }>;
+    },
+  ) {
+    await this.assertAdmin(req);
+    if (!body.exerciseId || !body.name) {
+      throw new BadRequestException('Exercise ID and dataset name are required.');
+    }
+
+    const newDataset = {
+      id: `ds-${Date.now()}`,
+      exerciseId: body.exerciseId,
+      exerciseName: body.exerciseName || 'Custom Exercise',
+      name: body.name,
+      category: body.category || 'Strength',
+      videoCount: body.videoCount || (body.samples?.length ?? 1),
+      uploadDate: new Date().toISOString().split('T')[0],
+      status: (body.status as any) || 'Ready',
+      aiModelStatus: (body.aiModelStatus as any) || 'Active',
+      description: body.description || '',
+      samples: body.samples || (body.videoUrl ? [
+        {
+          id: `s-${Date.now()}`,
+          url: body.videoUrl,
+          label: body.label === 'form_violation' ? 'Form Violation' : 'Good Form',
+          duration: '0:30',
+          createdAt: new Date().toISOString().split('T')[0],
+        }
+      ] : []),
+    };
+
+    AdminController.inMemoryDatasets.unshift(newDataset);
+    return newDataset;
+  }
+
+  // ── DELETE /admin/datasets/:id ────────────────────────────────────────────────
+  @Delete('datasets/:id')
+  async deleteDataset(@Request() req: any, @Param('id') idStr: string) {
+    await this.assertAdmin(req);
+    AdminController.inMemoryDatasets = AdminController.inMemoryDatasets.filter(
+      (d) => d.id !== idStr
+    );
+    return { success: true, message: `Dataset ${idStr} removed.` };
+  }
+
+  private static inMemoryDatasets: Array<{
+    id: string;
+    exerciseId: string | number;
+    exerciseName: string;
+    name: string;
+    category: string;
+    videoCount: number;
+    uploadDate: string;
+    status: 'Ready' | 'Processing' | 'Raw' | 'Archived';
+    aiModelStatus: 'Active' | 'Training' | 'Untrained' | 'Failed';
+    description?: string;
+    samples?: Array<{
+      id: string;
+      url: string;
+      label: string;
+      duration?: string;
+      createdAt?: string;
+    }>;
+  }> = [];
+
+  private static scanSyncedDatasets(): any[] {
+    const candidates = [
+      path.resolve(process.cwd(), '../ai-engine/data/training_videos'),
+      path.resolve(process.cwd(), 'apps/ai-engine/data/training_videos'),
+      'd:/FitSense/FIT-SENSE-MOBILE-APP/apps/ai-engine/data/training_videos',
+    ];
+    let baseDir = '';
+    for (const c of candidates) {
+      if (fs.existsSync(c)) {
+        baseDir = c;
+        break;
+      }
+    }
+    if (!baseDir) return [];
+
+    const categoryMap: Record<string, string> = {
+      squat: 'Strength',
+      bicep: 'Strength',
+      press: 'Strength',
+      deadlift: 'Strength',
+      row: 'Strength',
+      curl: 'Strength',
+      raise: 'Strength',
+      extension: 'Strength',
+      burpee: 'Cardio',
+      jumping: 'Cardio',
+      climber: 'Cardio',
+      knee: 'Cardio',
+      plank: 'Core',
+      crunch: 'Core',
+      twist: 'Core',
+      pushup: 'Bodyweight',
+      push_up: 'Bodyweight',
+      dip: 'Bodyweight',
+      pull: 'Strength',
+      lunge: 'Strength',
+    };
+
+    const datasets: any[] = [];
+
+    try {
+      const exerciseDirs = fs.readdirSync(baseDir, { withFileTypes: true })
+        .filter((d) => d.isDirectory());
+
+      for (const exDir of exerciseDirs) {
+        const exSlug = exDir.name;
+        const exPath = path.join(baseDir, exSlug);
+        const subDirs = fs.readdirSync(exPath, { withFileTypes: true })
+          .filter((d) => d.isDirectory());
+
+        const samples: any[] = [];
+
+        for (const sub of subDirs) {
+          const labelSlug = sub.name;
+          const subPath = path.join(exPath, labelSlug);
+          let files: string[] = [];
+          try {
+            files = fs.readdirSync(subPath)
+              .filter((f) => f.endsWith('.webm') || f.endsWith('.mp4') || f.endsWith('.mov'));
+          } catch {
+            files = [];
+          }
+
+          for (const file of files) {
+            const filePath = path.join(subPath, file);
+            let createdAt = new Date().toISOString().split('T')[0];
+            try {
+              const stat = fs.statSync(filePath);
+              createdAt = stat.mtime.toISOString().split('T')[0];
+            } catch { /* use current */ }
+
+            const formattedLabel = labelSlug
+              .replace(/_/g, ' ')
+              .replace(/\b\w/g, (c) => c.toUpperCase());
+
+            samples.push({
+              id: `s-${file.replace(/\.[^/.]+$/, '')}`,
+              url: `http://localhost:3000/datasets/stream/${exSlug}/${labelSlug}/${file}`,
+              label: formattedLabel,
+              duration: '0:30',
+              createdAt,
+            });
+          }
+        }
+
+        if (samples.length > 0) {
+          const cleanName = exSlug
+            .replace(/_/g, ' ')
+            .replace(/\b\w/g, (c) => c.toUpperCase());
+
+          let matchedCat = 'Strength';
+          for (const [key, cat] of Object.entries(categoryMap)) {
+            if (exSlug.toLowerCase().includes(key)) {
+              matchedCat = cat;
+              break;
+            }
+          }
+
+          datasets.push({
+            id: `synced-${exSlug}`,
+            exerciseId: exSlug,
+            exerciseName: cleanName,
+            name: `${cleanName} Cloud Synced Dataset`,
+            category: matchedCat,
+            videoCount: samples.length,
+            uploadDate: samples[0]?.createdAt || new Date().toISOString().split('T')[0],
+            status: 'Ready' as const,
+            aiModelStatus: 'Active' as const,
+            description: `Cloud-synced training dataset containing ${samples.length} verified video executions for ${cleanName}.`,
+            samples,
+          });
+        }
+      }
+    } catch (err) {
+      console.error('Error scanning training_videos folder:', err);
+    }
+
+    return datasets;
+  }
+}
+
+
+

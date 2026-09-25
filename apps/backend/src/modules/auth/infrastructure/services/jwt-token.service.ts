@@ -6,7 +6,7 @@ import { TokenServiceInterface } from '../../domain/services/token.service.inter
 export class JwtTokenService implements TokenServiceInterface {
   constructor(private readonly jwtService: JwtService) {}
 
-  async generateToken(payload: { sub: number; email: string }): Promise<string> {
+  async generateToken(payload: { sub: number; email: string; role?: string }): Promise<string> {
     return this.jwtService.signAsync(payload);
   }
 
