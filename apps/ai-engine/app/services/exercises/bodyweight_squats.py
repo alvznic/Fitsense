@@ -19,8 +19,8 @@ FEEDBACK_MESSAGES = {
     "knees_caving": "Push your knees out!",
     "not_low_enough": "Squat deeper! Try to break parallel.",
     "bad_posture": "Keep your chest up! Don't lean too far forward.",
-    "idling": "Stand straight to begin your squats!",
-    "not_ready": "Please face the camera from a side angle to start!",
+    "idling": "Stand straight and begin your squats!",
+    "not_ready": "Please make sure your full body is visible to start!",
     "legs_hidden": "Please step back to show your full legs!",
     "dummy_bad_form": "Bad form detected!"
 }
@@ -70,20 +70,33 @@ def analyze_form(pose_landmarks, state, current_prediction):
     if knee.visibility < 0.3 or ankle.visibility < 0.3:
         return state, "legs_hidden"
 
-    knee_angle = calculate_angle(hip, knee, ankle)
-    hip_angle = calculate_angle(shoulder, hip, knee)
+    # --- GEOMETRIC PROJECTIONS (Front & Side Compatible) ---
+    # We dynamically measure the body height and hip baseline when standing
+    if state["stage"] in ("idle", "up"):
+        h = abs(ankle.y - shoulder.y)
+        if h > 0.2:
+            state["baseline_height"] = h
+            # Continuously update the standing hip position in case they move around
+            state["baseline_hip_y"] = hip.y
+
+    bh = state.get("baseline_height", 0.8)
+    base_hip = state.get("baseline_hip_y", hip.y)
+    
+    # Calculate how far the hip has dropped from the standing position (positive = dropped lower)
+    hip_drop = (hip.y - base_hip) / bh
+    # Vertical distance from Shoulder to Hip (positive = hip is below shoulder)
+    torso_y = (hip.y - shoulder.y) / bh
 
     # --- REP COUNTING & RANGE OF MOTION ---
     # Up state logic (standing)
-    if knee_angle > 140.0 and hip_angle > 130.0:
+    # If the hip returns to within 5% of its original standing height
+    if hip_drop < 0.05:
         if state["stage"] == "down":
             # They stood back up!
             
-            # Check if they went low enough during the rep.
-            # Y-axis goes down, so a higher Y value means lower to the ground.
-            # If the hip didn't get close to the knee's Y position, it was a half-rep.
-            # Using 0.15 (15% of the frame) to be generous for different camera angles.
-            if state["max_hip_y"] < (knee.y - 0.15):
+            # Check depth: did their hips drop far enough during the rep?
+            # 20% of body height is a generous but clear squat depth
+            if state.get("max_drop", 0) < 0.20:
                 state["override_error"] = "not_low_enough"
                 state["override_frames"] = 45
                 print(f"  >> Bad rep ignored! (Not Low Enough)")
@@ -92,20 +105,25 @@ def analyze_form(pose_landmarks, state, current_prediction):
                 print(f"  >> Rep counted! Total: {state['reps']}")
                 
             state["stage"] = "up"
-            state["max_hip_y"] = 0.0 # reset for next rep
+            state["max_drop"] = 0.0 # reset for next rep
+            state["last_rep_time"] = time.time()
         elif state["stage"] == "idle":
             state["stage"] = "up"
             
     # Down state logic (squatting)
-    # 120 degrees is a generous trigger to start tracking the depth of the squat
-    if knee_angle < 120.0:
+    # If the hip drops by more than 10% of their body height, they've started a squat
+    if hip_drop > 0.10:
         state["stage"] = "down"
         
     # Track the lowest point of the squat
     if state["stage"] == "down":
-        state["max_hip_y"] = max(state["max_hip_y"], hip.y)
-        # If they lean too far forward (chest dropping), hip angle collapses
-        if hip_angle < 50.0:
+        if "max_drop" not in state:
+            state["max_drop"] = 0.0
+        state["max_drop"] = max(state["max_drop"], hip_drop)
+        
+        # Bad Posture: Leaning too far forward
+        # If your torso drops so far forward that the vertical distance from shoulder to hip collapses
+        if torso_y < 0.20:
             state["override_error"] = "bad_posture"
             state["override_frames"] = 30
 
@@ -113,6 +131,8 @@ def analyze_form(pose_landmarks, state, current_prediction):
     if state["override_frames"] > 0:
         final_prediction = [state["override_error"]]
         state["override_frames"] -= 1
+    elif state["stage"] in ("idle", "up") and (time.time() - state.get("last_rep_time", time.time())) > 2.0:
+        final_prediction = ["idling"]
 
     if not isinstance(final_prediction, list):
         final_prediction = [final_prediction]
