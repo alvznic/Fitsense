@@ -1,0 +1,1661 @@
+import React, { useState, useRef, useEffect, useMemo } from 'react';
+import axios from 'axios';
+import {
+  UploadCloud,
+  CheckCircle,
+  FileVideo,
+  X,
+  PlayCircle,
+  Trash2,
+  Search,
+  SlidersHorizontal,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Database,
+  Layers,
+  Cpu,
+  Video,
+  Eye,
+  Settings,
+  Plus,
+  RefreshCw,
+  AlertCircle,
+  RotateCcw,
+  Check,
+  Sparkles,
+  ArrowUpDown,
+  FolderOpen,
+} from 'lucide-react';
+import { cn } from '../utils/cn';
+import { StatCard } from '../components/StatCard';
+
+const BACKEND_URL = import.meta.env.VITE_API_URL || 'https://fit-sense-mobile-app-vsvn.onrender.com';
+const AI_ENGINE_URL = import.meta.env.VITE_AI_ENGINE_URL || 'http://localhost:8000';
+
+export interface ExerciseItem {
+  id: string | number;
+  name: string;
+  category: string;
+  difficulty?: string;
+  targetMuscle?: string;
+  equipment?: string;
+  aiStatus?: 'Active' | 'Training' | 'No Model' | 'Untrained' | 'Failed';
+}
+
+export interface DatasetItem {
+  id: string;
+  exerciseId: string | number;
+  exerciseName: string;
+  name: string;
+  category: string;
+  videoCount: number;
+  uploadDate: string;
+  status: 'Ready' | 'Processing' | 'Raw' | 'Archived';
+  aiModelStatus: 'Active' | 'Training' | 'Untrained' | 'Failed';
+  description?: string;
+  samples?: {
+    id: string;
+    url: string;
+    label: string;
+    duration?: string;
+    createdAt: string;
+  }[];
+}
+
+const FALLBACK_EXERCISES: ExerciseItem[] = [
+  { id: 'barbell_bench_press', name: 'Barbell Bench Press', category: 'Strength', targetMuscle: 'Chest', equipment: 'Barbell', aiStatus: 'Active' },
+  { id: 'bicep_curl', name: 'Bicep Curl', category: 'Strength', targetMuscle: 'Arms', equipment: 'Dumbbells', aiStatus: 'Active' },
+  { id: 'squat', name: 'Barbell Back Squat', category: 'Strength', targetMuscle: 'Legs', equipment: 'Barbell', aiStatus: 'Active' },
+  { id: 'push_ups', name: 'Push-Up', category: 'Bodyweight', targetMuscle: 'Chest', equipment: 'Bodyweight', aiStatus: 'Active' },
+  { id: 'deadlift', name: 'Barbell Deadlift', category: 'Strength', targetMuscle: 'Back', equipment: 'Barbell', aiStatus: 'Active' },
+  { id: 'bulgarian_split_squats', name: 'Bulgarian Split Squats', category: 'Strength', targetMuscle: 'Legs', equipment: 'Dumbbells', aiStatus: 'Training' },
+  { id: 'pull_ups', name: 'Pull-Up', category: 'Bodyweight', targetMuscle: 'Back', equipment: 'Bodyweight', aiStatus: 'Active' },
+  { id: 'lateral_raises', name: 'Lateral Raise', category: 'Strength', targetMuscle: 'Shoulders', equipment: 'Dumbbells', aiStatus: 'Active' },
+  { id: 'dumbbell_shoulder_press', name: 'Dumbbell Shoulder Press', category: 'Strength', targetMuscle: 'Shoulders', equipment: 'Dumbbells', aiStatus: 'Active' },
+  { id: 'plank', name: 'Plank', category: 'Core', targetMuscle: 'Core', equipment: 'Bodyweight', aiStatus: 'Active' },
+  { id: 'russian_twists', name: 'Russian Twists', category: 'Core', targetMuscle: 'Core', equipment: 'Bodyweight', aiStatus: 'Active' },
+  { id: 'goblet_squats', name: 'Goblet Squats', category: 'Strength', targetMuscle: 'Legs', equipment: 'Kettlebell', aiStatus: 'Active' },
+  { id: 'barbell_bent_over_row', name: 'Barbell Bent Over Row', category: 'Strength', targetMuscle: 'Back', equipment: 'Barbell', aiStatus: 'Training' },
+  { id: 'bicycle_crunches', name: 'Bicycle Crunches', category: 'Core', targetMuscle: 'Core', equipment: 'Bodyweight', aiStatus: 'Active' },
+  { id: 'burpees', name: 'Burpees', category: 'Cardio', targetMuscle: 'Full Body', equipment: 'Bodyweight', aiStatus: 'Training' },
+  { id: 'mountain_climbers', name: 'Mountain Climbers', category: 'Cardio', targetMuscle: 'Core', equipment: 'Bodyweight', aiStatus: 'Active' },
+  { id: 'dips', name: 'Tricep Dips', category: 'Bodyweight', targetMuscle: 'Arms', equipment: 'Bodyweight', aiStatus: 'Active' },
+  { id: 'jumping_jacks', name: 'Jumping Jacks', category: 'Cardio', targetMuscle: 'Full Body', equipment: 'Bodyweight', aiStatus: 'Active' },
+  { id: 'calf_raises', name: 'Calf Raises', category: 'Strength', targetMuscle: 'Legs', equipment: 'Bodyweight', aiStatus: 'Untrained' },
+  { id: 'tricep_extensions', name: 'Overhead Tricep Extension', category: 'Strength', targetMuscle: 'Arms', equipment: 'Dumbbells', aiStatus: 'Active' },
+  { id: 'incline_dumbbell_press', name: 'Incline Dumbbell Press', category: 'Strength', targetMuscle: 'Chest', equipment: 'Dumbbells', aiStatus: 'Active' },
+  { id: 'kettlebell_swings', name: 'Kettlebell Swings', category: 'Cardio', targetMuscle: 'Full Body', equipment: 'Kettlebell', aiStatus: 'Training' },
+  { id: 'banded_face_pulls', name: 'Banded Face Pulls', category: 'Strength', targetMuscle: 'Shoulders', equipment: 'Resistance Bands', aiStatus: 'Active' },
+  { id: 'decline_barbell_bench_press', name: 'Decline Barbell Bench Press', category: 'Strength', targetMuscle: 'Chest', equipment: 'Barbell', aiStatus: 'Training' },
+  { id: 'glute_bridges', name: 'Glute Bridges', category: 'Bodyweight', targetMuscle: 'Legs', equipment: 'Bodyweight', aiStatus: 'Active' },
+  { id: 'leg_raises', name: 'Hanging Leg Raises', category: 'Core', targetMuscle: 'Core', equipment: 'Bodyweight', aiStatus: 'Active' },
+  { id: 'pike_push_ups', name: 'Pike Push Ups', category: 'Bodyweight', targetMuscle: 'Shoulders', equipment: 'Bodyweight', aiStatus: 'Untrained' },
+];
+
+const INITIAL_DATASETS: DatasetItem[] = [];
+
+
+const DATASETS_PER_PAGE = 9;
+
+export const Datasets: React.FC = () => {
+  // Main Data States
+  const [exercises, setExercises] = useState<ExerciseItem[]>(FALLBACK_EXERCISES);
+  const [datasets, setDatasets] = useState<DatasetItem[]>(INITIAL_DATASETS);
+  const [loading, setLoading] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Search & Filter States
+  const [search, setSearch] = useState('');
+  const [selectedExerciseId, setSelectedExerciseId] = useState<string>('all');
+  const [categoryFilter, setCategoryFilter] = useState('All');
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [aiModelStatusFilter, setAiModelStatusFilter] = useState('All');
+  const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'videos' | 'name'>('newest');
+
+  // Exercise Combobox Dropdown State
+  const [isComboboxOpen, setIsComboboxOpen] = useState(false);
+  const [comboboxSearch, setComboboxSearch] = useState('');
+  const comboboxRef = useRef<HTMLDivElement>(null);
+
+  // Filter Popover Open State
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const filterRef = useRef<HTMLDivElement>(null);
+
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1);
+
+  // Modal States
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [viewingDataset, setViewingDataset] = useState<DatasetItem | null>(null);
+  const [managingDataset, setManagingDataset] = useState<DatasetItem | null>(null);
+  const [deletingDataset, setDeletingDataset] = useState<DatasetItem | null>(null);
+
+  // Upload Form State
+  const [uploadExerciseId, setUploadExerciseId] = useState<string>('');
+  const [uploadDatasetName, setUploadDatasetName] = useState('');
+  const [uploadLabel, setUploadLabel] = useState<'good_form' | 'form_violation'>('good_form');
+  const [uploadDescription, setUploadDescription] = useState('');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Fetch Exercises, Backend Datasets, Cloudinary Videos, and Persistent Local Datasets
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const token = localStorage.getItem('fitsense_admin_token');
+      let loadedExercises: ExerciseItem[] = FALLBACK_EXERCISES;
+
+      // 1. Fetch Master Exercises from backend
+      try {
+        const res = await axios.get(`${BACKEND_URL}/admin/exercises`, {
+          headers: { Authorization: `Bearer ${token}`, 'Bypass-Tunnel-Reminder': 'true' },
+          timeout: 6000,
+        });
+        if (res.data && Array.isArray(res.data) && res.data.length > 0) {
+          loadedExercises = res.data.map((e: any) => ({
+            id: String(e.id),
+            name: e.name,
+            category: e.category || 'Strength',
+            difficulty: e.difficulty,
+            targetMuscle: e.primaryMuscles || e.targetMuscle || 'Full Body',
+            equipment: e.equipment || 'Bodyweight',
+            aiStatus: e.aiStatus || 'Active',
+          }));
+          setExercises(loadedExercises);
+        }
+      } catch {
+        // AI engine exercises fallback
+        try {
+          const aiRes = await axios.get(`${AI_ENGINE_URL}/dataset/exercises`, { timeout: 4000 });
+          if (aiRes.data.status === 'success' && aiRes.data.exercises?.length > 0) {
+            loadedExercises = aiRes.data.exercises.map((e: any) => ({
+              id: e.id,
+              name: e.name,
+              category: 'Strength',
+              aiStatus: 'Active',
+            }));
+            setExercises(loadedExercises);
+          }
+        } catch { /* use fallback */ }
+      }
+
+      // 2. Load Local Storage Persisted Datasets (guaranteed instant restore)
+      let storedDatasets: DatasetItem[] = [];
+      try {
+        const localRaw = localStorage.getItem('fitsense_uploaded_datasets');
+        if (localRaw) {
+          const parsed = JSON.parse(localRaw);
+          if (Array.isArray(parsed)) {
+            storedDatasets = parsed;
+          }
+        }
+      } catch { /* ignore parse error */ }
+
+      // 3. Fetch Datasets from Backend API
+      let backendDatasets: DatasetItem[] = [];
+      try {
+        const bRes = await axios.get(`${BACKEND_URL}/admin/datasets`, {
+          headers: { Authorization: `Bearer ${token}`, 'Bypass-Tunnel-Reminder': 'true' },
+          timeout: 6000,
+        });
+        if (bRes.data && Array.isArray(bRes.data)) {
+          backendDatasets = bRes.data;
+        }
+      } catch { /* backend offline or in fallback */ }
+
+      // 4. Fetch Cloudinary Videos via AI Engine if available
+      let cloudDatasets: DatasetItem[] = [];
+      try {
+        const cloudRes = await axios.get(`${AI_ENGINE_URL}/dataset/list`, { timeout: 4000 });
+        if (cloudRes.data.status === 'success' && Array.isArray(cloudRes.data.videos)) {
+          const cloudVideos = cloudRes.data.videos;
+          if (cloudVideos.length > 0) {
+            const grouped: { [key: string]: any[] } = {};
+            cloudVideos.forEach((v: any) => {
+              if (!grouped[v.exercise_id]) grouped[v.exercise_id] = [];
+              grouped[v.exercise_id].push(v);
+            });
+
+            cloudDatasets = Object.entries(grouped).map(([exId, vList], idx) => {
+              const matchedEx = loadedExercises.find((e) => String(e.id) === String(exId));
+              return {
+                id: `cloud-ds-${idx + 1}`,
+                exerciseId: exId,
+                exerciseName: matchedEx ? matchedEx.name : exId.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+                name: `${matchedEx ? matchedEx.name : 'Exercise'} Cloud Training Set`,
+                category: matchedEx?.category || 'Strength',
+                videoCount: vList.length,
+                uploadDate: vList[0].created_at ? vList[0].created_at.split('T')[0] : new Date().toISOString().split('T')[0],
+                status: 'Ready' as const,
+                aiModelStatus: 'Active' as const,
+                description: `Live cloud training dataset containing ${vList.length} verified exercise execution videos.`,
+                samples: vList.map((v: any, sIdx: number) => ({
+                  id: `s-cloud-${sIdx}`,
+                  url: v.url,
+                  label: v.label === 'form_violation' ? 'Form Violation' : 'Good Form',
+                  createdAt: v.created_at ? v.created_at.split('T')[0] : new Date().toISOString().split('T')[0],
+                })),
+              };
+            });
+          }
+        }
+      } catch { /* cloud fetch skipped */ }
+
+      // 5. Combine Datasets with priority: Uploaded / Backend > Cloud > Local Storage > Seed Datasets
+      setDatasets(() => {
+        const map = new Map<string, DatasetItem>();
+
+        // Add backend datasets
+        backendDatasets.forEach((d) => map.set(d.id, d));
+        // Add local storage uploads
+        storedDatasets.forEach((d) => {
+          if (!map.has(d.id)) map.set(d.id, d);
+        });
+        // Add cloud datasets
+        cloudDatasets.forEach((d) => {
+          if (!map.has(d.id)) map.set(d.id, d);
+        });
+        // Add Initial seed datasets for exercises without datasets
+        INITIAL_DATASETS.forEach((d) => {
+          if (!map.has(d.id)) map.set(d.id, d);
+        });
+
+        return Array.from(map.values());
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  // Toast Timer
+  useEffect(() => {
+    if (toastMessage) {
+      const t = setTimeout(() => setToastMessage(null), 3500);
+      return () => clearTimeout(t);
+    }
+  }, [toastMessage]);
+
+  // Click outside to close combobox and filter popover
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (comboboxRef.current && !comboboxRef.current.contains(event.target as Node)) {
+        setIsComboboxOpen(false);
+      }
+      if (filterRef.current && !filterRef.current.contains(event.target as Node)) {
+        setIsFilterOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  // Reset pagination when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, selectedExerciseId, categoryFilter, statusFilter, aiModelStatusFilter, sortBy]);
+
+  // Active filter count inside popover
+  const popoverActiveFilterCount = useMemo(() => {
+    let count = 0;
+    if (categoryFilter !== 'All') count++;
+    if (statusFilter !== 'All') count++;
+    if (aiModelStatusFilter !== 'All') count++;
+    return count;
+  }, [categoryFilter, statusFilter, aiModelStatusFilter]);
+
+  // Combobox Filtered Exercises
+  const filteredExercisesList = useMemo(() => {
+    const q = comboboxSearch.toLowerCase().trim();
+    if (!q) return exercises;
+    return exercises.filter(
+      (e) =>
+        e.name.toLowerCase().includes(q) ||
+        (e.category && e.category.toLowerCase().includes(q)) ||
+        (e.targetMuscle && e.targetMuscle.toLowerCase().includes(q))
+    );
+  }, [exercises, comboboxSearch]);
+
+  // Currently selected exercise object (if any)
+  const activeSelectedExercise = useMemo(() => {
+    if (selectedExerciseId === 'all') return null;
+    return exercises.find((e) => String(e.id) === String(selectedExerciseId)) || null;
+  }, [exercises, selectedExerciseId]);
+
+  // Summary Statistics
+  const stats = useMemo(() => {
+    const totalExercises = exercises.length;
+    const totalDatasets = datasets.length;
+    const totalVideos = datasets.reduce((sum, d) => sum + (d.videoCount || 0), 0);
+    const activeModels = datasets.filter((d) => d.aiModelStatus === 'Active').length;
+    return { totalExercises, totalDatasets, totalVideos, activeModels };
+  }, [exercises, datasets]);
+
+  // Filter and Sort Datasets
+  const filteredDatasets = useMemo(() => {
+    return datasets
+      .filter((d) => {
+        const query = search.toLowerCase().trim();
+        const matchSearch =
+          !query ||
+          d.name.toLowerCase().includes(query) ||
+          d.exerciseName.toLowerCase().includes(query) ||
+          d.category.toLowerCase().includes(query) ||
+          (d.description && d.description.toLowerCase().includes(query));
+
+        const matchExercise =
+          selectedExerciseId === 'all' ||
+          String(d.exerciseId).toLowerCase() === String(selectedExerciseId).toLowerCase() ||
+          d.exerciseName.toLowerCase() === activeSelectedExercise?.name.toLowerCase();
+
+        const matchCategory =
+          categoryFilter === 'All' || d.category.toLowerCase() === categoryFilter.toLowerCase();
+
+        const matchStatus =
+          statusFilter === 'All' || d.status.toLowerCase() === statusFilter.toLowerCase();
+
+        const matchAi =
+          aiModelStatusFilter === 'All' ||
+          d.aiModelStatus.toLowerCase() === aiModelStatusFilter.toLowerCase();
+
+        return matchSearch && matchExercise && matchCategory && matchStatus && matchAi;
+      })
+      .sort((a, b) => {
+        if (sortBy === 'newest') {
+          return new Date(b.uploadDate).getTime() - new Date(a.uploadDate).getTime();
+        }
+        if (sortBy === 'oldest') {
+          return new Date(a.uploadDate).getTime() - new Date(b.uploadDate).getTime();
+        }
+        if (sortBy === 'videos') {
+          return (b.videoCount || 0) - (a.videoCount || 0);
+        }
+        if (sortBy === 'name') {
+          return a.exerciseName.localeCompare(b.exerciseName);
+        }
+        return 0;
+      });
+  }, [datasets, search, selectedExerciseId, activeSelectedExercise, categoryFilter, statusFilter, aiModelStatusFilter, sortBy]);
+
+  // Paginated Datasets
+  const totalPages = Math.max(1, Math.ceil(filteredDatasets.length / DATASETS_PER_PAGE));
+  const paginatedDatasets = useMemo(() => {
+    const start = (currentPage - 1) * DATASETS_PER_PAGE;
+    return filteredDatasets.slice(start, start + DATASETS_PER_PAGE);
+  }, [filteredDatasets, currentPage]);
+
+  // Clear all filters handler
+  const clearAllFilters = () => {
+    setSearch('');
+    setSelectedExerciseId('all');
+    setCategoryFilter('All');
+    setStatusFilter('All');
+    setAiModelStatusFilter('All');
+    setSortBy('newest');
+    setIsFilterOpen(false);
+  };
+
+  const hasAnyActiveFilters =
+    search.trim() !== '' ||
+    selectedExerciseId !== 'all' ||
+    categoryFilter !== 'All' ||
+    statusFilter !== 'All' ||
+    aiModelStatusFilter !== 'All' ||
+    sortBy !== 'newest';
+
+  // Upload Handlers
+  const handleOpenUpload = (preselectedExId?: string) => {
+    setUploadExerciseId(preselectedExId || (selectedExerciseId !== 'all' ? selectedExerciseId : (exercises[0] ? String(exercises[0].id) : '')));
+    setUploadDatasetName('');
+    setUploadLabel('good_form');
+    setUploadDescription('');
+    setSelectedFile(null);
+    setIsUploadModalOpen(true);
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      setSelectedFile(e.target.files[0]);
+    }
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('video/')) {
+      setSelectedFile(file);
+    }
+  };
+
+  const handleUploadSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!uploadExerciseId) {
+      alert('Please select a target exercise.');
+      return;
+    }
+    if (!selectedFile) {
+      alert('Please select a training video file to upload.');
+      return;
+    }
+
+    setIsUploading(true);
+    setUploadProgress(20);
+
+    const targetEx = exercises.find((ex) => String(ex.id) === String(uploadExerciseId));
+    const exerciseName = targetEx ? targetEx.name : 'Custom Exercise';
+    const localVideoUrl = URL.createObjectURL(selectedFile);
+    let finalVideoUrl = localVideoUrl;
+
+    try {
+      const formData = new FormData();
+      formData.append('exercise_id', String(uploadExerciseId));
+      formData.append('label', uploadLabel);
+      formData.append('video', selectedFile, selectedFile.name);
+
+      setUploadProgress(45);
+
+      // 1. Attempt AI Engine cloud upload to Cloudinary
+      try {
+        const uploadRes = await axios.post(`${AI_ENGINE_URL}/dataset/upload`, formData, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+          timeout: 25000,
+        });
+        if (uploadRes.data?.path) {
+          finalVideoUrl = uploadRes.data.path;
+        }
+      } catch {
+        console.log('AI Engine upload bypassed or offline; using local media streaming preview.');
+      }
+
+      setUploadProgress(80);
+
+      // 2. Create standard DatasetItem
+      const datasetId = `ds-${Date.now()}`;
+      const newDataset: DatasetItem = {
+        id: datasetId,
+        exerciseId: uploadExerciseId,
+        exerciseName: exerciseName,
+        name: uploadDatasetName.trim() || `${exerciseName} Form Dataset ${new Date().getFullYear()}`,
+        category: targetEx?.category || 'Strength',
+        videoCount: 1,
+        uploadDate: new Date().toISOString().split('T')[0],
+        status: 'Ready',
+        aiModelStatus: 'Active',
+        description: uploadDescription.trim() || `Training video for ${exerciseName} (${uploadLabel.replace('_', ' ')}).`,
+        samples: [
+          {
+            id: `s-${Date.now()}`,
+            url: finalVideoUrl,
+            label: uploadLabel === 'good_form' ? 'Good Form' : 'Form Violation',
+            duration: '0:30',
+            createdAt: new Date().toISOString().split('T')[0],
+          },
+        ],
+      };
+
+      // 3. Persist to Backend PostgreSQL / In-Memory Dataset Store
+      const token = localStorage.getItem('fitsense_admin_token');
+      try {
+        await axios.post(`${BACKEND_URL}/admin/datasets`, newDataset, {
+          headers: { Authorization: `Bearer ${token}` },
+          timeout: 6000,
+        });
+      } catch { /* backend warning */ }
+
+      // 4. Persist to LocalStorage for reliable instant client retention
+      try {
+        const stored = JSON.parse(localStorage.getItem('fitsense_uploaded_datasets') || '[]');
+        localStorage.setItem('fitsense_uploaded_datasets', JSON.stringify([newDataset, ...stored.filter((s: any) => s.id !== datasetId)]));
+      } catch { /* ignore storage error */ }
+
+      setUploadProgress(100);
+
+      // 5. Update React State immediately at the top
+      setDatasets((prev) => [newDataset, ...prev.filter((d) => d.id !== newDataset.id)]);
+      setToastMessage(`Dataset for "${exerciseName}" uploaded & registered successfully!`);
+      setIsUploadModalOpen(false);
+      setSelectedFile(null);
+    } catch {
+      alert('Upload failed. Please check network connection and try again.');
+    } finally {
+      setIsUploading(false);
+      setUploadProgress(0);
+    }
+  };
+
+  // Delete Dataset Handler
+  const handleDeleteConfirm = async () => {
+    if (!deletingDataset) return;
+    const targetId = deletingDataset.id;
+
+    // 1. Delete from Backend
+    try {
+      const token = localStorage.getItem('fitsense_admin_token');
+      await axios.delete(`${BACKEND_URL}/admin/datasets/${targetId}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 4000,
+      });
+    } catch { /* continue */ }
+
+    // 2. Delete from LocalStorage
+    try {
+      const stored = JSON.parse(localStorage.getItem('fitsense_uploaded_datasets') || '[]');
+      const filtered = stored.filter((s: any) => s.id !== targetId);
+      localStorage.setItem('fitsense_uploaded_datasets', JSON.stringify(filtered));
+    } catch { /* continue */ }
+
+    // 3. Update React state
+    setDatasets((prev) => prev.filter((d) => d.id !== targetId));
+    setToastMessage(`Dataset "${deletingDataset.name}" removed.`);
+    setDeletingDataset(null);
+  };
+
+  return (
+    <div className="p-4 sm:p-6 lg:p-8 space-y-6 w-full">
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 bg-zinc-900 text-white rounded-xl shadow-2xl border border-zinc-700 animate-in slide-in-from-bottom-5 duration-200">
+          <CheckCircle className="w-5 h-5 text-emerald-400 flex-shrink-0" />
+          <span className="text-sm font-medium">{toastMessage}</span>
+        </div>
+      )}
+
+      {/* ── 1. HEADER ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl font-bold tracking-tight text-zinc-900">Datasets</h1>
+            <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded-full bg-[#8B0000]/10 text-[#8B0000] border border-[#8B0000]/20 shadow-xs">
+              {filteredDatasets.length} Datasets
+            </span>
+          </div>
+          <p className="text-sm text-zinc-500 mt-1">
+            Manage AI training datasets for exercise form detection.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <button
+            onClick={fetchData}
+            disabled={loading}
+            className="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-zinc-700 bg-white border border-zinc-200 rounded-xl hover:bg-zinc-50 transition-all cursor-pointer disabled:opacity-50 shadow-sm"
+          >
+            <RefreshCw className={cn('w-4 h-4', loading && 'animate-spin')} />
+            Refresh
+          </button>
+          <button
+            onClick={() => handleOpenUpload()}
+            className="flex items-center gap-2 px-4 py-2.5 bg-[#8B0000] text-white text-sm font-semibold rounded-xl hover:bg-[#720000] active:scale-[0.98] transition-all shadow-md cursor-pointer"
+          >
+            <Plus className="w-4 h-4" /> Upload Dataset
+          </button>
+        </div>
+      </div>
+
+      {/* ── 3. SUMMARY STATS ── */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard
+          title="Total Exercises"
+          value={stats.totalExercises}
+          icon={<Layers className="w-5 h-5" />}
+          subtitle="Library coverage"
+          accentColor="#8B0000"
+        />
+        <StatCard
+          title="Total Datasets"
+          value={stats.totalDatasets}
+          icon={<Database className="w-5 h-5" />}
+          subtitle="Trained batches"
+          accentColor="#2563EB"
+        />
+        <StatCard
+          title="Training Videos"
+          value={stats.totalVideos}
+          icon={<Video className="w-5 h-5" />}
+          subtitle="Labeled form clips"
+          accentColor="#7C3AED"
+        />
+        <StatCard
+          title="Models Ready / Active"
+          value={stats.activeModels}
+          icon={<Cpu className="w-5 h-5" />}
+          subtitle="Real-time detection"
+          accentColor="#059669"
+        />
+      </div>
+
+      {/* ── 5. EXERCISE CONTEXT VIEW (When Specific Exercise is Selected) ── */}
+      {activeSelectedExercise && (
+        <div className="bg-gradient-to-r from-red-50/70 via-white to-zinc-50 border border-[#8B0000]/20 rounded-2xl p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5">
+            <div className="w-12 h-12 rounded-xl bg-[#8B0000]/10 border border-[#8B0000]/20 flex items-center justify-center flex-shrink-0 text-[#8B0000]">
+              <Database className="w-6 h-6" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h3 className="text-lg font-bold text-zinc-900">{activeSelectedExercise.name}</h3>
+                <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 font-semibold flex items-center gap-1">
+                  <CheckCircle className="w-3 h-3 text-emerald-600" /> AI Model: Active
+                </span>
+                <span className="text-xs px-2.5 py-0.5 rounded-full bg-zinc-100 border border-zinc-200 text-zinc-600 font-medium">
+                  {activeSelectedExercise.category}
+                </span>
+                {activeSelectedExercise.targetMuscle && (
+                  <span className="text-xs px-2.5 py-0.5 rounded-full bg-zinc-100 border border-zinc-200 text-zinc-600 font-medium">
+                    {activeSelectedExercise.targetMuscle}
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-zinc-500 mt-1">
+                Showing datasets and labeled training videos for <strong>{activeSelectedExercise.name}</strong>.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2.5 self-end md:self-auto">
+            <button
+              onClick={() => setSelectedExerciseId('all')}
+              className="px-3.5 py-2 text-xs font-semibold text-zinc-600 bg-white border border-zinc-200 rounded-xl hover:bg-zinc-50 cursor-pointer shadow-xs"
+            >
+              View All Exercises
+            </button>
+            <button
+              onClick={() => handleOpenUpload(String(activeSelectedExercise.id))}
+              className="flex items-center gap-1.5 px-4 py-2 bg-[#8B0000] text-white text-xs font-semibold rounded-xl hover:bg-[#720000] transition-all shadow-xs cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" /> Upload Dataset
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ── 2. SEARCH AND FILTERS BAR ── */}
+      <div className="bg-white rounded-2xl border border-zinc-200 shadow-sm p-3.5 sm:p-4 space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Primary Search Input */}
+          <div className="relative flex-1 min-w-[240px]">
+            <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              placeholder="Search datasets or exercises..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-zinc-200 bg-zinc-50 text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/20 transition-all"
+            />
+          </div>
+
+          {/* Searchable Exercise Selector Combobox */}
+          <div className="relative w-full sm:w-72" ref={comboboxRef}>
+            <button
+              type="button"
+              onClick={() => setIsComboboxOpen(!isComboboxOpen)}
+              className={cn(
+                'w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border text-sm transition-all cursor-pointer font-medium shadow-xs text-left',
+                selectedExerciseId !== 'all'
+                  ? 'bg-[#8B0000]/5 border-[#8B0000]/40 text-[#8B0000]'
+                  : 'bg-zinc-50 border-zinc-200 text-zinc-700 hover:bg-zinc-100/70'
+              )}
+            >
+              <div className="flex items-center gap-2 truncate">
+                <FolderOpen className="w-4 h-4 flex-shrink-0 text-zinc-400" />
+                <span className="truncate">
+                  {activeSelectedExercise ? activeSelectedExercise.name : 'All Exercises'}
+                </span>
+              </div>
+              <ChevronDown className="w-4 h-4 text-zinc-400 flex-shrink-0 ml-2" />
+            </button>
+
+            {/* Combobox Dropdown Panel */}
+            {isComboboxOpen && (
+              <div className="absolute left-0 top-full mt-2 w-80 sm:w-96 bg-white rounded-2xl border border-zinc-200 shadow-xl p-3 z-50 animate-in fade-in zoom-in-95 duration-150">
+                <div className="relative mb-2">
+                  <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    placeholder="Search or select an exercise..."
+                    value={comboboxSearch}
+                    onChange={(e) => setComboboxSearch(e.target.value)}
+                    autoFocus
+                    className="w-full pl-9 pr-3 py-2 text-xs border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-[#8B0000]"
+                  />
+                  {comboboxSearch && (
+                    <button
+                      onClick={() => setComboboxSearch('')}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="max-h-60 overflow-y-auto space-y-1 pr-1">
+                  <button
+                    onClick={() => {
+                      setSelectedExerciseId('all');
+                      setIsComboboxOpen(false);
+                      setComboboxSearch('');
+                    }}
+                    className={cn(
+                      'w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-semibold text-left transition-colors cursor-pointer',
+                      selectedExerciseId === 'all'
+                        ? 'bg-[#8B0000] text-white'
+                        : 'text-zinc-700 hover:bg-zinc-100'
+                    )}
+                  >
+                    <span>All Exercises ({exercises.length})</span>
+                    {selectedExerciseId === 'all' && <Check className="w-3.5 h-3.5 text-white" />}
+                  </button>
+
+                  {filteredExercisesList.map((ex) => {
+                    const isSelected = String(selectedExerciseId) === String(ex.id);
+                    return (
+                      <button
+                        key={ex.id}
+                        onClick={() => {
+                          setSelectedExerciseId(String(ex.id));
+                          setIsComboboxOpen(false);
+                          setComboboxSearch('');
+                        }}
+                        className={cn(
+                          'w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-left transition-colors cursor-pointer',
+                          isSelected ? 'bg-[#8B0000] text-white' : 'text-zinc-700 hover:bg-zinc-100'
+                        )}
+                      >
+                        <div className="truncate pr-2">
+                          <p className="font-semibold truncate">{ex.name}</p>
+                          <p className={cn('text-[11px] opacity-75', isSelected ? 'text-white' : 'text-zinc-400')}>
+                            {ex.category} {ex.targetMuscle ? `• ${ex.targetMuscle}` : ''}
+                          </p>
+                        </div>
+                        {isSelected && <Check className="w-3.5 h-3.5 text-white flex-shrink-0" />}
+                      </button>
+                    );
+                  })}
+
+                  {filteredExercisesList.length === 0 && (
+                    <div className="text-center py-6 text-xs text-zinc-400">
+                      No exercise found matching "{comboboxSearch}"
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Filters Popover Trigger Button */}
+          <div className="relative" ref={filterRef}>
+            <button
+              onClick={() => setIsFilterOpen(!isFilterOpen)}
+              className={cn(
+                'flex items-center gap-2 px-3.5 py-2.5 rounded-xl border text-sm font-semibold transition-all cursor-pointer shadow-xs',
+                isFilterOpen || popoverActiveFilterCount > 0
+                  ? 'bg-[#8B0000]/5 border-[#8B0000]/40 text-[#8B0000]'
+                  : 'bg-white border-zinc-200 text-zinc-700 hover:bg-zinc-50'
+              )}
+            >
+              <SlidersHorizontal className="w-4 h-4" />
+              <span>Filters</span>
+              {popoverActiveFilterCount > 0 && (
+                <span className="w-5 h-5 rounded-full bg-[#8B0000] text-white text-[11px] font-bold flex items-center justify-center leading-none">
+                  {popoverActiveFilterCount}
+                </span>
+              )}
+            </button>
+
+            {/* Filter Popover Panel */}
+            {isFilterOpen && (
+              <div className="absolute right-0 top-full mt-2 w-80 sm:w-88 bg-white rounded-2xl border border-zinc-200 shadow-xl p-5 z-40 animate-in fade-in zoom-in-95 duration-150">
+                <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
+                  <div className="flex items-center gap-2">
+                    <SlidersHorizontal className="w-4 h-4 text-[#8B0000]" />
+                    <h4 className="text-sm font-bold text-zinc-900">Filter Datasets</h4>
+                  </div>
+                  {popoverActiveFilterCount > 0 && (
+                    <button
+                      onClick={() => {
+                        setCategoryFilter('All');
+                        setStatusFilter('All');
+                        setAiModelStatusFilter('All');
+                      }}
+                      className="text-xs font-semibold text-[#8B0000] hover:underline cursor-pointer flex items-center gap-1"
+                    >
+                      <RotateCcw className="w-3 h-3" /> Reset
+                    </button>
+                  )}
+                </div>
+
+                <div className="space-y-4 py-4">
+                  {/* Category Filter */}
+                  <div>
+                    <label className="block text-xs font-bold text-zinc-700 mb-1.5">Category</label>
+                    <select
+                      value={categoryFilter}
+                      onChange={(e) => setCategoryFilter(e.target.value)}
+                      className="w-full text-xs border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-800 px-3 py-2 focus:outline-none focus:border-[#8B0000]"
+                    >
+                      <option value="All">All Categories</option>
+                      <option value="Strength">Strength</option>
+                      <option value="Bodyweight">Bodyweight</option>
+                      <option value="Core">Core</option>
+                      <option value="Cardio">Cardio</option>
+                      <option value="Mobility">Mobility</option>
+                      <option value="Flexibility">Flexibility</option>
+                    </select>
+                  </div>
+
+                  {/* Dataset Status Filter */}
+                  <div>
+                    <label className="block text-xs font-bold text-zinc-700 mb-1.5">Dataset Status</label>
+                    <select
+                      value={statusFilter}
+                      onChange={(e) => setStatusFilter(e.target.value)}
+                      className="w-full text-xs border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-800 px-3 py-2 focus:outline-none focus:border-[#8B0000]"
+                    >
+                      <option value="All">All Statuses</option>
+                      <option value="Ready">Ready</option>
+                      <option value="Processing">Processing</option>
+                      <option value="Raw">Raw</option>
+                      <option value="Archived">Archived</option>
+                    </select>
+                  </div>
+
+                  {/* AI Model Status Filter */}
+                  <div>
+                    <label className="block text-xs font-bold text-zinc-700 mb-1.5">AI Model Status</label>
+                    <select
+                      value={aiModelStatusFilter}
+                      onChange={(e) => setAiModelStatusFilter(e.target.value)}
+                      className="w-full text-xs border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-800 px-3 py-2 focus:outline-none focus:border-[#8B0000]"
+                    >
+                      <option value="All">All AI Model Statuses</option>
+                      <option value="Active">Active Model</option>
+                      <option value="Training">Training</option>
+                      <option value="Untrained">Untrained</option>
+                      <option value="Failed">Failed</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-zinc-100 flex items-center justify-between">
+                  <span className="text-xs text-zinc-400">
+                    {filteredDatasets.length} matching
+                  </span>
+                  <button
+                    onClick={() => setIsFilterOpen(false)}
+                    className="px-4 py-1.5 bg-[#8B0000] text-white text-xs font-semibold rounded-xl hover:bg-[#720000] transition-colors cursor-pointer"
+                  >
+                    Apply Filters
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Sort Dropdown */}
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as any)}
+                className="text-sm border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-700 pl-3 pr-8 py-2.5 focus:outline-none focus:border-[#8B0000] transition-all cursor-pointer font-medium appearance-none shadow-xs"
+              >
+                <option value="newest">Sort: Newest</option>
+                <option value="oldest">Sort: Oldest</option>
+                <option value="videos">Sort: Most Videos</option>
+                <option value="name">Sort: Exercise Name (A-Z)</option>
+              </select>
+              <ArrowUpDown className="w-3.5 h-3.5 text-zinc-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
+          </div>
+        </div>
+
+        {/* ── Active Filter Chips ── */}
+        {hasAnyActiveFilters && (
+          <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-zinc-100 text-xs">
+            <span className="text-zinc-400 font-semibold">Active:</span>
+
+            {search.trim() && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-100 border border-zinc-200 text-zinc-700 text-xs font-medium">
+                Search: "{search}"
+                <button
+                  onClick={() => setSearch('')}
+                  className="hover:text-red-600 p-0.5 rounded cursor-pointer"
+                  title="Remove filter"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+
+            {selectedExerciseId !== 'all' && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-50 border border-red-200 text-[#8B0000] text-xs font-semibold">
+                Exercise: {activeSelectedExercise?.name || selectedExerciseId}
+                <button
+                  onClick={() => setSelectedExerciseId('all')}
+                  className="hover:text-red-800 p-0.5 rounded cursor-pointer"
+                  title="Remove filter"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+
+            {categoryFilter !== 'All' && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-100 border border-zinc-200 text-zinc-700 text-xs font-medium">
+                Category: {categoryFilter}
+                <button
+                  onClick={() => setCategoryFilter('All')}
+                  className="hover:text-red-600 p-0.5 rounded cursor-pointer"
+                  title="Remove filter"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+
+            {statusFilter !== 'All' && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-100 border border-zinc-200 text-zinc-700 text-xs font-medium">
+                Status: {statusFilter}
+                <button
+                  onClick={() => setStatusFilter('All')}
+                  className="hover:text-red-600 p-0.5 rounded cursor-pointer"
+                  title="Remove filter"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+
+            {aiModelStatusFilter !== 'All' && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-100 border border-zinc-200 text-zinc-700 text-xs font-medium">
+                AI Model: {aiModelStatusFilter}
+                <button
+                  onClick={() => setAiModelStatusFilter('All')}
+                  className="hover:text-red-600 p-0.5 rounded cursor-pointer"
+                  title="Remove filter"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+
+            <button
+              onClick={clearAllFilters}
+              className="font-bold text-[#8B0000] hover:underline cursor-pointer ml-auto text-xs"
+            >
+              Clear All
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* ── 4. DATASET GALLERY (Grid Layout) ── */}
+      {loading ? (
+        <div className="flex flex-col items-center justify-center py-24 text-zinc-400 gap-3 bg-white rounded-2xl border border-zinc-100 shadow-sm">
+          <RefreshCw className="w-8 h-8 animate-spin text-[#8B0000]" />
+          <p className="text-sm font-medium text-zinc-600">Loading AI training datasets...</p>
+        </div>
+      ) : filteredDatasets.length === 0 ? (
+        /* ── 7. EMPTY STATE ── */
+        <div className="bg-white rounded-2xl border border-dashed border-zinc-200 p-16 text-center shadow-sm">
+          <Database className="w-14 h-14 text-zinc-300 mx-auto mb-3" />
+          <h3 className="text-base font-bold text-zinc-800 mb-1">No datasets found</h3>
+          <p className="text-xs text-zinc-400 max-w-md mx-auto mb-5">
+            {hasAnyActiveFilters
+              ? 'No dataset matches your active search or filter criteria. Try clearing filters.'
+              : 'Upload a training dataset to start training the AI model.'}
+          </p>
+          <div className="flex items-center justify-center gap-3">
+            {hasAnyActiveFilters && (
+              <button
+                onClick={clearAllFilters}
+                className="px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-xs font-semibold rounded-xl transition-all cursor-pointer shadow-xs"
+              >
+                Clear Filters
+              </button>
+            )}
+            <button
+              onClick={() => handleOpenUpload(selectedExerciseId !== 'all' ? selectedExerciseId : undefined)}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-[#8B0000] text-white text-xs font-semibold rounded-xl hover:bg-[#720000] transition-all cursor-pointer shadow-sm"
+            >
+              <Plus className="w-4 h-4" /> Upload Dataset
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+          {paginatedDatasets.map((ds) => {
+            const hasSamples = ds.samples && ds.samples.length > 0;
+            return (
+              <div
+                key={ds.id}
+                className="group bg-white rounded-2xl border border-zinc-200/90 shadow-sm hover:shadow-md hover:border-zinc-300 transition-all flex flex-col justify-between overflow-hidden"
+              >
+                <div>
+                  {/* Card Header & Media preview */}
+                  <div className="relative aspect-video bg-zinc-900 overflow-hidden flex items-center justify-center border-b border-zinc-100 cursor-pointer" onClick={() => setViewingDataset(ds)}>
+                    {hasSamples && ds.samples![0]?.url ? (
+                      <video
+                        src={ds.samples![0].url}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        loop
+                        muted
+                        playsInline
+                        onMouseEnter={(e) => e.currentTarget.play()}
+                        onMouseLeave={(e) => {
+                          e.currentTarget.pause();
+                          e.currentTarget.currentTime = 0;
+                        }}
+                      />
+                    ) : (
+                      <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-zinc-800 to-zinc-950 text-zinc-400 p-4">
+                        <FileVideo className="w-12 h-12 mb-2 text-zinc-500 group-hover:text-[#8B0000] transition-colors" />
+                        <span className="text-xs font-semibold text-zinc-300">{ds.videoCount} Training Videos</span>
+                      </div>
+                    )}
+
+                    {/* Top Overlay Badges */}
+                    <div className="absolute top-3 left-3 flex items-center gap-1.5">
+                      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-black/70 backdrop-blur-md text-white border border-white/20">
+                        {ds.category}
+                      </span>
+                    </div>
+
+                    <div className="absolute top-3 right-3 flex items-center gap-1.5">
+                      <span
+                        className={cn(
+                          'text-[11px] font-bold px-2.5 py-0.5 rounded-full backdrop-blur-md border shadow-xs',
+                          ds.status === 'Ready'
+                            ? 'bg-emerald-500/90 text-white border-emerald-400'
+                            : ds.status === 'Processing'
+                              ? 'bg-amber-500/90 text-white border-amber-400'
+                              : 'bg-zinc-800/90 text-zinc-200 border-zinc-700'
+                        )}
+                      >
+                        {ds.status}
+                      </span>
+                    </div>
+
+                    {/* Hover Play icon indicator */}
+                    <div className="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors flex items-center justify-center pointer-events-none">
+                      <PlayCircle className="w-10 h-10 text-white/70 group-hover:opacity-0 transition-opacity" />
+                    </div>
+                  </div>
+
+                  {/* Content Info */}
+                  <div className="p-4 space-y-2.5">
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="font-bold text-zinc-900 text-sm truncate group-hover:text-[#8B0000] transition-colors">
+                          {ds.exerciseName}
+                        </h4>
+                        <span className="text-xs text-zinc-400 flex-shrink-0 font-medium">
+                          {ds.uploadDate}
+                        </span>
+                      </div>
+                      <p className="text-xs font-medium text-zinc-600 truncate mt-0.5">{ds.name}</p>
+                    </div>
+
+                    {ds.description && (
+                      <p className="text-xs text-zinc-500 line-clamp-2 leading-relaxed">
+                        {ds.description}
+                      </p>
+                    )}
+
+                    {/* Meta Row */}
+                    <div className="pt-2 border-t border-zinc-100 flex items-center justify-between text-xs">
+                      <div className="flex items-center gap-1.5 text-zinc-600 font-medium">
+                        <Video className="w-3.5 h-3.5 text-zinc-400" />
+                        <span>{ds.videoCount} training videos</span>
+                      </div>
+
+                      <div className="flex items-center gap-1">
+                        <span
+                          className={cn(
+                            'inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold text-[11px]',
+                            ds.aiModelStatus === 'Active'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : ds.aiModelStatus === 'Training'
+                                ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                : 'bg-zinc-100 text-zinc-600 border border-zinc-200'
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              'w-1.5 h-1.5 rounded-full',
+                              ds.aiModelStatus === 'Active'
+                                ? 'bg-emerald-500'
+                                : ds.aiModelStatus === 'Training'
+                                  ? 'bg-amber-500 animate-pulse'
+                                  : 'bg-zinc-400'
+                            )}
+                          />
+                          AI Model: {ds.aiModelStatus}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Card Actions Footer */}
+                <div className="p-3 bg-zinc-50 border-t border-zinc-100 flex items-center justify-between gap-2">
+                  <button
+                    onClick={() => setViewingDataset(ds)}
+                    className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg bg-white border border-zinc-200 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 hover:border-zinc-300 transition-all cursor-pointer shadow-2xs"
+                  >
+                    <Eye className="w-3.5 h-3.5 text-zinc-500" /> View
+                  </button>
+                  <button
+                    onClick={() => setManagingDataset(ds)}
+                    className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg bg-white border border-zinc-200 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 hover:border-zinc-300 transition-all cursor-pointer shadow-2xs"
+                  >
+                    <Settings className="w-3.5 h-3.5 text-zinc-500" /> Manage
+                  </button>
+                  <button
+                    onClick={() => setDeletingDataset(ds)}
+                    className="p-1.5 rounded-lg bg-white border border-zinc-200 text-zinc-400 hover:text-red-600 hover:border-red-200 hover:bg-red-50 transition-all cursor-pointer shadow-2xs"
+                    title="Delete dataset"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* ── 6. PAGINATION ── */}
+      {filteredDatasets.length > 0 && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-zinc-200 text-xs">
+          <span className="text-zinc-500 font-medium">
+            Showing{' '}
+            <strong className="text-zinc-900">
+              {(currentPage - 1) * DATASETS_PER_PAGE + 1}–
+              {Math.min(currentPage * DATASETS_PER_PAGE, filteredDatasets.length)}
+            </strong>{' '}
+            of <strong className="text-zinc-900">{filteredDatasets.length}</strong> datasets
+          </span>
+
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              disabled={currentPage === 1}
+              className="px-3 py-1.5 rounded-lg border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 disabled:opacity-40 disabled:cursor-not-allowed font-semibold cursor-pointer shadow-2xs flex items-center gap-1"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" /> Previous
+            </button>
+
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
+              <button
+                key={pageNum}
+                onClick={() => setCurrentPage(pageNum)}
+                className={cn(
+                  'w-8 h-8 rounded-lg text-xs font-bold transition-all cursor-pointer shadow-2xs',
+                  currentPage === pageNum
+                    ? 'bg-[#8B0000] text-white border border-[#8B0000]'
+                    : 'bg-white border border-zinc-200 text-zinc-700 hover:bg-zinc-50'
+                )}
+              >
+                {pageNum}
+              </button>
+            ))}
+
+            <button
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              disabled={currentPage === totalPages}
+              className="px-3 py-1.5 rounded-lg border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 disabled:opacity-40 disabled:cursor-not-allowed font-semibold cursor-pointer shadow-2xs flex items-center gap-1"
+            >
+              Next <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ── UPLOAD DATASET MODAL ── */}
+      {isUploadModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-white rounded-3xl border border-zinc-200 shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between p-6 sm:p-8 pb-4 border-b border-zinc-100 flex-shrink-0 bg-white">
+              <div>
+                <h3 className="text-xl font-bold text-zinc-900">Upload Training Dataset</h3>
+                <p className="text-xs text-zinc-500 mt-0.5">
+                  Attach labeled exercise videos to train real-time form detection checkpoints.
+                </p>
+              </div>
+              <button
+                onClick={() => setIsUploadModalOpen(false)}
+                className="p-1.5 rounded-full hover:bg-zinc-100 text-zinc-400 hover:text-zinc-600 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleUploadSubmit} className="flex-1 flex flex-col overflow-hidden">
+              <div className="p-6 sm:p-8 space-y-4 overflow-y-auto flex-1">
+                {/* Target Exercise Selection */}
+                <div>
+                  <label className="block text-xs font-bold text-zinc-700 mb-1.5">
+                    Target Exercise <span className="text-[#8B0000]">*</span>
+                  </label>
+                  <select
+                    value={uploadExerciseId}
+                    onChange={(e) => setUploadExerciseId(e.target.value)}
+                    required
+                    className="w-full text-sm border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-900 px-3.5 py-2.5 focus:outline-none focus:border-[#8B0000] font-medium"
+                  >
+                    <option value="" disabled>
+                      -- Select Target Exercise --
+                    </option>
+                    {exercises.map((ex) => (
+                      <option key={ex.id} value={ex.id}>
+                        {ex.name} ({ex.category})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Dataset Name */}
+                <div>
+                  <label className="block text-xs font-bold text-zinc-700 mb-1.5">
+                    Dataset Name / Version
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Frontal ROM Keypoint Dataset v2.1"
+                    value={uploadDatasetName}
+                    onChange={(e) => setUploadDatasetName(e.target.value)}
+                    className="w-full text-sm border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-900 px-3.5 py-2.5 focus:outline-none focus:border-[#8B0000]"
+                  />
+                </div>
+
+                {/* Form Label */}
+                <div>
+                  <label className="block text-xs font-bold text-zinc-700 mb-1.5">
+                    Execution Form Label
+                  </label>
+                  <div className="grid grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setUploadLabel('good_form')}
+                      className={cn(
+                        'px-4 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-2',
+                        uploadLabel === 'good_form'
+                          ? 'bg-emerald-50 border-emerald-300 text-emerald-700 shadow-2xs'
+                          : 'bg-zinc-50 border-zinc-200 text-zinc-600 hover:bg-zinc-100'
+                      )}
+                    >
+                      <CheckCircle className="w-4 h-4 text-emerald-600" />
+                      Standard / Good Form
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setUploadLabel('form_violation')}
+                      className={cn(
+                        'px-4 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-2',
+                        uploadLabel === 'form_violation'
+                          ? 'bg-amber-50 border-amber-300 text-amber-700 shadow-2xs'
+                          : 'bg-zinc-50 border-zinc-200 text-zinc-600 hover:bg-zinc-100'
+                      )}
+                    >
+                      <AlertCircle className="w-4 h-4 text-amber-600" />
+                      Form Violation / Error Sample
+                    </button>
+                  </div>
+                </div>
+
+                {/* Video File Dropzone */}
+                <div>
+                  <label className="block text-xs font-bold text-zinc-700 mb-1.5">
+                    Training Video File <span className="text-[#8B0000]">*</span>
+                  </label>
+                  <div
+                    onDrop={handleDrop}
+                    onDragOver={(e) => e.preventDefault()}
+                    onClick={() => fileInputRef.current?.click()}
+                    className={cn(
+                      'border-2 border-dashed rounded-2xl p-6 text-center transition-all cursor-pointer',
+                      selectedFile
+                        ? 'border-emerald-300 bg-emerald-50/40'
+                        : 'border-zinc-200 hover:border-[#8B0000]/50 hover:bg-red-50/20 bg-zinc-50'
+                    )}
+                  >
+                    <input
+                      type="file"
+                      accept="video/*"
+                      className="hidden"
+                      ref={fileInputRef}
+                      onChange={handleFileChange}
+                    />
+                    {selectedFile ? (
+                      <div className="flex items-center justify-center gap-3">
+                        <FileVideo className="w-8 h-8 text-[#8B0000]" />
+                        <div className="text-left">
+                          <p className="text-sm font-bold text-zinc-900 truncate max-w-sm">
+                            {selectedFile.name}
+                          </p>
+                          <p className="text-xs text-zinc-500">
+                            {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB • Ready for training
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedFile(null);
+                          }}
+                          className="p-1 rounded-full text-zinc-400 hover:text-red-600 ml-auto cursor-pointer"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div>
+                        <UploadCloud className="w-10 h-10 text-zinc-400 mx-auto mb-2" />
+                        <p className="text-sm font-bold text-zinc-800">
+                          Drag & drop training video here, or click to browse
+                        </p>
+                        <p className="text-xs text-zinc-400 mt-1">MP4, MOV, or WEBM up to 250MB</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Description / Notes */}
+                <div>
+                  <label className="block text-xs font-bold text-zinc-700 mb-1.5">
+                    Kinematic & Form Notes
+                  </label>
+                  <textarea
+                    rows={2}
+                    placeholder="e.g. Captured with 1080p 60fps frontal view. Focuses on full extension..."
+                    value={uploadDescription}
+                    onChange={(e) => setUploadDescription(e.target.value)}
+                    className="w-full text-sm border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-900 px-3.5 py-2.5 focus:outline-none focus:border-[#8B0000]"
+                  />
+                </div>
+
+                {/* Upload Progress Bar */}
+                {isUploading && (
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-xs text-zinc-600 font-semibold">
+                      <span>Uploading and generating pose landmarks...</span>
+                      <span>{uploadProgress}%</span>
+                    </div>
+                    <div className="w-full bg-zinc-100 rounded-full h-2 overflow-hidden">
+                      <div
+                        className="bg-[#8B0000] h-2 transition-all duration-300 rounded-full"
+                        style={{ width: `${uploadProgress}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Action Buttons */}
+              <div className="p-6 sm:p-8 pt-3 pb-6 border-t border-zinc-100 flex items-center justify-end gap-3 flex-shrink-0 bg-white">
+                <button
+                  type="button"
+                  onClick={() => setIsUploadModalOpen(false)}
+                  disabled={isUploading}
+                  className="px-5 py-2.5 text-sm font-semibold text-zinc-700 bg-white border border-zinc-200 rounded-xl hover:bg-zinc-50 cursor-pointer disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isUploading || !selectedFile}
+                  className="px-6 py-2.5 bg-[#8B0000] text-white text-sm font-bold rounded-xl hover:bg-[#720000] active:scale-[0.98] transition-all shadow-md cursor-pointer disabled:opacity-50 flex items-center gap-2"
+                >
+                  {isUploading ? (
+                    <>
+                      <RefreshCw className="w-4 h-4 animate-spin" /> Uploading Dataset...
+                    </>
+                  ) : (
+                    <>
+                      <UploadCloud className="w-4 h-4" /> Start Upload
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── VIEW DATASET MODAL ── */}
+      {viewingDataset && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-white rounded-3xl border border-zinc-200 shadow-2xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="flex items-start justify-between p-6 sm:p-8 pb-4 border-b border-zinc-100 flex-shrink-0 bg-white">
+              <div>
+                <div className="flex items-center gap-2.5">
+                  <h3 className="text-xl font-bold text-zinc-900">{viewingDataset.name}</h3>
+                  <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
+                    {viewingDataset.status}
+                  </span>
+                </div>
+                <p className="text-xs text-zinc-500 mt-1">
+                  Exercise: <strong className="text-zinc-800">{viewingDataset.exerciseName}</strong> •{' '}
+                  Uploaded {viewingDataset.uploadDate}
+                </p>
+              </div>
+              <button
+                onClick={() => setViewingDataset(null)}
+                className="p-1.5 rounded-full hover:bg-zinc-100 text-zinc-400 hover:text-zinc-600 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Video Player / Samples Section in Scrollable Body */}
+            <div className="p-6 sm:p-8 space-y-6 overflow-y-auto flex-1">
+              <div className="space-y-4">
+                <h4 className="text-xs font-bold text-zinc-500 uppercase tracking-wider">
+                  Dataset Video Samples ({viewingDataset.videoCount})
+                </h4>
+
+                {viewingDataset.samples && viewingDataset.samples.length > 0 ? (
+                  <div className="space-y-4">
+                    {viewingDataset.samples.map((sample) => (
+                      <div
+                        key={sample.id}
+                        className="bg-zinc-900 rounded-2xl overflow-hidden border border-zinc-800 shadow-md flex flex-col"
+                      >
+                        <div className="relative aspect-video">
+                          <video
+                            src={sample.url}
+                            controls
+                            className="w-full h-full object-contain"
+                          />
+                        </div>
+                        <div className="p-3 bg-zinc-800 flex items-center justify-between text-xs text-white">
+                          <span className="font-semibold flex items-center gap-1.5">
+                            <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />
+                            {sample.label}
+                          </span>
+                          <span className="text-zinc-400">Captured on {sample.createdAt}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="bg-zinc-50 rounded-2xl border border-zinc-200 p-8 text-center text-zinc-500">
+                    <FileVideo className="w-10 h-10 text-zinc-300 mx-auto mb-2" />
+                    <p className="text-xs font-semibold">
+                      {viewingDataset.videoCount} video clips registered in cloud storage.
+                    </p>
+                  </div>
+                )}
+
+                {/* Dataset Description */}
+                {viewingDataset.description && (
+                  <div className="bg-zinc-50 rounded-2xl border border-zinc-200 p-4">
+                    <h5 className="text-xs font-bold text-zinc-700 mb-1">Dataset Overview</h5>
+                    <p className="text-xs text-zinc-600 leading-relaxed">{viewingDataset.description}</p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="p-6 sm:p-8 pt-4 pb-6 border-t border-zinc-100 flex items-center justify-between flex-shrink-0 bg-white">
+              <button
+                onClick={() => {
+                  setViewingDataset(null);
+                  setManagingDataset(viewingDataset);
+                }}
+                className="flex items-center gap-1.5 px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-bold rounded-xl transition-all cursor-pointer"
+              >
+                <Settings className="w-3.5 h-3.5" /> Manage Dataset
+              </button>
+              <button
+                onClick={() => setViewingDataset(null)}
+                className="px-5 py-2 bg-[#8B0000] text-white text-xs font-bold rounded-xl hover:bg-[#720000] transition-all cursor-pointer shadow-sm"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── MANAGE DATASET MODAL ── */}
+      {managingDataset && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-white rounded-3xl border border-zinc-200 shadow-2xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between p-6 sm:p-8 pb-4 border-b border-zinc-100 flex-shrink-0 bg-white">
+              <div>
+                <h3 className="text-lg font-bold text-zinc-900">Manage Dataset</h3>
+                <p className="text-xs text-zinc-500 mt-0.5">{managingDataset.exerciseName}</p>
+              </div>
+              <button
+                onClick={() => setManagingDataset(null)}
+                className="p-1.5 rounded-full hover:bg-zinc-100 text-zinc-400 hover:text-zinc-600 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 sm:p-8 space-y-4 overflow-y-auto flex-1">
+              <div>
+                <label className="block text-xs font-bold text-zinc-700 mb-1.5">Dataset Name</label>
+                <input
+                  type="text"
+                  value={managingDataset.name}
+                  onChange={(e) =>
+                    setManagingDataset({ ...managingDataset, name: e.target.value })
+                  }
+                  className="w-full text-sm border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-900 px-3.5 py-2.5 focus:outline-none focus:border-[#8B0000]"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-zinc-700 mb-1.5">Dataset Status</label>
+                <select
+                  value={managingDataset.status}
+                  onChange={(e) =>
+                    setManagingDataset({
+                      ...managingDataset,
+                      status: e.target.value as any,
+                    })
+                  }
+                  className="w-full text-sm border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-900 px-3.5 py-2.5 focus:outline-none focus:border-[#8B0000]"
+                >
+                  <option value="Ready">Ready</option>
+                  <option value="Processing">Processing</option>
+                  <option value="Raw">Raw</option>
+                  <option value="Archived">Archived</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-zinc-700 mb-1.5">AI Model Status</label>
+                <select
+                  value={managingDataset.aiModelStatus}
+                  onChange={(e) =>
+                    setManagingDataset({
+                      ...managingDataset,
+                      aiModelStatus: e.target.value as any,
+                    })
+                  }
+                  className="w-full text-sm border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-900 px-3.5 py-2.5 focus:outline-none focus:border-[#8B0000]"
+                >
+                  <option value="Active">Active</option>
+                  <option value="Training">Training</option>
+                  <option value="Untrained">Untrained</option>
+                  <option value="Failed">Failed</option>
+                </select>
+              </div>
+
+              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 flex items-start gap-2.5">
+                <Sparkles className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                <p className="text-xs text-amber-800">
+                  Changing status to <strong>Training</strong> will trigger landmark extraction pipeline on the AI Engine.
+                </p>
+              </div>
+            </div>
+
+            <div className="p-6 sm:p-8 pt-4 pb-6 border-t border-zinc-100 flex items-center justify-end gap-3 flex-shrink-0 bg-white">
+              <button
+                onClick={() => setManagingDataset(null)}
+                className="px-4 py-2 text-xs font-semibold text-zinc-700 bg-white border border-zinc-200 rounded-xl hover:bg-zinc-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  setDatasets((prev) =>
+                    prev.map((d) => (d.id === managingDataset.id ? managingDataset : d))
+                  );
+                  setToastMessage(`Dataset "${managingDataset.name}" updated.`);
+                  setManagingDataset(null);
+                }}
+                className="px-5 py-2 bg-[#8B0000] text-white text-xs font-bold rounded-xl hover:bg-[#720000] transition-all cursor-pointer shadow-md"
+              >
+                Save Changes
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── DELETE CONFIRMATION MODAL ── */}
+      {deletingDataset && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-white rounded-3xl border border-zinc-200 shadow-2xl max-w-md w-full p-6 sm:p-8 space-y-4 overflow-hidden">
+            <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 mx-auto">
+              <Trash2 className="w-6 h-6" />
+            </div>
+            <div className="text-center">
+              <h3 className="text-lg font-bold text-zinc-900">Delete Training Dataset?</h3>
+              <p className="text-xs text-zinc-500 mt-1">
+                Are you sure you want to delete <strong>"{deletingDataset.name}"</strong>? This will remove all associated video frames from training pipeline.
+              </p>
+            </div>
+            <div className="flex items-center justify-center gap-3 pt-3">
+              <button
+                onClick={() => setDeletingDataset(null)}
+                className="px-4 py-2 text-xs font-semibold text-zinc-700 bg-white border border-zinc-200 rounded-xl hover:bg-zinc-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleDeleteConfirm}
+                className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl transition-all shadow-md cursor-pointer"
+              >
+                Confirm Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
