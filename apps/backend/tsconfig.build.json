@@ -7,5 +7,6 @@
     "**/*spec.ts",
     "test-ai.ts",
     "test_prompt.ts"
-  ]
+  ],
+  "include": ["src/**/*"]
 }
