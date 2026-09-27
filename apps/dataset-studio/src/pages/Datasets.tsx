@@ -217,7 +217,33 @@ export const Datasets: React.FC = () => {
         }
       } catch { /* backend offline or in fallback */ }
 
-      // 4. Fetch Cloudinary Videos via AI Engine if available
+      // 4. Collect User-Uploaded Datasets (Backend + LocalStorage)
+      // These represent manual user uploads and must ALWAYS remain separate, distinct dataset cards.
+      // Deduplicate ONLY by identical dataset ID (so the same upload isn't listed twice).
+      const userUploadsMap = new Map<string, DatasetItem>();
+
+      // A. Uploaded datasets from backend (ignore system synced- prefixes)
+      backendDatasets
+        .filter((d) => !String(d.id).startsWith('synced-') && !String(d.id).startsWith('cloud-'))
+        .forEach((d) => userUploadsMap.set(String(d.id), d));
+
+      // B. Uploaded datasets from client localStorage
+      storedDatasets.forEach((d) => userUploadsMap.set(String(d.id), d));
+
+      const userUploadedDatasets = Array.from(userUploadsMap.values());
+
+      // Track all URLs belonging to user uploads so base cloud datasets don't double-count them
+      const userUploadUrls = new Set<string>();
+      userUploadedDatasets.forEach((d) => {
+        d.samples?.forEach((s) => {
+          if (s.url) {
+            userUploadUrls.add(s.url);
+            userUploadUrls.add(s.url.replace('http://', 'https://'));
+          }
+        });
+      });
+
+      // 5. Fetch Cloudinary Videos via AI Engine for Base System Datasets
       let cloudDatasets: DatasetItem[] = [];
       try {
         const cloudRes = await axios.get(`${AI_ENGINE_URL}/dataset/list`, { timeout: 45000 });
@@ -230,73 +256,64 @@ export const Datasets: React.FC = () => {
               grouped[v.exercise_id].push(v);
             });
 
-            cloudDatasets = Object.entries(grouped).map(([exId, vList], idx) => {
-              const matchedEx = loadedExercises.find((e) => String(e.id) === String(exId));
-              return {
-                id: `cloud-ds-${idx + 1}`,
-                exerciseId: exId,
-                exerciseName: matchedEx ? matchedEx.name : exId.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
-                name: `${matchedEx ? matchedEx.name : 'Exercise'} Cloud Training Set`,
-                category: matchedEx?.category || 'Strength',
-                videoCount: vList.length,
-                uploadDate: vList[0].created_at || new Date().toISOString(),
-                status: 'Ready' as const,
-                aiModelStatus: 'Active' as const,
-                description: `Live cloud training dataset containing ${vList.length} verified exercise execution videos.`,
-                samples: vList.map((v: any, sIdx: number) => ({
-                  id: `s-cloud-${sIdx}`,
-                  url: v.url?.startsWith('http://') ? v.url.replace('http://', 'https://') : v.url,
-                  label: v.label === 'form_violation' ? 'Form Violation' : 'Good Form',
-                  createdAt: v.created_at ? v.created_at.split('T')[0] : new Date().toISOString().split('T')[0],
-                })),
-              };
-            });
+            cloudDatasets = Object.entries(grouped)
+              .map(([exId, vList], idx) => {
+                const matchedEx = loadedExercises.find((e) => String(e.id) === String(exId));
+                // Filter out any video that belongs to an uploaded dataset card
+                const baseVideos = vList.filter(
+                  (v: any) => !userUploadUrls.has(v.url) && !userUploadUrls.has(v.url?.replace('http://', 'https://'))
+                );
+                const finalVideos = baseVideos.length > 0 ? baseVideos : vList;
+
+                return {
+                  id: `cloud-ds-${idx + 1}`,
+                  exerciseId: exId,
+                  exerciseName: matchedEx ? matchedEx.name : exId.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+                  name: `${matchedEx ? matchedEx.name : 'Exercise'} Cloud Training Set`,
+                  category: matchedEx?.category || 'Strength',
+                  videoCount: finalVideos.length,
+                  uploadDate: finalVideos[0]?.created_at || new Date().toISOString(),
+                  status: 'Ready' as const,
+                  aiModelStatus: 'Active' as const,
+                  description: `Live cloud training dataset containing ${finalVideos.length} verified exercise execution videos.`,
+                  samples: finalVideos.map((v: any, sIdx: number) => ({
+                    id: `s-cloud-${sIdx}`,
+                    url: v.url?.startsWith('http://') ? v.url.replace('http://', 'https://') : v.url,
+                    label: v.label === 'form_violation' ? 'Form Violation' : 'Good Form',
+                    createdAt: v.created_at ? v.created_at.split('T')[0] : new Date().toISOString().split('T')[0],
+                  })),
+                };
+              })
+              .filter((ds) => ds.videoCount > 0);
           }
         }
       } catch { /* cloud fetch skipped */ }
 
-      // 5. Combine Datasets with priority: Cloud Storage > Backend > Local Storage > Seed Datasets
-      setDatasets(() => {
-        const map = new Map<string, DatasetItem>();
+      // 6. Combine Datasets:
+      // Base library datasets (1 default card per exercise)
+      const baseMap = new Map<string, DatasetItem>();
 
-        const mergeDataset = (d: DatasetItem) => {
-          const key = String(d.exerciseId || d.id);
-          if (map.has(key)) {
-            const existing = map.get(key)!;
-            
-            // Merge samples, preventing duplicate URLs
-            const existingUrls = new Set(existing.samples?.map(s => s.url) || []);
-            const newSamples = (d.samples || []).filter(s => !existingUrls.has(s.url));
-            
-            existing.samples = [...(existing.samples || []), ...newSamples];
-            existing.videoCount = existing.samples.length;
-            
-            // Prefer actual names over fallback names
-            if (d.name && !d.name.includes('Cloud Training Set') && existing.name.includes('Cloud Training Set')) {
-              existing.name = d.name;
-              existing.description = d.description;
-            }
-            
-            // Keep the most recent upload date so it jumps to the top when sorted by newest
-            if (new Date(d.uploadDate) > new Date(existing.uploadDate)) {
-              existing.uploadDate = d.uploadDate;
-            }
-          } else {
-            map.set(key, { ...d });
+      // Live cloud datasets
+      cloudDatasets.forEach((d) => {
+        baseMap.set(String(d.exerciseId), d);
+      });
+
+      // Add backend synced datasets for exercises without cloud datasets
+      backendDatasets
+        .filter((d) => String(d.id).startsWith('synced-'))
+        .forEach((d) => {
+          if (!baseMap.has(String(d.exerciseId))) {
+            baseMap.set(String(d.exerciseId), d);
           }
-        };
+        });
 
-        // Add verified live cloud datasets
-        cloudDatasets.forEach(mergeDataset);
-        // Add backend datasets
-        backendDatasets.forEach(mergeDataset);
+      const baseDatasets = Array.from(baseMap.values());
 
-        // System datasets (cloud + backend merged by exerciseId)
-        const systemDatasets = Array.from(map.values());
-
-        // Keep manual local storage uploads separate! The user wants distinct datasets for each upload.
-        // Also keep initial seed datasets separate.
-        return [...systemDatasets, ...storedDatasets, ...INITIAL_DATASETS];
+      // Final combined list:
+      // DO NOT MERGE user uploads into base datasets!
+      // User uploads remain independent cards so the user sees their new datasets immediately.
+      setDatasets(() => {
+        return [...userUploadedDatasets, ...baseDatasets, ...INITIAL_DATASETS];
       });
     } finally {
       setLoading(false);
