@@ -1441,7 +1441,7 @@ export class AdminController {
 
             samples.push({
               id: `s-${file.replace(/\.[^/.]+$/, '')}`,
-              url: `http://localhost:3000/datasets/stream/${exSlug}/${labelSlug}/${file}`,
+              url: `${process.env.BACKEND_URL || 'https://fit-sense-mobile-app-vsvn.onrender.com'}/datasets/stream/${exSlug}/${labelSlug}/${file}`,
               label: formattedLabel,
               duration: '0:30',
               createdAt,
