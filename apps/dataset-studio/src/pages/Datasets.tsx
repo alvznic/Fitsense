@@ -200,8 +200,16 @@ export const Datasets: React.FC = () => {
       try {
         const localRaw = localStorage.getItem('fitsense_uploaded_datasets');
         if (localRaw) {
-          const parsed = JSON.parse(localRaw);
+          let parsed = JSON.parse(localRaw);
           if (Array.isArray(parsed)) {
+            // One-time wipe of old bicep_curl cache so user starts over completely clean
+            if (localStorage.getItem('fitsense_bicep_wiped_v3') !== 'true') {
+              parsed = parsed.filter(
+                (item: any) => String(item.exerciseId).toLowerCase() !== 'bicep_curl'
+              );
+              localStorage.setItem('fitsense_bicep_wiped_v3', 'true');
+            }
+
             // Clean out expired temporary blob: URLs which cannot survive a browser page reload
             storedDatasets = parsed
               .map((item: DatasetItem) => ({
