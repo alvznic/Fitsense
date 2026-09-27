@@ -217,104 +217,122 @@ export const Datasets: React.FC = () => {
         }
       } catch { /* backend offline or in fallback */ }
 
-      // 4. Collect User-Uploaded Datasets (Backend + LocalStorage)
-      // These represent manual user uploads and must ALWAYS remain separate, distinct dataset cards.
-      // Deduplicate ONLY by identical dataset ID (so the same upload isn't listed twice).
-      const userUploadsMap = new Map<string, DatasetItem>();
+      // 4. Process all sources 1-by-1 (no grouping into "Sets")
+      const unpackedStored: DatasetItem[] = [];
+      const processItemToSingleCards = (item: any) => {
+        if (item.samples && item.samples.length > 0) {
+          item.samples.forEach((sample: any, sIdx: number) => {
+            unpackedStored.push({
+              id: item.samples.length === 1 ? String(item.id) : `${item.id}-${sIdx}`,
+              exerciseId: item.exerciseId,
+              exerciseName: item.exerciseName,
+              name: item.samples.length === 1 ? item.name : `${item.name} (${sIdx + 1})`,
+              category: item.category || 'Strength',
+              videoCount: 1,
+              uploadDate: sample.createdAt ? new Date(sample.createdAt).toISOString() : item.uploadDate || new Date().toISOString(),
+              status: item.status || 'Ready',
+              aiModelStatus: item.aiModelStatus || 'Active',
+              description: item.description || `Training clip for ${item.exerciseName} (${sample.label || 'Good Form'}).`,
+              samples: [sample],
+            });
+          });
+        } else {
+          unpackedStored.push({
+            ...item,
+            videoCount: 1,
+          });
+        }
+      };
 
-      // A. Uploaded datasets from backend (ignore system synced- prefixes)
+      // Unpack user uploads from backend and local storage
       backendDatasets
         .filter((d) => !String(d.id).startsWith('synced-') && !String(d.id).startsWith('cloud-'))
-        .forEach((d) => userUploadsMap.set(String(d.id), d));
+        .forEach(processItemToSingleCards);
 
-      // B. Uploaded datasets from client localStorage
-      storedDatasets.forEach((d) => userUploadsMap.set(String(d.id), d));
+      storedDatasets.forEach(processItemToSingleCards);
 
-      const userUploadedDatasets = Array.from(userUploadsMap.values());
-
-      // Track all URLs belonging to user uploads so base cloud datasets don't double-count them
-      const userUploadUrls = new Set<string>();
-      userUploadedDatasets.forEach((d) => {
-        d.samples?.forEach((s) => {
-          if (s.url) {
-            userUploadUrls.add(s.url);
-            userUploadUrls.add(s.url.replace('http://', 'https://'));
+      // Unpack synced backend items 1-by-1
+      const unpackedSynced: DatasetItem[] = [];
+      backendDatasets
+        .filter((d) => String(d.id).startsWith('synced-'))
+        .forEach((item: any) => {
+          if (item.samples && item.samples.length > 0) {
+            item.samples.forEach((sample: any, sIdx: number) => {
+              unpackedSynced.push({
+                id: `${item.id}-${sIdx}`,
+                exerciseId: item.exerciseId,
+                exerciseName: item.exerciseName,
+                name: `${item.exerciseName} - Clip #${sIdx + 1}`,
+                category: item.category || 'Strength',
+                videoCount: 1,
+                uploadDate: sample.createdAt ? new Date(sample.createdAt).toISOString() : item.uploadDate || new Date().toISOString(),
+                status: 'Ready',
+                aiModelStatus: 'Active',
+                description: `${sample.label || 'Good Form'} execution video for ${item.exerciseName}.`,
+                samples: [sample],
+              });
+            });
           }
         });
-      });
 
-      // 5. Fetch Cloudinary Videos via AI Engine for Base System Datasets
+      // 5. Fetch Cloudinary Videos via AI Engine and display 1-by-1
       let cloudDatasets: DatasetItem[] = [];
       try {
         const cloudRes = await axios.get(`${AI_ENGINE_URL}/dataset/list`, { timeout: 45000 });
         if (cloudRes.data.status === 'success' && Array.isArray(cloudRes.data.videos)) {
           const cloudVideos = cloudRes.data.videos;
-          if (cloudVideos.length > 0) {
-            const grouped: { [key: string]: any[] } = {};
-            cloudVideos.forEach((v: any) => {
-              if (!grouped[v.exercise_id]) grouped[v.exercise_id] = [];
-              grouped[v.exercise_id].push(v);
-            });
+          cloudDatasets = cloudVideos.map((v: any, idx: number) => {
+            const matchedEx = loadedExercises.find((e) => String(e.id) === String(v.exercise_id));
+            const exName = matchedEx ? matchedEx.name : (v.exercise_id || 'Exercise').replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase());
+            const formLabel = v.label === 'form_violation' ? 'Form Violation' : 'Good Form';
 
-            cloudDatasets = Object.entries(grouped)
-              .map(([exId, vList], idx) => {
-                const matchedEx = loadedExercises.find((e) => String(e.id) === String(exId));
-                // Filter out any video that belongs to an uploaded dataset card
-                const baseVideos = vList.filter(
-                  (v: any) => !userUploadUrls.has(v.url) && !userUploadUrls.has(v.url?.replace('http://', 'https://'))
-                );
-                const finalVideos = baseVideos.length > 0 ? baseVideos : vList;
-
-                return {
-                  id: `cloud-ds-${idx + 1}`,
-                  exerciseId: exId,
-                  exerciseName: matchedEx ? matchedEx.name : exId.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
-                  name: `${matchedEx ? matchedEx.name : 'Exercise'} Cloud Training Set`,
-                  category: matchedEx?.category || 'Strength',
-                  videoCount: finalVideos.length,
-                  uploadDate: finalVideos[0]?.created_at || new Date().toISOString(),
-                  status: 'Ready' as const,
-                  aiModelStatus: 'Active' as const,
-                  description: `Live cloud training dataset containing ${finalVideos.length} verified exercise execution videos.`,
-                  samples: finalVideos.map((v: any, sIdx: number) => ({
-                    id: `s-cloud-${sIdx}`,
-                    url: v.url?.startsWith('http://') ? v.url.replace('http://', 'https://') : v.url,
-                    label: v.label === 'form_violation' ? 'Form Violation' : 'Good Form',
-                    createdAt: v.created_at ? v.created_at.split('T')[0] : new Date().toISOString().split('T')[0],
-                  })),
-                };
-              })
-              .filter((ds) => ds.videoCount > 0);
-          }
+            return {
+              id: `cloud-${v.id || idx}`,
+              exerciseId: v.exercise_id,
+              exerciseName: exName,
+              name: `${exName} (${formLabel}) #${idx + 1}`,
+              category: matchedEx?.category || 'Strength',
+              videoCount: 1,
+              uploadDate: v.created_at || new Date().toISOString(),
+              status: 'Ready' as const,
+              aiModelStatus: 'Active' as const,
+              description: `${formLabel} training video execution for ${exName}.`,
+              samples: [
+                {
+                  id: `s-cloud-${idx}`,
+                  url: v.url?.startsWith('http://') ? v.url.replace('http://', 'https://') : v.url,
+                  label: formLabel,
+                  createdAt: v.created_at ? v.created_at.split('T')[0] : new Date().toISOString().split('T')[0],
+                },
+              ],
+            };
+          });
         }
       } catch { /* cloud fetch skipped */ }
 
-      // 6. Combine Datasets:
-      // Base library datasets (1 default card per exercise)
-      const baseMap = new Map<string, DatasetItem>();
+      // 6. Combine all items 1-by-1 (Deduplicate by normalized video URL or unique ID)
+      const urlSeen = new Set<string>();
+      const idSeen = new Set<string>();
+      const combined1by1: DatasetItem[] = [];
 
-      // Live cloud datasets
-      cloudDatasets.forEach((d) => {
-        baseMap.set(String(d.exerciseId), d);
-      });
+      const addSingle = (item: DatasetItem) => {
+        const url = item.samples?.[0]?.url;
+        if (url) {
+          const norm = url.replace('http://', 'https://');
+          if (urlSeen.has(norm)) return;
+          urlSeen.add(norm);
+        }
+        if (idSeen.has(item.id)) return;
+        idSeen.add(item.id);
+        combined1by1.push(item);
+      };
 
-      // Add backend synced datasets for exercises without cloud datasets
-      backendDatasets
-        .filter((d) => String(d.id).startsWith('synced-'))
-        .forEach((d) => {
-          if (!baseMap.has(String(d.exerciseId))) {
-            baseMap.set(String(d.exerciseId), d);
-          }
-        });
+      // Add user uploads first, then cloud videos, then synced backend videos
+      unpackedStored.forEach(addSingle);
+      cloudDatasets.forEach(addSingle);
+      unpackedSynced.forEach(addSingle);
 
-      const baseDatasets = Array.from(baseMap.values());
-
-      // Final combined list:
-      // DO NOT MERGE user uploads into base datasets!
-      // User uploads remain independent cards so the user sees their new datasets immediately.
-      setDatasets(() => {
-        return [...userUploadedDatasets, ...baseDatasets, ...INITIAL_DATASETS];
-      });
+      setDatasets(() => combined1by1);
     } finally {
       setLoading(false);
     }
@@ -545,45 +563,54 @@ export const Datasets: React.FC = () => {
 
       setUploadProgress(80);
 
-      // 2. Create standard DatasetItem with verified permanent cloud URLs
-      const datasetId = `ds-${Date.now()}`;
-      const newDataset: DatasetItem = {
-        id: datasetId,
-        exerciseId: uploadExerciseId,
-        exerciseName: exerciseName,
-        name: uploadDatasetName.trim() || `${exerciseName} Form Dataset ${new Date().getFullYear()}`,
-        category: targetEx?.category || 'Strength',
-        videoCount: uploadedSamples.length,
-        uploadDate: new Date().toISOString(),
-        status: 'Ready',
-        aiModelStatus: 'Active',
-        description: uploadDescription.trim() || `Training dataset containing ${uploadedSamples.length} video(s) for ${exerciseName} (${uploadLabel.replace('_', ' ')}).`,
-        samples: uploadedSamples,
-      };
+      // 2. Create distinct DatasetItems 1-by-1 for each uploaded video
+      const newDatasets: DatasetItem[] = uploadedSamples.map((sample, idx) => {
+        const fileObj = selectedFiles[idx];
+        const cleanFileName = fileObj ? fileObj.name.replace(/\.[^/.]+$/, '').replace(/_/g, ' ') : `Clip ${idx + 1}`;
+        const singleName = uploadDatasetName.trim()
+          ? (totalFiles === 1 ? uploadDatasetName.trim() : `${uploadDatasetName.trim()} (${idx + 1})`)
+          : `${exerciseName} - ${cleanFileName}`;
 
-      // 3. Persist to Backend PostgreSQL / In-Memory Dataset Store
+        return {
+          id: `ds-${Date.now()}-${idx}`,
+          exerciseId: uploadExerciseId,
+          exerciseName: exerciseName,
+          name: singleName,
+          category: targetEx?.category || 'Strength',
+          videoCount: 1,
+          uploadDate: new Date().toISOString(),
+          status: 'Ready' as const,
+          aiModelStatus: 'Active' as const,
+          description: uploadDescription.trim() || `${uploadLabel === 'good_form' ? 'Good Form' : 'Form Violation'} training sample for ${exerciseName}.`,
+          samples: [sample],
+        };
+      });
+
+      // 3. Persist each to Backend
       const token = localStorage.getItem('fitsense_admin_token');
-      try {
-        await axios.post(`${BACKEND_URL}/admin/datasets`, newDataset, {
-          headers: { Authorization: `Bearer ${token}` },
-          timeout: 45000,
-        });
-      } catch { /* backend warning */ }
+      for (const ds of newDatasets) {
+        try {
+          await axios.post(`${BACKEND_URL}/admin/datasets`, ds, {
+            headers: { Authorization: `Bearer ${token}` },
+            timeout: 45000,
+          });
+        } catch { /* backend warning */ }
+      }
 
-      // 4. Persist to LocalStorage for reliable instant client retention
+      // 4. Persist to LocalStorage 1-by-1
       try {
         const stored = JSON.parse(localStorage.getItem('fitsense_uploaded_datasets') || '[]');
-        localStorage.setItem('fitsense_uploaded_datasets', JSON.stringify([newDataset, ...stored.filter((s: any) => s.id !== datasetId)]));
+        localStorage.setItem('fitsense_uploaded_datasets', JSON.stringify([...newDatasets, ...stored]));
       } catch { /* ignore storage error */ }
 
       setUploadProgress(100);
 
-      // 5. Update React State immediately at the top
-      setDatasets((prev) => [newDataset, ...prev.filter((d) => d.id !== newDataset.id)]);
-      setToastMessage(`Dataset for "${exerciseName}" uploaded & registered successfully!`);
+      // 5. Update React State immediately at the top (1-by-1 cards)
+      setDatasets((prev) => [...newDatasets, ...prev]);
+      setToastMessage(`${newDatasets.length} training video(s) for "${exerciseName}" uploaded successfully!`);
       setIsUploadModalOpen(false);
       setSelectedFiles([]);
-      // Re-fetch to sync with Cloudinary list
+      // Re-fetch to sync fresh list
       fetchData();
     } catch {
       alert('Upload failed. Please check network connection and try again.');
@@ -1141,14 +1168,12 @@ export const Datasets: React.FC = () => {
                       <span
                         className={cn(
                           'text-[11px] font-bold px-2.5 py-0.5 rounded-full backdrop-blur-md border shadow-xs',
-                          ds.status === 'Ready'
-                            ? 'bg-emerald-500/90 text-white border-emerald-400'
-                            : ds.status === 'Processing'
-                              ? 'bg-amber-500/90 text-white border-amber-400'
-                              : 'bg-zinc-800/90 text-zinc-200 border-zinc-700'
+                          hasSamples && ds.samples![0]?.label === 'Form Violation'
+                            ? 'bg-rose-500/90 text-white border-rose-400'
+                            : 'bg-emerald-500/90 text-white border-emerald-400'
                         )}
                       >
-                        {ds.status}
+                        {hasSamples && ds.samples![0]?.label ? ds.samples![0].label : ds.status}
                       </span>
                     </div>
 
@@ -1182,7 +1207,7 @@ export const Datasets: React.FC = () => {
                     <div className="pt-2 border-t border-zinc-100 flex items-center justify-between text-xs">
                       <div className="flex items-center gap-1.5 text-zinc-600 font-medium">
                         <Video className="w-3.5 h-3.5 text-zinc-400" />
-                        <span>{ds.videoCount} training videos</span>
+                        <span>{hasSamples && ds.samples![0]?.label ? ds.samples![0].label : '1 Training Video'}</span>
                       </div>
 
                       <div className="flex items-center gap-1">
