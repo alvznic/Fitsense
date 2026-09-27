@@ -31,7 +31,7 @@ import { cn } from '../utils/cn';
 import { StatCard } from '../components/StatCard';
 
 const BACKEND_URL = import.meta.env.VITE_API_URL || 'https://fit-sense-mobile-app-vsvn.onrender.com';
-const AI_ENGINE_URL = import.meta.env.VITE_AI_ENGINE_URL || 'http://localhost:8000';
+const AI_ENGINE_URL = import.meta.env.VITE_AI_ENGINE_URL || 'https://fit-sense-mobile-app.onrender.com';
 
 export interface ExerciseItem {
   id: string | number;
@@ -152,7 +152,7 @@ export const Datasets: React.FC = () => {
       try {
         const res = await axios.get(`${BACKEND_URL}/admin/exercises`, {
           headers: { Authorization: `Bearer ${token}`, 'Bypass-Tunnel-Reminder': 'true' },
-          timeout: 6000,
+          timeout: 45000,
         });
         if (res.data && Array.isArray(res.data) && res.data.length > 0) {
           loadedExercises = res.data.map((e: any) => ({
@@ -169,7 +169,7 @@ export const Datasets: React.FC = () => {
       } catch {
         // AI engine exercises fallback
         try {
-          const aiRes = await axios.get(`${AI_ENGINE_URL}/dataset/exercises`, { timeout: 4000 });
+          const aiRes = await axios.get(`${AI_ENGINE_URL}/dataset/exercises`, { timeout: 45000 });
           if (aiRes.data.status === 'success' && aiRes.data.exercises?.length > 0) {
             loadedExercises = aiRes.data.exercises.map((e: any) => ({
               id: e.id,
@@ -199,7 +199,7 @@ export const Datasets: React.FC = () => {
       try {
         const bRes = await axios.get(`${BACKEND_URL}/admin/datasets`, {
           headers: { Authorization: `Bearer ${token}`, 'Bypass-Tunnel-Reminder': 'true' },
-          timeout: 6000,
+          timeout: 45000,
         });
         if (bRes.data && Array.isArray(bRes.data)) {
           backendDatasets = bRes.data;
@@ -209,7 +209,7 @@ export const Datasets: React.FC = () => {
       // 4. Fetch Cloudinary Videos via AI Engine if available
       let cloudDatasets: DatasetItem[] = [];
       try {
-        const cloudRes = await axios.get(`${AI_ENGINE_URL}/dataset/list`, { timeout: 4000 });
+        const cloudRes = await axios.get(`${AI_ENGINE_URL}/dataset/list`, { timeout: 45000 });
         if (cloudRes.data.status === 'success' && Array.isArray(cloudRes.data.videos)) {
           const cloudVideos = cloudRes.data.videos;
           if (cloudVideos.length > 0) {
@@ -464,7 +464,7 @@ export const Datasets: React.FC = () => {
       try {
         const uploadRes = await axios.post(`${AI_ENGINE_URL}/dataset/upload`, formData, {
           headers: { 'Content-Type': 'multipart/form-data' },
-          timeout: 25000,
+          timeout: 90000,
         });
         if (uploadRes.data?.path) {
           finalVideoUrl = uploadRes.data.path;
@@ -504,7 +504,7 @@ export const Datasets: React.FC = () => {
       try {
         await axios.post(`${BACKEND_URL}/admin/datasets`, newDataset, {
           headers: { Authorization: `Bearer ${token}` },
-          timeout: 6000,
+          timeout: 45000,
         });
       } catch { /* backend warning */ }
 
@@ -539,7 +539,7 @@ export const Datasets: React.FC = () => {
       const token = localStorage.getItem('fitsense_admin_token');
       await axios.delete(`${BACKEND_URL}/admin/datasets/${targetId}`, {
         headers: { Authorization: `Bearer ${token}` },
-        timeout: 4000,
+        timeout: 45000,
       });
     } catch { /* continue */ }
 

@@ -460,7 +460,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
     axios
       .get(`${BACKEND_URL}/admin/stats`, {
         headers: { Authorization: `Bearer ${token}`, 'Bypass-Tunnel-Reminder': 'true' },
-        timeout: 10000,
+        timeout: 45000,
       })
       .then((res) => {
         if (res.data) {
@@ -480,7 +480,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
     axios
       .get(`${BACKEND_URL}/admin/activity`, {
         headers: { Authorization: `Bearer ${token}`, 'Bypass-Tunnel-Reminder': 'true' },
-        timeout: 10000,
+        timeout: 45000,
       })
       .then((res) => {
         if (Array.isArray(res.data) && res.data.length > 0) {
@@ -514,7 +514,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
       .get(`${BACKEND_URL}/admin/analytics`, {
         params: { startDate, endDate },
         headers: { Authorization: `Bearer ${token}`, 'Bypass-Tunnel-Reminder': 'true' },
-        timeout: 10000,
+        timeout: 45000,
       })
       .then((res) => {
         if (res.data) {

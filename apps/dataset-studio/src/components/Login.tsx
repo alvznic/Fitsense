@@ -28,11 +28,11 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
 
     const cleanEmail = email.trim();
 
-    // Deduplicate target URLs
+    // Deduplicate target URLs (prioritize live server over local)
     const baseUrls = Array.from(new Set([
       import.meta.env.VITE_API_URL,
-      'http://localhost:3000',
       'https://fit-sense-mobile-app-vsvn.onrender.com',
+      'http://localhost:3000',
     ])).filter(Boolean) as string[];
 
     let loggedIn = false;
@@ -43,7 +43,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
         const response = await axios.post(
           `${baseUrl}/auth/admin/login`,
           { email: cleanEmail, password },
-          { timeout: 8000, headers: { 'Content-Type': 'application/json', 'Bypass-Tunnel-Reminder': 'true' } }
+          { timeout: 45000, headers: { 'Content-Type': 'application/json', 'Bypass-Tunnel-Reminder': 'true' } }
         );
         if (response.data?.access_token) {
           loggedIn = true;
@@ -67,7 +67,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
             const fallbackRes = await axios.post(
               `${baseUrl}/auth/login`,
               { email: cleanEmail, password },
-              { timeout: 8000, headers: { 'Content-Type': 'application/json', 'Bypass-Tunnel-Reminder': 'true' } }
+              { timeout: 45000, headers: { 'Content-Type': 'application/json', 'Bypass-Tunnel-Reminder': 'true' } }
             );
             if (fallbackRes.data?.access_token) {
               loggedIn = true;

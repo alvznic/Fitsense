@@ -173,7 +173,7 @@ export const Workouts: React.FC = () => {
       const token = localStorage.getItem('fitsense_admin_token');
       const res = await axios.get(`${BACKEND_URL}/admin/workouts`, {
         headers: { Authorization: `Bearer ${token}`, 'Bypass-Tunnel-Reminder': 'true' },
-        timeout: 10000,
+        timeout: 45000,
       });
       setWorkouts(res.data || []);
     } catch (err: any) {

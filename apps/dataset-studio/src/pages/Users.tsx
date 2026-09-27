@@ -69,7 +69,7 @@ export const Users: React.FC = () => {
       const token = localStorage.getItem('fitsense_admin_token');
       const res = await axios.get(`${BACKEND_URL}/admin/users`, {
         headers: { Authorization: `Bearer ${token}`, 'Bypass-Tunnel-Reminder': 'true' },
-        timeout: 10000,
+        timeout: 45000,
       });
       setUsers(res.data);
     } catch (err: any) {
@@ -151,7 +151,7 @@ export const Users: React.FC = () => {
             'Bypass-Tunnel-Reminder': 'true',
             'Content-Type': 'application/json',
           },
-          timeout: 10000,
+          timeout: 45000,
         }
       );
 
@@ -189,7 +189,7 @@ export const Users: React.FC = () => {
       const token = localStorage.getItem('fitsense_admin_token');
       await axios.delete(`${BACKEND_URL}/admin/users/${deletingUser.id}`, {
         headers: { Authorization: `Bearer ${token}`, 'Bypass-Tunnel-Reminder': 'true' },
-        timeout: 10000,
+        timeout: 45000,
       });
 
       const deletedName = deletingUser.name;
