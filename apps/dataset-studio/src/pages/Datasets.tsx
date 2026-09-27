@@ -290,12 +290,13 @@ export const Datasets: React.FC = () => {
         cloudDatasets.forEach(mergeDataset);
         // Add backend datasets
         backendDatasets.forEach(mergeDataset);
-        // Add local storage uploads (only those with verified permanent URLs)
-        storedDatasets.forEach(mergeDataset);
-        // Add Initial seed datasets for exercises without datasets
-        INITIAL_DATASETS.forEach(mergeDataset);
 
-        return Array.from(map.values());
+        // System datasets (cloud + backend merged by exerciseId)
+        const systemDatasets = Array.from(map.values());
+
+        // Keep manual local storage uploads separate! The user wants distinct datasets for each upload.
+        // Also keep initial seed datasets separate.
+        return [...systemDatasets, ...storedDatasets, ...INITIAL_DATASETS];
       });
     } finally {
       setLoading(false);
