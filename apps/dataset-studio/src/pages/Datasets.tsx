@@ -239,7 +239,7 @@ export const Datasets: React.FC = () => {
                 name: `${matchedEx ? matchedEx.name : 'Exercise'} Cloud Training Set`,
                 category: matchedEx?.category || 'Strength',
                 videoCount: vList.length,
-                uploadDate: vList[0].created_at ? vList[0].created_at.split('T')[0] : new Date().toISOString().split('T')[0],
+                uploadDate: vList[0].created_at || new Date().toISOString(),
                 status: 'Ready' as const,
                 aiModelStatus: 'Active' as const,
                 description: `Live cloud training dataset containing ${vList.length} verified exercise execution videos.`,
@@ -536,7 +536,7 @@ export const Datasets: React.FC = () => {
         name: uploadDatasetName.trim() || `${exerciseName} Form Dataset ${new Date().getFullYear()}`,
         category: targetEx?.category || 'Strength',
         videoCount: uploadedSamples.length,
-        uploadDate: new Date().toISOString().split('T')[0],
+        uploadDate: new Date().toISOString(),
         status: 'Ready',
         aiModelStatus: 'Active',
         description: uploadDescription.trim() || `Training dataset containing ${uploadedSamples.length} video(s) for ${exerciseName} (${uploadLabel.replace('_', ' ')}).`,
@@ -1148,7 +1148,7 @@ export const Datasets: React.FC = () => {
                           {ds.exerciseName}
                         </h4>
                         <span className="text-xs text-zinc-400 flex-shrink-0 font-medium">
-                          {ds.uploadDate}
+                          {ds.uploadDate.split('T')[0]}
                         </span>
                       </div>
                       <p className="text-xs font-medium text-zinc-600 truncate mt-0.5">{ds.name}</p>
@@ -1496,7 +1496,7 @@ export const Datasets: React.FC = () => {
                 </div>
                 <p className="text-xs text-zinc-500 mt-1">
                   Exercise: <strong className="text-zinc-800">{viewingDataset.exerciseName}</strong> •{' '}
-                  Uploaded {viewingDataset.uploadDate}
+                  Uploaded {viewingDataset.uploadDate.split('T')[0]}
                 </p>
               </div>
               <button
