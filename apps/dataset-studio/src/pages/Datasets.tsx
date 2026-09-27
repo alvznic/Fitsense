@@ -136,7 +136,7 @@ export const Datasets: React.FC = () => {
   const [uploadDatasetName, setUploadDatasetName] = useState('');
   const [uploadLabel, setUploadLabel] = useState<'good_form' | 'form_violation'>('good_form');
   const [uploadDescription, setUploadDescription] = useState('');
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -442,21 +442,21 @@ export const Datasets: React.FC = () => {
     setUploadDatasetName('');
     setUploadLabel('good_form');
     setUploadDescription('');
-    setSelectedFile(null);
+    setSelectedFiles([]);
     setIsUploadModalOpen(true);
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      setSelectedFile(e.target.files[0]);
+    if (e.target.files) {
+      setSelectedFiles(Array.from(e.target.files));
     }
   };
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
-    const file = e.dataTransfer.files[0];
-    if (file && file.type.startsWith('video/')) {
-      setSelectedFile(file);
+    const files = Array.from(e.dataTransfer.files).filter((file: any) => file.type.startsWith('video/'));
+    if (files.length > 0) {
+      setSelectedFiles(files);
     }
   };
 
@@ -466,8 +466,8 @@ export const Datasets: React.FC = () => {
       alert('Please select a target exercise.');
       return;
     }
-    if (!selectedFile) {
-      alert('Please select a training video file to upload.');
+    if (selectedFiles.length === 0) {
+      alert('Please select at least one training video file to upload.');
       return;
     }
 
@@ -1360,7 +1360,7 @@ export const Datasets: React.FC = () => {
                 {/* Video File Dropzone */}
                 <div>
                   <label className="block text-xs font-bold text-zinc-700 mb-1.5">
-                    Training Video File <span className="text-[#8B0000]">*</span>
+                    Training Video Files (Multiple allowed) <span className="text-[#8B0000]">*</span>
                   </label>
                   <div
                     onDrop={handleDrop}
@@ -1368,45 +1368,46 @@ export const Datasets: React.FC = () => {
                     onClick={() => fileInputRef.current?.click()}
                     className={cn(
                       'border-2 border-dashed rounded-2xl p-6 text-center transition-all cursor-pointer',
-                      selectedFile
+                      selectedFiles.length > 0
                         ? 'border-emerald-300 bg-emerald-50/40'
                         : 'border-zinc-200 hover:border-[#8B0000]/50 hover:bg-red-50/20 bg-zinc-50'
                     )}
                   >
                     <input
                       type="file"
+                      multiple
                       accept="video/*"
                       className="hidden"
                       ref={fileInputRef}
                       onChange={handleFileChange}
                     />
-                    {selectedFile ? (
-                      <div className="flex items-center justify-center gap-3">
-                        <FileVideo className="w-8 h-8 text-[#8B0000]" />
-                        <div className="text-left">
-                          <p className="text-sm font-bold text-zinc-900 truncate max-w-sm">
-                            {selectedFile.name}
-                          </p>
-                          <p className="text-xs text-zinc-500">
-                            {(selectedFile.size / (1024 * 1024)).toFixed(2)} MB • Ready for training
-                          </p>
-                        </div>
+                    {selectedFiles.length > 0 ? (
+                      <div className="flex flex-col gap-2 max-h-48 overflow-y-auto w-full pr-2">
+                        {selectedFiles.map((f, i) => (
+                          <div key={i} className="flex items-center gap-3 bg-white/60 p-2 rounded-xl border border-emerald-100 shadow-sm">
+                            <FileVideo className="w-6 h-6 text-[#8B0000] flex-shrink-0" />
+                            <div className="text-left overflow-hidden flex-1">
+                              <p className="text-xs font-bold text-zinc-900 truncate">{f.name}</p>
+                              <p className="text-[10px] text-zinc-500">{(f.size / (1024 * 1024)).toFixed(2)} MB</p>
+                            </div>
+                          </div>
+                        ))}
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            setSelectedFile(null);
+                            setSelectedFiles([]);
                           }}
-                          className="p-1 rounded-full text-zinc-400 hover:text-red-600 ml-auto cursor-pointer"
+                          className="text-xs font-semibold text-red-600 hover:underline mt-2 self-center cursor-pointer"
                         >
-                          <X className="w-4 h-4" />
+                          Clear All Selected Videos
                         </button>
                       </div>
                     ) : (
                       <div>
                         <UploadCloud className="w-10 h-10 text-zinc-400 mx-auto mb-2" />
                         <p className="text-sm font-bold text-zinc-800">
-                          Drag & drop training video here, or click to browse
+                          Drag & drop multiple training videos here, or click to browse
                         </p>
                         <p className="text-xs text-zinc-400 mt-1">MP4, MOV, or WEBM up to 250MB</p>
                       </div>
@@ -1457,7 +1458,7 @@ export const Datasets: React.FC = () => {
                 </button>
                 <button
                   type="submit"
-                  disabled={isUploading || !selectedFile}
+                  disabled={isUploading || selectedFiles.length === 0}
                   className="px-6 py-2.5 bg-[#8B0000] text-white text-sm font-bold rounded-xl hover:bg-[#720000] active:scale-[0.98] transition-all shadow-md cursor-pointer disabled:opacity-50 flex items-center gap-2"
                 >
                   {isUploading ? (
