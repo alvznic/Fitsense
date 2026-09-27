@@ -95,6 +95,19 @@ const FALLBACK_EXERCISES: ExerciseItem[] = [
 
 const INITIAL_DATASETS: DatasetItem[] = [];
 
+export const getVideoFingerprint = (item: any): string => {
+  if (!item) return '';
+  const url = item.samples?.[0]?.url || item.videoUrl || '';
+  if (url) {
+    const clean = url.split('?')[0].split('#')[0];
+    const file = clean.split('/').pop() || '';
+    const base = file.replace(/\.[^/.]+$/, '').trim().toLowerCase();
+    if (base && !base.startsWith('blob:') && base !== 'undefined' && base !== 'null') {
+      return `${String(item.exerciseId || '').toLowerCase()}_${base}`;
+    }
+  }
+  return `${String(item.exerciseId || '').toLowerCase()}_${String(item.id || '').toLowerCase()}`;
+};
 
 const DATASETS_PER_PAGE = 9;
 
@@ -217,12 +230,14 @@ export const Datasets: React.FC = () => {
         }
       } catch { /* backend offline or in fallback */ }
 
-      // 4. Process all sources 1-by-1 (no grouping into "Sets")
-      const unpackedStored: DatasetItem[] = [];
-      const processItemToSingleCards = (item: any) => {
+      // 4. Process all sources 1-by-1 with strict fingerprint deduplication
+      const userUploadsPool: DatasetItem[] = [];
+      const userPoolFingerprints = new Set<string>();
+
+      const addToPool = (item: any) => {
         if (item.samples && item.samples.length > 0) {
           item.samples.forEach((sample: any, sIdx: number) => {
-            unpackedStored.push({
+            const singleItem: DatasetItem = {
               id: item.samples.length === 1 ? String(item.id) : `${item.id}-${sIdx}`,
               exerciseId: item.exerciseId,
               exerciseName: item.exerciseName,
@@ -234,46 +249,22 @@ export const Datasets: React.FC = () => {
               aiModelStatus: item.aiModelStatus || 'Active',
               description: item.description || `Training clip for ${item.exerciseName} (${sample.label || 'Good Form'}).`,
               samples: [sample],
-            });
-          });
-        } else {
-          unpackedStored.push({
-            ...item,
-            videoCount: 1,
+            };
+            const fp = getVideoFingerprint(singleItem);
+            if (!userPoolFingerprints.has(fp)) {
+              userPoolFingerprints.add(fp);
+              userUploadsPool.push(singleItem);
+            }
           });
         }
       };
 
-      // Unpack user uploads from backend and local storage
+      // Unpack user uploads from local storage first (client preferences & names)
+      storedDatasets.forEach(addToPool);
+      // Unpack user uploads from backend
       backendDatasets
         .filter((d) => !String(d.id).startsWith('synced-') && !String(d.id).startsWith('cloud-'))
-        .forEach(processItemToSingleCards);
-
-      storedDatasets.forEach(processItemToSingleCards);
-
-      // Unpack synced backend items 1-by-1
-      const unpackedSynced: DatasetItem[] = [];
-      backendDatasets
-        .filter((d) => String(d.id).startsWith('synced-'))
-        .forEach((item: any) => {
-          if (item.samples && item.samples.length > 0) {
-            item.samples.forEach((sample: any, sIdx: number) => {
-              unpackedSynced.push({
-                id: `${item.id}-${sIdx}`,
-                exerciseId: item.exerciseId,
-                exerciseName: item.exerciseName,
-                name: `${item.exerciseName} - Clip #${sIdx + 1}`,
-                category: item.category || 'Strength',
-                videoCount: 1,
-                uploadDate: sample.createdAt ? new Date(sample.createdAt).toISOString() : item.uploadDate || new Date().toISOString(),
-                status: 'Ready',
-                aiModelStatus: 'Active',
-                description: `${sample.label || 'Good Form'} execution video for ${item.exerciseName}.`,
-                samples: [sample],
-              });
-            });
-          }
-        });
+        .forEach(addToPool);
 
       // 5. Fetch Cloudinary Videos via AI Engine and display 1-by-1
       let cloudDatasets: DatasetItem[] = [];
@@ -310,26 +301,47 @@ export const Datasets: React.FC = () => {
         }
       } catch { /* cloud fetch skipped */ }
 
-      // 6. Combine all items 1-by-1 (Deduplicate by normalized video URL or unique ID)
-      const urlSeen = new Set<string>();
-      const idSeen = new Set<string>();
+      // 6. Backend local synced videos (only as fallback for videos not on Cloudinary)
+      const unpackedSynced: DatasetItem[] = [];
+      backendDatasets
+        .filter((d) => String(d.id).startsWith('synced-'))
+        .forEach((item: any) => {
+          if (item.samples && item.samples.length > 0) {
+            item.samples.forEach((sample: any, sIdx: number) => {
+              unpackedSynced.push({
+                id: `${item.id}-${sIdx}`,
+                exerciseId: item.exerciseId,
+                exerciseName: item.exerciseName,
+                name: `${item.exerciseName} - Clip #${sIdx + 1}`,
+                category: item.category || 'Strength',
+                videoCount: 1,
+                uploadDate: sample.createdAt ? new Date(sample.createdAt).toISOString() : item.uploadDate || new Date().toISOString(),
+                status: 'Ready',
+                aiModelStatus: 'Active',
+                description: `${sample.label || 'Good Form'} execution video for ${item.exerciseName}.`,
+                samples: [sample],
+              });
+            });
+          }
+        });
+
+      // 7. Combine all items 1-by-1 with STRICT video fingerprint deduplication
+      // Every unique video file execution is included EXACTLY ONCE.
+      const seenFingerprints = new Set<string>();
       const combined1by1: DatasetItem[] = [];
 
       const addSingle = (item: DatasetItem) => {
-        const url = item.samples?.[0]?.url;
-        if (url) {
-          const norm = url.replace('http://', 'https://');
-          if (urlSeen.has(norm)) return;
-          urlSeen.add(norm);
-        }
-        if (idSeen.has(item.id)) return;
-        idSeen.add(item.id);
+        const fp = getVideoFingerprint(item);
+        if (seenFingerprints.has(fp)) return;
+        seenFingerprints.add(fp);
         combined1by1.push(item);
       };
 
-      // Add user uploads first, then cloud videos, then synced backend videos
-      unpackedStored.forEach(addSingle);
+      // Priority 1: User uploads (keeps user's custom names and descriptions)
+      userUploadsPool.forEach(addSingle);
+      // Priority 2: Verified Cloudinary streaming videos
       cloudDatasets.forEach(addSingle);
+      // Priority 3: Local backend synced videos (only if video isn't already on Cloudinary)
       unpackedSynced.forEach(addSingle);
 
       setDatasets(() => combined1by1);
@@ -624,6 +636,7 @@ export const Datasets: React.FC = () => {
   const handleDeleteConfirm = async () => {
     if (!deletingDataset) return;
     const targetId = deletingDataset.id;
+    const targetFp = getVideoFingerprint(deletingDataset);
 
     // 1. Delete from Backend
     try {
@@ -637,13 +650,13 @@ export const Datasets: React.FC = () => {
     // 2. Delete from LocalStorage
     try {
       const stored = JSON.parse(localStorage.getItem('fitsense_uploaded_datasets') || '[]');
-      const filtered = stored.filter((s: any) => s.id !== targetId);
+      const filtered = stored.filter((s: any) => s.id !== targetId && getVideoFingerprint(s) !== targetFp);
       localStorage.setItem('fitsense_uploaded_datasets', JSON.stringify(filtered));
     } catch { /* continue */ }
 
     // 3. Update React state
-    setDatasets((prev) => prev.filter((d) => d.id !== targetId));
-    setToastMessage(`Dataset "${deletingDataset.name}" removed.`);
+    setDatasets((prev) => prev.filter((d) => d.id !== targetId && getVideoFingerprint(d) !== targetFp));
+    setToastMessage(`Training video "${deletingDataset.name}" removed.`);
     setDeletingDataset(null);
   };
 
