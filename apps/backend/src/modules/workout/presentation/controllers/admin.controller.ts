@@ -1119,6 +1119,29 @@ export class AdminController {
           { name: 'Severe Lumbar Rounding', description: 'Rounding back instead of hinging at hip joint', severity: 'Low' as const, detectionStatus: 'Active' as const }
         ],
       },
+      {
+        id: 15,
+        name: 'Shoulder Press',
+        category: 'Strength',
+        targetMuscle: 'Deltoids',
+        primaryMuscles: 'Anterior Deltoid, Lateral Deltoid',
+        secondaryMuscles: 'Triceps, Upper Chest',
+        equipment: 'Dumbbell',
+        difficulty: 'Intermediate' as const,
+        aiStatus: 'Active' as const,
+        description: 'A classic vertical pressing movement for building shoulder strength and size.',
+        instructions: '1. Sit on a bench with a dumbbell in each hand at shoulder height.\n2. Press the dumbbells overhead until arms are fully extended.\n3. Slowly lower back to the starting position.',
+        formCues: [
+          'Keep your core tight and back flat against the bench',
+          'Do not let the dumbbells clank together at the top',
+          'Control the eccentric (lowering) phase'
+        ],
+        commonMistakes: [
+          { name: 'Excessive Arching', description: 'Arching the lower back to press heavier weight', severity: 'High' as const, detectionStatus: 'Active' as const },
+          { name: 'Flared Elbows', description: 'Flaring elbows too far out to the side', severity: 'Medium' as const, detectionStatus: 'Active' as const },
+          { name: 'Uneven Press', description: 'Pressing one arm faster or higher than the other', severity: 'Medium' as const, detectionStatus: 'Active' as const }
+        ],
+      },
     ];
 
     const catalogNames = new Set(defaultCatalog.map((c) => c.name.toLowerCase()));
