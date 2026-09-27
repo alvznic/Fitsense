@@ -259,20 +259,36 @@ export const Datasets: React.FC = () => {
       setDatasets(() => {
         const map = new Map<string, DatasetItem>();
 
+        const mergeDataset = (d: DatasetItem) => {
+          const key = String(d.exerciseId || d.id);
+          if (map.has(key)) {
+            const existing = map.get(key)!;
+            
+            // Merge samples, preventing duplicate URLs
+            const existingUrls = new Set(existing.samples?.map(s => s.url) || []);
+            const newSamples = (d.samples || []).filter(s => !existingUrls.has(s.url));
+            
+            existing.samples = [...(existing.samples || []), ...newSamples];
+            existing.videoCount = existing.samples.length;
+            
+            // Prefer actual names over fallback names
+            if (d.name && !d.name.includes('Cloud Training Set') && existing.name.includes('Cloud Training Set')) {
+              existing.name = d.name;
+              existing.description = d.description;
+            }
+          } else {
+            map.set(key, { ...d });
+          }
+        };
+
         // Add verified live cloud datasets
-        cloudDatasets.forEach((d) => map.set(d.id, d));
+        cloudDatasets.forEach(mergeDataset);
         // Add backend datasets
-        backendDatasets.forEach((d) => {
-          if (!map.has(d.id)) map.set(d.id, d);
-        });
+        backendDatasets.forEach(mergeDataset);
         // Add local storage uploads (only those with verified permanent URLs)
-        storedDatasets.forEach((d) => {
-          if (!map.has(d.id)) map.set(d.id, d);
-        });
+        storedDatasets.forEach(mergeDataset);
         // Add Initial seed datasets for exercises without datasets
-        INITIAL_DATASETS.forEach((d) => {
-          if (!map.has(d.id)) map.set(d.id, d);
-        });
+        INITIAL_DATASETS.forEach(mergeDataset);
 
         return Array.from(map.values());
       });
