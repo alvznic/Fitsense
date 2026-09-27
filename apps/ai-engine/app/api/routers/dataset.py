@@ -32,7 +32,10 @@ async def upload_training_video(
         # 1. TEMPORARY FILE FOR CLOUDINARY UPLOAD
         # Since Render's disk is ephemeral, we don't save to data/training_videos here.
         import tempfile
-        fd, local_filepath = tempfile.mkstemp(suffix=".webm")
+        ext = os.path.splitext(video.filename or "")[1].lower()
+        if ext not in [".mp4", ".webm", ".mov", ".mkv", ".avi"]:
+            ext = ".mp4"
+        fd, local_filepath = tempfile.mkstemp(suffix=ext)
         try:
             with os.fdopen(fd, 'wb') as f:
                 f.write(file_content)

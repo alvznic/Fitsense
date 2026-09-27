@@ -189,7 +189,18 @@ export const Datasets: React.FC = () => {
         if (localRaw) {
           const parsed = JSON.parse(localRaw);
           if (Array.isArray(parsed)) {
-            storedDatasets = parsed;
+            // Clean out expired temporary blob: URLs which cannot survive a browser page reload
+            storedDatasets = parsed
+              .map((item: DatasetItem) => ({
+                ...item,
+                samples: (item.samples || []).filter(
+                  (s: any) => s.url && !s.url.startsWith('blob:') && !s.url.includes('localhost')
+                ),
+              }))
+              .filter((item: DatasetItem) => item.samples && item.samples.length > 0);
+
+            // Re-sync sanitized list to localStorage so dead objects don't linger
+            localStorage.setItem('fitsense_uploaded_datasets', JSON.stringify(storedDatasets));
           }
         }
       } catch { /* ignore parse error */ }
@@ -234,7 +245,7 @@ export const Datasets: React.FC = () => {
                 description: `Live cloud training dataset containing ${vList.length} verified exercise execution videos.`,
                 samples: vList.map((v: any, sIdx: number) => ({
                   id: `s-cloud-${sIdx}`,
-                  url: v.url,
+                  url: v.url?.startsWith('http://') ? v.url.replace('http://', 'https://') : v.url,
                   label: v.label === 'form_violation' ? 'Form Violation' : 'Good Form',
                   createdAt: v.created_at ? v.created_at.split('T')[0] : new Date().toISOString().split('T')[0],
                 })),
@@ -244,18 +255,18 @@ export const Datasets: React.FC = () => {
         }
       } catch { /* cloud fetch skipped */ }
 
-      // 5. Combine Datasets with priority: Uploaded / Backend > Cloud > Local Storage > Seed Datasets
+      // 5. Combine Datasets with priority: Cloud Storage > Backend > Local Storage > Seed Datasets
       setDatasets(() => {
         const map = new Map<string, DatasetItem>();
 
+        // Add verified live cloud datasets
+        cloudDatasets.forEach((d) => map.set(d.id, d));
         // Add backend datasets
-        backendDatasets.forEach((d) => map.set(d.id, d));
-        // Add local storage uploads
-        storedDatasets.forEach((d) => {
+        backendDatasets.forEach((d) => {
           if (!map.has(d.id)) map.set(d.id, d);
         });
-        // Add cloud datasets
-        cloudDatasets.forEach((d) => {
+        // Add local storage uploads (only those with verified permanent URLs)
+        storedDatasets.forEach((d) => {
           if (!map.has(d.id)) map.set(d.id, d);
         });
         // Add Initial seed datasets for exercises without datasets
@@ -449,8 +460,7 @@ export const Datasets: React.FC = () => {
 
     const targetEx = exercises.find((ex) => String(ex.id) === String(uploadExerciseId));
     const exerciseName = targetEx ? targetEx.name : 'Custom Exercise';
-    const localVideoUrl = URL.createObjectURL(selectedFile);
-    let finalVideoUrl = localVideoUrl;
+    let finalVideoUrl = '';
 
     try {
       const formData = new FormData();
@@ -467,15 +477,28 @@ export const Datasets: React.FC = () => {
           timeout: 90000,
         });
         if (uploadRes.data?.path) {
-          finalVideoUrl = uploadRes.data.path;
+          finalVideoUrl = uploadRes.data.path.startsWith('http://')
+            ? uploadRes.data.path.replace('http://', 'https://')
+            : uploadRes.data.path;
+        } else {
+          throw new Error('Server did not return a valid video cloud URL.');
         }
-      } catch {
-        console.log('AI Engine upload bypassed or offline; using local media streaming preview.');
+      } catch (uploadErr: any) {
+        console.error('Cloud video upload failed:', uploadErr);
+        const detail =
+          uploadErr.response?.data?.detail ||
+          uploadErr.response?.data?.message ||
+          uploadErr.message ||
+          'Failed to upload video to cloud storage.';
+        alert(`Cloud Upload Error:\n${detail}\n\nPlease verify that the AI Engine is reachable and your video is in a supported format (.mp4, .webm, .mov).`);
+        setIsUploading(false);
+        setUploadProgress(0);
+        return;
       }
 
       setUploadProgress(80);
 
-      // 2. Create standard DatasetItem
+      // 2. Create standard DatasetItem with verified permanent cloud URL
       const datasetId = `ds-${Date.now()}`;
       const newDataset: DatasetItem = {
         id: datasetId,
@@ -521,6 +544,8 @@ export const Datasets: React.FC = () => {
       setToastMessage(`Dataset for "${exerciseName}" uploaded & registered successfully!`);
       setIsUploadModalOpen(false);
       setSelectedFile(null);
+      // Re-fetch to sync with Cloudinary list
+      fetchData();
     } catch {
       alert('Upload failed. Please check network connection and try again.');
     } finally {
@@ -1047,7 +1072,13 @@ export const Datasets: React.FC = () => {
                         loop
                         muted
                         playsInline
-                        onMouseEnter={(e) => e.currentTarget.play()}
+                        preload="metadata"
+                        onMouseEnter={(e) => {
+                          const p = e.currentTarget.play();
+                          if (p !== undefined) {
+                            p.catch(() => {});
+                          }
+                        }}
                         onMouseLeave={(e) => {
                           e.currentTarget.pause();
                           e.currentTarget.currentTime = 0;
@@ -1468,10 +1499,12 @@ export const Datasets: React.FC = () => {
                         key={sample.id}
                         className="bg-zinc-900 rounded-2xl overflow-hidden border border-zinc-800 shadow-md flex flex-col"
                       >
-                        <div className="relative aspect-video">
+                        <div className="relative aspect-video bg-black flex items-center justify-center">
                           <video
                             src={sample.url}
                             controls
+                            playsInline
+                            preload="metadata"
                             className="w-full h-full object-contain"
                           />
                         </div>
@@ -1480,7 +1513,20 @@ export const Datasets: React.FC = () => {
                             <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />
                             {sample.label}
                           </span>
-                          <span className="text-zinc-400">Captured on {sample.createdAt}</span>
+                          <div className="flex items-center gap-3">
+                            <span className="text-zinc-400">Captured on {sample.createdAt}</span>
+                            {sample.url && (
+                              <a
+                                href={sample.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-xs text-rose-300 hover:text-white underline transition-colors"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                Direct Video Link ↗
+                              </a>
+                            )}
+                          </div>
                         </div>
                       </div>
                     ))}
