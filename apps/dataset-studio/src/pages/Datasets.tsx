@@ -276,6 +276,11 @@ export const Datasets: React.FC = () => {
               existing.name = d.name;
               existing.description = d.description;
             }
+            
+            // Keep the most recent upload date so it jumps to the top when sorted by newest
+            if (new Date(d.uploadDate) > new Date(existing.uploadDate)) {
+              existing.uploadDate = d.uploadDate;
+            }
           } else {
             map.set(key, { ...d });
           }
