@@ -476,37 +476,45 @@ export const Datasets: React.FC = () => {
 
     const targetEx = exercises.find((ex) => String(ex.id) === String(uploadExerciseId));
     const exerciseName = targetEx ? targetEx.name : 'Custom Exercise';
-    let finalVideoUrl = '';
-
     try {
-      const formData = new FormData();
-      formData.append('exercise_id', String(uploadExerciseId));
-      formData.append('label', uploadLabel);
-      formData.append('video', selectedFile, selectedFile.name);
+      const uploadedSamples: any[] = [];
+      const totalFiles = selectedFiles.length;
 
-      setUploadProgress(45);
+      for (let i = 0; i < totalFiles; i++) {
+        const file = selectedFiles[i];
+        setUploadProgress(Math.floor((i / totalFiles) * 80));
 
-      // 1. Attempt AI Engine cloud upload to Cloudinary
-      try {
-        const uploadRes = await axios.post(`${AI_ENGINE_URL}/dataset/upload`, formData, {
-          headers: { 'Content-Type': 'multipart/form-data' },
-          timeout: 90000,
-        });
-        if (uploadRes.data?.path) {
-          finalVideoUrl = uploadRes.data.path.startsWith('http://')
-            ? uploadRes.data.path.replace('http://', 'https://')
-            : uploadRes.data.path;
-        } else {
-          throw new Error('Server did not return a valid video cloud URL.');
+        const formData = new FormData();
+        formData.append('exercise_id', String(uploadExerciseId));
+        formData.append('label', uploadLabel);
+        formData.append('video', file, file.name);
+
+        try {
+          const uploadRes = await axios.post(`${AI_ENGINE_URL}/dataset/upload`, formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+            timeout: 90000,
+          });
+          
+          if (uploadRes.data?.path) {
+            const finalVideoUrl = uploadRes.data.path.startsWith('http://')
+              ? uploadRes.data.path.replace('http://', 'https://')
+              : uploadRes.data.path;
+              
+            uploadedSamples.push({
+              id: `s-${Date.now()}-${i}`,
+              url: finalVideoUrl,
+              label: uploadLabel === 'good_form' ? 'Good Form' : 'Form Violation',
+              duration: '0:30',
+              createdAt: new Date().toISOString().split('T')[0],
+            });
+          }
+        } catch (uploadErr) {
+          console.error('Cloud video upload failed for file:', file.name, uploadErr);
         }
-      } catch (uploadErr: any) {
-        console.error('Cloud video upload failed:', uploadErr);
-        const detail =
-          uploadErr.response?.data?.detail ||
-          uploadErr.response?.data?.message ||
-          uploadErr.message ||
-          'Failed to upload video to cloud storage.';
-        alert(`Cloud Upload Error:\n${detail}\n\nPlease verify that the AI Engine is reachable and your video is in a supported format (.mp4, .webm, .mov).`);
+      }
+
+      if (uploadedSamples.length === 0) {
+        alert('Cloud Upload Error: All video uploads failed.\nPlease verify that the AI Engine is reachable and your videos are in a supported format.');
         setIsUploading(false);
         setUploadProgress(0);
         return;
@@ -514,7 +522,7 @@ export const Datasets: React.FC = () => {
 
       setUploadProgress(80);
 
-      // 2. Create standard DatasetItem with verified permanent cloud URL
+      // 2. Create standard DatasetItem with verified permanent cloud URLs
       const datasetId = `ds-${Date.now()}`;
       const newDataset: DatasetItem = {
         id: datasetId,
@@ -522,20 +530,12 @@ export const Datasets: React.FC = () => {
         exerciseName: exerciseName,
         name: uploadDatasetName.trim() || `${exerciseName} Form Dataset ${new Date().getFullYear()}`,
         category: targetEx?.category || 'Strength',
-        videoCount: 1,
+        videoCount: uploadedSamples.length,
         uploadDate: new Date().toISOString().split('T')[0],
         status: 'Ready',
         aiModelStatus: 'Active',
-        description: uploadDescription.trim() || `Training video for ${exerciseName} (${uploadLabel.replace('_', ' ')}).`,
-        samples: [
-          {
-            id: `s-${Date.now()}`,
-            url: finalVideoUrl,
-            label: uploadLabel === 'good_form' ? 'Good Form' : 'Form Violation',
-            duration: '0:30',
-            createdAt: new Date().toISOString().split('T')[0],
-          },
-        ],
+        description: uploadDescription.trim() || `Training dataset containing ${uploadedSamples.length} video(s) for ${exerciseName} (${uploadLabel.replace('_', ' ')}).`,
+        samples: uploadedSamples,
       };
 
       // 3. Persist to Backend PostgreSQL / In-Memory Dataset Store
@@ -559,7 +559,7 @@ export const Datasets: React.FC = () => {
       setDatasets((prev) => [newDataset, ...prev.filter((d) => d.id !== newDataset.id)]);
       setToastMessage(`Dataset for "${exerciseName}" uploaded & registered successfully!`);
       setIsUploadModalOpen(false);
-      setSelectedFile(null);
+      setSelectedFiles([]);
       // Re-fetch to sync with Cloudinary list
       fetchData();
     } catch {
