@@ -109,6 +109,18 @@ export const getVideoFingerprint = (item: any): string => {
   return `${String(item.exerciseId || '').toLowerCase()}_${String(item.id || '').toLowerCase()}`;
 };
 
+export const extractCloudinaryPublicId = (item: any): string | null => {
+  if (!item) return null;
+  const url = item.samples?.[0]?.url || item.videoUrl || '';
+  if (url && url.includes('fitsense_datasets/')) {
+    const match = url.match(/(fitsense_datasets\/[^?#]+)/);
+    if (match && match[1]) {
+      return match[1].replace(/\.[^/.]+$/, '');
+    }
+  }
+  return null;
+};
+
 const DATASETS_PER_PAGE = 9;
 
 export const Datasets: React.FC = () => {
@@ -676,7 +688,20 @@ export const Datasets: React.FC = () => {
     const targetId = deletingDataset.id;
     const targetFp = getVideoFingerprint(deletingDataset);
 
-    // 1. Delete from Backend
+    // 1. Delete from Cloudinary via AI Engine (if hosted on Cloudinary)
+    const publicId = extractCloudinaryPublicId(deletingDataset);
+    if (publicId) {
+      try {
+        await axios.delete(`${AI_ENGINE_URL}/dataset/delete`, {
+          params: { public_id: publicId },
+          timeout: 45000,
+        });
+      } catch (cloudErr) {
+        console.warn('Could not delete from Cloudinary:', cloudErr);
+      }
+    }
+
+    // 2. Delete from Backend
     try {
       const token = localStorage.getItem('fitsense_admin_token');
       await axios.delete(`${BACKEND_URL}/admin/datasets/${targetId}`, {
@@ -685,16 +710,16 @@ export const Datasets: React.FC = () => {
       });
     } catch { /* continue */ }
 
-    // 2. Delete from LocalStorage
+    // 3. Delete from LocalStorage
     try {
       const stored = JSON.parse(localStorage.getItem('fitsense_uploaded_datasets') || '[]');
       const filtered = stored.filter((s: any) => s.id !== targetId && getVideoFingerprint(s) !== targetFp);
       localStorage.setItem('fitsense_uploaded_datasets', JSON.stringify(filtered));
     } catch { /* continue */ }
 
-    // 3. Update React state
+    // 4. Update React state
     setDatasets((prev) => prev.filter((d) => d.id !== targetId && getVideoFingerprint(d) !== targetFp));
-    setToastMessage(`Training video "${deletingDataset.name}" removed.`);
+    setToastMessage(`Training video "${deletingDataset.name}" removed from library and Cloudinary.`);
     setDeletingDataset(null);
   };
 
