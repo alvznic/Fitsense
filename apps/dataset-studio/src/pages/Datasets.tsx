@@ -141,6 +141,7 @@ export const Datasets: React.FC = () => {
   // Modal States
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [viewingDataset, setViewingDataset] = useState<DatasetItem | null>(null);
+  const [activeClipIndex, setActiveClipIndex] = useState(0);
   const [managingDataset, setManagingDataset] = useState<DatasetItem | null>(null);
   const [deletingDataset, setDeletingDataset] = useState<DatasetItem | null>(null);
 
@@ -202,25 +203,39 @@ export const Datasets: React.FC = () => {
         if (localRaw) {
           let parsed = JSON.parse(localRaw);
           if (Array.isArray(parsed)) {
-            // One-time wipe of old bicep_curl cache so user starts over completely clean
-            if (localStorage.getItem('fitsense_bicep_wiped_v3') !== 'true') {
+            // Wipe legacy bicep_curl cache so user starts over completely clean
+            if (localStorage.getItem('fitsense_bicep_clean_v5') !== 'true') {
               parsed = parsed.filter(
                 (item: any) => String(item.exerciseId).toLowerCase() !== 'bicep_curl'
               );
-              localStorage.setItem('fitsense_bicep_wiped_v3', 'true');
+              localStorage.setItem('fitsense_bicep_clean_v5', 'true');
             }
 
-            // Clean out expired temporary blob: URLs which cannot survive a browser page reload
-            storedDatasets = parsed
-              .map((item: DatasetItem) => ({
-                ...item,
-                samples: (item.samples || []).filter(
+            // Clean out expired temporary blob: URLs and guarantee every item is strictly 1-by-1
+            const cleaned: DatasetItem[] = [];
+            parsed.forEach((item: any) => {
+              if (item.samples && item.samples.length > 0) {
+                const validSamples = item.samples.filter(
                   (s: any) => s.url && !s.url.startsWith('blob:') && !s.url.includes('localhost')
-                ),
-              }))
-              .filter((item: DatasetItem) => item.samples && item.samples.length > 0);
-
-            // Re-sync sanitized list to localStorage so dead objects don't linger
+                );
+                validSamples.forEach((sample: any, sIdx: number) => {
+                  cleaned.push({
+                    id: validSamples.length === 1 ? String(item.id) : `${item.id}-${sIdx}`,
+                    exerciseId: item.exerciseId,
+                    exerciseName: item.exerciseName,
+                    name: validSamples.length === 1 ? item.name : `${item.name} (${sIdx + 1})`,
+                    category: item.category || 'Strength',
+                    videoCount: 1,
+                    uploadDate: sample.createdAt ? new Date(sample.createdAt).toISOString() : item.uploadDate || new Date().toISOString(),
+                    status: item.status || 'Ready',
+                    aiModelStatus: item.aiModelStatus || 'Active',
+                    description: item.description || `Training clip for ${item.exerciseName} (${sample.label || 'Good Form'}).`,
+                    samples: [sample],
+                  });
+                });
+              }
+            });
+            storedDatasets = cleaned;
             localStorage.setItem('fitsense_uploaded_datasets', JSON.stringify(storedDatasets));
           }
         }
@@ -238,11 +253,16 @@ export const Datasets: React.FC = () => {
         }
       } catch { /* backend offline or in fallback */ }
 
-      // 4. Process all sources 1-by-1 with strict fingerprint deduplication
+      // 4. Process all user uploads 1-by-1 with strict fingerprint deduplication
       const userUploadsPool: DatasetItem[] = [];
       const userPoolFingerprints = new Set<string>();
 
       const addToPool = (item: any) => {
+        // Exclude legacy bicep_curl unless uploaded in current clean session
+        const exId = String(item.exerciseId || '').toLowerCase();
+        if (exId === 'bicep_curl' && !String(item.id).startsWith('ds-new-')) {
+          return;
+        }
         if (item.samples && item.samples.length > 0) {
           item.samples.forEach((sample: any, sIdx: number) => {
             const singleItem: DatasetItem = {
@@ -309,10 +329,20 @@ export const Datasets: React.FC = () => {
         }
       } catch { /* cloud fetch skipped */ }
 
-      // 6. Backend local synced videos (only as fallback for videos not on Cloudinary)
+      // 6. Backend local synced videos (ONLY for exercises that have 0 videos in Cloudinary, and NEVER bicep_curl)
+      const cloudCoveredExercises = new Set<string>(
+        cloudDatasets.map((d) => String(d.exerciseId).toLowerCase())
+      );
+
       const unpackedSynced: DatasetItem[] = [];
       backendDatasets
-        .filter((d) => String(d.id).startsWith('synced-'))
+        .filter((d) => {
+          const exSlug = String(d.exerciseId || d.id.replace('synced-', '')).toLowerCase();
+          // Never load bicep_curl from legacy disk sync (user deleted to start over!)
+          if (exSlug === 'bicep_curl' || exSlug.includes('bicep')) return false;
+          // Never duplicate exercises already covered in live Cloudinary
+          return !cloudCoveredExercises.has(exSlug);
+        })
         .forEach((item: any) => {
           if (item.samples && item.samples.length > 0) {
             item.samples.forEach((sample: any, sIdx: number) => {
@@ -349,7 +379,7 @@ export const Datasets: React.FC = () => {
       userUploadsPool.forEach(addSingle);
       // Priority 2: Verified Cloudinary streaming videos
       cloudDatasets.forEach(addSingle);
-      // Priority 3: Local backend synced videos (only if video isn't already on Cloudinary)
+      // Priority 3: Local backend fallback (only if exercise has 0 videos in cloud)
       unpackedSynced.forEach(addSingle);
 
       setDatasets(() => combined1by1);
@@ -592,7 +622,7 @@ export const Datasets: React.FC = () => {
           : `${exerciseName} - ${cleanFileName}`;
 
         return {
-          id: `ds-${Date.now()}-${idx}`,
+          id: `ds-new-${Date.now()}-${idx}`,
           exerciseId: uploadExerciseId,
           exerciseName: exerciseName,
           name: singleName,
@@ -1151,7 +1181,7 @@ export const Datasets: React.FC = () => {
               >
                 <div>
                   {/* Card Header & Media preview */}
-                  <div className="relative aspect-video bg-zinc-900 overflow-hidden flex items-center justify-center border-b border-zinc-100 cursor-pointer" onClick={() => setViewingDataset(ds)}>
+                  <div className="relative aspect-video bg-zinc-900 overflow-hidden flex items-center justify-center border-b border-zinc-100 cursor-pointer" onClick={() => { setActiveClipIndex(0); setViewingDataset(ds); }}>
                     {hasSamples && ds.samples![0]?.url ? (
                       <video
                         src={ds.samples![0].url}
@@ -1262,7 +1292,7 @@ export const Datasets: React.FC = () => {
                 {/* Card Actions Footer */}
                 <div className="p-3 bg-zinc-50 border-t border-zinc-100 flex items-center justify-between gap-2">
                   <button
-                    onClick={() => setViewingDataset(ds)}
+                    onClick={() => { setActiveClipIndex(0); setViewingDataset(ds); }}
                     className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg bg-white border border-zinc-200 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 hover:border-zinc-300 transition-all cursor-pointer shadow-2xs"
                   >
                     <Eye className="w-3.5 h-3.5 text-zinc-500" /> View
@@ -1546,117 +1576,186 @@ export const Datasets: React.FC = () => {
         </div>
       )}
 
-      {/* ── VIEW DATASET MODAL ── */}
-      {viewingDataset && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white rounded-3xl border border-zinc-200 shadow-2xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden">
-            <div className="flex items-start justify-between p-6 sm:p-8 pb-4 border-b border-zinc-100 flex-shrink-0 bg-white">
-              <div>
-                <div className="flex items-center gap-2.5">
-                  <h3 className="text-xl font-bold text-zinc-900">{viewingDataset.name}</h3>
-                  <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
-                    {viewingDataset.status}
-                  </span>
+      {/* ── VIEW DATASET MODAL (Strictly 1 Video Per Modal) ── */}
+      {viewingDataset && (() => {
+        const samples = viewingDataset.samples || [];
+        const totalClips = samples.length;
+        const safeIdx = Math.min(Math.max(0, activeClipIndex), Math.max(0, totalClips - 1));
+        const activeSample = samples[safeIdx] || {
+          id: 's-active',
+          url: '',
+          label: 'Good Form',
+          createdAt: viewingDataset.uploadDate.split('T')[0],
+        };
+        const isViolation = activeSample.label?.toLowerCase().includes('violation');
+
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs animate-in fade-in duration-150">
+            <div className="bg-white rounded-3xl border border-zinc-200 shadow-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+              {/* Modal Header */}
+              <div className="flex items-start justify-between p-6 pb-4 border-b border-zinc-100 flex-shrink-0 bg-white">
+                <div>
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <h3 className="text-xl font-bold text-zinc-900">{viewingDataset.name}</h3>
+                    <span
+                      className={cn(
+                        'text-xs px-2.5 py-0.5 rounded-full font-bold border',
+                        isViolation
+                          ? 'bg-rose-50 text-rose-700 border-rose-200'
+                          : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      )}
+                    >
+                      {activeSample.label || 'Good Form'}
+                    </span>
+                    <span className="text-xs px-2.5 py-0.5 rounded-full bg-zinc-100 text-zinc-700 border border-zinc-200 font-semibold">
+                      {viewingDataset.category}
+                    </span>
+                  </div>
+                  <p className="text-xs text-zinc-500 mt-1">
+                    Exercise: <strong className="text-zinc-800">{viewingDataset.exerciseName}</strong> •{' '}
+                    Uploaded {viewingDataset.uploadDate.split('T')[0]}
+                  </p>
                 </div>
-                <p className="text-xs text-zinc-500 mt-1">
-                  Exercise: <strong className="text-zinc-800">{viewingDataset.exerciseName}</strong> •{' '}
-                  Uploaded {viewingDataset.uploadDate.split('T')[0]}
-                </p>
+                <button
+                  onClick={() => setViewingDataset(null)}
+                  className="p-1.5 rounded-full hover:bg-zinc-100 text-zinc-400 hover:text-zinc-600 transition-colors cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
-              <button
-                onClick={() => setViewingDataset(null)}
-                className="p-1.5 rounded-full hover:bg-zinc-100 text-zinc-400 hover:text-zinc-600 transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
 
-            {/* Video Player / Samples Section in Scrollable Body */}
-            <div className="p-6 sm:p-8 space-y-6 overflow-y-auto flex-1">
-              <div className="space-y-4">
-                <h4 className="text-xs font-bold text-zinc-500 uppercase tracking-wider">
-                  Dataset Video Samples ({viewingDataset.videoCount})
-                </h4>
-
-                {viewingDataset.samples && viewingDataset.samples.length > 0 ? (
-                  <div className="space-y-4">
-                    {viewingDataset.samples.map((sample) => (
-                      <div
-                        key={sample.id}
-                        className="bg-zinc-900 rounded-2xl overflow-hidden border border-zinc-800 shadow-md flex flex-col"
-                      >
-                        <div className="relative aspect-video bg-black flex items-center justify-center">
-                          <video
-                            src={sample.url}
-                            controls
-                            playsInline
-                            preload="metadata"
-                            className="w-full h-full object-contain"
-                          />
-                        </div>
-                        <div className="p-3 bg-zinc-800 flex items-center justify-between text-xs text-white">
-                          <span className="font-semibold flex items-center gap-1.5">
-                            <CheckCircle className="w-3.5 h-3.5 text-emerald-400" />
-                            {sample.label}
-                          </span>
-                          <div className="flex items-center gap-3">
-                            <span className="text-zinc-400">Captured on {sample.createdAt}</span>
-                            {sample.url && (
-                              <a
-                                href={sample.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-xs text-rose-300 hover:text-white underline transition-colors"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                Direct Video Link ↗
-                              </a>
-                            )}
-                          </div>
-                        </div>
+              {/* Single Video Player Section */}
+              <div className="p-6 space-y-4 overflow-y-auto flex-1">
+                {activeSample.url ? (
+                  <div className="bg-black rounded-2xl overflow-hidden border border-zinc-800 shadow-md flex flex-col">
+                    <div className="relative aspect-video bg-black flex items-center justify-center">
+                      <video
+                        key={activeSample.url}
+                        src={activeSample.url}
+                        controls
+                        playsInline
+                        autoPlay
+                        preload="metadata"
+                        className="w-full h-full object-contain"
+                      />
+                    </div>
+                    <div className="p-3 bg-zinc-900 flex items-center justify-between text-xs text-white">
+                      <span className="font-semibold flex items-center gap-1.5">
+                        <CheckCircle
+                          className={cn(
+                            'w-3.5 h-3.5',
+                            isViolation ? 'text-rose-400' : 'text-emerald-400'
+                          )}
+                        />
+                        {activeSample.label}
+                      </span>
+                      <div className="flex items-center gap-3">
+                        <span className="text-zinc-400">Captured on {activeSample.createdAt}</span>
+                        <a
+                          href={activeSample.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs text-rose-300 hover:text-white underline transition-colors"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          Direct Video Link ↗
+                        </a>
                       </div>
-                    ))}
+                    </div>
                   </div>
                 ) : (
                   <div className="bg-zinc-50 rounded-2xl border border-zinc-200 p-8 text-center text-zinc-500">
                     <FileVideo className="w-10 h-10 text-zinc-300 mx-auto mb-2" />
-                    <p className="text-xs font-semibold">
-                      {viewingDataset.videoCount} video clips registered in cloud storage.
-                    </p>
+                    <p className="text-xs font-semibold">Video preview is currently unavailable.</p>
                   </div>
                 )}
 
-                {/* Dataset Description */}
+                {/* Clip Navigator if multiple clips exist in legacy item (strictly 1 clip displayed at a time) */}
+                {totalClips > 1 && (
+                  <div className="flex items-center justify-between bg-zinc-50 border border-zinc-200 rounded-xl px-4 py-2.5 text-xs">
+                    <span className="text-zinc-600 font-medium">
+                      Clip <strong className="text-zinc-900">{safeIdx + 1}</strong> of{' '}
+                      <strong className="text-zinc-900">{totalClips}</strong>
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setActiveClipIndex((prev) => Math.max(0, prev - 1))}
+                        disabled={safeIdx === 0}
+                        className="px-3 py-1 bg-white border border-zinc-200 rounded-lg text-zinc-700 hover:bg-zinc-100 disabled:opacity-40 font-semibold cursor-pointer shadow-2xs"
+                      >
+                        Previous Clip
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActiveClipIndex((prev) => Math.min(totalClips - 1, prev + 1))
+                        }
+                        disabled={safeIdx >= totalClips - 1}
+                        className="px-3 py-1 bg-white border border-zinc-200 rounded-lg text-zinc-700 hover:bg-zinc-100 disabled:opacity-40 font-semibold cursor-pointer shadow-2xs"
+                      >
+                        Next Clip
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Dataset / Clip Description */}
                 {viewingDataset.description && (
                   <div className="bg-zinc-50 rounded-2xl border border-zinc-200 p-4">
-                    <h5 className="text-xs font-bold text-zinc-700 mb-1">Dataset Overview</h5>
+                    <h5 className="text-xs font-bold text-zinc-700 mb-1">Form & Training Notes</h5>
                     <p className="text-xs text-zinc-600 leading-relaxed">{viewingDataset.description}</p>
                   </div>
                 )}
+
+                {/* Metadata Row */}
+                <div className="grid grid-cols-2 gap-3 text-xs">
+                  <div className="bg-zinc-50 border border-zinc-100 rounded-xl p-3">
+                    <span className="text-zinc-400 block text-[11px] font-medium">AI Model Status</span>
+                    <span className="font-bold text-zinc-800">{viewingDataset.aiModelStatus}</span>
+                  </div>
+                  <div className="bg-zinc-50 border border-zinc-100 rounded-xl p-3">
+                    <span className="text-zinc-400 block text-[11px] font-medium">Dataset Status</span>
+                    <span className="font-bold text-zinc-800">{viewingDataset.status}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="p-6 pt-4 pb-6 border-t border-zinc-100 flex items-center justify-between flex-shrink-0 bg-white">
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => {
+                      const dsToManage = viewingDataset;
+                      setViewingDataset(null);
+                      setManagingDataset(dsToManage);
+                    }}
+                    className="flex items-center gap-1.5 px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-bold rounded-xl transition-all cursor-pointer"
+                  >
+                    <Settings className="w-3.5 h-3.5" /> Manage
+                  </button>
+                  <button
+                    onClick={() => {
+                      const dsToDelete = viewingDataset;
+                      setViewingDataset(null);
+                      setDeletingDataset(dsToDelete);
+                    }}
+                    className="flex items-center gap-1.5 px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold rounded-xl transition-all cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5 text-rose-600" /> Delete Video
+                  </button>
+                </div>
+                <button
+                  onClick={() => setViewingDataset(null)}
+                  className="px-5 py-2 bg-[#8B0000] text-white text-xs font-bold rounded-xl hover:bg-[#720000] transition-all cursor-pointer shadow-sm"
+                >
+                  Close
+                </button>
               </div>
             </div>
-
-            {/* Modal Footer */}
-            <div className="p-6 sm:p-8 pt-4 pb-6 border-t border-zinc-100 flex items-center justify-between flex-shrink-0 bg-white">
-              <button
-                onClick={() => {
-                  setViewingDataset(null);
-                  setManagingDataset(viewingDataset);
-                }}
-                className="flex items-center gap-1.5 px-4 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-bold rounded-xl transition-all cursor-pointer"
-              >
-                <Settings className="w-3.5 h-3.5" /> Manage Dataset
-              </button>
-              <button
-                onClick={() => setViewingDataset(null)}
-                className="px-5 py-2 bg-[#8B0000] text-white text-xs font-bold rounded-xl hover:bg-[#720000] transition-all cursor-pointer shadow-sm"
-              >
-                Close
-              </button>
-            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ── MANAGE DATASET MODAL ── */}
       {managingDataset && (
