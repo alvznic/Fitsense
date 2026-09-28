@@ -49,6 +49,10 @@ def sync_cloud_datasets():
                 continue
                 
             exercise_id = parts[1]
+            if exercise_id.isdigit():
+                # Ignore legacy numeric IDs
+                continue
+
             label = parts[2]
             filename = parts[-1] + ".webm"
             
@@ -69,16 +73,41 @@ def sync_cloud_datasets():
             except Exception as e:
                 print(f"  [ERROR] Failed to download {filename}: {e}")
                 
-        # 2. DELETE ORPHANED LOCAL VIDEOS
+        # 2. DELETE ORPHANED LOCAL VIDEOS & LEGACY NUMERIC FOLDERS
         deleted = 0
-        for root, dirs, files in os.walk(base_dir):
+        import shutil
+        for root, dirs, files in os.walk(base_dir, topdown=False):
+            # Clean up legacy numeric directories (e.g. '1', '55', '67')
+            folder_name = os.path.basename(root)
+            if folder_name.isdigit():
+                try:
+                    shutil.rmtree(root, ignore_errors=True)
+                except Exception:
+                    pass
+                continue
+
+            rel_folder = os.path.relpath(root, base_dir).replace('\\', '/').split('/')[0]
+            # Protect core master datasets from being wiped
+            if rel_folder in ['bicep_curl', 'bodyweight_squats']:
+                continue
+
             for file in files:
                 if file.endswith(".webm"):
                     local_path = os.path.abspath(os.path.join(root, file))
                     if local_path not in valid_local_filepaths:
                         print(f"Deleting orphaned local file: {file} ...")
-                        os.remove(local_path)
-                        deleted += 1
+                        try:
+                            os.remove(local_path)
+                            deleted += 1
+                        except OSError:
+                            pass
+
+            # Clean up empty subdirectories
+            if root != base_dir and not os.listdir(root):
+                try:
+                    os.rmdir(root)
+                except OSError:
+                    pass
                 
         print("\n=============================================")
         print(f" Sync Complete!")

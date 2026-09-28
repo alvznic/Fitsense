@@ -649,6 +649,13 @@ export const Datasets: React.FC = () => {
 
     const targetEx = exercises.find((ex) => String(ex.id) === String(targetExId));
     const exerciseName = targetEx ? targetEx.name : 'Custom Exercise';
+    const fallbackMatch = FALLBACK_EXERCISES.find(
+      (f) => f.name.toLowerCase() === exerciseName.toLowerCase() || String(f.id).toLowerCase() === String(targetExId).toLowerCase()
+    );
+    const exerciseSlug = fallbackMatch
+      ? String(fallbackMatch.id)
+      : exerciseName.toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+
     try {
       const uploadedSamples: any[] = [];
       const totalFiles = selectedFiles.length;
@@ -658,7 +665,7 @@ export const Datasets: React.FC = () => {
         setUploadProgress(Math.floor((i / totalFiles) * 80));
 
         const formData = new FormData();
-        formData.append('exercise_id', String(uploadExerciseId));
+        formData.append('exercise_id', exerciseSlug);
         formData.append('label', 'good_form');
         formData.append('video', file, file.name);
 
