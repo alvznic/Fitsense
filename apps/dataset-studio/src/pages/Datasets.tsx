@@ -121,6 +121,13 @@ export const extractCloudinaryPublicId = (item: any): string | null => {
   return null;
 };
 
+export const normalizeExerciseKey = (str: string | number = ''): string => {
+  return String(str)
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
+    .replace(/s$/, '');
+};
+
 const DATASETS_PER_PAGE = 9;
 
 export const Datasets: React.FC = () => {
@@ -313,13 +320,23 @@ export const Datasets: React.FC = () => {
         if (cloudRes.data.status === 'success' && Array.isArray(cloudRes.data.videos)) {
           const cloudVideos = cloudRes.data.videos;
           cloudDatasets = cloudVideos.map((v: any, idx: number) => {
-            const matchedEx = loadedExercises.find((e) => String(e.id) === String(v.exercise_id));
-            const exName = matchedEx ? matchedEx.name : (v.exercise_id || 'Exercise').replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase());
+            const normVidEx = normalizeExerciseKey(v.exercise_id);
+            const matchedEx = loadedExercises.find((e) => {
+              return (
+                String(e.id).toLowerCase() === String(v.exercise_id).toLowerCase() ||
+                normalizeExerciseKey(e.id) === normVidEx ||
+                normalizeExerciseKey(e.name) === normVidEx
+              );
+            });
+            const exName = matchedEx
+              ? matchedEx.name
+              : (v.exercise_id || 'Exercise').replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase());
+            const exId = matchedEx ? String(matchedEx.id) : v.exercise_id;
             const formLabel = v.label === 'form_violation' ? 'Form Violation' : 'Good Form';
 
             return {
               id: `cloud-${v.id || idx}`,
-              exerciseId: v.exercise_id,
+              exerciseId: exId,
               exerciseName: exName,
               name: `${exName} (${formLabel}) #${idx + 1}`,
               category: matchedEx?.category || 'Strength',
@@ -455,7 +472,12 @@ export const Datasets: React.FC = () => {
   // Currently selected exercise object (if any)
   const activeSelectedExercise = useMemo(() => {
     if (selectedExerciseId === 'all') return null;
-    return exercises.find((e) => String(e.id) === String(selectedExerciseId)) || null;
+    return (
+      exercises.find((e) => String(e.id) === String(selectedExerciseId)) ||
+      exercises.find((e) => normalizeExerciseKey(e.id) === normalizeExerciseKey(selectedExerciseId)) ||
+      exercises.find((e) => normalizeExerciseKey(e.name) === normalizeExerciseKey(selectedExerciseId)) ||
+      null
+    );
   }, [exercises, selectedExerciseId]);
 
   // Summary Statistics
@@ -472,17 +494,35 @@ export const Datasets: React.FC = () => {
     return datasets
       .filter((d) => {
         const query = search.toLowerCase().trim();
+        const queryNorm = normalizeExerciseKey(query);
         const matchSearch =
           !query ||
           d.name.toLowerCase().includes(query) ||
           d.exerciseName.toLowerCase().includes(query) ||
           d.category.toLowerCase().includes(query) ||
-          (d.description && d.description.toLowerCase().includes(query));
+          (d.description && d.description.toLowerCase().includes(query)) ||
+          (queryNorm && normalizeExerciseKey(d.exerciseName).includes(queryNorm));
 
-        const matchExercise =
-          selectedExerciseId === 'all' ||
-          String(d.exerciseId).toLowerCase() === String(selectedExerciseId).toLowerCase() ||
-          d.exerciseName.toLowerCase() === activeSelectedExercise?.name.toLowerCase();
+        const matchExercise = (() => {
+          if (selectedExerciseId === 'all') return true;
+          if (String(d.exerciseId).toLowerCase() === String(selectedExerciseId).toLowerCase()) return true;
+
+          const normSelId = normalizeExerciseKey(selectedExerciseId);
+          const normDsExId = normalizeExerciseKey(d.exerciseId);
+          if (normSelId && normSelId === normDsExId) return true;
+
+          if (activeSelectedExercise) {
+            const normSelName = normalizeExerciseKey(activeSelectedExercise.name);
+            const normDsName = normalizeExerciseKey(d.exerciseName);
+            if (normSelName === normDsName || normSelName === normDsExId || normDsName === normSelId) {
+              return true;
+            }
+            if (normDsName.includes(normSelName) || normSelName.includes(normDsName)) {
+              return true;
+            }
+          }
+          return false;
+        })();
 
         const matchCategory =
           categoryFilter === 'All' || d.category.toLowerCase() === categoryFilter.toLowerCase();
