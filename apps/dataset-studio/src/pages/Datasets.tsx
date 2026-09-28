@@ -165,6 +165,9 @@ export const Datasets: React.FC = () => {
 
   // Upload Form State
   const [uploadExerciseId, setUploadExerciseId] = useState<string>('');
+  const [uploadExerciseSearch, setUploadExerciseSearch] = useState('');
+  const [isUploadExDropdownOpen, setIsUploadExDropdownOpen] = useState(false);
+  const uploadExRef = useRef<HTMLDivElement>(null);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -434,6 +437,9 @@ export const Datasets: React.FC = () => {
       if (filterRef.current && !filterRef.current.contains(event.target as Node)) {
         setIsFilterOpen(false);
       }
+      if (uploadExRef.current && !uploadExRef.current.contains(event.target as Node)) {
+        setIsUploadExDropdownOpen(false);
+      }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
@@ -577,10 +583,30 @@ export const Datasets: React.FC = () => {
 
   // Upload Handlers
   const handleOpenUpload = (preselectedExId?: string) => {
-    setUploadExerciseId(preselectedExId || (selectedExerciseId !== 'all' ? selectedExerciseId : (exercises[0] ? String(exercises[0].id) : '')));
+    const initialExId = preselectedExId || (selectedExerciseId !== 'all' ? selectedExerciseId : (exercises[0] ? String(exercises[0].id) : ''));
+    setUploadExerciseId(initialExId);
+    const initialEx = exercises.find((ex) => String(ex.id) === String(initialExId));
+    setUploadExerciseSearch(initialEx ? initialEx.name : '');
+    setIsUploadExDropdownOpen(false);
     setSelectedFiles([]);
     setIsUploadModalOpen(true);
   };
+
+  const selectedUploadEx = useMemo(() => {
+    return exercises.find((ex) => String(ex.id) === String(uploadExerciseId));
+  }, [exercises, uploadExerciseId]);
+
+  const filteredUploadExercises = useMemo(() => {
+    const query = uploadExerciseSearch.trim().toLowerCase();
+    if (!query || (selectedUploadEx && selectedUploadEx.name.toLowerCase() === query)) {
+      return exercises;
+    }
+    return exercises.filter(
+      (ex) =>
+        ex.name.toLowerCase().includes(query) ||
+        (ex.category && ex.category.toLowerCase().includes(query))
+    );
+  }, [exercises, uploadExerciseSearch, selectedUploadEx]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
@@ -598,8 +624,19 @@ export const Datasets: React.FC = () => {
 
   const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!uploadExerciseId) {
-      alert('Please select a target exercise.');
+    let targetExId = uploadExerciseId;
+    if (!targetExId && uploadExerciseSearch.trim()) {
+      const match = exercises.find(
+        (ex) => ex.name.toLowerCase() === uploadExerciseSearch.trim().toLowerCase()
+      );
+      if (match) {
+        targetExId = String(match.id);
+        setUploadExerciseId(targetExId);
+      }
+    }
+
+    if (!targetExId) {
+      alert('Please select a target exercise from the list.');
       return;
     }
     if (selectedFiles.length === 0) {
@@ -610,7 +647,7 @@ export const Datasets: React.FC = () => {
     setIsUploading(true);
     setUploadProgress(20);
 
-    const targetEx = exercises.find((ex) => String(ex.id) === String(uploadExerciseId));
+    const targetEx = exercises.find((ex) => String(ex.id) === String(targetExId));
     const exerciseName = targetEx ? targetEx.name : 'Custom Exercise';
     try {
       const uploadedSamples: any[] = [];
@@ -1446,26 +1483,141 @@ export const Datasets: React.FC = () => {
 
             <form onSubmit={handleUploadSubmit} className="flex-1 flex flex-col overflow-hidden">
               <div className="p-6 sm:p-7 space-y-4 overflow-y-auto flex-1">
-                {/* Target Exercise Selection */}
-                <div>
-                  <label className="block text-xs font-bold text-zinc-700 mb-1.5">
-                    Target Exercise <span className="text-[#8B0000]">*</span>
-                  </label>
-                  <select
-                    value={uploadExerciseId}
-                    onChange={(e) => setUploadExerciseId(e.target.value)}
-                    required
-                    className="w-full text-sm border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-900 px-3.5 py-2.5 focus:outline-none focus:border-[#8B0000] font-medium"
-                  >
-                    <option value="" disabled>
-                      -- Select Target Exercise --
-                    </option>
-                    {exercises.map((ex) => (
-                      <option key={ex.id} value={ex.id}>
-                        {ex.name} ({ex.category})
-                      </option>
-                    ))}
-                  </select>
+                {/* Target Exercise Selection (Searchable & Typable) */}
+                <div className="relative" ref={uploadExRef}>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-xs font-bold text-zinc-700">
+                      Target Exercise <span className="text-[#8B0000]">*</span>
+                    </label>
+                    {selectedUploadEx && (
+                      <span className="text-[11px] font-semibold text-zinc-500">
+                        Category: <strong className="text-zinc-700">{selectedUploadEx.category}</strong>
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="relative">
+                    <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      placeholder="Type to search exercise (e.g. Squats, Bicep Curl)..."
+                      value={uploadExerciseSearch}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setUploadExerciseSearch(val);
+                        setIsUploadExDropdownOpen(true);
+                        const match = exercises.find(
+                          (ex) => ex.name.toLowerCase() === val.trim().toLowerCase()
+                        );
+                        if (match) {
+                          setUploadExerciseId(String(match.id));
+                        } else if (uploadExerciseId && selectedUploadEx?.name !== val) {
+                          setUploadExerciseId('');
+                        }
+                      }}
+                      onFocus={() => setIsUploadExDropdownOpen(true)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          if (filteredUploadExercises.length > 0) {
+                            const first = filteredUploadExercises[0];
+                            setUploadExerciseId(String(first.id));
+                            setUploadExerciseSearch(first.name);
+                            setIsUploadExDropdownOpen(false);
+                          }
+                        } else if (e.key === 'Escape') {
+                          setIsUploadExDropdownOpen(false);
+                        }
+                      }}
+                      className={cn(
+                        'w-full text-sm border rounded-xl bg-zinc-50 text-zinc-900 pl-10 pr-20 py-2.5 font-medium transition-all focus:outline-none',
+                        isUploadExDropdownOpen
+                          ? 'border-[#8B0000] ring-2 ring-[#8B0000]/10 bg-white'
+                          : uploadExerciseId
+                          ? 'border-emerald-300 bg-emerald-50/20'
+                          : 'border-zinc-200 hover:border-zinc-300'
+                      )}
+                    />
+
+                    <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                      {uploadExerciseSearch && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setUploadExerciseSearch('');
+                            setUploadExerciseId('');
+                            setIsUploadExDropdownOpen(true);
+                          }}
+                          title="Clear search"
+                          className="p-1 rounded-full text-zinc-400 hover:text-zinc-600 hover:bg-zinc-200/60 transition-colors cursor-pointer"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setIsUploadExDropdownOpen(!isUploadExDropdownOpen)}
+                        title="Toggle exercise list"
+                        className="p-1 rounded-full text-zinc-400 hover:text-zinc-600 hover:bg-zinc-200/60 transition-colors cursor-pointer"
+                      >
+                        <ChevronDown
+                          className={cn(
+                            'w-4 h-4 transition-transform duration-200',
+                            isUploadExDropdownOpen && 'rotate-180'
+                          )}
+                        />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Dropdown Options List */}
+                  {isUploadExDropdownOpen && (
+                    <div className="absolute left-0 right-0 top-full mt-1.5 bg-white rounded-2xl border border-zinc-200 shadow-2xl p-2 z-50 animate-in fade-in zoom-in-95 duration-100 max-h-56 overflow-y-auto">
+                      {filteredUploadExercises.length > 0 ? (
+                        <div className="space-y-1">
+                          {filteredUploadExercises.map((ex) => {
+                            const isSelected = String(ex.id) === String(uploadExerciseId);
+                            return (
+                              <button
+                                key={ex.id}
+                                type="button"
+                                onClick={() => {
+                                  setUploadExerciseId(String(ex.id));
+                                  setUploadExerciseSearch(ex.name);
+                                  setIsUploadExDropdownOpen(false);
+                                }}
+                                className={cn(
+                                  'w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left transition-all cursor-pointer',
+                                  isSelected
+                                    ? 'bg-[#8B0000] text-white shadow-xs'
+                                    : 'text-zinc-800 hover:bg-zinc-100'
+                                )}
+                              >
+                                <div className="flex items-center gap-2 truncate">
+                                  <span className="truncate">{ex.name}</span>
+                                  <span
+                                    className={cn(
+                                      'text-[10px] px-2 py-0.5 rounded-md font-medium',
+                                      isSelected
+                                        ? 'bg-white/20 text-white'
+                                        : 'bg-zinc-100 text-zinc-500'
+                                    )}
+                                  >
+                                    {ex.category}
+                                  </span>
+                                </div>
+                                {isSelected && <Check className="w-4 h-4 text-white flex-shrink-0 ml-2" />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className="p-4 text-center text-xs text-zinc-400">
+                          No exercises found matching "<strong>{uploadExerciseSearch}</strong>"
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* Video File Dropzone */}
