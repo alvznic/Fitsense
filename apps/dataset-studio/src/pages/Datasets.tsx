@@ -20,7 +20,6 @@ import {
   Settings,
   Plus,
   RefreshCw,
-  AlertCircle,
   RotateCcw,
   Check,
   Sparkles,
@@ -166,9 +165,6 @@ export const Datasets: React.FC = () => {
 
   // Upload Form State
   const [uploadExerciseId, setUploadExerciseId] = useState<string>('');
-  const [uploadDatasetName, setUploadDatasetName] = useState('');
-  const [uploadLabel, setUploadLabel] = useState<'good_form' | 'form_violation'>('good_form');
-  const [uploadDescription, setUploadDescription] = useState('');
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -582,9 +578,6 @@ export const Datasets: React.FC = () => {
   // Upload Handlers
   const handleOpenUpload = (preselectedExId?: string) => {
     setUploadExerciseId(preselectedExId || (selectedExerciseId !== 'all' ? selectedExerciseId : (exercises[0] ? String(exercises[0].id) : '')));
-    setUploadDatasetName('');
-    setUploadLabel('good_form');
-    setUploadDescription('');
     setSelectedFiles([]);
     setIsUploadModalOpen(true);
   };
@@ -629,7 +622,7 @@ export const Datasets: React.FC = () => {
 
         const formData = new FormData();
         formData.append('exercise_id', String(uploadExerciseId));
-        formData.append('label', uploadLabel);
+        formData.append('label', 'good_form');
         formData.append('video', file, file.name);
 
         try {
@@ -646,7 +639,7 @@ export const Datasets: React.FC = () => {
             uploadedSamples.push({
               id: `s-${Date.now()}-${i}`,
               url: finalVideoUrl,
-              label: uploadLabel === 'good_form' ? 'Good Form' : 'Form Violation',
+              label: 'Good Form',
               duration: '0:30',
               createdAt: new Date().toISOString().split('T')[0],
             });
@@ -669,9 +662,7 @@ export const Datasets: React.FC = () => {
       const newDatasets: DatasetItem[] = uploadedSamples.map((sample, idx) => {
         const fileObj = selectedFiles[idx];
         const cleanFileName = fileObj ? fileObj.name.replace(/\.[^/.]+$/, '').replace(/_/g, ' ') : `Clip ${idx + 1}`;
-        const singleName = uploadDatasetName.trim()
-          ? (totalFiles === 1 ? uploadDatasetName.trim() : `${uploadDatasetName.trim()} (${idx + 1})`)
-          : `${exerciseName} - ${cleanFileName}`;
+        const singleName = `${exerciseName} - ${cleanFileName}`;
 
         return {
           id: `ds-new-${Date.now()}-${idx}`,
@@ -683,7 +674,7 @@ export const Datasets: React.FC = () => {
           uploadDate: new Date().toISOString(),
           status: 'Ready' as const,
           aiModelStatus: 'Active' as const,
-          description: uploadDescription.trim() || `${uploadLabel === 'good_form' ? 'Good Form' : 'Form Violation'} training sample for ${exerciseName}.`,
+          description: `Standard Good Form training sample for ${exerciseName}.`,
           samples: [sample],
         };
       });
@@ -1432,12 +1423,17 @@ export const Datasets: React.FC = () => {
       {/* ── UPLOAD DATASET MODAL ── */}
       {isUploadModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white rounded-3xl border border-zinc-200 shadow-2xl max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
-            <div className="flex items-center justify-between p-6 sm:p-8 pb-4 border-b border-zinc-100 flex-shrink-0 bg-white">
+          <div className="bg-white rounded-3xl border border-zinc-200 shadow-2xl max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between p-6 sm:p-7 pb-4 border-b border-zinc-100 flex-shrink-0 bg-white">
               <div>
-                <h3 className="text-xl font-bold text-zinc-900">Upload Training Dataset</h3>
-                <p className="text-xs text-zinc-500 mt-0.5">
-                  Attach labeled exercise videos to train real-time form detection checkpoints.
+                <div className="flex items-center gap-2.5">
+                  <h3 className="text-xl font-bold text-zinc-900">Upload Good Form Videos</h3>
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    <CheckCircle className="w-3 h-3 text-emerald-600" /> Standard Good Form
+                  </span>
+                </div>
+                <p className="text-xs text-zinc-500 mt-1">
+                  Upload benchmark execution videos to train real-time form detection checkpoints.
                 </p>
               </div>
               <button
@@ -1449,7 +1445,7 @@ export const Datasets: React.FC = () => {
             </div>
 
             <form onSubmit={handleUploadSubmit} className="flex-1 flex flex-col overflow-hidden">
-              <div className="p-6 sm:p-8 space-y-4 overflow-y-auto flex-1">
+              <div className="p-6 sm:p-7 space-y-4 overflow-y-auto flex-1">
                 {/* Target Exercise Selection */}
                 <div>
                   <label className="block text-xs font-bold text-zinc-700 mb-1.5">
@@ -1472,59 +1468,10 @@ export const Datasets: React.FC = () => {
                   </select>
                 </div>
 
-                {/* Dataset Name */}
-                <div>
-                  <label className="block text-xs font-bold text-zinc-700 mb-1.5">
-                    Dataset Name / Version
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Frontal ROM Keypoint Dataset v2.1"
-                    value={uploadDatasetName}
-                    onChange={(e) => setUploadDatasetName(e.target.value)}
-                    className="w-full text-sm border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-900 px-3.5 py-2.5 focus:outline-none focus:border-[#8B0000]"
-                  />
-                </div>
-
-                {/* Form Label */}
-                <div>
-                  <label className="block text-xs font-bold text-zinc-700 mb-1.5">
-                    Execution Form Label
-                  </label>
-                  <div className="grid grid-cols-2 gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setUploadLabel('good_form')}
-                      className={cn(
-                        'px-4 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-2',
-                        uploadLabel === 'good_form'
-                          ? 'bg-emerald-50 border-emerald-300 text-emerald-700 shadow-2xs'
-                          : 'bg-zinc-50 border-zinc-200 text-zinc-600 hover:bg-zinc-100'
-                      )}
-                    >
-                      <CheckCircle className="w-4 h-4 text-emerald-600" />
-                      Standard / Good Form
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setUploadLabel('form_violation')}
-                      className={cn(
-                        'px-4 py-2.5 rounded-xl border text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-2',
-                        uploadLabel === 'form_violation'
-                          ? 'bg-amber-50 border-amber-300 text-amber-700 shadow-2xs'
-                          : 'bg-zinc-50 border-zinc-200 text-zinc-600 hover:bg-zinc-100'
-                      )}
-                    >
-                      <AlertCircle className="w-4 h-4 text-amber-600" />
-                      Form Violation / Error Sample
-                    </button>
-                  </div>
-                </div>
-
                 {/* Video File Dropzone */}
                 <div>
                   <label className="block text-xs font-bold text-zinc-700 mb-1.5">
-                    Training Video Files (Multiple allowed) <span className="text-[#8B0000]">*</span>
+                    Training Video Files <span className="text-[#8B0000]">*</span>
                   </label>
                   <div
                     onDrop={handleDrop}
@@ -1546,14 +1493,17 @@ export const Datasets: React.FC = () => {
                       onChange={handleFileChange}
                     />
                     {selectedFiles.length > 0 ? (
-                      <div className="flex flex-col gap-2 max-h-48 overflow-y-auto w-full pr-2">
+                      <div className="flex flex-col gap-2 max-h-56 overflow-y-auto w-full pr-1">
                         {selectedFiles.map((f, i) => (
-                          <div key={i} className="flex items-center gap-3 bg-white/60 p-2 rounded-xl border border-emerald-100 shadow-sm">
-                            <FileVideo className="w-6 h-6 text-[#8B0000] flex-shrink-0" />
+                          <div key={i} className="flex items-center gap-3 bg-white p-2.5 rounded-xl border border-emerald-100 shadow-xs">
+                            <FileVideo className="w-5 h-5 text-[#8B0000] flex-shrink-0" />
                             <div className="text-left overflow-hidden flex-1">
                               <p className="text-xs font-bold text-zinc-900 truncate">{f.name}</p>
                               <p className="text-[10px] text-zinc-500">{(f.size / (1024 * 1024)).toFixed(2)} MB</p>
                             </div>
+                            <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200/60">
+                              Good Form
+                            </span>
                           </div>
                         ))}
                         <button
@@ -1568,34 +1518,24 @@ export const Datasets: React.FC = () => {
                         </button>
                       </div>
                     ) : (
-                      <div>
+                      <div className="py-4">
                         <UploadCloud className="w-10 h-10 text-zinc-400 mx-auto mb-2" />
                         <p className="text-sm font-bold text-zinc-800">
-                          Drag & drop multiple training videos here, or click to browse
+                          Drag & drop good form training videos here, or click to browse
                         </p>
                         <p className="text-xs text-zinc-400 mt-1">MP4, MOV, or WEBM up to 250MB</p>
                       </div>
                     )}
                   </div>
-                </div>
-
-                {/* Description / Notes */}
-                <div>
-                  <label className="block text-xs font-bold text-zinc-700 mb-1.5">
-                    Kinematic & Form Notes
-                  </label>
-                  <textarea
-                    rows={2}
-                    placeholder="e.g. Captured with 1080p 60fps frontal view. Focuses on full extension..."
-                    value={uploadDescription}
-                    onChange={(e) => setUploadDescription(e.target.value)}
-                    className="w-full text-sm border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-900 px-3.5 py-2.5 focus:outline-none focus:border-[#8B0000]"
-                  />
+                  <p className="text-[11px] text-zinc-500 mt-2 flex items-center gap-1.5">
+                    <CheckCircle className="w-3.5 h-3.5 text-emerald-600 flex-shrink-0" />
+                    Each video is registered automatically as its own Good Form training sample.
+                  </p>
                 </div>
 
                 {/* Upload Progress Bar */}
                 {isUploading && (
-                  <div className="space-y-1.5">
+                  <div className="space-y-1.5 pt-2">
                     <div className="flex items-center justify-between text-xs text-zinc-600 font-semibold">
                       <span>Uploading and generating pose landmarks...</span>
                       <span>{uploadProgress}%</span>
@@ -1611,7 +1551,7 @@ export const Datasets: React.FC = () => {
               </div>
 
               {/* Action Buttons */}
-              <div className="p-6 sm:p-8 pt-3 pb-6 border-t border-zinc-100 flex items-center justify-end gap-3 flex-shrink-0 bg-white">
+              <div className="p-6 sm:p-7 pt-3 pb-6 border-t border-zinc-100 flex items-center justify-end gap-3 flex-shrink-0 bg-white">
                 <button
                   type="button"
                   onClick={() => setIsUploadModalOpen(false)}
@@ -1627,11 +1567,11 @@ export const Datasets: React.FC = () => {
                 >
                   {isUploading ? (
                     <>
-                      <RefreshCw className="w-4 h-4 animate-spin" /> Uploading Dataset...
+                      <RefreshCw className="w-4 h-4 animate-spin" /> Uploading Video{selectedFiles.length > 1 ? 's' : ''}...
                     </>
                   ) : (
                     <>
-                      <UploadCloud className="w-4 h-4" /> Start Upload
+                      <UploadCloud className="w-4 h-4" /> Upload {selectedFiles.length > 0 ? `(${selectedFiles.length}) ` : ''}Video{selectedFiles.length > 1 ? 's' : ''}
                     </>
                   )}
                 </button>
