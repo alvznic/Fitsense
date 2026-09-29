@@ -437,6 +437,8 @@ export interface RecentActivityItem {
   accuracy: number;
   status: 'Completed' | 'Active' | 'Info';
   time: string;
+  date?: string;
+  completedAt?: string;
 }
 
 export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
@@ -492,7 +494,9 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             plan: item.plan || item.workout,
             accuracy: Math.round(item.accuracy ?? 0),
             status: item.status || 'Completed',
-            time: item.time || item.date || 'Recent',
+            time: item.time || 'Recent',
+            date: item.date || (item.completedAt ? item.completedAt.split('T')[0] : ''),
+            completedAt: item.completedAt,
           }));
           setRecentActivity(mapped);
         } else {
@@ -756,7 +760,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                 <th className="px-4 py-3.5">Exercise / Workout</th>
                 <th className="px-4 py-3.5">Accuracy</th>
                 <th className="px-4 py-3.5">Status</th>
-                <th className="px-4 py-3.5">Time</th>
+                <th className="px-4 py-3.5">Date & Time</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-zinc-100">
@@ -767,55 +771,89 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                   </td>
                 </tr>
               ) : (
-                recentActivity.map((row, i) => (
-                  <tr key={i} className="hover:bg-zinc-50 transition-colors">
-                    <td className="px-6 py-3.5">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-8 h-8 rounded-full bg-[#8B0000]/10 text-[#8B0000] flex items-center justify-center text-xs font-bold flex-shrink-0">
-                          {row.user[0]}
+                recentActivity.map((row, i) => {
+                  const formattedDate = row.completedAt
+                    ? new Date(row.completedAt).toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                      })
+                    : row.date
+                    ? (() => {
+                        const parts = row.date.split('-');
+                        if (parts.length === 3) {
+                          const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+                          return !isNaN(d.getTime())
+                            ? d.toLocaleDateString('en-US', {
+                                month: 'short',
+                                day: 'numeric',
+                                year: 'numeric',
+                              })
+                            : row.date;
+                        }
+                        return row.date;
+                      })()
+                    : 'Recent';
+
+                  return (
+                    <tr key={i} className="hover:bg-zinc-50 transition-colors">
+                      <td className="px-6 py-3.5">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-full bg-[#8B0000]/10 text-[#8B0000] flex items-center justify-center text-xs font-bold flex-shrink-0">
+                            {row.user[0]}
+                          </div>
+                          <div>
+                            <span className="text-sm font-semibold text-zinc-800">{row.user}</span>
+                            {row.email && <p className="text-[11px] text-zinc-400">{row.email}</p>}
+                          </div>
                         </div>
-                        <div>
-                          <span className="text-sm font-semibold text-zinc-800">{row.user}</span>
-                          {row.email && <p className="text-[11px] text-zinc-400">{row.email}</p>}
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3.5 text-sm font-medium text-zinc-700">
-                      <p className="truncate">{row.workout}</p>
-                      {row.plan && row.plan !== row.workout && (
-                        <p className="text-[11px] text-zinc-400 truncate">{row.plan}</p>
-                      )}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <span
-                        className={cn(
-                          'text-xs font-bold px-2 py-1 rounded-md border',
-                          row.accuracy >= 90
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
-                            : row.accuracy >= 75
-                            ? 'bg-yellow-50 text-yellow-700 border-yellow-100'
-                            : 'bg-red-50 text-red-600 border-red-100'
+                      </td>
+                      <td className="px-4 py-3.5 text-sm font-medium text-zinc-700">
+                        <p className="truncate">{row.workout}</p>
+                        {row.plan && row.plan !== row.workout && (
+                          <p className="text-[11px] text-zinc-400 truncate">{row.plan}</p>
                         )}
-                      >
-                        {row.accuracy}%
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <span
-                        className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
-                          row.status === 'Completed'
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : row.status === 'Active'
-                            ? 'bg-blue-50 text-blue-700'
-                            : 'bg-zinc-100 text-zinc-600'
-                        }`}
-                      >
-                        {row.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3.5 text-xs text-zinc-400">{row.time}</td>
-                  </tr>
-                ))
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <span
+                          className={cn(
+                            'text-xs font-bold px-2 py-1 rounded-md border',
+                            row.accuracy >= 90
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
+                              : row.accuracy >= 75
+                              ? 'bg-yellow-50 text-yellow-700 border-yellow-100'
+                              : 'bg-red-50 text-red-600 border-red-100'
+                          )}
+                        >
+                          {row.accuracy}%
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <span
+                          className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
+                            row.status === 'Completed'
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : row.status === 'Active'
+                              ? 'bg-blue-50 text-blue-700'
+                              : 'bg-zinc-100 text-zinc-600'
+                          }`}
+                        >
+                          {row.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <div className="flex flex-col">
+                          <span className="text-xs font-semibold text-zinc-800">
+                            {formattedDate}
+                          </span>
+                          <span className="text-[11px] text-zinc-400 font-mono mt-0.5">
+                            {row.time}
+                          </span>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>

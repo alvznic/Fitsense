@@ -25,6 +25,8 @@ import {
   Sparkles,
   ArrowUpDown,
   FolderOpen,
+  Dumbbell,
+  Target,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import { StatCard } from '../components/StatCard';
@@ -166,12 +168,16 @@ export const Datasets: React.FC = () => {
   // Upload Form State
   const [uploadExerciseId, setUploadExerciseId] = useState<string>('');
   const [uploadExerciseSearch, setUploadExerciseSearch] = useState('');
+  const [uploadCategoryFilter, setUploadCategoryFilter] = useState<string>('All');
   const [isUploadExDropdownOpen, setIsUploadExDropdownOpen] = useState(false);
   const uploadExRef = useRef<HTMLDivElement>(null);
+  const uploadInputRef = useRef<HTMLInputElement>(null);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+
 
   // Fetch Exercises, Backend Datasets, Cloudinary Videos, and Persistent Local Datasets
   const fetchData = async () => {
@@ -471,6 +477,8 @@ export const Datasets: React.FC = () => {
     );
   }, [exercises, comboboxSearch]);
 
+
+
   // Currently selected exercise object (if any)
   const activeSelectedExercise = useMemo(() => {
     if (selectedExerciseId === 'all') return null;
@@ -583,10 +591,12 @@ export const Datasets: React.FC = () => {
 
   // Upload Handlers
   const handleOpenUpload = (preselectedExId?: string) => {
-    const initialExId = preselectedExId || (selectedExerciseId !== 'all' ? selectedExerciseId : (exercises[0] ? String(exercises[0].id) : ''));
+    // Only preselect if an explicit exercise ID was passed in
+    const initialExId = preselectedExId && preselectedExId !== 'all' ? String(preselectedExId) : '';
     setUploadExerciseId(initialExId);
-    const initialEx = exercises.find((ex) => String(ex.id) === String(initialExId));
+    const initialEx = initialExId ? exercises.find((ex) => String(ex.id) === String(initialExId)) : null;
     setUploadExerciseSearch(initialEx ? initialEx.name : '');
+    setUploadCategoryFilter('All');
     setIsUploadExDropdownOpen(false);
     setSelectedFiles([]);
     setIsUploadModalOpen(true);
@@ -596,17 +606,33 @@ export const Datasets: React.FC = () => {
     return exercises.find((ex) => String(ex.id) === String(uploadExerciseId));
   }, [exercises, uploadExerciseId]);
 
+  const uploadCategoryCounts = useMemo(() => {
+    const counts: Record<string, number> = { All: exercises.length };
+    exercises.forEach((ex) => {
+      const cat = ex.category || 'Other';
+      counts[cat] = (counts[cat] || 0) + 1;
+    });
+    return counts;
+  }, [exercises]);
+
   const filteredUploadExercises = useMemo(() => {
     const query = uploadExerciseSearch.trim().toLowerCase();
-    if (!query || (selectedUploadEx && selectedUploadEx.name.toLowerCase() === query)) {
-      return exercises;
-    }
-    return exercises.filter(
-      (ex) =>
+    return exercises.filter((ex) => {
+      // Category tab filtering
+      if (uploadCategoryFilter !== 'All' && ex.category?.toLowerCase() !== uploadCategoryFilter.toLowerCase()) {
+        return false;
+      }
+      if (!query || (selectedUploadEx && selectedUploadEx.name.toLowerCase() === query)) {
+        return true;
+      }
+      return (
         ex.name.toLowerCase().includes(query) ||
-        (ex.category && ex.category.toLowerCase().includes(query))
-    );
-  }, [exercises, uploadExerciseSearch, selectedUploadEx]);
+        (ex.category && ex.category.toLowerCase().includes(query)) ||
+        (ex.targetMuscle && ex.targetMuscle.toLowerCase().includes(query)) ||
+        (ex.equipment && ex.equipment.toLowerCase().includes(query))
+      );
+    });
+  }, [exercises, uploadExerciseSearch, uploadCategoryFilter, selectedUploadEx]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
@@ -674,12 +700,12 @@ export const Datasets: React.FC = () => {
             headers: { 'Content-Type': 'multipart/form-data' },
             timeout: 90000,
           });
-          
+
           if (uploadRes.data?.path) {
             const finalVideoUrl = uploadRes.data.path.startsWith('http://')
               ? uploadRes.data.path.replace('http://', 'https://')
               : uploadRes.data.path;
-              
+
             uploadedSamples.push({
               id: `s-${Date.now()}-${i}`,
               url: finalVideoUrl,
@@ -1293,7 +1319,7 @@ export const Datasets: React.FC = () => {
                         onMouseEnter={(e) => {
                           const p = e.currentTarget.play();
                           if (p !== undefined) {
-                            p.catch(() => {});
+                            p.catch(() => { });
                           }
                         }}
                         onMouseLeave={(e) => {
@@ -1490,141 +1516,338 @@ export const Datasets: React.FC = () => {
 
             <form onSubmit={handleUploadSubmit} className="flex-1 flex flex-col overflow-hidden">
               <div className="p-6 sm:p-7 space-y-4 overflow-y-auto flex-1">
-                {/* Target Exercise Selection (Searchable & Typable) */}
-                <div className="relative" ref={uploadExRef}>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label className="block text-xs font-bold text-zinc-700">
+                {/* Target Exercise Selection (Enhanced & Searchable) */}
+                <div className="space-y-2.5" ref={uploadExRef}>
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-bold text-zinc-800 tracking-wide uppercase flex items-center gap-1.5">
+                      <Dumbbell className="w-3.5 h-3.5 text-[#8B0000]" />
                       Target Exercise <span className="text-[#8B0000]">*</span>
                     </label>
-                    {selectedUploadEx && (
-                      <span className="text-[11px] font-semibold text-zinc-500">
-                        Category: <strong className="text-zinc-700">{selectedUploadEx.category}</strong>
-                      </span>
-                    )}
+                    <span className="text-[11px] font-medium text-zinc-500 bg-zinc-100 px-2 py-0.5 rounded-full border border-zinc-200/60">
+                      {exercises.length} Exercises
+                    </span>
                   </div>
 
-                  <div className="relative">
-                    <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="text"
-                      placeholder="Type to search exercise (e.g. Squats, Bicep Curl)..."
-                      value={uploadExerciseSearch}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        setUploadExerciseSearch(val);
-                        setIsUploadExDropdownOpen(true);
-                        const match = exercises.find(
-                          (ex) => ex.name.toLowerCase() === val.trim().toLowerCase()
-                        );
-                        if (match) {
-                          setUploadExerciseId(String(match.id));
-                        } else if (uploadExerciseId && selectedUploadEx?.name !== val) {
-                          setUploadExerciseId('');
-                        }
-                      }}
-                      onFocus={() => setIsUploadExDropdownOpen(true)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          if (filteredUploadExercises.length > 0) {
-                            const first = filteredUploadExercises[0];
-                            setUploadExerciseId(String(first.id));
-                            setUploadExerciseSearch(first.name);
-                            setIsUploadExDropdownOpen(false);
-                          }
-                        } else if (e.key === 'Escape') {
-                          setIsUploadExDropdownOpen(false);
-                        }
-                      }}
-                      className={cn(
-                        'w-full text-sm border rounded-xl bg-zinc-50 text-zinc-900 pl-10 pr-20 py-2.5 font-medium transition-all focus:outline-none',
-                        isUploadExDropdownOpen
-                          ? 'border-[#8B0000] ring-2 ring-[#8B0000]/10 bg-white'
-                          : uploadExerciseId
-                          ? 'border-emerald-300 bg-emerald-50/20'
-                          : 'border-zinc-200 hover:border-zinc-300'
-                      )}
-                    />
-
-                    <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
-                      {uploadExerciseSearch && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setUploadExerciseSearch('');
-                            setUploadExerciseId('');
-                            setIsUploadExDropdownOpen(true);
-                          }}
-                          title="Clear search"
-                          className="p-1 rounded-full text-zinc-400 hover:text-zinc-600 hover:bg-zinc-200/60 transition-colors cursor-pointer"
-                        >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => setIsUploadExDropdownOpen(!isUploadExDropdownOpen)}
-                        title="Toggle exercise list"
-                        className="p-1 rounded-full text-zinc-400 hover:text-zinc-600 hover:bg-zinc-200/60 transition-colors cursor-pointer"
-                      >
-                        <ChevronDown
-                          className={cn(
-                            'w-4 h-4 transition-transform duration-200',
-                            isUploadExDropdownOpen && 'rotate-180'
-                          )}
-                        />
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Dropdown Options List */}
-                  {isUploadExDropdownOpen && (
-                    <div className="absolute left-0 right-0 top-full mt-1.5 bg-white rounded-2xl border border-zinc-200 shadow-2xl p-2 z-50 animate-in fade-in zoom-in-95 duration-100 max-h-56 overflow-y-auto">
-                      {filteredUploadExercises.length > 0 ? (
-                        <div className="space-y-1">
-                          {filteredUploadExercises.map((ex) => {
-                            const isSelected = String(ex.id) === String(uploadExerciseId);
-                            return (
-                              <button
-                                key={ex.id}
-                                type="button"
-                                onClick={() => {
-                                  setUploadExerciseId(String(ex.id));
-                                  setUploadExerciseSearch(ex.name);
-                                  setIsUploadExDropdownOpen(false);
-                                }}
+                  {/* Selected Exercise Hero Preview Card (shown when selected and dropdown is closed) */}
+                  {selectedUploadEx && !isUploadExDropdownOpen && (
+                    <div className="group relative overflow-hidden bg-gradient-to-br from-zinc-50 via-white to-red-50/20 rounded-2xl border border-zinc-200/90 p-3.5 shadow-xs hover:border-[#8B0000]/40 transition-all">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#8B0000] to-[#600000] text-white flex items-center justify-center flex-shrink-0 shadow-xs">
+                            <Dumbbell className="w-5 h-5" />
+                          </div>
+                          <div className="min-w-0">
+                            <h4 className="font-bold text-sm text-zinc-900 truncate">
+                              {selectedUploadEx.name}
+                            </h4>
+                            <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                              <span
                                 className={cn(
-                                  'w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold text-left transition-all cursor-pointer',
-                                  isSelected
-                                    ? 'bg-[#8B0000] text-white shadow-xs'
-                                    : 'text-zinc-800 hover:bg-zinc-100'
+                                  'text-[10px] px-2 py-0.5 rounded-md font-semibold tracking-wide uppercase',
+                                  selectedUploadEx.category === 'Strength'
+                                    ? 'bg-rose-50 text-rose-700 border border-rose-200/60'
+                                    : selectedUploadEx.category === 'Bodyweight'
+                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
+                                    : selectedUploadEx.category === 'Core'
+                                    ? 'bg-amber-50 text-amber-700 border border-amber-200/60'
+                                    : 'bg-blue-50 text-blue-700 border border-blue-200/60'
                                 )}
                               >
-                                <div className="flex items-center gap-2 truncate">
-                                  <span className="truncate">{ex.name}</span>
-                                  <span
-                                    className={cn(
-                                      'text-[10px] px-2 py-0.5 rounded-md font-medium',
-                                      isSelected
-                                        ? 'bg-white/20 text-white'
-                                        : 'bg-zinc-100 text-zinc-500'
-                                    )}
-                                  >
-                                    {ex.category}
-                                  </span>
-                                </div>
-                                {isSelected && <Check className="w-4 h-4 text-white flex-shrink-0 ml-2" />}
+                                {selectedUploadEx.category}
+                              </span>
+                              {selectedUploadEx.targetMuscle && (
+                                <span className="text-[11px] text-zinc-600 font-medium flex items-center gap-1">
+                                  <Target className="w-3 h-3 text-zinc-400" />
+                                  {selectedUploadEx.targetMuscle}
+                                </span>
+                              )}
+                              {selectedUploadEx.equipment && (
+                                <span className="text-[11px] text-zinc-400 font-medium">
+                                  • {selectedUploadEx.equipment}
+                                </span>
+                              )}
+                              {selectedUploadEx.aiStatus && (
+                                <span
+                                  className={cn(
+                                    'text-[10px] px-2 py-0.5 rounded-full font-semibold ml-1',
+                                    selectedUploadEx.aiStatus === 'Active'
+                                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
+                                      : selectedUploadEx.aiStatus === 'Training'
+                                      ? 'bg-amber-50 text-amber-700 border border-amber-200/60'
+                                      : 'bg-zinc-100 text-zinc-500'
+                                  )}
+                                >
+                                  ● {selectedUploadEx.aiStatus}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 flex-shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsUploadExDropdownOpen(true);
+                              setTimeout(() => uploadInputRef.current?.focus(), 50);
+                            }}
+                            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-100 hover:bg-[#8B0000] hover:text-white text-zinc-700 text-xs font-bold transition-all cursor-pointer shadow-2xs group-hover:bg-[#8B0000] group-hover:text-white"
+                          >
+                            <Search className="w-3.5 h-3.5" />
+                            Change
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setUploadExerciseId('');
+                              setUploadExerciseSearch('');
+                              setIsUploadExDropdownOpen(true);
+                              setTimeout(() => uploadInputRef.current?.focus(), 50);
+                            }}
+                            title="Clear selected exercise"
+                            className="p-1.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-400 hover:text-zinc-700 transition-colors cursor-pointer"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Search Input Box */}
+                  <div className={cn('relative', selectedUploadEx && !isUploadExDropdownOpen && 'hidden')}>
+                    <div className="relative flex items-center">
+                      <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none transition-colors" />
+                      <input
+                        ref={uploadInputRef}
+                        type="text"
+                        placeholder="Type to search & select exercise (e.g. Squats, Push-Up, Bicep Curl)..."
+                        value={uploadExerciseSearch}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setUploadExerciseSearch(val);
+                          setIsUploadExDropdownOpen(true);
+                          const match = exercises.find(
+                            (ex) => ex.name.toLowerCase() === val.trim().toLowerCase()
+                          );
+                          if (match) {
+                            setUploadExerciseId(String(match.id));
+                          } else if (uploadExerciseId && selectedUploadEx?.name !== val) {
+                            setUploadExerciseId('');
+                          }
+                        }}
+                        onFocus={() => setIsUploadExDropdownOpen(true)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            if (filteredUploadExercises.length > 0) {
+                              const first = filteredUploadExercises[0];
+                              setUploadExerciseId(String(first.id));
+                              setUploadExerciseSearch(first.name);
+                              setIsUploadExDropdownOpen(false);
+                            }
+                          } else if (e.key === 'Escape') {
+                            setIsUploadExDropdownOpen(false);
+                          }
+                        }}
+                        className={cn(
+                          'w-full text-sm border rounded-2xl bg-zinc-50/90 text-zinc-900 pl-10 pr-24 py-3 font-medium transition-all focus:outline-none shadow-2xs',
+                          isUploadExDropdownOpen
+                            ? 'border-[#8B0000] ring-4 ring-[#8B0000]/10 bg-white shadow-md'
+                            : uploadExerciseId
+                            ? 'border-emerald-300 bg-emerald-50/20'
+                            : 'border-zinc-200 hover:border-zinc-300'
+                        )}
+                      />
+
+                      <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+                        {uploadExerciseSearch && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setUploadExerciseSearch('');
+                              setUploadExerciseId('');
+                              setIsUploadExDropdownOpen(true);
+                              uploadInputRef.current?.focus();
+                            }}
+                            title="Clear search"
+                            className="p-1 rounded-full text-zinc-400 hover:text-zinc-600 hover:bg-zinc-200/60 transition-colors cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                        <span className="text-[10px] font-semibold text-zinc-400 bg-zinc-200/60 px-2 py-0.5 rounded-md">
+                          {filteredUploadExercises.length}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setIsUploadExDropdownOpen(!isUploadExDropdownOpen)}
+                          title="Toggle exercise list"
+                          className="p-1 rounded-full text-zinc-400 hover:text-zinc-600 hover:bg-zinc-200/60 transition-colors cursor-pointer"
+                        >
+                          <ChevronDown
+                            className={cn(
+                              'w-4 h-4 transition-transform duration-200',
+                              isUploadExDropdownOpen && 'rotate-180 text-[#8B0000]'
+                            )}
+                          />
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Enhanced Dropdown Search Menu */}
+                    {isUploadExDropdownOpen && (
+                      <div className="absolute left-0 right-0 top-full mt-2 bg-white/95 backdrop-blur-md rounded-2xl border border-zinc-200 shadow-2xl p-3 z-50 animate-in fade-in zoom-in-95 duration-150">
+                        {/* Category Filter Tabs */}
+                        <div className="flex items-center gap-1.5 pb-2.5 mb-2 border-b border-zinc-100 overflow-x-auto no-scrollbar">
+                          {['All', 'Strength', 'Bodyweight', 'Core', 'Cardio'].map((cat) => {
+                            const isCatActive = uploadCategoryFilter === cat;
+                            const count = uploadCategoryCounts[cat] || 0;
+                            return (
+                              <button
+                                key={cat}
+                                type="button"
+                                onClick={() => setUploadCategoryFilter(cat)}
+                                className={cn(
+                                  'px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5',
+                                  isCatActive
+                                    ? 'bg-[#8B0000] text-white shadow-2xs'
+                                    : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
+                                )}
+                              >
+                                {cat}
+                                <span
+                                  className={cn(
+                                    'text-[10px] px-1.5 py-0.2 rounded-full font-bold',
+                                    isCatActive ? 'bg-white/20 text-white' : 'bg-zinc-200 text-zinc-500'
+                                  )}
+                                >
+                                  {count}
+                                </span>
                               </button>
                             );
                           })}
                         </div>
-                      ) : (
-                        <div className="p-4 text-center text-xs text-zinc-400">
-                          No exercises found matching "<strong>{uploadExerciseSearch}</strong>"
-                        </div>
-                      )}
-                    </div>
-                  )}
+
+                        {/* Exercise Items List */}
+                        {filteredUploadExercises.length > 0 ? (
+                          <div className="max-h-60 overflow-y-auto space-y-1 pr-1 custom-scrollbar">
+                            {filteredUploadExercises.map((ex) => {
+                              const isSelected = String(ex.id) === String(uploadExerciseId);
+                              return (
+                                <button
+                                  key={ex.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setUploadExerciseId(String(ex.id));
+                                    setUploadExerciseSearch(ex.name);
+                                    setIsUploadExDropdownOpen(false);
+                                  }}
+                                  className={cn(
+                                    'w-full flex items-center justify-between p-2.5 rounded-xl text-left transition-all cursor-pointer group',
+                                    isSelected
+                                      ? 'bg-gradient-to-r from-[#8B0000] to-[#720000] text-white shadow-xs'
+                                      : 'hover:bg-zinc-100/90 text-zinc-800'
+                                  )}
+                                >
+                                  <div className="flex items-center gap-2.5 min-w-0">
+                                    <div
+                                      className={cn(
+                                        'w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 text-xs font-bold transition-colors',
+                                        isSelected
+                                          ? 'bg-white/20 text-white'
+                                          : 'bg-zinc-100 text-zinc-600 group-hover:bg-red-50 group-hover:text-[#8B0000]'
+                                      )}
+                                    >
+                                      <Dumbbell className="w-4 h-4" />
+                                    </div>
+                                    <div className="min-w-0">
+                                      <p className="text-xs font-bold truncate leading-tight">{ex.name}</p>
+                                      <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                                        <span
+                                          className={cn(
+                                            'text-[10px] px-1.5 py-0.2 rounded font-medium',
+                                            isSelected
+                                              ? 'bg-white/20 text-white'
+                                              : 'bg-zinc-100 text-zinc-500 group-hover:bg-zinc-200'
+                                          )}
+                                        >
+                                          {ex.category}
+                                        </span>
+                                        {ex.targetMuscle && (
+                                          <span
+                                            className={cn(
+                                              'text-[10px]',
+                                              isSelected ? 'text-white/80' : 'text-zinc-400'
+                                            )}
+                                          >
+                                            • {ex.targetMuscle}
+                                          </span>
+                                        )}
+                                        {ex.equipment && (
+                                          <span
+                                            className={cn(
+                                              'text-[10px]',
+                                              isSelected ? 'text-white/70' : 'text-zinc-400'
+                                            )}
+                                          >
+                                            • {ex.equipment}
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center gap-2 flex-shrink-0 ml-2">
+                                    {ex.aiStatus && (
+                                      <span
+                                        className={cn(
+                                          'text-[10px] px-2 py-0.5 rounded-full font-semibold',
+                                          isSelected
+                                            ? 'bg-white/20 text-white'
+                                            : ex.aiStatus === 'Active'
+                                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/50'
+                                            : ex.aiStatus === 'Training'
+                                            ? 'bg-amber-50 text-amber-700 border border-amber-200/50'
+                                            : 'bg-zinc-100 text-zinc-500'
+                                        )}
+                                      >
+                                        {ex.aiStatus}
+                                      </span>
+                                    )}
+                                    {isSelected && <Check className="w-4 h-4 text-white flex-shrink-0" />}
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <div className="py-8 text-center">
+                            <Search className="w-8 h-8 text-zinc-300 mx-auto mb-2" />
+                            <p className="text-xs font-bold text-zinc-700">
+                              No exercises found matching "{uploadExerciseSearch}"
+                            </p>
+                            {uploadCategoryFilter !== 'All' && (
+                              <p className="text-[11px] text-zinc-400 mt-0.5">
+                                in category <strong className="text-zinc-600">{uploadCategoryFilter}</strong>
+                              </p>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setUploadExerciseSearch('');
+                                setUploadCategoryFilter('All');
+                                uploadInputRef.current?.focus();
+                              }}
+                              className="mt-3 px-3 py-1.5 text-xs font-bold text-[#8B0000] bg-red-50 hover:bg-red-100 rounded-xl transition-colors cursor-pointer"
+                            >
+                              Reset Search & Filters
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 {/* Video File Dropzone */}
@@ -1740,317 +1963,323 @@ export const Datasets: React.FC = () => {
         </div>
       )}
 
-      {/* ── VIEW DATASET MODAL (Strictly 1 Video Per Modal) ── */}
-      {viewingDataset && (() => {
-        const samples = viewingDataset.samples || [];
-        const totalClips = samples.length;
-        const safeIdx = Math.min(Math.max(0, activeClipIndex), Math.max(0, totalClips - 1));
-        const activeSample = samples[safeIdx] || {
-          id: 's-active',
-          url: '',
-          label: 'Good Form',
-          createdAt: viewingDataset.uploadDate.split('T')[0],
-        };
-        const isViolation = activeSample.label?.toLowerCase().includes('violation');
+{/* ── VIEW DATASET MODAL (Strictly 1 Video Per Modal) ── */ }
+{
+  viewingDataset && (() => {
+    const samples = viewingDataset.samples || [];
+    const totalClips = samples.length;
+    const safeIdx = Math.min(Math.max(0, activeClipIndex), Math.max(0, totalClips - 1));
+    const activeSample = samples[safeIdx] || {
+      id: 's-active',
+      url: '',
+      label: 'Good Form',
+      createdAt: viewingDataset.uploadDate.split('T')[0],
+    };
+    const isViolation = activeSample.label?.toLowerCase().includes('violation');
 
-        return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs animate-in fade-in duration-150">
-            <div className="bg-white rounded-3xl border border-zinc-200 shadow-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden">
-              {/* Modal Header */}
-              <div className="flex items-start justify-between p-6 pb-4 border-b border-zinc-100 flex-shrink-0 bg-white">
-                <div>
-                  <div className="flex items-center gap-2.5 flex-wrap">
-                    <h3 className="text-xl font-bold text-zinc-900">{viewingDataset.name}</h3>
-                    <span
-                      className={cn(
-                        'text-xs px-2.5 py-0.5 rounded-full font-bold border',
-                        isViolation
-                          ? 'bg-rose-50 text-rose-700 border-rose-200'
-                          : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                      )}
-                    >
-                      {activeSample.label || 'Good Form'}
-                    </span>
-                    <span className="text-xs px-2.5 py-0.5 rounded-full bg-zinc-100 text-zinc-700 border border-zinc-200 font-semibold">
-                      {viewingDataset.category}
-                    </span>
-                  </div>
-                  <p className="text-xs text-zinc-500 mt-1">
-                    Exercise: <strong className="text-zinc-800">{viewingDataset.exerciseName}</strong> •{' '}
-                    Uploaded {viewingDataset.uploadDate.split('T')[0]}
-                  </p>
-                </div>
-                <button
-                  onClick={() => setViewingDataset(null)}
-                  className="p-1.5 rounded-full hover:bg-zinc-100 text-zinc-400 hover:text-zinc-600 transition-colors cursor-pointer"
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs animate-in fade-in duration-150">
+        <div className="bg-white rounded-3xl border border-zinc-200 shadow-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+          {/* Modal Header */}
+          <div className="flex items-start justify-between p-6 pb-4 border-b border-zinc-100 flex-shrink-0 bg-white">
+            <div>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <h3 className="text-xl font-bold text-zinc-900">{viewingDataset.name}</h3>
+                <span
+                  className={cn(
+                    'text-xs px-2.5 py-0.5 rounded-full font-bold border',
+                    isViolation
+                      ? 'bg-rose-50 text-rose-700 border-rose-200'
+                      : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                  )}
                 >
-                  <X className="w-5 h-5" />
-                </button>
+                  {activeSample.label || 'Good Form'}
+                </span>
+                <span className="text-xs px-2.5 py-0.5 rounded-full bg-zinc-100 text-zinc-700 border border-zinc-200 font-semibold">
+                  {viewingDataset.category}
+                </span>
               </div>
+              <p className="text-xs text-zinc-500 mt-1">
+                Exercise: <strong className="text-zinc-800">{viewingDataset.exerciseName}</strong> •{' '}
+                Uploaded {viewingDataset.uploadDate.split('T')[0]}
+              </p>
+            </div>
+            <button
+              onClick={() => setViewingDataset(null)}
+              className="p-1.5 rounded-full hover:bg-zinc-100 text-zinc-400 hover:text-zinc-600 transition-colors cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
 
-              {/* Single Video Player Section */}
-              <div className="p-6 space-y-4 overflow-y-auto flex-1">
-                {activeSample.url ? (
-                  <div className="bg-black rounded-2xl overflow-hidden border border-zinc-800 shadow-md flex flex-col">
-                    <div className="relative aspect-video bg-black flex items-center justify-center">
-                      <video
-                        key={activeSample.url}
-                        src={activeSample.url}
-                        controls
-                        playsInline
-                        autoPlay
-                        preload="metadata"
-                        className="w-full h-full object-contain"
-                      />
-                    </div>
-                    <div className="p-3 bg-zinc-900 flex items-center justify-between text-xs text-white">
-                      <span className="font-semibold flex items-center gap-1.5">
-                        <CheckCircle
-                          className={cn(
-                            'w-3.5 h-3.5',
-                            isViolation ? 'text-rose-400' : 'text-emerald-400'
-                          )}
-                        />
-                        {activeSample.label}
-                      </span>
-                      <div className="flex items-center gap-3">
-                        <span className="text-zinc-400">Captured on {activeSample.createdAt}</span>
-                        <a
-                          href={activeSample.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-xs text-rose-300 hover:text-white underline transition-colors"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          Direct Video Link ↗
-                        </a>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="bg-zinc-50 rounded-2xl border border-zinc-200 p-8 text-center text-zinc-500">
-                    <FileVideo className="w-10 h-10 text-zinc-300 mx-auto mb-2" />
-                    <p className="text-xs font-semibold">Video preview is currently unavailable.</p>
-                  </div>
-                )}
-
-                {/* Clip Navigator if multiple clips exist in legacy item (strictly 1 clip displayed at a time) */}
-                {totalClips > 1 && (
-                  <div className="flex items-center justify-between bg-zinc-50 border border-zinc-200 rounded-xl px-4 py-2.5 text-xs">
-                    <span className="text-zinc-600 font-medium">
-                      Clip <strong className="text-zinc-900">{safeIdx + 1}</strong> of{' '}
-                      <strong className="text-zinc-900">{totalClips}</strong>
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setActiveClipIndex((prev) => Math.max(0, prev - 1))}
-                        disabled={safeIdx === 0}
-                        className="px-3 py-1 bg-white border border-zinc-200 rounded-lg text-zinc-700 hover:bg-zinc-100 disabled:opacity-40 font-semibold cursor-pointer shadow-2xs"
-                      >
-                        Previous Clip
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setActiveClipIndex((prev) => Math.min(totalClips - 1, prev + 1))
-                        }
-                        disabled={safeIdx >= totalClips - 1}
-                        className="px-3 py-1 bg-white border border-zinc-200 rounded-lg text-zinc-700 hover:bg-zinc-100 disabled:opacity-40 font-semibold cursor-pointer shadow-2xs"
-                      >
-                        Next Clip
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* Dataset / Clip Description */}
-                {viewingDataset.description && (
-                  <div className="bg-zinc-50 rounded-2xl border border-zinc-200 p-4">
-                    <h5 className="text-xs font-bold text-zinc-700 mb-1">Form & Training Notes</h5>
-                    <p className="text-xs text-zinc-600 leading-relaxed">{viewingDataset.description}</p>
-                  </div>
-                )}
-
-                {/* Metadata Row */}
-                <div className="grid grid-cols-2 gap-3 text-xs">
-                  <div className="bg-zinc-50 border border-zinc-100 rounded-xl p-3">
-                    <span className="text-zinc-400 block text-[11px] font-medium">AI Model Status</span>
-                    <span className="font-bold text-zinc-800">{viewingDataset.aiModelStatus}</span>
-                  </div>
-                  <div className="bg-zinc-50 border border-zinc-100 rounded-xl p-3">
-                    <span className="text-zinc-400 block text-[11px] font-medium">Dataset Status</span>
-                    <span className="font-bold text-zinc-800">{viewingDataset.status}</span>
+          {/* Single Video Player Section */}
+          <div className="p-6 space-y-4 overflow-y-auto flex-1">
+            {activeSample.url ? (
+              <div className="bg-black rounded-2xl overflow-hidden border border-zinc-800 shadow-md flex flex-col">
+                <div className="relative aspect-video bg-black flex items-center justify-center">
+                  <video
+                    key={activeSample.url}
+                    src={activeSample.url}
+                    controls
+                    playsInline
+                    autoPlay
+                    preload="metadata"
+                    className="w-full h-full object-contain"
+                  />
+                </div>
+                <div className="p-3 bg-zinc-900 flex items-center justify-between text-xs text-white">
+                  <span className="font-semibold flex items-center gap-1.5">
+                    <CheckCircle
+                      className={cn(
+                        'w-3.5 h-3.5',
+                        isViolation ? 'text-rose-400' : 'text-emerald-400'
+                      )}
+                    />
+                    {activeSample.label}
+                  </span>
+                  <div className="flex items-center gap-3">
+                    <span className="text-zinc-400">Captured on {activeSample.createdAt}</span>
+                    <a
+                      href={activeSample.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs text-rose-300 hover:text-white underline transition-colors"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      Direct Video Link ↗
+                    </a>
                   </div>
                 </div>
               </div>
+            ) : (
+              <div className="bg-zinc-50 rounded-2xl border border-zinc-200 p-8 text-center text-zinc-500">
+                <FileVideo className="w-10 h-10 text-zinc-300 mx-auto mb-2" />
+                <p className="text-xs font-semibold">Video preview is currently unavailable.</p>
+              </div>
+            )}
 
-              {/* Modal Footer */}
-              <div className="p-6 pt-4 pb-6 border-t border-zinc-100 flex items-center justify-between flex-shrink-0 bg-white">
+            {/* Clip Navigator if multiple clips exist in legacy item (strictly 1 clip displayed at a time) */}
+            {totalClips > 1 && (
+              <div className="flex items-center justify-between bg-zinc-50 border border-zinc-200 rounded-xl px-4 py-2.5 text-xs">
+                <span className="text-zinc-600 font-medium">
+                  Clip <strong className="text-zinc-900">{safeIdx + 1}</strong> of{' '}
+                  <strong className="text-zinc-900">{totalClips}</strong>
+                </span>
                 <div className="flex items-center gap-2">
                   <button
-                    onClick={() => {
-                      const dsToManage = viewingDataset;
-                      setViewingDataset(null);
-                      setManagingDataset(dsToManage);
-                    }}
-                    className="flex items-center gap-1.5 px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-bold rounded-xl transition-all cursor-pointer"
+                    type="button"
+                    onClick={() => setActiveClipIndex((prev) => Math.max(0, prev - 1))}
+                    disabled={safeIdx === 0}
+                    className="px-3 py-1 bg-white border border-zinc-200 rounded-lg text-zinc-700 hover:bg-zinc-100 disabled:opacity-40 font-semibold cursor-pointer shadow-2xs"
                   >
-                    <Settings className="w-3.5 h-3.5" /> Manage
+                    Previous Clip
                   </button>
                   <button
-                    onClick={() => {
-                      const dsToDelete = viewingDataset;
-                      setViewingDataset(null);
-                      setDeletingDataset(dsToDelete);
-                    }}
-                    className="flex items-center gap-1.5 px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold rounded-xl transition-all cursor-pointer"
+                    type="button"
+                    onClick={() =>
+                      setActiveClipIndex((prev) => Math.min(totalClips - 1, prev + 1))
+                    }
+                    disabled={safeIdx >= totalClips - 1}
+                    className="px-3 py-1 bg-white border border-zinc-200 rounded-lg text-zinc-700 hover:bg-zinc-100 disabled:opacity-40 font-semibold cursor-pointer shadow-2xs"
                   >
-                    <Trash2 className="w-3.5 h-3.5 text-rose-600" /> Delete Video
+                    Next Clip
                   </button>
                 </div>
-                <button
-                  onClick={() => setViewingDataset(null)}
-                  className="px-5 py-2 bg-[#8B0000] text-white text-xs font-bold rounded-xl hover:bg-[#720000] transition-all cursor-pointer shadow-sm"
-                >
-                  Close
-                </button>
+              </div>
+            )}
+
+            {/* Dataset / Clip Description */}
+            {viewingDataset.description && (
+              <div className="bg-zinc-50 rounded-2xl border border-zinc-200 p-4">
+                <h5 className="text-xs font-bold text-zinc-700 mb-1">Form & Training Notes</h5>
+                <p className="text-xs text-zinc-600 leading-relaxed">{viewingDataset.description}</p>
+              </div>
+            )}
+
+            {/* Metadata Row */}
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="bg-zinc-50 border border-zinc-100 rounded-xl p-3">
+                <span className="text-zinc-400 block text-[11px] font-medium">AI Model Status</span>
+                <span className="font-bold text-zinc-800">{viewingDataset.aiModelStatus}</span>
+              </div>
+              <div className="bg-zinc-50 border border-zinc-100 rounded-xl p-3">
+                <span className="text-zinc-400 block text-[11px] font-medium">Dataset Status</span>
+                <span className="font-bold text-zinc-800">{viewingDataset.status}</span>
               </div>
             </div>
           </div>
-        );
-      })()}
 
-      {/* ── MANAGE DATASET MODAL ── */}
-      {managingDataset && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white rounded-3xl border border-zinc-200 shadow-2xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden">
-            <div className="flex items-center justify-between p-6 sm:p-8 pb-4 border-b border-zinc-100 flex-shrink-0 bg-white">
-              <div>
-                <h3 className="text-lg font-bold text-zinc-900">Manage Dataset</h3>
-                <p className="text-xs text-zinc-500 mt-0.5">{managingDataset.exerciseName}</p>
-              </div>
+          {/* Modal Footer */}
+          <div className="p-6 pt-4 pb-6 border-t border-zinc-100 flex items-center justify-between flex-shrink-0 bg-white">
+            <div className="flex items-center gap-2">
               <button
-                onClick={() => setManagingDataset(null)}
-                className="p-1.5 rounded-full hover:bg-zinc-100 text-zinc-400 hover:text-zinc-600 transition-colors cursor-pointer"
+                onClick={() => {
+                  const dsToManage = viewingDataset;
+                  setViewingDataset(null);
+                  setManagingDataset(dsToManage);
+                }}
+                className="flex items-center gap-1.5 px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-bold rounded-xl transition-all cursor-pointer"
               >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="p-6 sm:p-8 space-y-4 overflow-y-auto flex-1">
-              <div>
-                <label className="block text-xs font-bold text-zinc-700 mb-1.5">Dataset Name</label>
-                <input
-                  type="text"
-                  value={managingDataset.name}
-                  onChange={(e) =>
-                    setManagingDataset({ ...managingDataset, name: e.target.value })
-                  }
-                  className="w-full text-sm border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-900 px-3.5 py-2.5 focus:outline-none focus:border-[#8B0000]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-zinc-700 mb-1.5">Dataset Status</label>
-                <select
-                  value={managingDataset.status}
-                  onChange={(e) =>
-                    setManagingDataset({
-                      ...managingDataset,
-                      status: e.target.value as any,
-                    })
-                  }
-                  className="w-full text-sm border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-900 px-3.5 py-2.5 focus:outline-none focus:border-[#8B0000]"
-                >
-                  <option value="Ready">Ready</option>
-                  <option value="Processing">Processing</option>
-                  <option value="Raw">Raw</option>
-                  <option value="Archived">Archived</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-zinc-700 mb-1.5">AI Model Status</label>
-                <select
-                  value={managingDataset.aiModelStatus}
-                  onChange={(e) =>
-                    setManagingDataset({
-                      ...managingDataset,
-                      aiModelStatus: e.target.value as any,
-                    })
-                  }
-                  className="w-full text-sm border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-900 px-3.5 py-2.5 focus:outline-none focus:border-[#8B0000]"
-                >
-                  <option value="Active">Active</option>
-                  <option value="Training">Training</option>
-                  <option value="Untrained">Untrained</option>
-                  <option value="Failed">Failed</option>
-                </select>
-              </div>
-
-              <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 flex items-start gap-2.5">
-                <Sparkles className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
-                <p className="text-xs text-amber-800">
-                  Changing status to <strong>Training</strong> will trigger landmark extraction pipeline on the AI Engine.
-                </p>
-              </div>
-            </div>
-
-            <div className="p-6 sm:p-8 pt-4 pb-6 border-t border-zinc-100 flex items-center justify-end gap-3 flex-shrink-0 bg-white">
-              <button
-                onClick={() => setManagingDataset(null)}
-                className="px-4 py-2 text-xs font-semibold text-zinc-700 bg-white border border-zinc-200 rounded-xl hover:bg-zinc-50 cursor-pointer"
-              >
-                Cancel
+                <Settings className="w-3.5 h-3.5" /> Manage
               </button>
               <button
                 onClick={() => {
-                  setDatasets((prev) =>
-                    prev.map((d) => (d.id === managingDataset.id ? managingDataset : d))
-                  );
-                  setToastMessage(`Dataset "${managingDataset.name}" updated.`);
-                  setManagingDataset(null);
+                  const dsToDelete = viewingDataset;
+                  setViewingDataset(null);
+                  setDeletingDataset(dsToDelete);
                 }}
-                className="px-5 py-2 bg-[#8B0000] text-white text-xs font-bold rounded-xl hover:bg-[#720000] transition-all cursor-pointer shadow-md"
+                className="flex items-center gap-1.5 px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold rounded-xl transition-all cursor-pointer"
               >
-                Save Changes
+                <Trash2 className="w-3.5 h-3.5 text-rose-600" /> Delete Video
               </button>
             </div>
+            <button
+              onClick={() => setViewingDataset(null)}
+              className="px-5 py-2 bg-[#8B0000] text-white text-xs font-bold rounded-xl hover:bg-[#720000] transition-all cursor-pointer shadow-sm"
+            >
+              Close
+            </button>
           </div>
         </div>
-      )}
+      </div>
+    );
+  })()
+}
 
-      {/* ── DELETE CONFIRMATION MODAL ── */}
-      {deletingDataset && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white rounded-3xl border border-zinc-200 shadow-2xl max-w-md w-full p-6 sm:p-8 space-y-4 overflow-hidden">
-            <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 mx-auto">
-              <Trash2 className="w-6 h-6" />
-            </div>
-            <div className="text-center">
-              <h3 className="text-lg font-bold text-zinc-900">Delete Training Dataset?</h3>
-              <p className="text-xs text-zinc-500 mt-1">
-                Are you sure you want to delete <strong>"{deletingDataset.name}"</strong>? This will remove all associated video frames from training pipeline.
-              </p>
-            </div>
-            <div className="flex items-center justify-center gap-3 pt-3">
-              <button
-                onClick={() => setDeletingDataset(null)}
-                className="px-4 py-2 text-xs font-semibold text-zinc-700 bg-white border border-zinc-200 rounded-xl hover:bg-zinc-50 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleDeleteConfirm}
-                className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl transition-all shadow-md cursor-pointer"
-              >
-                Confirm Delete
-              </button>
-            </div>
+{/* ── MANAGE DATASET MODAL ── */ }
+{
+  managingDataset && (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+      <div className="bg-white rounded-3xl border border-zinc-200 shadow-2xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden">
+        <div className="flex items-center justify-between p-6 sm:p-8 pb-4 border-b border-zinc-100 flex-shrink-0 bg-white">
+          <div>
+            <h3 className="text-lg font-bold text-zinc-900">Manage Dataset</h3>
+            <p className="text-xs text-zinc-500 mt-0.5">{managingDataset.exerciseName}</p>
+          </div>
+          <button
+            onClick={() => setManagingDataset(null)}
+            className="p-1.5 rounded-full hover:bg-zinc-100 text-zinc-400 hover:text-zinc-600 transition-colors cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="p-6 sm:p-8 space-y-4 overflow-y-auto flex-1">
+          <div>
+            <label className="block text-xs font-bold text-zinc-700 mb-1.5">Dataset Name</label>
+            <input
+              type="text"
+              value={managingDataset.name}
+              onChange={(e) =>
+                setManagingDataset({ ...managingDataset, name: e.target.value })
+              }
+              className="w-full text-sm border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-900 px-3.5 py-2.5 focus:outline-none focus:border-[#8B0000]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-zinc-700 mb-1.5">Dataset Status</label>
+            <select
+              value={managingDataset.status}
+              onChange={(e) =>
+                setManagingDataset({
+                  ...managingDataset,
+                  status: e.target.value as any,
+                })
+              }
+              className="w-full text-sm border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-900 px-3.5 py-2.5 focus:outline-none focus:border-[#8B0000]"
+            >
+              <option value="Ready">Ready</option>
+              <option value="Processing">Processing</option>
+              <option value="Raw">Raw</option>
+              <option value="Archived">Archived</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-zinc-700 mb-1.5">AI Model Status</label>
+            <select
+              value={managingDataset.aiModelStatus}
+              onChange={(e) =>
+                setManagingDataset({
+                  ...managingDataset,
+                  aiModelStatus: e.target.value as any,
+                })
+              }
+              className="w-full text-sm border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-900 px-3.5 py-2.5 focus:outline-none focus:border-[#8B0000]"
+            >
+              <option value="Active">Active</option>
+              <option value="Training">Training</option>
+              <option value="Untrained">Untrained</option>
+              <option value="Failed">Failed</option>
+            </select>
+          </div>
+
+          <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 flex items-start gap-2.5">
+            <Sparkles className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
+            <p className="text-xs text-amber-800">
+              Changing status to <strong>Training</strong> will trigger landmark extraction pipeline on the AI Engine.
+            </p>
           </div>
         </div>
-      )}
+
+        <div className="p-6 sm:p-8 pt-4 pb-6 border-t border-zinc-100 flex items-center justify-end gap-3 flex-shrink-0 bg-white">
+          <button
+            onClick={() => setManagingDataset(null)}
+            className="px-4 py-2 text-xs font-semibold text-zinc-700 bg-white border border-zinc-200 rounded-xl hover:bg-zinc-50 cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={() => {
+              setDatasets((prev) =>
+                prev.map((d) => (d.id === managingDataset.id ? managingDataset : d))
+              );
+              setToastMessage(`Dataset "${managingDataset.name}" updated.`);
+              setManagingDataset(null);
+            }}
+            className="px-5 py-2 bg-[#8B0000] text-white text-xs font-bold rounded-xl hover:bg-[#720000] transition-all cursor-pointer shadow-md"
+          >
+            Save Changes
+          </button>
+        </div>
+      </div>
     </div>
+  )
+}
+
+{/* ── DELETE CONFIRMATION MODAL ── */ }
+{
+  deletingDataset && (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+      <div className="bg-white rounded-3xl border border-zinc-200 shadow-2xl max-w-md w-full p-6 sm:p-8 space-y-4 overflow-hidden">
+        <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 mx-auto">
+          <Trash2 className="w-6 h-6" />
+        </div>
+        <div className="text-center">
+          <h3 className="text-lg font-bold text-zinc-900">Delete Training Dataset?</h3>
+          <p className="text-xs text-zinc-500 mt-1">
+            Are you sure you want to delete <strong>"{deletingDataset.name}"</strong>? This will remove all associated video frames from training pipeline.
+          </p>
+        </div>
+        <div className="flex items-center justify-center gap-3 pt-3">
+          <button
+            onClick={() => setDeletingDataset(null)}
+            className="px-4 py-2 text-xs font-semibold text-zinc-700 bg-white border border-zinc-200 rounded-xl hover:bg-zinc-50 cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleDeleteConfirm}
+            className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl transition-all shadow-md cursor-pointer"
+          >
+            Confirm Delete
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+    </div >
   );
 };

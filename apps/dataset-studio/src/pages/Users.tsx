@@ -573,7 +573,8 @@ export const Users: React.FC = () => {
                     required
                     value={editFirstName}
                     onChange={(e) => setEditFirstName(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-zinc-300 rounded-lg bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/30 transition-all"
+                    placeholder="First name"
+                    className="w-full px-3.5 py-2.5 text-sm font-medium text-zinc-900 placeholder-zinc-400 border border-zinc-300 rounded-xl bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/30 transition-all shadow-2xs"
                   />
                 </div>
                 <div>
@@ -583,7 +584,8 @@ export const Users: React.FC = () => {
                     required
                     value={editLastName}
                     onChange={(e) => setEditLastName(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-zinc-300 rounded-lg bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/30 transition-all"
+                    placeholder="Last name"
+                    className="w-full px-3.5 py-2.5 text-sm font-medium text-zinc-900 placeholder-zinc-400 border border-zinc-300 rounded-xl bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/30 transition-all shadow-2xs"
                   />
                 </div>
               </div>
@@ -596,7 +598,8 @@ export const Users: React.FC = () => {
                   required
                   value={editEmail}
                   onChange={(e) => setEditEmail(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-zinc-300 rounded-lg bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/30 transition-all"
+                  placeholder="user@example.com"
+                  className="w-full px-3.5 py-2.5 text-sm font-medium text-zinc-900 placeholder-zinc-400 border border-zinc-300 rounded-xl bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/30 transition-all shadow-2xs"
                 />
               </div>
 
@@ -607,11 +610,11 @@ export const Users: React.FC = () => {
                   <select
                     value={editGender}
                     onChange={(e) => setEditGender(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-zinc-300 rounded-lg bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/30 transition-all cursor-pointer"
+                    className="w-full px-3.5 py-2.5 text-sm font-medium text-zinc-900 border border-zinc-300 rounded-xl bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/30 transition-all cursor-pointer shadow-2xs"
                   >
-                    <option value="Male">Male</option>
-                    <option value="Female">Female</option>
-                    <option value="Other">Other</option>
+                    <option value="Male" className="text-zinc-900 bg-white">Male</option>
+                    <option value="Female" className="text-zinc-900 bg-white">Female</option>
+                    <option value="Other" className="text-zinc-900 bg-white">Other</option>
                   </select>
                 </div>
                 <div>
@@ -623,7 +626,8 @@ export const Users: React.FC = () => {
                     required
                     value={editAge}
                     onChange={(e) => setEditAge(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-zinc-300 rounded-lg bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/30 transition-all"
+                    placeholder="25"
+                    className="w-full px-3.5 py-2.5 text-sm font-medium text-zinc-900 placeholder-zinc-400 border border-zinc-300 rounded-xl bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/30 transition-all shadow-2xs"
                   />
                 </div>
               </div>
@@ -637,7 +641,7 @@ export const Users: React.FC = () => {
                   value={editGoal}
                   onChange={(e) => setEditGoal(e.target.value)}
                   placeholder="e.g. I wanna get bulks, I wanna get lean..."
-                  className="w-full px-3 py-2 text-sm border border-zinc-300 rounded-lg bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/30 transition-all"
+                  className="w-full px-3.5 py-2.5 text-sm font-medium text-zinc-900 placeholder-zinc-400 border border-zinc-300 rounded-xl bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/30 transition-all shadow-2xs"
                 />
               </div>
 
@@ -647,11 +651,11 @@ export const Users: React.FC = () => {
                 <select
                   value={editFitnessLevel}
                   onChange={(e) => setEditFitnessLevel(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-zinc-300 rounded-lg bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/30 transition-all cursor-pointer"
+                  className="w-full px-3.5 py-2.5 text-sm font-medium text-zinc-900 border border-zinc-300 rounded-xl bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/30 transition-all cursor-pointer shadow-2xs"
                 >
-                  <option value="Beginner">Beginner</option>
-                  <option value="Intermediate">Intermediate</option>
-                  <option value="Advanced">Advanced</option>
+                  <option value="Beginner" className="text-zinc-900 bg-white">Beginner</option>
+                  <option value="Intermediate" className="text-zinc-900 bg-white">Intermediate</option>
+                  <option value="Advanced" className="text-zinc-900 bg-white">Advanced</option>
                 </select>
               </div>
 
