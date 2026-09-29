@@ -17,6 +17,7 @@ const getExerciseMeta = (id: string) => {
         'shoulder_press': { title: 'SHOULDER PRESS', shadowColor: '#7000FF' },
         'pushup': { title: 'PUSH UPS', shadowColor: '#FFB800' },
         'bodyweight_squats': { title: 'BODYWEIGHT SQUATS', shadowColor: '#FF0055' },
+        'squat': { title: 'BODYWEIGHT SQUATS', shadowColor: '#FF0055' },
     };
     return map[id] || { title: 'WORKOUT', shadowColor: '#FFFFFF' };
 };
@@ -153,7 +154,8 @@ export default function WorkoutTrackingScreen() {
                                 }
                             }, 2000);
                             
-                            wsService.sendFrame(id, manipResult.base64);
+                            const normalizedExerciseId = id === 'squat' ? 'bodyweight_squats' : id;
+                            wsService.sendFrame(normalizedExerciseId, manipResult.base64);
                         }
                     }
                 } catch (e) {

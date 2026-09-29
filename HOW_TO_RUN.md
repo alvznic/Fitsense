@@ -22,7 +22,7 @@ Update these two files with your IP:
 **Step 3: Start the 3 Servers (Open 3 separate terminals)**
 - **Terminal 1 (AI Engine):** `cd apps/ai-engine` -> `./.venv/Scripts/python -m uvicorn app.main:app --host 0.0.0.0 --port 8000`
 - **Terminal 2 (NestJS Backend):** `cd apps/backend` -> `npm run start:dev`
-- **Terminal 3 (Expo Frontend):** `cd apps/frontend` -> `npx expo start --tunnel -c`
+- **Terminal 3 (Expo Frontend):** `cd apps/frontend` -> `npx expo start -c`
 
 ---
 
@@ -62,6 +62,29 @@ npx expo start --tunnel -c
 
 ---
 
+### Option C: Direct Wi-Fi via Git Bash (Explicit Dev-Client IP)
+*Use this when running the Expo Dev Client over Wi-Fi, especially if you have multiple network adapters or Metro binds to the wrong interface.*
+
+**Step 1: Check your Wi-Fi IPv4 Address**
+```bash
+ipconfig | findstr "IPv4"
+```
+*(e.g., `192.168.1.8`)*
+
+**Step 2: Start Metro with your exact IP (Git Bash)**
+```bash
+cd apps/frontend
+REACT_NATIVE_PACKAGER_HOSTNAME=192.168.1.8 npx expo start --dev-client -c
+```
+*(If on PowerShell, use: `$env:REACT_NATIVE_PACKAGER_HOSTNAME="192.168.1.8"; npx expo start --dev-client -c`)*
+
+**Step 3: Connect on Phone**
+1. Open the **FitSense** app on your phone.
+2. Tap **"Enter URL manually"** on the Dev Launcher screen.
+3. Enter: `http://192.168.1.8:8081` (using your IP) and tap **Connect**.
+
+---
+
 ## Technical Details
 
 ### 1. AI Engine
@@ -81,16 +104,19 @@ Open `d:\FITSENSE\apps\frontend\src\services\websocket.ts` and update the `url` 
   3. Replace `https` with `wss` and paste it into `websocket.ts` (e.g., `wss://<random-words>.loca.lt/ws/exercise`).
 
 ### 3. Start the Expo App (Frontend)
-- **Standard Start (Wi-Fi / USB):** `npm run start`
-- **Clear Cache (If things are acting weird):** `npx expo start -c`
-- **Tunnel Start (If using localtunnel for backend):** `npx expo start --tunnel`
+- **Dev Client Start (Wi-Fi / USB):** `npx expo start --dev-client -c`
+- **Tunnel Start:** `npx expo start --dev-client --tunnel -c`
 
-**Fixing "Host Unreachable" (Network IP Mismatch):**
-Sometimes your PC's IP address changes, but Expo broadcasts the old one. If you are on **Git Bash**, force Expo to use your true IP address:
+**Fixing "Host Unreachable" (Network IP Mismatch / Multi-adapter):**
+If Expo broadcasts an incorrect adapter IP, force Metro to bind your Wi-Fi IP:
 ```bash
-REACT_NATIVE_PACKAGER_HOSTNAME=192.168.1.18 npx expo start -c
+# Git Bash:
+REACT_NATIVE_PACKAGER_HOSTNAME=192.168.1.8 npx expo start --dev-client -c
+
+# PowerShell:
+$env:REACT_NATIVE_PACKAGER_HOSTNAME="192.168.1.8"; npx expo start --dev-client -c
 ```
-*(Replace 192.168.1.18 with your actual IPv4 address).*
+*(Replace `192.168.1.8` with your actual IPv4 address).*
 
 ### Important Reminders
 * Every time your computer restarts or changes networks, your Wi-Fi IP address (like `192.168.1.35`) might change. Always verify it using `ipconfig` if the app suddenly shows an Axios Network Error.

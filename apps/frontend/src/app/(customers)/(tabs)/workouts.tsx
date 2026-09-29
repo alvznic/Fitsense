@@ -149,7 +149,7 @@ export default function WorkoutsTabScreen() {
         modelId: ex.name?.toLowerCase().includes('lateral') 
           ? 'lateral_raise' 
           : ex.name?.toLowerCase().includes('squat') 
-            ? 'bodyweight_squats' 
+            ? 'squat' 
             : 'bicep_curl',
         setList: Array.from({ length: ex.sets || 4 }).map((_, i) => ({
           setNumber: String(i + 1).padStart(2, '0'),
