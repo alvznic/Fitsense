@@ -248,7 +248,7 @@ export const Users: React.FC = () => {
         <button
           onClick={fetchUsers}
           disabled={loading}
-          className="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-zinc-700 bg-white border border-zinc-200 rounded-xl hover:bg-zinc-50 transition-all cursor-pointer disabled:opacity-50 shadow-sm"
+          className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-zinc-700 bg-white border border-zinc-200 rounded-xl hover:bg-zinc-50 transition-all cursor-pointer disabled:opacity-50 shadow-sm"
         >
           <RefreshCw className={cn('w-4 h-4', loading && 'animate-spin')} />
           Refresh
@@ -435,10 +435,15 @@ export const Users: React.FC = () => {
           </div>
         </div>
 
-        {/* User Detail Panel */}
+        {/* User Detail Panel (Responsive Modal on Mobile, Sidebar on Desktop) */}
         {selectedUser && (
-          <div className="w-full xl:w-96 flex-shrink-0 animate-in fade-in zoom-in-95 duration-150">
-            <div className="bg-white rounded-2xl shadow-sm border border-zinc-100 overflow-hidden xl:sticky xl:top-6 max-h-[calc(100vh-3rem)] overflow-y-auto">
+          <div
+            className="fixed inset-0 z-50 p-4 bg-black/60 backdrop-blur-xs flex items-center justify-center xl:static xl:z-auto xl:p-0 xl:bg-transparent xl:backdrop-blur-none xl:block xl:w-96 flex-shrink-0 animate-in fade-in duration-150"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setSelectedUser(null);
+            }}
+          >
+            <div className="bg-white rounded-2xl shadow-2xl xl:shadow-sm border border-zinc-100 overflow-hidden xl:sticky xl:top-6 w-full max-w-lg xl:max-w-none max-h-[90vh] xl:max-h-[calc(100vh-3rem)] overflow-y-auto">
               {/* Profile Header */}
               <div className="bg-gradient-to-br from-[#8B0000] to-[#6a0000] px-6 py-6 relative">
                 <button

@@ -74,24 +74,24 @@ export const Activity: React.FC = () => {
   });
 
   return (
-    <div className="p-8">
+    <div className="p-4 sm:p-6 lg:p-8">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-bold tracking-tight text-zinc-900">Activity / History</h1>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900">Activity / History</h1>
             <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded-full bg-[#8B0000]/10 text-[#8B0000] border border-[#8B0000]/20 shadow-xs">
               {filtered.length} Workout Sessions
             </span>
           </div>
-          <p className="text-sm text-zinc-500 mt-1">
+          <p className="text-xs sm:text-sm text-zinc-500 mt-1">
             Live workout session stream, telemetry logs, completed routines, and athlete precision tracking.
           </p>
         </div>
         <button
           onClick={fetchActivity}
           disabled={loading}
-          className="flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-zinc-700 bg-white border border-zinc-200 rounded-xl hover:bg-zinc-50 transition-all cursor-pointer disabled:opacity-50 shadow-sm"
+          className="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2.5 text-xs sm:text-sm font-semibold text-zinc-700 bg-white border border-zinc-200 rounded-xl hover:bg-zinc-50 transition-all cursor-pointer disabled:opacity-50 shadow-sm"
         >
           <RefreshCw className={cn('w-4 h-4', loading && 'animate-spin')} />
           Refresh
@@ -115,32 +115,32 @@ export const Activity: React.FC = () => {
       )}
 
       {/* Filters */}
-      <div className="bg-white rounded-2xl border border-zinc-100 shadow-sm p-4 mb-5 flex flex-wrap items-center gap-3">
-        <div className="relative">
+      <div className="bg-white rounded-2xl border border-zinc-100 shadow-sm p-3.5 sm:p-4 mb-5 flex flex-wrap items-center gap-3">
+        <div className="relative flex-1 min-w-[200px]">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
           <input
             type="text"
             placeholder="Search user or workout..."
             value={search}
             onChange={e => setSearch(e.target.value)}
-            className="pl-9 pr-4 py-2 text-sm border border-zinc-200 rounded-lg bg-zinc-50 text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/20 transition-all w-56"
+            className="pl-9 pr-4 py-2 text-sm border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/20 transition-all w-full"
           />
         </div>
 
-        <div className="relative">
+        <div className="relative flex-1 sm:flex-initial min-w-[140px]">
           <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
           <input
             type="date"
             value={filterDate}
             onChange={e => setFilterDate(e.target.value)}
-            className="pl-9 pr-4 py-2 text-sm border border-zinc-200 rounded-lg bg-zinc-50 text-zinc-700 focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/20 transition-all"
+            className="pl-9 pr-4 py-2 text-sm border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-700 focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/20 transition-all w-full"
           />
         </div>
 
         <div className="flex items-center gap-1.5">
           <Filter className="w-4 h-4 text-zinc-400 flex-shrink-0" />
           <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)}
-            className="text-sm border border-zinc-200 rounded-lg bg-zinc-50 text-zinc-700 px-3 py-2 focus:outline-none focus:border-[#8B0000] transition-all cursor-pointer">
+            className="text-sm border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-700 px-3 py-2 focus:outline-none focus:border-[#8B0000] transition-all cursor-pointer font-medium">
             {['All', 'Completed'].map(s => <option key={s}>{s}</option>)}
           </select>
         </div>

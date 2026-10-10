@@ -7,6 +7,7 @@ import {
   Database,
   Zap,
   LogOut,
+  X,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import logoImage from '../assets/logo-fitsense-light.png';
@@ -58,93 +59,144 @@ interface SidebarProps {
   onNavigate: (page: PageKey) => void;
   currentUser: any;
   onLogout: () => void;
+  isOpen?: boolean;
+  onClose?: () => void;
 }
 
-export const Sidebar: React.FC<SidebarProps> = ({ activePage, onNavigate, currentUser, onLogout }) => {
+export const Sidebar: React.FC<SidebarProps> = ({
+  activePage,
+  onNavigate,
+  currentUser,
+  onLogout,
+  isOpen = false,
+  onClose,
+}) => {
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const initials = `${currentUser?.firstName?.[0] ?? ''}${currentUser?.lastName?.[0] ?? ''}`.toUpperCase() || 'A';
   const fullName = `${currentUser?.firstName ?? ''} ${currentUser?.lastName ?? ''}`.trim() || 'Admin';
 
+  const handleItemClick = (key: PageKey) => {
+    onNavigate(key);
+    if (onClose) {
+      onClose();
+    }
+  };
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && showLogoutConfirm) {
-        setShowLogoutConfirm(false);
+      if (e.key === 'Escape') {
+        if (showLogoutConfirm) {
+          setShowLogoutConfirm(false);
+        } else if (isOpen && onClose) {
+          onClose();
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showLogoutConfirm]);
+  }, [showLogoutConfirm, isOpen, onClose]);
+
+  const sidebarContent = (
+    <div className="w-64 h-full bg-[#111827] flex flex-col border-r border-white/5 select-none">
+      {/* Logo & Mobile Close Header */}
+      <div className="px-5 py-5 sm:py-6 border-b border-white/5 flex-shrink-0 flex items-center justify-between">
+        <img src={logoImage} alt="FitSense" className="h-10 sm:h-12 w-auto max-w-[170px] sm:max-w-[190px] object-contain" />
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            className="lg:hidden p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            title="Close menu"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        )}
+      </div>
+
+      {/* Nav — scrollable */}
+      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+        {navSections.map((section) => (
+          <div key={section.title}>
+            {/* Section Label */}
+            <p className="px-2 mb-1.5 text-[10px] font-semibold tracking-widest text-zinc-600 uppercase">
+              {section.title}
+            </p>
+
+            {/* Section Items */}
+            <div className="space-y-0.5">
+              {section.items.map((item) => {
+                const isActive = activePage === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    onClick={() => handleItemClick(item.key)}
+                    className={cn(
+                      'w-full flex items-center gap-3 px-3 py-2.5 sm:py-2 rounded-xl text-sm font-medium transition-all cursor-pointer group active:scale-[0.98]',
+                      isActive
+                        ? 'bg-[#8B0000] text-white shadow-[0_2px_10px_rgba(139,0,0,0.35)]'
+                        : 'text-zinc-400 hover:text-white hover:bg-white/5'
+                    )}
+                  >
+                    <span className={cn(
+                      'flex-shrink-0 transition-colors',
+                      isActive ? 'text-white' : 'text-zinc-500 group-hover:text-zinc-300'
+                    )}>
+                      {item.icon}
+                    </span>
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </nav>
+
+      {/* Admin Profile — always pinned to bottom */}
+      <div className="flex-shrink-0 px-3 py-3 border-t border-white/5 bg-[#0f1522]">
+        <button
+          onClick={() => setShowLogoutConfirm(true)}
+          title="Log out"
+          className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-white/5 transition-colors cursor-pointer group"
+        >
+          {/* Avatar */}
+          <div className="w-8 h-8 rounded-full bg-zinc-700 flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
+            {initials}
+          </div>
+
+          {/* Name */}
+          <span className="flex-1 text-left text-sm font-medium text-zinc-200 truncate">
+            {fullName}
+          </span>
+
+          {/* Logout icon */}
+          <LogOut className="w-4 h-4 text-zinc-500 group-hover:text-red-400 transition-colors flex-shrink-0" />
+        </button>
+      </div>
+    </div>
+  );
 
   return (
     <>
-      <aside className="w-60 h-screen sticky top-0 flex-shrink-0 bg-[#111827] flex flex-col border-r border-white/5">
-
-        {/* Logo */}
-        <div className="px-5 py-6 border-b border-white/5 flex-shrink-0 flex items-center justify-center">
-          <img src={logoImage} alt="FitSense" className="h-12 w-auto max-w-[190px] object-contain mx-auto" />
-        </div>
-
-        {/* Nav — scrollable */}
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
-          {navSections.map((section) => (
-            <div key={section.title}>
-              {/* Section Label */}
-              <p className="px-2 mb-1.5 text-[10px] font-semibold tracking-widest text-zinc-600 uppercase">
-                {section.title}
-              </p>
-
-              {/* Section Items */}
-              <div className="space-y-0.5">
-                {section.items.map((item) => {
-                  const isActive = activePage === item.key;
-                  return (
-                    <button
-                      key={item.key}
-                      onClick={() => onNavigate(item.key)}
-                      className={cn(
-                        'w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-all cursor-pointer group',
-                        isActive
-                          ? 'bg-[#8B0000] text-white shadow-[0_2px_10px_rgba(139,0,0,0.35)]'
-                          : 'text-zinc-400 hover:text-white hover:bg-white/5'
-                      )}
-                    >
-                      <span className={cn(
-                        'flex-shrink-0 transition-colors',
-                        isActive ? 'text-white' : 'text-zinc-500 group-hover:text-zinc-300'
-                      )}>
-                        {item.icon}
-                      </span>
-                      <span>{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </nav>
-
-        {/* Admin Profile — always pinned to bottom */}
-        <div className="flex-shrink-0 px-3 py-3 border-t border-white/5">
-          <button
-            onClick={() => setShowLogoutConfirm(true)}
-            title="Log out"
-            className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-white/5 transition-colors cursor-pointer group"
-          >
-            {/* Avatar */}
-            <div className="w-8 h-8 rounded-full bg-zinc-700 flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
-              {initials}
-            </div>
-
-            {/* Name */}
-            <span className="flex-1 text-left text-sm font-medium text-zinc-200 truncate">
-              {fullName}
-            </span>
-
-            {/* Logout icon */}
-            <LogOut className="w-4 h-4 text-zinc-500 group-hover:text-red-400 transition-colors flex-shrink-0" />
-          </button>
-        </div>
+      {/* ── DESKTOP SIDEBAR (Sticky on lg screens) ── */}
+      <aside className="hidden lg:flex w-64 h-screen sticky top-0 flex-shrink-0 z-30">
+        {sidebarContent}
       </aside>
+
+      {/* ── MOBILE SLIDE-OVER DRAWER (Fixed Overlay on < lg screens) ── */}
+      {isOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          {/* Backdrop blur overlay */}
+          <div
+            className="fixed inset-0 bg-black/70 backdrop-blur-xs animate-in fade-in duration-200"
+            onClick={onClose}
+          />
+          {/* Drawer Panel */}
+          <div className="relative z-10 w-72 max-w-[85vw] h-full shadow-2xl animate-in slide-in-from-left duration-200">
+            {sidebarContent}
+          </div>
+        </div>
+      )}
 
       {/* Logout Confirmation Modal */}
       {showLogoutConfirm && (

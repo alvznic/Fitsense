@@ -306,16 +306,16 @@ const WorkoutPerformanceChart: React.FC<{ data: WorkoutTrendPoint[] }> = ({ data
       </svg>
 
       {/* Bottom Chart Legend */}
-      <div className="flex items-center justify-center gap-6 mt-1 text-xs">
-        <div className="flex items-center gap-2 text-zinc-700 font-medium">
+      <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-6 mt-2 text-[11px] sm:text-xs">
+        <div className="flex items-center gap-1.5 sm:gap-2 text-zinc-700 font-medium">
           <span className="w-2.5 h-2.5 rounded-full bg-[#0088ff]" />
           <span>Form Accuracy (%)</span>
         </div>
-        <div className="flex items-center gap-2 text-zinc-700 font-medium">
+        <div className="flex items-center gap-1.5 sm:gap-2 text-zinc-700 font-medium">
           <span className="w-2.5 h-2.5 rounded-full bg-[#e11d48]" />
           <span>Form Corrections</span>
         </div>
-        <div className="flex items-center gap-2 text-zinc-700 font-medium">
+        <div className="flex items-center gap-1.5 sm:gap-2 text-zinc-700 font-medium">
           <span className="w-2.5 h-2.5 rounded-full bg-[#00a86b]" />
           <span>Completed Reps</span>
         </div>
@@ -564,21 +564,21 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   }, [baseStats]);
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-8">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-6 sm:space-y-8">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-zinc-900 flex items-center gap-2">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 flex items-center gap-2">
             Dashboard
             <span className="text-xs font-mono font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
               Live Overview
             </span>
           </h1>
-          <p className="text-sm text-zinc-500 mt-1">Exercise form accuracy, workout volume, and user progress metrics.</p>
+          <p className="text-xs sm:text-sm text-zinc-500 mt-0.5 sm:mt-1">Exercise form accuracy, workout volume, and user progress metrics.</p>
         </div>
 
         {/* Date Range Picker (Light Mode & Fully Working) */}
-        <div className="flex items-center gap-2.5 bg-white p-1 rounded-2xl border border-zinc-200 shadow-sm">
+        <div className="flex items-center justify-between gap-1.5 sm:gap-2.5 bg-white p-1 sm:p-1.5 rounded-2xl border border-zinc-200 shadow-sm w-full sm:w-auto">
           {/* Start Date Button / Input */}
           <div
             onClick={() => {
@@ -588,10 +588,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                 } catch {}
               }
             }}
-            className="relative flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-zinc-50 hover:bg-zinc-100 border border-zinc-200 text-zinc-800 text-xs font-mono font-semibold transition-all cursor-pointer group"
+            className="relative flex-1 sm:flex-initial flex items-center justify-center gap-2 sm:gap-2.5 px-2.5 sm:px-3.5 py-2 rounded-xl bg-zinc-50 hover:bg-zinc-100 border border-zinc-200 text-zinc-800 text-[11px] sm:text-xs font-mono font-semibold transition-all cursor-pointer group"
           >
             <span>{formatDateDisplay(startDate)}</span>
-            <Calendar className="w-3.5 h-3.5 text-zinc-400 group-hover:text-zinc-700 transition-colors" />
+            <Calendar className="w-3.5 h-3.5 text-zinc-400 group-hover:text-zinc-700 transition-colors flex-shrink-0" />
             <input
               ref={startInputRef}
               type="date"
@@ -606,7 +606,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
           </div>
 
           {/* Separator */}
-          <span className="text-xs font-medium text-zinc-400 select-none px-0.5">to</span>
+          <span className="text-[11px] sm:text-xs font-medium text-zinc-400 select-none px-0.5">to</span>
 
           {/* End Date Button / Input */}
           <div
@@ -617,10 +617,10 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                 } catch {}
               }
             }}
-            className="relative flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-zinc-50 hover:bg-zinc-100 border border-zinc-200 text-zinc-800 text-xs font-mono font-semibold transition-all cursor-pointer group"
+            className="relative flex-1 sm:flex-initial flex items-center justify-center gap-2 sm:gap-2.5 px-2.5 sm:px-3.5 py-2 rounded-xl bg-zinc-50 hover:bg-zinc-100 border border-zinc-200 text-zinc-800 text-[11px] sm:text-xs font-mono font-semibold transition-all cursor-pointer group"
           >
             <span>{formatDateDisplay(endDate)}</span>
-            <Calendar className="w-3.5 h-3.5 text-zinc-400 group-hover:text-zinc-700 transition-colors" />
+            <Calendar className="w-3.5 h-3.5 text-zinc-400 group-hover:text-zinc-700 transition-colors flex-shrink-0" />
             <input
               ref={endInputRef}
               type="date"

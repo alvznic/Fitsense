@@ -130,15 +130,25 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
       </div>
 
       {/* ── RIGHT: Form Panel ── */}
-      <div className="w-full lg:w-[42%] xl:w-[40%] min-h-screen bg-white flex items-center justify-center px-6 py-14 sm:px-12 lg:px-16">
+      <div className="w-full lg:w-[42%] xl:w-[40%] min-h-screen bg-white flex items-center justify-center px-5 py-10 sm:px-12 lg:px-16">
         <div className="w-full max-w-[400px]">
 
+          {/* Mobile Logo Brand */}
+          <div className="lg:hidden flex flex-col items-center justify-center mb-7">
+            <div className="px-4 py-2.5 rounded-2xl bg-[#111827] shadow-md mb-2 flex items-center justify-center">
+              <img src={logoImage} alt="FitSense" className="h-7 w-auto object-contain" />
+            </div>
+            <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-widest">
+              Admin & Dataset Studio
+            </span>
+          </div>
+
           {/* Title */}
-          <div className="mb-8 text-center">
-            <h1 className="text-3xl font-bold text-[#111827] tracking-tight mb-1.5">
+          <div className="mb-7 sm:mb-8 text-center">
+            <h1 className="text-2xl sm:text-3xl font-bold text-[#111827] tracking-tight mb-1.5">
               Log in
             </h1>
-            <p className="text-sm text-zinc-500 font-normal">
+            <p className="text-xs sm:text-sm text-zinc-500 font-normal">
               Please enter your details to sign in
             </p>
           </div>
