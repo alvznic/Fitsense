@@ -63,7 +63,9 @@
     "typescript": "~6.0.3"
   },
   "scripts": {
-    "start": "expo start",
+    "start": "node ./scripts/start-dev.js",
+    "dev": "node ./scripts/start-dev.js",
+    "start:raw": "expo start",
     "reset-project": "node ./scripts/reset-project.js",
     "android": "expo run:android",
     "ios": "expo run:ios",

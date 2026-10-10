@@ -62,26 +62,24 @@ npx expo start --tunnel -c
 
 ---
 
-### Option C: Direct Wi-Fi via Git Bash (Explicit Dev-Client IP)
-*Use this when running the Expo Dev Client over Wi-Fi, especially if you have multiple network adapters or Metro binds to the wrong interface.*
+### Option C: Dynamic Automatic Start (Recommended - Works in Git Bash & PowerShell)
+*Automatically detects your current Wi-Fi IP, reverses USB ports if an Android phone is connected, and starts Metro with no manual IP typing needed!*
 
-**Step 1: Check your Wi-Fi IPv4 Address**
-```bash
-ipconfig | findstr "IPv4"
-```
-*(e.g., `192.168.1.8`)*
-
-**Step 2: Start Metro with your exact IP (Git Bash)**
 ```bash
 cd apps/frontend
-REACT_NATIVE_PACKAGER_HOSTNAME=192.168.1.8 npx expo start --dev-client -c
+npm start
 ```
-*(If on PowerShell, use: `$env:REACT_NATIVE_PACKAGER_HOSTNAME="192.168.1.8"; npx expo start --dev-client -c`)*
+*(Or `npm run dev`)*
 
-**Step 3: Connect on Phone**
-1. Open the **FitSense** app on your phone.
-2. Tap **"Enter URL manually"** on the Dev Launcher screen.
-3. Enter: `http://192.168.1.8:8081` (using your IP) and tap **Connect**.
+**What it does automatically:**
+1. **Auto-kills any stale process holding port 8081** to avoid "port already in use" errors or frozen Metro daemons.
+2. Scans your network adapters and picks your active Wi-Fi IPv4 address dynamically.
+3. Checks if an Android phone is connected via USB and runs `adb reverse tcp:8081 tcp:8081` automatically.
+4. Launches `expo start --dev-client -c` with the detected IP.
+
+**Connect on Phone:**
+1. Open the **FitSense** app (with the blue arrow icon) on your phone.
+2. Under **DEVELOPMENT SERVERS**, tap the green dot server (`http://<your-ip>:8081`).
 
 ---
 
