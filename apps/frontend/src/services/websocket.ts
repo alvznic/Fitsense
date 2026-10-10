@@ -18,7 +18,7 @@ export class FitSenseWebSocket {
     private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
     // Can be overridden by creating a .env file with EXPO_PUBLIC_WS_URL
-    private url = process.env.EXPO_PUBLIC_WS_URL || "wss://hygiene-chronicle-sword-rights.trycloudflare.com/ws/exercise";
+    private url = process.env.EXPO_PUBLIC_WS_URL || "wss://fit-sense-mobile-app.onrender.com/ws/exercise";
 
     connect(url?: string) {
         if (url) this.url = url;

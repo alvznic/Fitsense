@@ -1,9 +1,8 @@
 import axios from 'axios';
 import { getAuthToken, getRefreshToken, saveAuthToken, saveRefreshToken, removeAuthToken, removeRefreshToken } from './auth';
 
-// Using highly stable Cloudflare Tunnel to perfectly bypass router isolation
 // Can be overridden by creating a .env file with EXPO_PUBLIC_API_URL
-export const BACKEND_URL = process.env.EXPO_PUBLIC_API_URL || 'https://conclusion-metals-latest-measuring.trycloudflare.com';
+export const BACKEND_URL = process.env.EXPO_PUBLIC_API_URL || 'https://fit-sense-mobile-app-vsvn.onrender.com';
 
 
 export const api = axios.create({

@@ -60,14 +60,22 @@ export interface ScanResult {
 }
 
 /**
- * Determine Python AI Engine HTTP endpoint based on the WebSocket URL.
+ * Determine Python AI Engine HTTP endpoint.
  */
 export const getAiEngineHttpUrl = (): string => {
   if (process.env.EXPO_PUBLIC_AI_ENGINE_URL) {
     return process.env.EXPO_PUBLIC_AI_ENGINE_URL.replace(/\/$/, '');
   }
-  // Active Cloudflare tunnel to local AI Engine — bypasses all Windows Firewall & Wi-Fi issues!
-  return 'https://express-skills-suse-graduates.trycloudflare.com';
+  if (process.env.EXPO_PUBLIC_WS_URL) {
+    try {
+      const parsed = new URL(process.env.EXPO_PUBLIC_WS_URL);
+      const protocol = parsed.protocol === 'wss:' ? 'https:' : 'http:';
+      return `${protocol}//${parsed.host}`;
+    } catch {
+      // fallback
+    }
+  }
+  return 'https://fit-sense-mobile-app.onrender.com';
 };
 
 /**
