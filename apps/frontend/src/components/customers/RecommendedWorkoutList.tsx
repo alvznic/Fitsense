@@ -107,7 +107,14 @@ export const RecommendedWorkoutList: React.FC<Props> = ({ workouts }) => {
               onPress={() => {
                 router.push({
                   pathname: '/(customers)/workout/tracker',
-                  params: { id: modelId }
+                  params: { 
+                    id: modelId,
+                    exerciseName: workout.title,
+                    exerciseId: workout.id || modelId,
+                    targetReps: '12',
+                    targetSets: '3',
+                    setIndex: '0',
+                  }
                 });
               }}
               style={{

@@ -9,6 +9,7 @@ export type FeedbackData = {
     skeleton: { x: number; y: number; z: number; v: number }[];
     feedbacks?: string[];
     raw_labels?: string[];
+    error?: string;
 };
 
 export class FitSenseWebSocket {

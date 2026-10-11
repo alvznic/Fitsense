@@ -11,6 +11,10 @@ const { width, height } = Dimensions.get('window');
 type HUDProps = {
     data: FeedbackData | null;
     isConnected: boolean;
+    targetReps?: number;
+    currentSet?: number;
+    totalSets?: number;
+    isSetCompleted?: boolean;
 };
 
 // Colors based on form state
@@ -50,7 +54,14 @@ const POSE_CONNECTIONS = [
     [28, 30], [30, 32], [28, 32],
 ];
 
-export const HUD: React.FC<HUDProps> = ({ data, isConnected }) => {
+export const HUD: React.FC<HUDProps> = ({ 
+    data, 
+    isConnected, 
+    targetReps, 
+    currentSet, 
+    totalSets, 
+    isSetCompleted 
+}) => {
     if (!isConnected) {
         return (
             <View style={styles.overlay}>
@@ -64,12 +75,28 @@ export const HUD: React.FC<HUDProps> = ({ data, isConnected }) => {
     // Voice Feedback Effect
     const lastSpoken = React.useRef('');
     const lastReps = React.useRef(0);
+    const targetAnnounced = React.useRef(false);
+
+    // Reset target announcement when set changes
+    React.useEffect(() => {
+        targetAnnounced.current = false;
+        lastReps.current = 0;
+    }, [currentSet]);
     
     // Announce completed reps
     React.useEffect(() => {
         if (data && data.reps > lastReps.current) {
             lastReps.current = data.reps;
             
+            // Check if target reps reached
+            if (targetReps && data.reps >= targetReps && !targetAnnounced.current) {
+                targetAnnounced.current = true;
+                Speech.stop();
+                Speech.speak(`Target reached! ${targetReps} reps completed. Great job!`, { rate: 1.1 });
+                lastSpoken.current = "Target reached!";
+                return;
+            }
+
             // If they completed a rep and their form is good
             if (data.raw_labels?.includes("good_form") || data.raw_label === "good_form") {
                 Speech.stop();
@@ -77,7 +104,7 @@ export const HUD: React.FC<HUDProps> = ({ data, isConnected }) => {
                 lastSpoken.current = "Good form!";
             }
         }
-    }, [data?.reps]);
+    }, [data?.reps, targetReps]);
 
     // Announce form corrections
     React.useEffect(() => {
@@ -112,21 +139,43 @@ export const HUD: React.FC<HUDProps> = ({ data, isConnected }) => {
     }
 
     const feedbackColor = getFeedbackColor(data.raw_label);
+    const progressPercent = targetReps 
+        ? Math.min(100, Math.round((data.reps / targetReps) * 100)) 
+        : 0;
 
     return (
         <View style={styles.overlay} pointerEvents="none">
-            {/* 
-               Skeleton lines have been removed! 
-               The AI Engine is still tracking you perfectly in the background, 
-               but without drawing the delayed lines, the app feels incredibly smooth and native. 
-            */}
-            
             {/* Dashboard UI */}
             <View style={styles.dashboard}>
-                {/* Rep Counter */}
-                <View style={styles.repContainer}>
-                    <Text style={styles.repLabel}>REPS</Text>
-                    <Text style={styles.repCount}>{data.reps}</Text>
+                {/* Rep Counter with Dedicated Target */}
+                <View style={[styles.repContainer, isSetCompleted ? styles.repContainerCompleted : null]}>
+                    <Text style={styles.repLabel}>
+                        {totalSets ? `SET ${currentSet || 1}/${totalSets}` : 'REPS'}
+                    </Text>
+                    
+                    <View style={styles.repCountRow}>
+                        <Text style={[styles.repCount, isSetCompleted ? { color: '#00F0FF' } : null]}>
+                            {data.reps}
+                        </Text>
+                        {targetReps ? (
+                            <Text style={styles.targetRepsText}>/{targetReps}</Text>
+                        ) : null}
+                    </View>
+
+                    {isSetCompleted ? (
+                        <View style={styles.targetCompletedBadge}>
+                            <Text style={styles.targetCompletedBadgeText}>✓ TARGET REACHED</Text>
+                        </View>
+                    ) : targetReps ? (
+                        <View style={styles.progressBarTrack}>
+                            <View 
+                                style={[
+                                    styles.progressBarFill, 
+                                    { width: `${progressPercent}%` }
+                                ]} 
+                            />
+                        </View>
+                    ) : null}
                 </View>
 
                 {/* State & Feedback */}
@@ -179,22 +228,66 @@ const styles = StyleSheet.create({
         alignItems: 'flex-end',
     },
     repContainer: {
-        backgroundColor: 'rgba(0,0,0,0.6)',
-        padding: 15,
-        borderRadius: 15,
+        backgroundColor: 'rgba(0,0,0,0.7)',
+        padding: 14,
+        borderRadius: 18,
         alignItems: 'center',
-        minWidth: 100,
+        minWidth: 125,
+        borderWidth: 1,
+        borderColor: 'rgba(255,255,255,0.15)',
+    },
+    repContainerCompleted: {
+        borderColor: '#00F0FF',
+        borderWidth: 2,
+        backgroundColor: 'rgba(0, 240, 255, 0.15)',
     },
     repLabel: {
-        color: '#A0A0A0',
-        fontSize: 14,
-        fontWeight: '700',
-        letterSpacing: 1,
+        color: '#94A3B8',
+        fontSize: 12,
+        fontWeight: '800',
+        letterSpacing: 1.5,
+        textTransform: 'uppercase',
+    },
+    repCountRow: {
+        flexDirection: 'row',
+        alignItems: 'baseline',
     },
     repCount: {
         color: '#FFF',
-        fontSize: 48,
+        fontSize: 44,
         fontWeight: '900',
+    },
+    targetRepsText: {
+        color: '#64748B',
+        fontSize: 22,
+        fontWeight: '700',
+        marginLeft: 2,
+    },
+    progressBarTrack: {
+        width: 90,
+        height: 5,
+        backgroundColor: 'rgba(255,255,255,0.2)',
+        borderRadius: 3,
+        marginTop: 6,
+        overflow: 'hidden',
+    },
+    progressBarFill: {
+        height: '100%',
+        backgroundColor: '#00F0FF',
+        borderRadius: 3,
+    },
+    targetCompletedBadge: {
+        backgroundColor: '#00F0FF',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 6,
+        marginTop: 6,
+    },
+    targetCompletedBadgeText: {
+        color: '#0F172A',
+        fontSize: 9,
+        fontWeight: '900',
+        letterSpacing: 0.5,
     },
     infoContainer: {
         flex: 1,

@@ -18,6 +18,10 @@ app.include_router(ws.router)
 app.include_router(dataset.router)
 app.include_router(posture.router)
 
+@app.get("/")
+def root():
+    return {"status": "ok", "service": "FitSense AI Engine"}
+
 @app.get("/health")
 def health_check():
     return {"status": "ok", "service": "FitSense AI Engine"}

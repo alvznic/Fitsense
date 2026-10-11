@@ -175,7 +175,13 @@ export default function ScanScreen() {
             onPress={() =>
               router.push({
                 pathname: '/(customers)/workout/tracker',
-                params: { id: item.id },
+                params: { 
+                  id: item.id,
+                  exerciseName: item.title,
+                  targetReps: '12',
+                  targetSets: '3',
+                  setIndex: '0',
+                },
               })
             }
             className="bg-[#0F1428] rounded-[24px] p-5 mb-3.5 shadow-md relative overflow-hidden border border-slate-800"

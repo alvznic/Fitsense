@@ -159,9 +159,31 @@ export default function WorkoutDetailsScreen() {
         <TouchableOpacity 
           className="bg-[#990F02] py-4 rounded-xl flex-row justify-center items-center"
           onPress={() => {
-             // Pass the first exercise ID or the plan ID to the tracker!
-             // For now, we will just open the tracker screen we preserved.
-             router.push({ pathname: '/(customers)/workout/tracker', params: { id: plan.exercises[0]?.name || 'workout' } });
+             const firstEx = plan.exercises?.[0];
+             const rawName = firstEx?.name || 'Workout';
+             const modelId = rawName.toLowerCase().includes('lateral') 
+               ? 'lateral_raise' 
+               : rawName.toLowerCase().includes('squat') 
+                 ? 'squat' 
+                 : rawName.toLowerCase().includes('shoulder') 
+                   ? 'shoulder_press' 
+                   : rawName.toLowerCase().includes('push') 
+                     ? 'pushup' 
+                     : 'bicep_curl';
+
+             router.push({ 
+               pathname: '/(customers)/workout/tracker', 
+               params: { 
+                 id: modelId,
+                 exerciseId: String(firstEx?.id || '1'),
+                 exerciseName: rawName,
+                 targetReps: String(firstEx?.reps || 12),
+                 targetSets: String(firstEx?.sets || 4),
+                 setIndex: '0',
+                 planId: String(plan.id),
+                 planName: plan.title,
+               } 
+             });
           }}
         >
           <Ionicons name="play" size={24} color="white" className="mr-2" />

@@ -3,11 +3,15 @@ import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import { Camera, useCameraDevice, useCameraPermission, usePhotoOutput } from 'react-native-vision-camera';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as ImageManipulator from 'expo-image-manipulator';
+import * as Haptics from 'expo-haptics';
+import * as Speech from 'expo-speech';
+import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../../services/api';
 import { wsService, FeedbackData } from '../../../services/websocket';
 import { HUD } from '../../../components/HUD';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { markSetCompleted } from '../../../services/workoutChecklist';
 
 // Helper to get exercise details from ID
 const getExerciseMeta = (id: string) => {
@@ -19,19 +23,60 @@ const getExerciseMeta = (id: string) => {
         'bodyweight_squats': { title: 'BODYWEIGHT SQUATS', shadowColor: '#FF0055' },
         'squat': { title: 'BODYWEIGHT SQUATS', shadowColor: '#FF0055' },
     };
-    return map[id] || { title: 'WORKOUT', shadowColor: '#FFFFFF' };
+    return map[id] || { title: 'WORKOUT', shadowColor: '#00F0FF' };
+};
+
+const defaultRepsMap: Record<string, number> = {
+    'bicep_curl': 12,
+    'lateral_raise': 15,
+    'shoulder_press': 10,
+    'pushup': 15,
+    'bodyweight_squats': 15,
+    'squat': 15,
 };
 
 export default function WorkoutTrackingScreen() {
-    const { id, planId, planName } = useLocalSearchParams<{ id: string, planId?: string, planName?: string }>();
+    const { 
+        id, 
+        planId, 
+        planName, 
+        exerciseId, 
+        exerciseName, 
+        targetReps: paramTargetReps, 
+        targetSets: paramTargetSets, 
+        setIndex: paramSetIndex, 
+        setKey: paramSetKey 
+    } = useLocalSearchParams<{ 
+        id: string; 
+        planId?: string; 
+        planName?: string; 
+        exerciseId?: string; 
+        exerciseName?: string; 
+        targetReps?: string; 
+        targetSets?: string; 
+        setIndex?: string; 
+        setKey?: string; 
+    }>();
+
     const router = useRouter();
     const exercise = getExerciseMeta(id);
+    const displayName = exerciseName || exercise.title;
+
+    // Target Reps and Sets
+    const targetReps = paramTargetReps ? parseInt(paramTargetReps, 10) : (defaultRepsMap[id] || 12);
+    const totalSets = paramTargetSets ? parseInt(paramTargetSets, 10) : 4;
+    const initialSetIndex = paramSetIndex ? parseInt(paramSetIndex, 10) : 0;
+
+    const [currentSetIndex, setCurrentSetIndex] = useState(initialSetIndex);
+    const [setBaseReps, setSetBaseReps] = useState(0);
+    const [isSetCompleted, setIsSetCompleted] = useState(false);
+    const [totalSessionReps, setTotalSessionReps] = useState(0);
 
     const { hasPermission, requestPermission } = useCameraPermission();
     const device = useCameraDevice('front');
     const photoOutput = usePhotoOutput();
     const cameraOutputs = useMemo(() => [photoOutput], [photoOutput]);
-    const cameraRef = useRef<Camera>(null);
+    const cameraRef = useRef<any>(null);
     
     const [isTracking, setIsTracking] = useState(false);
     const [feedbackData, setFeedbackData] = useState<FeedbackData | null>(null);
@@ -40,6 +85,43 @@ export default function WorkoutTrackingScreen() {
     const [countdown, setCountdown] = useState<number | null>(null);
     const [sessionStartTime, setSessionStartTime] = useState<number | null>(null);
 
+    // Current reps in the active set
+    const repsInCurrentSet = Math.max(0, (feedbackData?.reps || 0) - setBaseReps);
+
+    // Effective data for HUD (shows reps within this specific set)
+    const effectiveFeedbackData = useMemo(() => {
+        if (!feedbackData) return null;
+        return {
+            ...feedbackData,
+            reps: repsInCurrentSet,
+        };
+    }, [feedbackData, repsInCurrentSet]);
+
+    // Auto-checklist trigger when dedicated target reps are reached
+    useEffect(() => {
+        if (isTracking && repsInCurrentSet >= targetReps && !isSetCompleted) {
+            setIsSetCompleted(true);
+            setIsTracking(false);
+            
+            // Mark set in persistent auto-checklist
+            const activeKey = exerciseId ? `${exerciseId}-${currentSetIndex}` : `${id}-${currentSetIndex}`;
+            markSetCompleted(activeKey);
+
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+            Speech.stop();
+            Speech.speak(`Target reached! Set ${currentSetIndex + 1} completed!`, { rate: 1.1 });
+        }
+    }, [repsInCurrentSet, targetReps, isSetCompleted, currentSetIndex, exerciseId, id, isTracking]);
+
+    // Handle proceeding to the next set
+    const handleNextSet = () => {
+        setSetBaseReps(feedbackData?.reps || 0);
+        setCurrentSetIndex(prev => prev + 1);
+        setIsSetCompleted(false);
+        Speech.speak(`Starting Set ${currentSetIndex + 2}. Target is ${targetReps} reps.`, { rate: 1.1 });
+        setCountdown(3);
+    };
+
     // Save session to backend
     const handleStopTracking = async () => {
         setIsTracking(false);
@@ -47,27 +129,26 @@ export default function WorkoutTrackingScreen() {
         
         if (sessionStartTime) {
             const durationSecs = Math.floor((Date.now() - sessionStartTime) / 1000);
-            const reps = feedbackData?.reps || 0;
+            const reps = Math.max(feedbackData?.reps || 0, totalSessionReps + repsInCurrentSet);
             
-            // If they didn't even do a single rep or the duration was under 5 seconds, don't save it
             if (durationSecs < 5 || reps === 0) {
                 setSessionStartTime(null);
                 return;
             }
 
-            const energyKcal = Math.floor(durationSecs * 0.15); // Rough calorie estimate
+            const energyKcal = Math.floor(durationSecs * 0.15);
             const accuracy = Math.floor((feedbackData?.confidence || 0) * 100);
             
             try {
                 await api.post('/workouts/sessions', {
-                    name: planName ? planName : `Quick Start: ${exercise.title}`,
+                    name: planName ? planName : `Quick Start: ${displayName}`,
                     workoutPlanId: planId ? parseInt(planId) : undefined,
                     durationSecs,
                     energyKcal,
                     averageAccuracy: accuracy,
                     exercises: [
                         {
-                            exerciseName: exercise.title,
+                            exerciseName: displayName,
                             repsCompleted: reps,
                             accuracyScore: accuracy,
                         }
@@ -103,7 +184,7 @@ export default function WorkoutTrackingScreen() {
         
         wsService.onMessage((data) => {
             setFeedbackData(data);
-            isAwaitingResponse.current = false; // Free the lock when we get the AI response
+            isAwaitingResponse.current = false;
         });
 
         return () => {
@@ -121,53 +202,49 @@ export default function WorkoutTrackingScreen() {
         const captureFrame = async () => {
             if (!active || !isTracking || !isConnected) return;
             
-            // Backpressure: Don't capture if we are still processing a frame, OR waiting for the AI backend to respond!
             if (isCapturing.current || isAwaitingResponse.current) {
-                if (active) setTimeout(captureFrame, 50); // Check again soon
+                if (active) setTimeout(captureFrame, 50);
                 return;
             }
 
             isCapturing.current = true;
             try {
-                    const photoFile = await photoOutput.capturePhotoToFile({
-                        qualityPrioritization: 'speed',
-                        flashMode: 'off',
-                        enableShutterSound: false
-                    }, {});
+                const photoFile = await photoOutput.capturePhotoToFile({
+                    qualityPrioritization: 'speed',
+                    flashMode: 'off',
+                    enableShutterSound: false
+                } as any, {});
+                
+                if (photoFile && active) {
+                    const manipResult = await ImageManipulator.manipulateAsync(
+                        `file://${photoFile.filePath}`,
+                        [{ resize: { width: 480 } }],
+                        { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG, base64: true }
+                    );
                     
-                    if (photoFile && active) {
-                        const manipResult = await ImageManipulator.manipulateAsync(
-                            `file://${photoFile.filePath}`,
-                            [{ resize: { width: 480 } }],
-                            { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG, base64: true }
-                        );
+                    if (manipResult.base64) {
+                        isAwaitingResponse.current = true;
                         
-                        if (manipResult.base64) {
-                            isAwaitingResponse.current = true; // Lock the network!
-                            
-                            // Safety timeout: If the AI Engine drops the packet or the network lags,
-                            // force-unlock the camera after 2 seconds so the app doesn't freeze permanently!
-                            setTimeout(() => {
-                                if (isAwaitingResponse.current) {
-                                    console.log("Forcing frame unlock (Network Timeout)");
-                                    isAwaitingResponse.current = false;
-                                }
-                            }, 2000);
-                            
-                            const normalizedExerciseId = id === 'squat' ? 'bodyweight_squats' : id;
-                            wsService.sendFrame(normalizedExerciseId, manipResult.base64);
-                        }
+                        setTimeout(() => {
+                            if (isAwaitingResponse.current) {
+                                console.log("Forcing frame unlock (Network Timeout)");
+                                isAwaitingResponse.current = false;
+                            }
+                        }, 2000);
+                        
+                        const normalizedExerciseId = id === 'squat' ? 'bodyweight_squats' : id;
+                        wsService.sendFrame(normalizedExerciseId, manipResult.base64);
                     }
-                } catch (e) {
-                    console.log("Failed to capture frame:", e);
-                    isAwaitingResponse.current = false; // Free lock on error
-                } finally {
-                    isCapturing.current = false;
                 }
-            
+            } catch (e) {
+                console.log("Failed to capture frame:", e);
+                isAwaitingResponse.current = false;
+            } finally {
+                isCapturing.current = false;
+            }
             
             if (active) {
-                setTimeout(captureFrame, 30); // Loop very fast, but the locks above will prevent spam
+                setTimeout(captureFrame, 30);
             }
         };
 
@@ -217,54 +294,123 @@ export default function WorkoutTrackingScreen() {
             />
             
             {/* Draw HUD on top of the camera */}
-            {isTracking && (
+            {(isTracking || isSetCompleted) && (
                 <View style={StyleSheet.absoluteFill as any} pointerEvents="none">
-                    <HUD data={feedbackData} isConnected={isConnected} />
+                    <HUD 
+                        data={effectiveFeedbackData} 
+                        isConnected={isConnected} 
+                        targetReps={targetReps}
+                        currentSet={currentSetIndex + 1}
+                        totalSets={totalSets}
+                        isSetCompleted={isSetCompleted}
+                    />
                 </View>
             )}
             
-            {/* Countdown Overlay (Draws directly on top of camera before tracking starts) */}
+            {/* Countdown Overlay */}
             {countdown !== null && countdown > 0 && (
                 <View style={[StyleSheet.absoluteFill, { justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.3)' }]} pointerEvents="none">
                     <Text style={{ fontSize: 120, fontWeight: '900', color: 'white', textShadowColor: 'black', textShadowRadius: 10 }}>{countdown}</Text>
                 </View>
             )}
             
-            {/* Top Bar with Back Button */}
-            <View className="absolute top-[50px] left-5 right-5">
-                <View className="flex-row items-center">
-                    <TouchableOpacity className="bg-black/60 px-4 py-2.5 rounded-full border border-white/20" onPress={() => {
-                        if (isTracking) handleStopTracking();
-                        router.back();
-                    }}>
+            {/* Top Bar with Back Button and Target Badge */}
+            <View className="absolute top-[50px] left-5 right-5 z-20">
+                <View className="flex-row items-center justify-between">
+                    <TouchableOpacity 
+                        className="bg-black/60 px-4 py-2.5 rounded-full border border-white/20" 
+                        onPress={async () => {
+                            if (isTracking) await handleStopTracking();
+                            router.back();
+                        }}
+                    >
                         <Text className="text-white text-sm font-bold tracking-[1px]">← BACK</Text>
                     </TouchableOpacity>
+
+                    {/* Dedicated Reps & Set Badge */}
+                    <View className="bg-black/80 px-4 py-2 rounded-full border border-cyan-400/40 flex-row items-center shadow-lg">
+                        <View className="w-2 h-2 rounded-full bg-cyan-400 mr-2" />
+                        <Text className="text-white text-xs font-black">
+                            SET {currentSetIndex + 1}/{totalSets} • <Text className="text-cyan-400">{targetReps} REPS</Text>
+                        </Text>
+                    </View>
+                </View>
+
+                {/* Exercise Title Pill */}
+                <View className="mt-2 self-start bg-slate-950/80 px-3.5 py-1.5 rounded-xl border border-white/10">
+                    <Text className="text-slate-300 text-[11px] font-extrabold uppercase tracking-wider">
+                        {displayName}
+                    </Text>
                 </View>
             </View>
+
+            {/* Set Completion Celebration Card (Auto-Checklist Notice) */}
+            {isSetCompleted && (
+                <View className="absolute top-[160px] left-6 right-6 bg-[#0F172A]/95 p-6 rounded-3xl border border-cyan-400/50 shadow-2xl items-center z-30">
+                    <View className="w-16 h-16 rounded-full bg-cyan-400/20 border-2 border-cyan-400 items-center justify-center mb-3">
+                        <Ionicons name="checkmark-done" size={36} color="#00F0FF" />
+                    </View>
+                    <Text className="text-white text-xl font-black text-center">
+                        {currentSetIndex + 1 >= totalSets ? 'ALL SETS COMPLETED! 🎉' : `SET ${currentSetIndex + 1} COMPLETE! 🎉`}
+                    </Text>
+                    <Text className="text-cyan-300 text-xs font-semibold text-center mt-1">
+                        {repsInCurrentSet} / {targetReps} reps done • Auto-checked in your routine!
+                    </Text>
+
+                    <View className="flex-row items-center justify-between mt-5 w-full">
+                        {currentSetIndex + 1 < totalSets ? (
+                            <TouchableOpacity
+                                activeOpacity={0.85}
+                                onPress={handleNextSet}
+                                className="flex-1 bg-[#00F0FF] py-3.5 rounded-full items-center mr-2 shadow-lg shadow-cyan-500/30"
+                            >
+                                <Text className="text-slate-950 font-black text-xs uppercase tracking-wider">
+                                    NEXT SET ({currentSetIndex + 2}/{totalSets})
+                                </Text>
+                            </TouchableOpacity>
+                        ) : null}
+
+                        <TouchableOpacity
+                            activeOpacity={0.85}
+                            onPress={async () => {
+                                await handleStopTracking();
+                                router.back();
+                            }}
+                            className={`flex-1 ${currentSetIndex + 1 >= totalSets ? 'bg-emerald-400' : 'bg-white/15 border border-white/20'} py-3.5 rounded-full items-center`}
+                        >
+                            <Text className={`${currentSetIndex + 1 >= totalSets ? 'text-slate-950 font-black' : 'text-white font-bold'} text-xs uppercase tracking-wider`}>
+                                {currentSetIndex + 1 >= totalSets ? 'RETURN TO WORKOUT' : 'FINISH'}
+                            </Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            )}
             
             {/* Start / Stop Tracker Button */}
-            <View className="absolute bottom-[60px] self-center">
-                <TouchableOpacity 
-                    className={`px-8 py-4 rounded-[30px] shadow-md shadow-black/50 ${isTracking ? 'bg-[#F44336]' : ''}`}
-                    style={[!isTracking ? { backgroundColor: exercise.shadowColor } : {}, { elevation: 5 }]}
-                    onPress={() => {
-                        if (isTracking) {
-                            handleStopTracking();
-                        } else {
-                            setCountdown(3);
-                        }
-                    }}
-                    disabled={countdown !== null}
-                >
-                    <Text className="text-white text-base font-bold">
-                        {countdown !== null 
-                            ? `STARTING IN ${countdown}...` 
-                            : isTracking 
-                                ? "END TRACKING" 
-                                : `START ${exercise.title}`}
-                    </Text>
-                </TouchableOpacity>
-            </View>
+            {!isSetCompleted && (
+                <View className="absolute bottom-[60px] self-center z-20">
+                    <TouchableOpacity 
+                        className={`px-8 py-4 rounded-[30px] shadow-md shadow-black/50 ${isTracking ? 'bg-[#F44336]' : ''}`}
+                        style={[!isTracking ? { backgroundColor: exercise.shadowColor } : {}, { elevation: 5 }]}
+                        onPress={() => {
+                            if (isTracking) {
+                                handleStopTracking();
+                            } else {
+                                setCountdown(3);
+                            }
+                        }}
+                        disabled={countdown !== null}
+                    >
+                        <Text className="text-white text-base font-bold">
+                            {countdown !== null 
+                                ? `STARTING IN ${countdown}...` 
+                                : isTracking 
+                                    ? "END TRACKING" 
+                                    : `START SET ${currentSetIndex + 1} (${targetReps} REPS)`}
+                        </Text>
+                    </TouchableOpacity>
+                </View>
+            )}
         </View>
     );
 }

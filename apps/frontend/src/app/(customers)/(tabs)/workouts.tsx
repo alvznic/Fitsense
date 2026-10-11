@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../../services/api';
+import { getCompletedSets, toggleSetCompleted, clearCompletedSets } from '../../../services/workoutChecklist';
 
 export default function WorkoutsTabScreen() {
   const router = useRouter();
@@ -22,7 +23,7 @@ export default function WorkoutsTabScreen() {
   // Exercise expansion state
   const [expandedIndex, setExpandedIndex] = useState<number>(0);
   
-  // Set checklist completed status
+  // Set checklist completed status (persisted in AsyncStorage)
   const [completedSets, setCompletedSets] = useState<Record<string, boolean>>({});
 
   // Full 7-day schedule starting on Sunday — no hardcoded training flags
@@ -63,6 +64,10 @@ export default function WorkoutsTabScreen() {
   useFocusEffect(
     useCallback(() => {
       fetchPlans();
+      // Sync completed sets checklist when returning from tracker or other screens
+      getCompletedSets().then(sets => {
+        if (sets) setCompletedSets(sets);
+      });
     }, [])
   );
 
@@ -91,8 +96,38 @@ export default function WorkoutsTabScreen() {
     );
   };
 
-  const toggleSet = (key: string) => {
+  const handleResetChecklist = () => {
+    Alert.alert(
+      "Reset Checklist",
+      "Do you want to reset all completed set checkmarks for today's routine?",
+      [
+        { text: "Cancel", style: "cancel" },
+        { 
+          text: "Reset", 
+          style: "destructive",
+          onPress: async () => {
+            await clearCompletedSets();
+            setCompletedSets({});
+          }
+        }
+      ]
+    );
+  };
+
+  const toggleSet = async (key: string) => {
+    // Optimistic local update
     setCompletedSets(prev => ({ ...prev, [key]: !prev[key] }));
+    const updated = await toggleSetCompleted(key);
+    if (updated) setCompletedSets(updated);
+  };
+
+  const getModelId = (name: string) => {
+    const n = (name || '').toLowerCase();
+    if (n.includes('lateral')) return 'lateral_raise';
+    if (n.includes('squat')) return 'squat';
+    if (n.includes('shoulder') || n.includes('press') || n.includes('pike')) return 'shoulder_press';
+    if (n.includes('push') || n.includes('chest')) return 'pushup';
+    return 'bicep_curl';
   };
 
   // Default exercises for routine
@@ -103,7 +138,7 @@ export default function WorkoutsTabScreen() {
       sets: 4,
       reps: 15,
       weight: 'Bodyweight',
-      modelId: 'bicep_curl', // Routes to vision tracker
+      modelId: 'pushup', // Routes to vision tracker
       setList: [
         { setNumber: '01', target: '15 reps', weight: 'Bodyweight' },
         { setNumber: '02', target: '15 reps', weight: 'Bodyweight' },
@@ -146,11 +181,7 @@ export default function WorkoutsTabScreen() {
         sets: ex.sets || 4,
         reps: ex.reps || 15,
         weight: ex.weight || 'Bodyweight',
-        modelId: ex.name?.toLowerCase().includes('lateral') 
-          ? 'lateral_raise' 
-          : ex.name?.toLowerCase().includes('squat') 
-            ? 'squat' 
-            : 'bicep_curl',
+        modelId: getModelId(ex.name),
         setList: Array.from({ length: ex.sets || 4 }).map((_, i) => ({
           setNumber: String(i + 1).padStart(2, '0'),
           target: `${ex.reps || 15} reps`,
@@ -174,21 +205,32 @@ export default function WorkoutsTabScreen() {
             Weekly Schedule
           </Text>
 
-          <TouchableOpacity 
-            activeOpacity={0.8}
-            onPress={handleRegenerate}
-            disabled={isGenerating}
-            className="bg-white border border-slate-200 px-3.5 py-1.5 rounded-full flex-row items-center shadow-xs"
-          >
-            {isGenerating ? (
-              <ActivityIndicator size="small" color="#E61E4D" />
-            ) : (
-              <>
-                <Ionicons name="refresh" size={14} color="#E61E4D" style={{ marginRight: 4 }} />
-                <Text className="text-[#E61E4D] font-extrabold text-xs">Reset</Text>
-              </>
-            )}
-          </TouchableOpacity>
+          <View className="flex-row items-center">
+            <TouchableOpacity 
+              activeOpacity={0.8}
+              onPress={handleResetChecklist}
+              className="bg-white border border-slate-200 px-3 py-1.5 rounded-full flex-row items-center shadow-xs mr-2"
+            >
+              <Ionicons name="checkmark-circle-outline" size={14} color="#64748B" style={{ marginRight: 3 }} />
+              <Text className="text-slate-600 font-extrabold text-xs">Clear</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity 
+              activeOpacity={0.8}
+              onPress={handleRegenerate}
+              disabled={isGenerating}
+              className="bg-white border border-slate-200 px-3.5 py-1.5 rounded-full flex-row items-center shadow-xs"
+            >
+              {isGenerating ? (
+                <ActivityIndicator size="small" color="#E61E4D" />
+              ) : (
+                <>
+                  <Ionicons name="refresh" size={14} color="#E61E4D" style={{ marginRight: 4 }} />
+                  <Text className="text-[#E61E4D] font-extrabold text-xs">Reset</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* Training days info — dynamic from profile */}
@@ -354,6 +396,10 @@ export default function WorkoutsTabScreen() {
               {/* Exercise Accordion Cards */}
               {exercises.map((exercise: any, index: number) => {
                 const isExpanded = expandedIndex === index;
+                const numCompleted = exercise.setList.filter((_: any, sIdx: number) => !!completedSets[`${exercise.id}-${sIdx}`]).length;
+                const isExerciseFinished = numCompleted === exercise.setList.length && exercise.setList.length > 0;
+                const nextUncompletedIndex = exercise.setList.findIndex((_: any, sIdx: number) => !completedSets[`${exercise.id}-${sIdx}`]);
+                const activeSetIndex = nextUncompletedIndex !== -1 ? nextUncompletedIndex : 0;
 
                 return (
                   <View 
@@ -369,25 +415,39 @@ export default function WorkoutsTabScreen() {
                       <View className="flex-row items-center flex-1">
                         <View 
                           className={`w-10 h-10 rounded-2xl items-center justify-center mr-3.5 ${
-                            index === 0 ? 'bg-[#E61E4D]' : 'bg-slate-100'
+                            isExerciseFinished 
+                              ? 'bg-emerald-500' 
+                              : index === 0 
+                                ? 'bg-[#E61E4D]' 
+                                : 'bg-slate-100'
                           }`}
                         >
-                          <Text 
-                            className={`font-black text-base ${
-                              index === 0 ? 'text-white' : 'text-slate-700'
-                            }`}
-                          >
-                            {index + 1}
-                          </Text>
+                          {isExerciseFinished ? (
+                            <Ionicons name="checkmark" size={20} color="#FFFFFF" />
+                          ) : (
+                            <Text 
+                              className={`font-black text-base ${
+                                index === 0 ? 'text-white' : 'text-slate-700'
+                              }`}
+                            >
+                              {index + 1}
+                            </Text>
+                          )}
                         </View>
 
-                        <View>
+                        <View className="flex-1 mr-2">
                           <Text className="text-slate-900 font-extrabold text-base">
                             {exercise.name}
                           </Text>
-                          <Text className="text-slate-400 text-xs font-semibold mt-0.5">
-                            {exercise.sets} sets · {exercise.reps} reps
-                          </Text>
+                          <View className="flex-row items-center mt-0.5">
+                            <Text className="text-slate-400 text-xs font-semibold">
+                              {exercise.sets} sets · {exercise.reps} reps
+                            </Text>
+                            <Text className="text-slate-300 text-xs mx-1.5">•</Text>
+                            <Text className={`text-xs font-extrabold ${isExerciseFinished ? 'text-emerald-500' : numCompleted > 0 ? 'text-amber-500' : 'text-slate-400'}`}>
+                              {numCompleted}/{exercise.sets} done
+                            </Text>
+                          </View>
                         </View>
                       </View>
 
@@ -426,50 +486,87 @@ export default function WorkoutsTabScreen() {
                           const isDone = completedSets[setKey] || false;
 
                           return (
-                            <TouchableOpacity
+                            <View
                               key={sIdx}
-                              activeOpacity={0.7}
-                              onPress={() => toggleSet(setKey)}
-                              className={`flex-row justify-between items-center py-3 px-1 border-b border-slate-50 ${
-                                isDone ? 'opacity-50' : ''
+                              className={`flex-row justify-between items-center py-2.5 px-1 border-b border-slate-50 ${
+                                isDone ? 'opacity-70 bg-emerald-50/20' : ''
                               }`}
                             >
-                              <Text className="text-slate-700 font-bold text-sm w-12">
-                                {set.setNumber}
-                              </Text>
-                              <Text className="text-slate-900 font-bold text-sm flex-1 text-center">
-                                {set.target}
-                              </Text>
-                              <Text className="text-slate-500 font-medium text-xs flex-1 text-center">
-                                {set.weight}
-                              </Text>
-                              <View className="w-12 items-end">
+                              <TouchableOpacity
+                                activeOpacity={0.7}
+                                className="flex-row items-center flex-1"
+                                onPress={() => router.push({
+                                  pathname: '/(customers)/workout/tracker',
+                                  params: { 
+                                    id: exercise.modelId || 'bicep_curl',
+                                    exerciseId: String(exercise.id),
+                                    exerciseName: exercise.name,
+                                    targetReps: String(exercise.reps || 15),
+                                    targetSets: String(exercise.sets || 4),
+                                    setIndex: String(sIdx),
+                                    planId: currentPlan?.id ? String(currentPlan.id) : undefined,
+                                    planName: currentPlan?.name || 'Workout Routine'
+                                  }
+                                })}
+                              >
+                                <Text className="text-slate-700 font-bold text-sm w-12">
+                                  {set.setNumber}
+                                </Text>
+                                <Text className="text-slate-900 font-bold text-sm flex-1 text-center">
+                                  {set.target}
+                                </Text>
+                                <Text className="text-slate-500 font-medium text-xs flex-1 text-center">
+                                  {set.weight}
+                                </Text>
+                              </TouchableOpacity>
+
+                              <TouchableOpacity
+                                activeOpacity={0.7}
+                                onPress={() => toggleSet(setKey)}
+                                className="w-12 items-end"
+                              >
                                 <View 
                                   className={`w-6 h-6 rounded-full items-center justify-center border ${
                                     isDone 
-                                      ? 'bg-[#E61E4D] border-[#E61E4D]' 
+                                      ? 'bg-emerald-500 border-emerald-500' 
                                       : 'border-slate-300 bg-white'
                                   }`}
                                 >
                                   {isDone && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
                                 </View>
-                              </View>
-                            </TouchableOpacity>
+                              </TouchableOpacity>
+                            </View>
                           );
                         })}
 
                         {/* AI REAL-TIME TRACKER BANNER (Inside Card) */}
-                        <View className="bg-[#0F1428] rounded-2xl p-4 mt-5 flex-row items-center justify-between shadow-md">
+                        <View className={`rounded-2xl p-4 mt-5 flex-row items-center justify-between shadow-md ${
+                          isExerciseFinished 
+                            ? 'bg-[#0B1E19] border border-emerald-500/30' 
+                            : 'bg-[#0F1428] border border-cyan-500/20'
+                        }`}>
                           <View className="flex-row items-center flex-1 pr-2">
-                            <View className="w-10 h-10 rounded-xl bg-cyan-950/80 border border-cyan-500/30 items-center justify-center mr-3">
-                              <Ionicons name="scan" size={20} color="#00F0FF" />
+                            <View className={`w-10 h-10 rounded-xl items-center justify-center mr-3 ${
+                              isExerciseFinished 
+                                ? 'bg-emerald-950/80 border border-emerald-500/40' 
+                                : 'bg-cyan-950/80 border border-cyan-500/30'
+                            }`}>
+                              <Ionicons 
+                                name={isExerciseFinished ? "checkmark-done" : "scan"} 
+                                size={20} 
+                                color={isExerciseFinished ? "#10B981" : "#00F0FF"} 
+                              />
                             </View>
                             <View>
                               <Text className="text-white font-extrabold text-xs tracking-wide uppercase">
-                                AI REAL-TIME TRACKER
+                                {isExerciseFinished ? `ALL ${exercise.sets} SETS COMPLETED` : 'AI REAL-TIME TRACKER'}
                               </Text>
-                              <Text className="text-cyan-300/80 text-[11px] font-medium mt-0.5">
-                                Voice posture feedback
+                              <Text className={`text-[11px] font-semibold mt-0.5 ${
+                                isExerciseFinished ? 'text-emerald-400' : 'text-cyan-300'
+                              }`}>
+                                {isExerciseFinished 
+                                  ? `Target ${exercise.reps} reps verified via AI Vision` 
+                                  : `Set ${activeSetIndex + 1} of ${exercise.sets} • Target: ${exercise.reps} reps`}
                               </Text>
                             </View>
                           </View>
@@ -480,16 +577,32 @@ export default function WorkoutsTabScreen() {
                               pathname: '/(customers)/workout/tracker',
                               params: { 
                                 id: exercise.modelId || 'bicep_curl',
-                                planId: currentPlan?.id,
-                                planName: currentPlan?.name
+                                exerciseId: String(exercise.id),
+                                exerciseName: exercise.name,
+                                targetReps: String(exercise.reps || 15),
+                                targetSets: String(exercise.sets || 4),
+                                setIndex: String(isExerciseFinished ? 0 : activeSetIndex),
+                                planId: currentPlan?.id ? String(currentPlan.id) : undefined,
+                                planName: currentPlan?.name || 'Workout Routine'
                               }
                             })}
-                            className="bg-[#00F0FF] px-4 py-2 rounded-full flex-row items-center shadow-sm"
+                            className={`${
+                              isExerciseFinished 
+                                ? 'bg-white/10 border border-white/20' 
+                                : 'bg-[#00F0FF]'
+                            } px-4 py-2 rounded-full flex-row items-center shadow-sm`}
                           >
-                            <Text className="text-slate-950 font-black text-xs tracking-wider">
-                              LAUNCH
+                            <Text className={`${
+                              isExerciseFinished ? 'text-white' : 'text-slate-950'
+                            } font-black text-xs tracking-wider`}>
+                              {isExerciseFinished ? 'RE-DO' : `LAUNCH SET ${activeSetIndex + 1}`}
                             </Text>
-                            <Ionicons name="chevron-forward" size={14} color="#020617" style={{ marginLeft: 2 }} />
+                            <Ionicons 
+                              name={isExerciseFinished ? "refresh" : "chevron-forward"} 
+                              size={isExerciseFinished ? 12 : 14} 
+                              color={isExerciseFinished ? "#FFFFFF" : "#020617"} 
+                              style={{ marginLeft: 3 }} 
+                            />
                           </TouchableOpacity>
                         </View>
                       </View>
