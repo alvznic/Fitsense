@@ -87,6 +87,40 @@ async def upload_training_video(
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+@router.post("/upload_image")
+async def upload_exercise_image(
+    exercise_id: str = Form(...),
+    image: UploadFile = File(...)
+):
+    try:
+        import tempfile
+        ext = os.path.splitext(image.filename or "")[1].lower()
+        if ext not in [".jpg", ".jpeg", ".png", ".webp", ".gif", ".svg"]:
+            ext = ".jpg"
+        file_content = await image.read()
+        fd, local_filepath = tempfile.mkstemp(suffix=ext)
+        try:
+            with os.fdopen(fd, 'wb') as f:
+                f.write(file_content)
+            timestamp = int(time.time() * 1000)
+            result = cloudinary.uploader.upload(
+                local_filepath,
+                folder="fitsense_exercises",
+                public_id=f"exercise_{exercise_id}_{timestamp}",
+                overwrite=True
+            )
+            return {
+                "status": "success",
+                "message": "Exercise image uploaded to Cloudinary",
+                "url": result.get("secure_url") or result.get("url")
+            }
+        finally:
+            if os.path.exists(local_filepath):
+                os.remove(local_filepath)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @router.delete("/delete")
 async def delete_training_video(public_id: str = Query(...)):
     try:

@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import { StatCard } from '../components/StatCard';
+import { getExerciseImageUrl } from '../utils/exerciseImages';
 
 const BACKEND_URL = import.meta.env.VITE_API_URL || 'https://fit-sense-mobile-app-vsvn.onrender.com';
 const AI_ENGINE_URL = import.meta.env.VITE_AI_ENGINE_URL || 'https://fit-sense-mobile-app.onrender.com';
@@ -41,6 +42,7 @@ export interface ExerciseItem {
   difficulty?: string;
   targetMuscle?: string;
   equipment?: string;
+  imageUrl?: string;
   aiStatus?: 'Active' | 'Training' | 'No Model' | 'Untrained' | 'Failed';
 }
 
@@ -1235,8 +1237,15 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
       {activeSelectedExercise && (
         <div className="bg-gradient-to-r from-red-50/70 via-white to-zinc-50 border border-[#8B0000]/20 rounded-2xl p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5">
-            <div className="w-12 h-12 rounded-xl bg-[#8B0000]/10 border border-[#8B0000]/20 flex items-center justify-center flex-shrink-0 text-[#8B0000]">
-              <Database className="w-6 h-6" />
+            <div className="w-14 h-14 rounded-2xl overflow-hidden bg-zinc-100 border border-zinc-200/80 flex-shrink-0 shadow-xs">
+              <img
+                src={getExerciseImageUrl(activeSelectedExercise)}
+                alt={activeSelectedExercise.name}
+                className="w-full h-full object-cover"
+                onError={(ev) => {
+                  (ev.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=600&auto=format&fit=crop&q=80';
+                }}
+              />
             </div>
             <div>
               <div className="flex items-center gap-2.5 flex-wrap">
@@ -1364,15 +1373,27 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                           setComboboxSearch('');
                         }}
                         className={cn(
-                          'w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-left transition-colors cursor-pointer',
+                          'w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-left transition-colors cursor-pointer gap-2.5',
                           isSelected ? 'bg-[#8B0000] text-white' : 'text-zinc-700 hover:bg-zinc-100'
                         )}
                       >
-                        <div className="truncate pr-2">
-                          <p className="font-semibold truncate">{ex.name}</p>
-                          <p className={cn('text-[11px] opacity-75', isSelected ? 'text-white' : 'text-zinc-400')}>
-                            {ex.category} {ex.targetMuscle ? `• ${ex.targetMuscle}` : ''}
-                          </p>
+                        <div className="flex items-center gap-2.5 truncate flex-1">
+                          <div className="w-7 h-7 rounded-lg overflow-hidden bg-zinc-200/80 flex-shrink-0 border border-black/5">
+                            <img
+                              src={getExerciseImageUrl(ex)}
+                              alt={ex.name}
+                              className="w-full h-full object-cover"
+                              onError={(ev) => {
+                                (ev.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=600&auto=format&fit=crop&q=80';
+                              }}
+                            />
+                          </div>
+                          <div className="truncate pr-2">
+                            <p className="font-semibold truncate">{ex.name}</p>
+                            <p className={cn('text-[11px] opacity-75', isSelected ? 'text-white' : 'text-zinc-400')}>
+                              {ex.category} {ex.targetMuscle ? `• ${ex.targetMuscle}` : ''}
+                            </p>
+                          </div>
                         </div>
                         {isSelected && <Check className="w-3.5 h-3.5 text-white flex-shrink-0" />}
                       </button>

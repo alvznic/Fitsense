@@ -136,6 +136,7 @@ export class AdminController {
   private static deletedExerciseKeys: Set<string> = new Set();
   private static deletedDatasetIds: Set<string> = new Set();
   private static customExercises: any[] = [];
+  private static exerciseImages: Record<string, string> = {};
 
   private static getStoragePath(): string {
     const dir = path.resolve(process.cwd(), 'data');
@@ -164,6 +165,9 @@ export class AdminController {
         if (Array.isArray(data.customExercises)) {
           AdminController.customExercises = data.customExercises;
         }
+        if (data.exerciseImages && typeof data.exerciseImages === 'object') {
+          AdminController.exerciseImages = data.exerciseImages;
+        }
       }
     } catch (e) {
       console.warn('Could not load admin persistence:', e);
@@ -177,6 +181,7 @@ export class AdminController {
         deletedExerciseKeys: Array.from(AdminController.deletedExerciseKeys),
         deletedDatasetIds: Array.from(AdminController.deletedDatasetIds),
         customExercises: AdminController.customExercises,
+        exerciseImages: AdminController.exerciseImages,
       };
       fs.writeFileSync(p, JSON.stringify(data, null, 2), 'utf-8');
     } catch (e) {
@@ -1345,8 +1350,10 @@ export class AdminController {
         !AdminController.deletedExerciseKeys.has(String(item.id))
       ) {
         catalogKeyMap.set(key, item);
+        const imageUrl = AdminController.exerciseImages[key] || AdminController.exerciseImages[String(item.id)] || (item as any).imageUrl;
         result.push({
           ...item,
+          imageUrl,
           usageCount: usageCountMap[item.name] || 0,
           datasetCount: datasetCountMap[item.name] || 0,
         });
@@ -1362,8 +1369,10 @@ export class AdminController {
         !AdminController.deletedExerciseKeys.has(String(custom.id))
       ) {
         catalogKeyMap.set(key, custom);
+        const imageUrl = AdminController.exerciseImages[key] || AdminController.exerciseImages[String(custom.id)] || custom.imageUrl;
         result.push({
           ...custom,
+          imageUrl,
           usageCount: usageCountMap[custom.name] || custom.usageCount || 0,
           datasetCount: datasetCountMap[custom.name] || 0,
         });
@@ -1380,6 +1389,7 @@ export class AdminController {
         canonicalName.trim().length > 0
       ) {
         catalogKeyMap.set(key, true);
+        const imageUrl = AdminController.exerciseImages[key] || undefined;
         result.push({
           id: nextId++,
           name: canonicalName,
@@ -1401,6 +1411,7 @@ export class AdminController {
             { name: 'Excessive Momentum', description: 'Using body swing rather than isolated muscle contraction', severity: 'Medium' as const, detectionStatus: 'Active' as const },
             { name: 'Compromised Joint Alignment', description: 'Joint deviation under heavy loads', severity: 'High' as const, detectionStatus: 'Active' as const }
           ],
+          imageUrl,
           usageCount: count,
           datasetCount: datasetCountMap[canonicalName] || 0,
         });
@@ -1436,6 +1447,7 @@ export class AdminController {
       aiStatus?: 'Active' | 'Training' | 'No Model' | 'Failed';
       description?: string;
       instructions?: string;
+      imageUrl?: string;
       formCues?: string[];
       commonMistakes?: Array<{
         name: string;
@@ -1454,6 +1466,10 @@ export class AdminController {
 
     const canonicalName = getCanonicalExerciseName(body.name);
     const key = normalizeExerciseKey(canonicalName);
+
+    if (body.imageUrl) {
+      AdminController.exerciseImages[key] = body.imageUrl;
+    }
 
     // Un-delete if previously deleted
     AdminController.deletedExerciseKeys.delete(key);
@@ -1475,6 +1491,7 @@ export class AdminController {
       aiStatus: body.aiStatus || 'Active',
       description: body.description || '',
       instructions: body.instructions || '',
+      imageUrl: body.imageUrl,
       formCues: body.formCues || ['Maintain neutral spine', 'Control movement through full range'],
       commonMistakes: body.commonMistakes || [
         { name: 'Improper Tempo', description: 'Moving too fast without muscular control', severity: 'Medium', detectionStatus: 'Active' }
@@ -1511,6 +1528,7 @@ export class AdminController {
       aiStatus?: 'Active' | 'Training' | 'No Model' | 'Failed';
       description?: string;
       instructions?: string;
+      imageUrl?: string;
       formCues?: string[];
       commonMistakes?: Array<{
         name: string;
@@ -1528,6 +1546,12 @@ export class AdminController {
       (c) => c.id === exerciseId || normalizeExerciseKey(c.name) === normalizeExerciseKey(idStr)
     );
 
+    const key = normalizeExerciseKey(body.name || idStr);
+    if (body.imageUrl !== undefined) {
+      AdminController.exerciseImages[key] = body.imageUrl;
+      AdminController.exerciseImages[String(idStr)] = body.imageUrl;
+    }
+
     const updated = {
       id: exerciseId || Date.now(),
       name: body.name ? getCanonicalExerciseName(body.name) : undefined,
@@ -1539,6 +1563,7 @@ export class AdminController {
       aiStatus: body.aiStatus,
       description: body.description,
       instructions: body.instructions,
+      imageUrl: body.imageUrl,
       formCues: body.formCues,
       commonMistakes: body.commonMistakes,
     };
@@ -1548,10 +1573,39 @@ export class AdminController {
         ...AdminController.customExercises[existingIdx],
         ...updated,
       };
-      AdminController.savePersistence();
     }
+    AdminController.savePersistence();
 
     return updated;
+  }
+
+  // ── POST /admin/exercises/:id/image ──────────────────────────────────────────
+  @Post('exercises/:id/image')
+  async uploadExerciseImage(
+    @Request() req: any,
+    @Param('id') idStr: string,
+    @Body() body: { imageUrl: string; name?: string },
+  ) {
+    await this.assertAdmin(req);
+    AdminController.loadPersistence();
+
+    if (!body.imageUrl) {
+      throw new BadRequestException('imageUrl is required.');
+    }
+
+    const key = normalizeExerciseKey(body.name || idStr);
+    AdminController.exerciseImages[key] = body.imageUrl;
+    AdminController.exerciseImages[String(idStr)] = body.imageUrl;
+
+    const existing = AdminController.customExercises.find(
+      (c) => c.id === Number(idStr) || normalizeExerciseKey(c.name) === key
+    );
+    if (existing) {
+      existing.imageUrl = body.imageUrl;
+    }
+    AdminController.savePersistence();
+
+    return { success: true, imageUrl: body.imageUrl };
   }
 
   // ── DELETE /admin/exercises/:id ───────────────────────────────────────────────

@@ -5,7 +5,6 @@ import {
   Trash2,
   Eye,
   X,
-  Zap,
   CheckCircle,
   AlertCircle,
   RefreshCw,
@@ -21,10 +20,22 @@ import {
   SlidersHorizontal,
   RotateCcw,
   Database,
+  Camera,
+  UploadCloud,
+  Upload,
+  Image as ImageIcon,
+  Dumbbell,
+  Link as LinkIcon,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import axios from 'axios';
 import type { PageKey } from '../components/Sidebar';
+import {
+  getExerciseImageUrl,
+  saveExerciseImage,
+  removeExerciseImage,
+  fileToDataUrl,
+} from '../utils/exerciseImages';
 
 const BACKEND_URL = import.meta.env.VITE_API_URL || 'https://fit-sense-mobile-app-vsvn.onrender.com';
 const AI_ENGINE_URL = import.meta.env.VITE_AI_ENGINE_URL || 'https://fit-sense-mobile-app.onrender.com';
@@ -73,6 +84,7 @@ export interface Exercise {
   aiStatus: 'Active' | 'Training' | 'No Model' | 'Failed';
   description?: string;
   instructions?: string;
+  imageUrl?: string;
   formCues?: string[];
   commonMistakes?: AiViolationTrigger[] | string[];
   usageCount?: number;
@@ -124,6 +136,7 @@ const emptyExerciseForm = {
   aiStatus: 'Active' as 'Active' | 'Training' | 'No Model' | 'Failed',
   description: '',
   instructions: '1. Position body with spine aligned.\n2. Inhale and initiate movement with control.\n3. Complete full range of motion.\n4. Exhale upon exertion and return to start.',
+  imageUrl: '',
   formCues: [
     'Maintain neutral spine and tight core',
     'Control the movement on the eccentric lowering phase',
@@ -215,6 +228,15 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
   const [isSaving, setIsSaving] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [deletingExercise, setDeletingExercise] = useState<Exercise | null>(null);
+
+  // Exercise Picture Upload Modal State
+  const [uploadingPictureEx, setUploadingPictureEx] = useState<Exercise | null>(null);
+  const [picturePreview, setPicturePreview] = useState<string>('');
+  const [pictureFile, setPictureFile] = useState<File | null>(null);
+  const [pictureUrlInput, setPictureUrlInput] = useState<string>('');
+  const [isSavingPicture, setIsSavingPicture] = useState<boolean>(false);
+  const [, setImageRefreshKey] = useState<number>(0);
+  const pictureFileInputRef = useRef<HTMLInputElement>(null);
 
   const fetchDatasetCounts = async () => {
     const token = localStorage.getItem('fitsense_admin_token');
@@ -365,10 +387,12 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
           name = 'Banded Glute Bridges';
         }
         const updated = { ...e, name };
-        const key = normalizeExerciseKey(updated.name);
+        const imageUrl = (e as any).imageUrl || getExerciseImageUrl(updated);
+        const updatedWithImage = { ...updated, imageUrl };
+        const key = normalizeExerciseKey(updatedWithImage.name);
         if (!seen.has(key)) {
           seen.add(key);
-          deduped.push(updated);
+          deduped.push(updatedWithImage);
         }
       });
       setExercises(deduped);
@@ -387,6 +411,14 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
   useEffect(() => {
     fetchExercises();
     fetchDatasetCounts();
+
+    const handleImagesUpdated = () => {
+      setImageRefreshKey((k) => k + 1);
+    };
+    window.addEventListener('fitsense_exercise_images_updated', handleImagesUpdated);
+    return () => {
+      window.removeEventListener('fitsense_exercise_images_updated', handleImagesUpdated);
+    };
   }, []);
 
   useEffect(() => {
@@ -527,6 +559,7 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
       aiStatus: e.aiStatus,
       description: e.description || '',
       instructions: e.instructions || '',
+      imageUrl: e.imageUrl || getExerciseImageUrl(e),
       formCues: e.formCues ? [...e.formCues] : ['Maintain neutral spine'],
       commonMistakes: normalizeMistakes(e.commonMistakes),
     });
@@ -542,6 +575,148 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
   const closeModal = () => {
     setModalMode(null);
     setSelected(null);
+  };
+
+  // Picture Upload Modal Handlers
+  const openUploadPictureModal = (ex: Exercise) => {
+    setUploadingPictureEx(ex);
+    setPicturePreview(getExerciseImageUrl(ex));
+    setPictureFile(null);
+    setPictureUrlInput(ex.imageUrl || '');
+  };
+
+  const closeUploadPictureModal = () => {
+    setUploadingPictureEx(null);
+    setPicturePreview('');
+    setPictureFile(null);
+    setPictureUrlInput('');
+    setIsSavingPicture(false);
+  };
+
+  const handlePictureFileSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setPictureFile(file);
+    try {
+      const dataUrl = await fileToDataUrl(file);
+      setPicturePreview(dataUrl);
+    } catch (err) {
+      console.error('Failed to preview image file:', err);
+    }
+  };
+
+  const handleSavePictureModal = async () => {
+    if (!uploadingPictureEx) return;
+    setIsSavingPicture(true);
+    let finalImageUrl = picturePreview;
+
+    try {
+      const token = localStorage.getItem('fitsense_admin_token');
+
+      // 1. If a local file was chosen, try uploading to Cloudinary via AI engine
+      if (pictureFile) {
+        try {
+          const formData = new FormData();
+          formData.append('exercise_id', getExerciseSlug(uploadingPictureEx.name));
+          formData.append('image', pictureFile);
+
+          const uploadRes = await axios.post(`${AI_ENGINE_URL}/dataset/upload_image`, formData, {
+            headers: { 'Content-Type': 'multipart/form-data' },
+            timeout: 30000,
+          });
+
+          if (uploadRes.data?.url) {
+            finalImageUrl = uploadRes.data.url;
+          }
+        } catch (uploadErr) {
+          console.warn('Cloudinary upload via AI engine failed or offline, saving image locally:', uploadErr);
+          if (!finalImageUrl && picturePreview) {
+            finalImageUrl = picturePreview;
+          }
+        }
+      } else if (pictureUrlInput.trim()) {
+        finalImageUrl = pictureUrlInput.trim();
+      }
+
+      if (!finalImageUrl) {
+        alert('Please choose an image file or enter an image web URL.');
+        setIsSavingPicture(false);
+        return;
+      }
+
+      // 2. Persist locally
+      saveExerciseImage(uploadingPictureEx.id, finalImageUrl);
+      saveExerciseImage(uploadingPictureEx.name, finalImageUrl);
+
+      // 3. Persist in backend API
+      try {
+        await axios.post(
+          `${BACKEND_URL}/admin/exercises/${uploadingPictureEx.id}/image`,
+          { imageUrl: finalImageUrl },
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+      } catch (beErr) {
+        console.warn('Backend image sync warning:', beErr);
+      }
+
+      // 4. Update in memory state
+      setExercises((prev) =>
+        prev.map((item) =>
+          item.id === uploadingPictureEx.id || normalizeExerciseKey(item.name) === normalizeExerciseKey(uploadingPictureEx.name)
+            ? { ...item, imageUrl: finalImageUrl }
+            : item
+        )
+      );
+
+      if (selected && (selected.id === uploadingPictureEx.id || normalizeExerciseKey(selected.name) === normalizeExerciseKey(uploadingPictureEx.name))) {
+        setSelected({ ...selected, imageUrl: finalImageUrl });
+      }
+
+      setToastMessage(`Picture updated for "${uploadingPictureEx.name}"!`);
+      closeUploadPictureModal();
+    } catch (err: any) {
+      alert(`Failed to save exercise picture: ${err.message || 'Unknown error'}`);
+    } finally {
+      setIsSavingPicture(false);
+    }
+  };
+
+  const handleResetPictureDefault = async () => {
+    if (!uploadingPictureEx) return;
+    setIsSavingPicture(true);
+    try {
+      const token = localStorage.getItem('fitsense_admin_token');
+      removeExerciseImage(uploadingPictureEx.id);
+      removeExerciseImage(uploadingPictureEx.name);
+
+      try {
+        await axios.post(
+          `${BACKEND_URL}/admin/exercises/${uploadingPictureEx.id}/image`,
+          { imageUrl: '' },
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+      } catch {}
+
+      const defaultUrl = getExerciseImageUrl(uploadingPictureEx.name);
+      setExercises((prev) =>
+        prev.map((item) =>
+          item.id === uploadingPictureEx.id || normalizeExerciseKey(item.name) === normalizeExerciseKey(uploadingPictureEx.name)
+            ? { ...item, imageUrl: defaultUrl }
+            : item
+        )
+      );
+
+      if (selected && selected.id === uploadingPictureEx.id) {
+        setSelected({ ...selected, imageUrl: defaultUrl });
+      }
+
+      setToastMessage(`Restored default picture for "${uploadingPictureEx.name}".`);
+      closeUploadPictureModal();
+    } catch (err: any) {
+      alert(`Failed to reset picture: ${err.message}`);
+    } finally {
+      setIsSavingPicture(false);
+    }
   };
 
   // Form Checkpoints Helpers
@@ -605,19 +780,30 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
         aiStatus: form.aiStatus,
         description: form.description.trim(),
         instructions: form.instructions.trim(),
+        imageUrl: form.imageUrl?.trim() || undefined,
         formCues: form.formCues,
         commonMistakes: form.commonMistakes,
       };
 
       if (modalMode === 'add') {
-        await axios.post(`${BACKEND_URL}/admin/exercises`, payload, {
+        const createRes = await axios.post(`${BACKEND_URL}/admin/exercises`, payload, {
           headers: { Authorization: `Bearer ${token}` },
         });
+        if (form.imageUrl && form.imageUrl.trim()) {
+          saveExerciseImage(form.name, form.imageUrl.trim());
+          if (createRes.data?.id) {
+            saveExerciseImage(createRes.data.id, form.imageUrl.trim());
+          }
+        }
         setToastMessage(`Exercise "${form.name}" added to master library!`);
       } else if (modalMode === 'edit' && selected) {
         await axios.patch(`${BACKEND_URL}/admin/exercises/${selected.id}`, payload, {
           headers: { Authorization: `Bearer ${token}` },
         });
+        if (form.imageUrl && form.imageUrl.trim()) {
+          saveExerciseImage(selected.id, form.imageUrl.trim());
+          saveExerciseImage(form.name, form.imageUrl.trim());
+        }
         setToastMessage(`Exercise "${form.name}" updated successfully!`);
       }
       closeModal();
@@ -1027,7 +1213,7 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
         </div>
       ) : filteredExercises.length === 0 ? (
         <div className="bg-white rounded-2xl border border-dashed border-zinc-200 p-16 text-center shadow-sm">
-          <Zap className="w-12 h-12 text-zinc-300 mx-auto mb-3" />
+          <Dumbbell className="w-12 h-12 text-zinc-300 mx-auto mb-3" />
           <h3 className="text-base font-bold text-zinc-800 mb-1">
             {exercises.length === 0 ? 'No exercises in library' : 'No exercises match your search criteria'}
           </h3>
@@ -1080,8 +1266,27 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                         {/* Name */}
                         <td className="px-5 py-4">
                           <div className="flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-xl bg-[#8B0000]/10 text-[#8B0000] flex items-center justify-center font-bold text-xs flex-shrink-0 group-hover:scale-105 transition-transform">
-                              <Zap className="w-4 h-4" />
+                            {/* Exercise Picture Thumbnail with Camera Trigger */}
+                            <div
+                              onClick={(ev) => {
+                                ev.stopPropagation();
+                                openUploadPictureModal(e);
+                              }}
+                              className="relative w-10 h-10 rounded-xl overflow-hidden bg-zinc-100 border border-zinc-200/80 flex-shrink-0 shadow-xs cursor-pointer group/thumb transition-transform group-hover:scale-105"
+                              title="Click to view or upload exercise picture"
+                            >
+                              <img
+                                src={e.imageUrl || getExerciseImageUrl(e)}
+                                alt={e.name}
+                                className="w-full h-full object-cover"
+                                loading="lazy"
+                                onError={(ev) => {
+                                  (ev.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=600&auto=format&fit=crop&q=80';
+                                }}
+                              />
+                              <div className="absolute inset-0 bg-black/45 opacity-0 group-hover/thumb:opacity-100 flex items-center justify-center transition-opacity text-white">
+                                <Camera className="w-3.5 h-3.5" />
+                              </div>
                             </div>
                             <div>
                               <p className="font-bold text-zinc-900 text-sm leading-tight group-hover:text-[#8B0000] transition-colors flex items-center gap-1.5">
@@ -1191,6 +1396,16 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                             <button
                               onClick={(ev) => {
                                 ev.stopPropagation();
+                                openUploadPictureModal(e);
+                              }}
+                              className="p-1.5 rounded-lg text-emerald-700 bg-emerald-50/70 hover:bg-emerald-100 transition-colors border border-emerald-200 cursor-pointer shadow-xs"
+                              title="Upload / Change Exercise Picture"
+                            >
+                              <Camera className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={(ev) => {
+                                ev.stopPropagation();
                                 openView(e);
                               }}
                               className="p-1.5 rounded-lg text-zinc-600 hover:bg-zinc-100 transition-colors border border-zinc-200 cursor-pointer shadow-xs"
@@ -1289,8 +1504,22 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
             {/* Modal Header */}
             <div className="flex items-center justify-between px-6 py-5 border-b border-zinc-100 bg-white">
               <div className="flex items-center gap-3.5">
-                <div className="w-11 h-11 rounded-2xl bg-[#8B0000]/10 text-[#8B0000] flex items-center justify-center flex-shrink-0">
-                  <Zap className="w-5 h-5" />
+                <div
+                  onClick={() => openUploadPictureModal(selected)}
+                  className="relative w-12 h-12 rounded-2xl overflow-hidden bg-zinc-100 border border-zinc-200/80 flex-shrink-0 shadow-xs cursor-pointer group/headerThumb"
+                  title="Click to change exercise picture"
+                >
+                  <img
+                    src={selected.imageUrl || getExerciseImageUrl(selected)}
+                    alt={selected.name}
+                    className="w-full h-full object-cover"
+                    onError={(ev) => {
+                      (ev.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=600&auto=format&fit=crop&q=80';
+                    }}
+                  />
+                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover/headerThumb:opacity-100 flex items-center justify-center transition-opacity text-white">
+                    <Camera className="w-4 h-4" />
+                  </div>
                 </div>
                 <div>
                   <h2 className="font-bold text-zinc-900 text-lg leading-tight">{selected.name}</h2>
@@ -1309,6 +1538,33 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
 
             {/* Modal Content */}
             <div className="p-6 overflow-y-auto space-y-6 flex-1">
+              {/* Exercise Visual Reference Card */}
+              <div className="relative rounded-2xl overflow-hidden border border-zinc-200 bg-zinc-900 h-44 sm:h-52 group shadow-sm">
+                <img
+                  src={selected.imageUrl || getExerciseImageUrl(selected)}
+                  alt={selected.name}
+                  className="w-full h-full object-cover opacity-85 group-hover:scale-105 transition-transform duration-300"
+                  onError={(ev) => {
+                    (ev.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=600&auto=format&fit=crop&q=80';
+                  }}
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent flex flex-col justify-end p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-semibold text-zinc-300 uppercase tracking-wider">Exercise Visual Reference</p>
+                      <p className="text-white font-bold text-base">{selected.name}</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openUploadPictureModal(selected)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/90 hover:bg-white text-zinc-900 text-xs font-semibold shadow-md transition-all cursor-pointer backdrop-blur-xs"
+                    >
+                      <Camera className="w-3.5 h-3.5 text-[#8B0000]" />
+                      Change Picture
+                    </button>
+                  </div>
+                </div>
+              </div>
               {/* Overview Stats */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="bg-zinc-50 rounded-2xl p-3 border border-zinc-100">
@@ -1486,8 +1742,15 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
             {/* Modal Header */}
             <div className="flex items-center justify-between px-6 py-5 border-b border-zinc-100 bg-white">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#8B0000]/10 text-[#8B0000] flex items-center justify-center">
-                  <Zap className="w-5 h-5" />
+                <div className="relative w-11 h-11 rounded-xl overflow-hidden bg-zinc-100 border border-zinc-200 flex-shrink-0 shadow-xs">
+                  <img
+                    src={form.imageUrl || (selected ? getExerciseImageUrl(selected) : getExerciseImageUrl(form.name))}
+                    alt={form.name || 'Exercise'}
+                    className="w-full h-full object-cover"
+                    onError={(ev) => {
+                      (ev.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=600&auto=format&fit=crop&q=80';
+                    }}
+                  />
                 </div>
                 <div>
                   <h2 className="font-bold text-zinc-900 text-lg">
@@ -1521,6 +1784,45 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                     onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                     className="w-full px-4 py-2.5 rounded-xl border border-zinc-200 bg-zinc-50 text-sm text-zinc-900 focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/20 transition-all font-medium"
                   />
+                </div>
+
+                <div className="sm:col-span-2">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-xs font-bold text-zinc-700">Exercise Picture URL / Reference</label>
+                    {form.name && (
+                      <button
+                        type="button"
+                        onClick={() => setForm((f) => ({ ...f, imageUrl: getExerciseImageUrl(f.name) }))}
+                        className="text-[11px] text-[#8B0000] hover:underline font-semibold cursor-pointer"
+                      >
+                        Suggest Default
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <ImageIcon className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        placeholder="https://images.unsplash.com/... or paste image URL"
+                        value={form.imageUrl || ''}
+                        onChange={(e) => setForm((f) => ({ ...f, imageUrl: e.target.value }))}
+                        className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-zinc-200 bg-zinc-50 text-sm text-zinc-900 focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/20 transition-all font-medium"
+                      />
+                    </div>
+                    {form.imageUrl && (
+                      <div className="w-10 h-10 rounded-xl overflow-hidden border border-zinc-200 flex-shrink-0 bg-zinc-100 shadow-xs">
+                        <img
+                          src={form.imageUrl}
+                          alt="Preview"
+                          className="w-full h-full object-cover"
+                          onError={(ev) => {
+                            (ev.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=600&auto=format&fit=crop&q=80';
+                          }}
+                        />
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 <div>
@@ -1835,6 +2137,159 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
               >
                 Yes, Delete
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── Upload / Change Exercise Picture Modal ── */}
+      {uploadingPictureEx && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-4 animate-in fade-in duration-150">
+          <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg flex flex-col border border-zinc-100 animate-in zoom-in-95 duration-150 overflow-hidden">
+            {/* Modal Header */}
+            <div className="flex items-center justify-between px-6 py-5 border-b border-zinc-100 bg-white">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-[#8B0000]/10 text-[#8B0000] flex items-center justify-center flex-shrink-0">
+                  <Camera className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="font-bold text-zinc-900 text-base leading-tight">Exercise Picture</h2>
+                  <p className="text-xs text-zinc-500 mt-0.5 font-medium truncate max-w-xs">
+                    {uploadingPictureEx.name}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={closeUploadPictureModal}
+                className="p-2 rounded-xl text-zinc-400 hover:text-zinc-700 hover:bg-zinc-100 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Modal Body */}
+            <div className="p-6 overflow-y-auto space-y-5 flex-1 max-h-[75vh]">
+              {/* Picture Live Preview Card */}
+              <div>
+                <label className="block text-xs font-bold text-zinc-700 mb-2">Live Preview</label>
+                <div className="relative rounded-2xl overflow-hidden border border-zinc-200 bg-zinc-900 h-48 group shadow-sm flex items-center justify-center">
+                  <img
+                    src={picturePreview || getExerciseImageUrl(uploadingPictureEx)}
+                    alt={uploadingPictureEx.name}
+                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    onError={(ev) => {
+                      (ev.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=600&auto=format&fit=crop&q=80';
+                    }}
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent flex items-end p-4">
+                    <p className="text-white text-xs font-semibold drop-shadow-sm truncate">
+                      {uploadingPictureEx.name}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Upload Local File Option */}
+              <div>
+                <label className="block text-xs font-bold text-zinc-700 mb-2">Upload Image File</label>
+                <input
+                  ref={pictureFileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handlePictureFileSelect}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => pictureFileInputRef.current?.click()}
+                  className="w-full border-2 border-dashed border-zinc-300 hover:border-[#8B0000] hover:bg-red-50/20 rounded-2xl p-5 text-center transition-all cursor-pointer flex flex-col items-center justify-center gap-1.5 group"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-zinc-100 group-hover:bg-[#8B0000]/10 text-zinc-500 group-hover:text-[#8B0000] flex items-center justify-center transition-colors">
+                    <UploadCloud className="w-5 h-5" />
+                  </div>
+                  <p className="text-xs font-bold text-zinc-800 group-hover:text-[#8B0000] transition-colors">
+                    {pictureFile ? pictureFile.name : 'Click to browse image from computer'}
+                  </p>
+                  <p className="text-[11px] text-zinc-400">
+                    PNG, JPG, WEBP, or SVG up to 10MB
+                  </p>
+                </button>
+              </div>
+
+              {/* Or Web Image URL Input */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-bold text-zinc-700">Or Paste Image URL</label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const def = getExerciseImageUrl(uploadingPictureEx.name);
+                      setPictureUrlInput(def);
+                      setPicturePreview(def);
+                      setPictureFile(null);
+                    }}
+                    className="text-[11px] text-[#8B0000] hover:underline font-semibold cursor-pointer"
+                  >
+                    Use Recommended Photo
+                  </button>
+                </div>
+                <div className="relative">
+                  <LinkIcon className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    placeholder="https://images.unsplash.com/..."
+                    value={pictureUrlInput}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setPictureUrlInput(val);
+                      if (val.trim()) {
+                        setPicturePreview(val.trim());
+                        setPictureFile(null);
+                      }
+                    }}
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-zinc-200 bg-zinc-50 text-xs text-zinc-900 focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/20 transition-all font-medium"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Footer */}
+            <div className="flex items-center justify-between px-6 py-4 border-t border-zinc-100 bg-zinc-50/70">
+              <button
+                type="button"
+                onClick={handleResetPictureDefault}
+                disabled={isSavingPicture}
+                className="px-3 py-2 text-xs font-semibold text-zinc-600 hover:text-zinc-900 hover:bg-zinc-200/60 rounded-xl transition-colors cursor-pointer"
+              >
+                Restore Default
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={closeUploadPictureModal}
+                  disabled={isSavingPicture}
+                  className="px-4 py-2 text-xs font-semibold text-zinc-600 hover:bg-zinc-200/60 rounded-xl transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSavePictureModal}
+                  disabled={isSavingPicture}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#8B0000] hover:bg-[#720000] text-white text-xs font-semibold rounded-xl shadow-md transition-all cursor-pointer disabled:opacity-50"
+                >
+                  {isSavingPicture ? (
+                    <>
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin" /> Saving...
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="w-3.5 h-3.5" /> Save Picture
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
           </div>
         </div>
