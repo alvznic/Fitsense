@@ -124,7 +124,37 @@ export const normalizeExerciseKey = (str: string | number = ''): string => {
   return String(str)
     .toLowerCase()
     .replace(/[^a-z0-9]/g, '')
-    .replace(/s$/, '');
+    .replace(/([^s])s$/, '$1');
+};
+
+export const getCanonicalExerciseName = (str: string = ''): string => {
+  const norm = normalizeExerciseKey(str);
+  if (norm === 'bicepcurl') return 'Dumbbell Bicep Curls';
+  if (norm === 'lateralraise') return 'Dumbbell Lateral Raises';
+  if (norm === 'shoulderpress' || norm === 'shoulderpres') return 'Dumbbell Shoulder Press';
+  if (norm === 'deadlift') return 'Barbell Deadlift';
+  if (norm === 'squat' || norm === 'squats') return 'Bodyweight Squats';
+  if (norm === 'pushup' || norm === 'pushups') return 'Bodyweight Push-Ups';
+  if (norm === 'calfraise' || norm === 'calfraises') return 'Bodyweight Calf Raises';
+  if (norm === 'legraise' || norm === 'legraises') return 'Hanging Leg Raises';
+  if (norm === 'russiantwist' || norm === 'russiantwists') return 'Kettlebell Russian Twists';
+  if (norm === 'glutebridge' || norm === 'glutebridges') return 'Banded Glute Bridges';
+  return str;
+};
+
+export const getCanonicalExerciseId = (str: string = ''): string => {
+  const norm = normalizeExerciseKey(str);
+  if (norm === 'bicepcurl' || str === '1' || str === 'bicep_curl') return 'dumbbell_bicep_curls';
+  if (norm === 'lateralraise' || str === '5' || str === 'lateral_raise') return 'dumbbell_lateral_raises';
+  if (norm === 'shoulderpress' || norm === 'shoulderpres' || str === '15' || str === 'shoulder_press') return 'dumbbell_shoulder_press';
+  if (norm === 'deadlift' || str === '4') return 'barbell_deadlift';
+  if (norm === 'squat' || norm === 'squats' || str === 'squat') return 'bodyweight_squats';
+  if (norm === 'pushup' || norm === 'pushups' || str === '6' || str === 'push_ups') return 'bodyweight_push_ups';
+  if (norm === 'calfraise' || norm === 'calfraises' || str === 'calf_raises') return 'bodyweight_calf_raises';
+  if (norm === 'legraise' || norm === 'legraises' || str === 'leg_raises') return 'hanging_leg_raises';
+  if (norm === 'russiantwist' || norm === 'russiantwists' || str === '9' || str === 'russian_twists') return 'kettlebell_russian_twists';
+  if (norm === 'glutebridge' || norm === 'glutebridges' || str === 'glute_bridges') return 'banded_glute_bridges';
+  return str;
 };
 
 const DATASETS_PER_PAGE = 9;
@@ -220,35 +250,8 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
           } catch {}
 
           res.data.forEach((e: any) => {
-            let name = e.name;
-            let id = String(e.id);
-            const rawKey = normalizeExerciseKey(name);
-            if (rawKey === 'bicepcurl') {
-              name = 'Dumbbell Bicep Curls';
-              id = 'dumbbell_bicep_curls';
-            } else if (rawKey === 'lateralraise') {
-              name = 'Dumbbell Lateral Raises';
-              id = 'dumbbell_lateral_raises';
-            } else if (rawKey === 'shoulderpress') {
-              name = 'Dumbbell Shoulder Press';
-              id = 'dumbbell_shoulder_press';
-            } else if (rawKey === 'deadlift') {
-              name = 'Barbell Deadlift';
-              id = 'barbell_deadlift';
-            } else if (rawKey === 'squat' || rawKey === 'squats') {
-              name = 'Bodyweight Squats';
-              id = 'bodyweight_squats';
-            } else if (rawKey === 'pushup' || rawKey === 'pushups') {
-              name = 'Bodyweight Push-Ups';
-              id = 'bodyweight_push_ups';
-            } else if (rawKey === 'calfraise' || rawKey === 'calfraises') {
-              name = 'Bodyweight Calf Raises';
-              id = 'bodyweight_calf_raises';
-            } else if (rawKey === 'legraise' || rawKey === 'legraises') {
-              name = 'Hanging Leg Raises';
-              id = 'hanging_leg_raises';
-            }
-
+            const name = getCanonicalExerciseName(e.name);
+            const id = getCanonicalExerciseId(String(e.id));
             const key = normalizeExerciseKey(name);
             if (!deletedKeys.has(key) && !deletedKeys.has(String(e.id)) && !deletedKeys.has(id) && !exMap.has(key)) {
               exMap.set(key, {
@@ -272,34 +275,8 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
           if (aiRes.data.status === 'success' && aiRes.data.exercises?.length > 0) {
             const exMap = new Map<string, ExerciseItem>();
             aiRes.data.exercises.forEach((e: any) => {
-              let name = e.name;
-              let id = String(e.id);
-              const rawKey = normalizeExerciseKey(name);
-              if (rawKey === 'bicepcurl') {
-                name = 'Dumbbell Bicep Curls';
-                id = 'dumbbell_bicep_curls';
-              } else if (rawKey === 'lateralraise') {
-                name = 'Dumbbell Lateral Raises';
-                id = 'dumbbell_lateral_raises';
-              } else if (rawKey === 'shoulderpress') {
-                name = 'Dumbbell Shoulder Press';
-                id = 'dumbbell_shoulder_press';
-              } else if (rawKey === 'deadlift') {
-                name = 'Barbell Deadlift';
-                id = 'barbell_deadlift';
-              } else if (rawKey === 'squat' || rawKey === 'squats') {
-                name = 'Bodyweight Squats';
-                id = 'bodyweight_squats';
-              } else if (rawKey === 'pushup' || rawKey === 'pushups') {
-                name = 'Bodyweight Push-Ups';
-                id = 'bodyweight_push_ups';
-              } else if (rawKey === 'calfraise' || rawKey === 'calfraises') {
-                name = 'Bodyweight Calf Raises';
-                id = 'bodyweight_calf_raises';
-              } else if (rawKey === 'legraise' || rawKey === 'legraises') {
-                name = 'Hanging Leg Raises';
-                id = 'hanging_leg_raises';
-              }
+              const name = getCanonicalExerciseName(e.name);
+              const id = getCanonicalExerciseId(String(e.id));
               const key = normalizeExerciseKey(name);
               if (!exMap.has(key)) {
                 exMap.set(key, {
@@ -534,17 +511,9 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                 normalizeExerciseKey(e.name) === normVidEx
               );
             });
-            let exName = matchedEx
-              ? matchedEx.name
-              : vidExId.replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase());
-            if (normalizeExerciseKey(exName) === 'bicepcurl') exName = 'Dumbbell Bicep Curls';
-            if (normalizeExerciseKey(exName) === 'lateralraise') exName = 'Dumbbell Lateral Raises';
-            if (normalizeExerciseKey(exName) === 'shoulderpress') exName = 'Dumbbell Shoulder Press';
-            if (normalizeExerciseKey(exName) === 'deadlift') exName = 'Barbell Deadlift';
-            if (normalizeExerciseKey(exName) === 'squat' || normalizeExerciseKey(exName) === 'squats') exName = 'Bodyweight Squats';
-            if (normalizeExerciseKey(exName) === 'pushup' || normalizeExerciseKey(exName) === 'pushups') exName = 'Bodyweight Push-Ups';
-            if (normalizeExerciseKey(exName) === 'calfraise' || normalizeExerciseKey(exName) === 'calfraises') exName = 'Bodyweight Calf Raises';
-            if (normalizeExerciseKey(exName) === 'legraise' || normalizeExerciseKey(exName) === 'legraises') exName = 'Hanging Leg Raises';
+            const exName = matchedEx
+              ? getCanonicalExerciseName(matchedEx.name)
+              : getCanonicalExerciseName(vidExId.replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase()));
 
             const exId = matchedEx ? String(matchedEx.id) : vidExId;
             const formLabel = v.label === 'form_violation' ? 'Form Violation' : 'Good Form';
@@ -814,23 +783,9 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
   // Auto-migrate legacy bicep_curl / lateral_raise / generic selections to specific variants
   useEffect(() => {
     if (selectedExerciseId !== 'all') {
-      const norm = normalizeExerciseKey(selectedExerciseId);
-      if (norm === 'bicepcurl' || selectedExerciseId === '1' || selectedExerciseId === 'bicep_curl') {
-        setSelectedExerciseId('dumbbell_bicep_curls');
-      } else if (norm === 'lateralraise' || selectedExerciseId === '5' || selectedExerciseId === 'lateral_raise') {
-        setSelectedExerciseId('dumbbell_lateral_raises');
-      } else if (norm === 'shoulderpress' || selectedExerciseId === '15' || selectedExerciseId === 'shoulder_press') {
-        setSelectedExerciseId('dumbbell_shoulder_press');
-      } else if (norm === 'deadlift' || selectedExerciseId === '4') {
-        setSelectedExerciseId('barbell_deadlift');
-      } else if (norm === 'squat' || norm === 'squats' || selectedExerciseId === 'squat') {
-        setSelectedExerciseId('bodyweight_squats');
-      } else if (norm === 'pushup' || norm === 'pushups' || selectedExerciseId === '6' || selectedExerciseId === 'push_ups') {
-        setSelectedExerciseId('bodyweight_push_ups');
-      } else if (norm === 'calfraise' || norm === 'calfraises' || selectedExerciseId === 'calf_raises') {
-        setSelectedExerciseId('bodyweight_calf_raises');
-      } else if (norm === 'legraise' || norm === 'legraises' || selectedExerciseId === 'leg_raises') {
-        setSelectedExerciseId('hanging_leg_raises');
+      const canonicalId = getCanonicalExerciseId(selectedExerciseId);
+      if (canonicalId !== selectedExerciseId) {
+        setSelectedExerciseId(canonicalId);
       }
     }
   }, [selectedExerciseId]);
@@ -838,25 +793,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
   // Currently selected exercise object (if any)
   const activeSelectedExercise = useMemo(() => {
     if (selectedExerciseId === 'all') return null;
-    let targetId = selectedExerciseId;
-    const targetNorm = normalizeExerciseKey(targetId);
-    if (targetNorm === 'bicepcurl' || targetId === '1' || targetId === 'bicep_curl') {
-      targetId = 'dumbbell_bicep_curls';
-    } else if (targetNorm === 'lateralraise' || targetId === '5' || targetId === 'lateral_raise') {
-      targetId = 'dumbbell_lateral_raises';
-    } else if (targetNorm === 'shoulderpress' || targetId === '15' || targetId === 'shoulder_press') {
-      targetId = 'dumbbell_shoulder_press';
-    } else if (targetNorm === 'deadlift' || targetId === '4') {
-      targetId = 'barbell_deadlift';
-    } else if (targetNorm === 'squat' || targetNorm === 'squats' || targetId === 'squat') {
-      targetId = 'bodyweight_squats';
-    } else if (targetNorm === 'pushup' || targetNorm === 'pushups' || targetId === '6' || targetId === 'push_ups') {
-      targetId = 'bodyweight_push_ups';
-    } else if (targetNorm === 'calfraise' || targetNorm === 'calfraises' || targetId === 'calf_raises') {
-      targetId = 'bodyweight_calf_raises';
-    } else if (targetNorm === 'legraise' || targetNorm === 'legraises' || targetId === 'leg_raises') {
-      targetId = 'hanging_leg_raises';
-    }
+    const targetId = getCanonicalExerciseId(selectedExerciseId);
 
     const found = (
       exercises.find((e) => String(e.id) === String(targetId)) ||
@@ -866,27 +803,10 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
     );
 
     if (found) {
-      let cleanName = found.name;
-      if (normalizeExerciseKey(cleanName) === 'bicepcurl') cleanName = 'Dumbbell Bicep Curls';
-      if (normalizeExerciseKey(cleanName) === 'lateralraise') cleanName = 'Dumbbell Lateral Raises';
-      if (normalizeExerciseKey(cleanName) === 'shoulderpress') cleanName = 'Dumbbell Shoulder Press';
-      if (normalizeExerciseKey(cleanName) === 'deadlift') cleanName = 'Barbell Deadlift';
-      if (normalizeExerciseKey(cleanName) === 'squat' || normalizeExerciseKey(cleanName) === 'squats') cleanName = 'Bodyweight Squats';
-      if (normalizeExerciseKey(cleanName) === 'pushup' || normalizeExerciseKey(cleanName) === 'pushups') cleanName = 'Bodyweight Push-Ups';
-      if (normalizeExerciseKey(cleanName) === 'calfraise' || normalizeExerciseKey(cleanName) === 'calfraises') cleanName = 'Bodyweight Calf Raises';
-      if (normalizeExerciseKey(cleanName) === 'legraise' || normalizeExerciseKey(cleanName) === 'legraises') cleanName = 'Hanging Leg Raises';
-      return { ...found, name: cleanName };
+      return { ...found, name: getCanonicalExerciseName(found.name) };
     }
 
-    const cleanName = (
-      targetNorm === 'bicepcurl' ? 'Dumbbell Bicep Curls' :
-      targetNorm === 'lateralraise' ? 'Dumbbell Lateral Raises' :
-      targetNorm === 'shoulderpress' ? 'Dumbbell Shoulder Press' :
-      targetNorm === 'deadlift' ? 'Barbell Deadlift' :
-      targetNorm === 'squat' ? 'Bodyweight Squats' :
-      targetNorm === 'pushup' ? 'Bodyweight Push-Ups' :
-      targetNorm === 'calfraise' ? 'Bodyweight Calf Raises' :
-      targetNorm === 'legraise' ? 'Hanging Leg Raises' :
+    const cleanName = getCanonicalExerciseName(
       targetId.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
     );
     return {
@@ -1618,13 +1538,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-50 border border-red-200 text-[#8B0000] text-xs font-semibold">
                 Exercise: {
                   activeSelectedExercise?.name ||
-                  (normalizeExerciseKey(selectedExerciseId) === 'bicepcurl' ? 'Dumbbell Bicep Curls' :
-                   normalizeExerciseKey(selectedExerciseId) === 'lateralraise' ? 'Dumbbell Lateral Raises' :
-                   normalizeExerciseKey(selectedExerciseId) === 'shoulderpress' ? 'Dumbbell Shoulder Press' :
-                   normalizeExerciseKey(selectedExerciseId) === 'deadlift' ? 'Barbell Deadlift' :
-                   normalizeExerciseKey(selectedExerciseId) === 'squat' ? 'Bodyweight Squats' :
-                   normalizeExerciseKey(selectedExerciseId) === 'pushup' ? 'Bodyweight Push-Ups' :
-                   selectedExerciseId)
+                  getCanonicalExerciseName(selectedExerciseId)
                 }
                 <button
                   onClick={() => setSelectedExerciseId('all')}

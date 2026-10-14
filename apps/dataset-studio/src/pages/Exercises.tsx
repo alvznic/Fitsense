@@ -46,6 +46,8 @@ export const getExerciseSlug = (name: string): string => {
   if (norm === 'pushup' || norm === 'pushups') return 'bodyweight_push_ups';
   if (norm === 'calfraise' || norm === 'calfraises') return 'bodyweight_calf_raises';
   if (norm === 'legraise' || norm === 'legraises') return 'hanging_leg_raises';
+  if (norm === 'russiantwist' || norm === 'russiantwists') return 'kettlebell_russian_twists';
+  if (norm === 'glutebridge' || norm === 'glutebridges') return 'banded_glute_bridges';
   return String(name)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')

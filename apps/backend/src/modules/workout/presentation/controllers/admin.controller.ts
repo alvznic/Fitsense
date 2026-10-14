@@ -22,7 +22,7 @@ export function normalizeExerciseKey(str: string | number = ''): string {
   return String(str)
     .toLowerCase()
     .replace(/[^a-z0-9]/g, '')
-    .replace(/s$/, '');
+    .replace(/([^s])s$/, '$1');
 }
 
 const EXERCISE_ALIASES: Record<string, string> = {
@@ -62,6 +62,7 @@ const EXERCISE_ALIASES: Record<string, string> = {
   pullups: 'Pull-Up',
   chinup: 'Pull-Up',
   shoulderpress: 'Dumbbell Shoulder Press',
+  shoulderpres: 'Dumbbell Shoulder Press',
   dumbbellshoulderpress: 'Dumbbell Shoulder Press',
   barbelloverheadpress: 'Dumbbell Shoulder Press',
   deadlift: 'Barbell Deadlift',
@@ -70,8 +71,10 @@ const EXERCISE_ALIASES: Record<string, string> = {
   dumbbellromaniandeadlift: 'Barbell Deadlift',
   bulgariansplitsquat: 'Bulgarian Split Squats',
   bulgariansplitsquats: 'Bulgarian Split Squats',
-  russiantwist: 'Russian Twists',
-  russiantwists: 'Russian Twists',
+  russiantwist: 'Kettlebell Russian Twists',
+  russiantwists: 'Kettlebell Russian Twists',
+  kettlebellrussiantwist: 'Kettlebell Russian Twists',
+  kettlebellrussiantwists: 'Kettlebell Russian Twists',
   burpee: 'Burpees',
   burpees: 'Burpees',
   mountainclimber: 'Mountain Climbers',
@@ -84,8 +87,10 @@ const EXERCISE_ALIASES: Record<string, string> = {
   tricepextensions: 'Tricep Extensions',
   jumpingjack: 'Jumping Jacks',
   jumpingjacks: 'Jumping Jacks',
-  glutebridge: 'Glute Bridges',
-  glutebridges: 'Glute Bridges',
+  glutebridge: 'Banded Glute Bridges',
+  glutebridges: 'Banded Glute Bridges',
+  bandedglutebridge: 'Banded Glute Bridges',
+  bandedglutebridges: 'Banded Glute Bridges',
   legraise: 'Hanging Leg Raises',
   legraises: 'Hanging Leg Raises',
   bicyclecrunch: 'Bicycle Crunches',
@@ -1162,12 +1167,12 @@ export class AdminController {
       },
       {
         id: 9,
-        name: 'Russian Twists',
+        name: 'Kettlebell Russian Twists',
         category: 'Core',
         targetMuscle: 'Obliques, Abs',
         primaryMuscles: 'Internal & External Obliques',
         secondaryMuscles: 'Rectus Abdominis, Hip Flexors',
-        equipment: 'Bodyweight',
+        equipment: 'Kettlebell',
         difficulty: 'Beginner' as const,
         aiStatus: 'Active' as const,
         description: 'Rotational core exercise strengthening obliques, hip flexors, and rotational torso stability.',
