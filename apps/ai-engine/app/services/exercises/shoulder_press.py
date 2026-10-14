@@ -10,8 +10,8 @@ To train this exercise:
   4. Test: python live_test.py --exercise shoulder_press
 """
 
-EXERCISE_NAME = "shoulder_press"
-DISPLAY_NAME = "Shoulder Press"
+EXERCISE_NAME = "dumbbell_shoulder_press"
+DISPLAY_NAME = "Dumbbell Shoulder Press"
 
 # ─── Voice Feedback ──────────────────────────────────────────────────────
 FEEDBACK_MESSAGES = {

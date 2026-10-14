@@ -20,10 +20,14 @@ const getExerciseMeta = (id: string) => {
         'dumbbell_bicep_curls': { title: 'DUMBBELL BICEP CURLS', shadowColor: '#00F0FF' },
         'lateral_raise': { title: 'DUMBBELL LATERAL RAISES', shadowColor: '#FF0055' },
         'dumbbell_lateral_raises': { title: 'DUMBBELL LATERAL RAISES', shadowColor: '#FF0055' },
-        'shoulder_press': { title: 'SHOULDER PRESS', shadowColor: '#7000FF' },
-        'pushup': { title: 'PUSH UPS', shadowColor: '#FFB800' },
+        'shoulder_press': { title: 'DUMBBELL SHOULDER PRESS', shadowColor: '#7000FF' },
+        'dumbbell_shoulder_press': { title: 'DUMBBELL SHOULDER PRESS', shadowColor: '#7000FF' },
+        'pushup': { title: 'BODYWEIGHT PUSH-UPS', shadowColor: '#FFB800' },
+        'bodyweight_push_ups': { title: 'BODYWEIGHT PUSH-UPS', shadowColor: '#FFB800' },
         'bodyweight_squats': { title: 'BODYWEIGHT SQUATS', shadowColor: '#FF0055' },
         'squat': { title: 'BODYWEIGHT SQUATS', shadowColor: '#FF0055' },
+        'deadlift': { title: 'BARBELL DEADLIFT', shadowColor: '#10B981' },
+        'barbell_deadlift': { title: 'BARBELL DEADLIFT', shadowColor: '#10B981' },
     };
     return map[id] || { title: 'WORKOUT', shadowColor: '#00F0FF' };
 };
@@ -34,9 +38,13 @@ const defaultRepsMap: Record<string, number> = {
     'lateral_raise': 15,
     'dumbbell_lateral_raises': 15,
     'shoulder_press': 10,
+    'dumbbell_shoulder_press': 10,
     'pushup': 15,
+    'bodyweight_push_ups': 15,
     'bodyweight_squats': 15,
     'squat': 15,
+    'deadlift': 8,
+    'barbell_deadlift': 8,
 };
 
 export default function WorkoutTrackingScreen() {

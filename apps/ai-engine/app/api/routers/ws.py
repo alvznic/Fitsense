@@ -44,19 +44,33 @@ def load_exercise_model(exercise_name: str):
         internal_name = "bicep_curl"
     elif exercise_name in ["dumbbell_lateral_raises", "lateral_raises", "lateral_raise"]:
         internal_name = "lateral_raise"
+    elif exercise_name in ["dumbbell_shoulder_press", "shoulder_press"]:
+        internal_name = "shoulder_press"
+    elif exercise_name in ["bodyweight_squats", "bodyweight_squat", "squat", "squats"]:
+        internal_name = "bodyweight_squats"
+    elif exercise_name in ["bodyweight_push_ups", "push_ups", "pushup", "pushups", "push_up"]:
+        internal_name = "bodyweight_push_ups"
 
     # Load module
     try:
         exercise_module = importlib.import_module(f"app.services.exercises.{internal_name}")
     except ModuleNotFoundError:
-        raise ValueError(f"Exercise module {internal_name} not found")
+        # Fallback to direct exercise_name if custom module exists
+        try:
+            exercise_module = importlib.import_module(f"app.services.exercises.{exercise_name}")
+        except ModuleNotFoundError:
+            raise ValueError(f"Exercise module {internal_name} not found")
         
     # Load ML Model
     MODELS_DIR = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "data", "models"))
     model_path = os.path.join(MODELS_DIR, internal_name, "model.pkl")
     
     if not os.path.exists(model_path):
-        raise ValueError(f"Trained model not found at {model_path}")
+        fallback_path = os.path.join(MODELS_DIR, exercise_name, "model.pkl")
+        if os.path.exists(fallback_path):
+            model_path = fallback_path
+        else:
+            raise ValueError(f"Trained model not found at {model_path}")
         
     with open(model_path, "rb") as f:
         model_data = pickle.load(f)

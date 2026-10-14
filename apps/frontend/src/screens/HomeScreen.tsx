@@ -28,15 +28,15 @@ export const EXERCISES: ExerciseMetadata[] = [
         shadowColor: '#FF0055', // Neon Pink glow
     },
     {
-        id: 'shoulder_press',
-        title: 'SHOULDER PRESS',
+        id: 'dumbbell_shoulder_press',
+        title: 'DUMBBELL SHOULDER PRESS',
         description: 'Complete shoulder development. Push overhead with full range of motion.',
         color: '#1E1E24',
         shadowColor: '#7000FF', // Purple glow
     },
     {
-        id: 'pushup',
-        title: 'PUSH UPS',
+        id: 'bodyweight_push_ups',
+        title: 'BODYWEIGHT PUSH-UPS',
         description: 'The ultimate chest builder. Keep your core tight and body straight.',
         color: '#1E1E24',
         shadowColor: '#FFB800', // Gold/Orange glow

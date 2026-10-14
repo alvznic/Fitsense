@@ -31,6 +31,18 @@ async def upload_training_video(
             exercise_id = "dumbbell_bicep_curls"
         elif exercise_id in ["lateral_raise", "lateral_raises"]:
             exercise_id = "dumbbell_lateral_raises"
+        elif exercise_id in ["shoulder_press", "shoulderpress"]:
+            exercise_id = "dumbbell_shoulder_press"
+        elif exercise_id in ["squat", "squats"]:
+            exercise_id = "bodyweight_squats"
+        elif exercise_id in ["deadlift", "deadlifts"]:
+            exercise_id = "barbell_deadlift"
+        elif exercise_id in ["push_ups", "pushup", "pushups", "push_up"]:
+            exercise_id = "bodyweight_push_ups"
+        elif exercise_id in ["calf_raises", "calf_raise"]:
+            exercise_id = "bodyweight_calf_raises"
+        elif exercise_id in ["leg_raises", "leg_raise"]:
+            exercise_id = "hanging_leg_raises"
 
         # Read the video file bytes
         file_content = await video.read()
@@ -95,6 +107,18 @@ async def delete_training_video(public_id: str = Query(...)):
                 candidate_dirs.extend(["lateral_raises", "lateral_raise", "dumbbell_lateral_raises"])
             elif exercise_id in ["bicep_curl", "bicep_curls", "dumbbell_bicep_curls"]:
                 candidate_dirs.extend(["bicep_curl", "bicep_curls", "dumbbell_bicep_curls"])
+            elif exercise_id in ["shoulder_press", "dumbbell_shoulder_press"]:
+                candidate_dirs.extend(["shoulder_press", "dumbbell_shoulder_press"])
+            elif exercise_id in ["squat", "bodyweight_squats"]:
+                candidate_dirs.extend(["squat", "bodyweight_squats"])
+            elif exercise_id in ["deadlift", "barbell_deadlift"]:
+                candidate_dirs.extend(["deadlift", "barbell_deadlift"])
+            elif exercise_id in ["push_ups", "pushup", "bodyweight_push_ups"]:
+                candidate_dirs.extend(["push_ups", "bodyweight_push_ups"])
+            elif exercise_id in ["calf_raises", "bodyweight_calf_raises"]:
+                candidate_dirs.extend(["calf_raises", "bodyweight_calf_raises"])
+            elif exercise_id in ["leg_raises", "hanging_leg_raises"]:
+                candidate_dirs.extend(["leg_raises", "hanging_leg_raises"])
 
             for edir in set(candidate_dirs):
                 for ext in [".webm", ".mp4", ".mov", ".mkv", ""]:
@@ -135,6 +159,18 @@ async def list_training_videos():
                     exercise_id = "dumbbell_lateral_raises"
                 elif exercise_id in ["bicep_curl", "bicep_curls"]:
                     exercise_id = "dumbbell_bicep_curls"
+                elif exercise_id in ["shoulder_press", "shoulderpress"]:
+                    exercise_id = "dumbbell_shoulder_press"
+                elif exercise_id in ["squat", "squats"]:
+                    exercise_id = "bodyweight_squats"
+                elif exercise_id in ["deadlift", "deadlifts"]:
+                    exercise_id = "barbell_deadlift"
+                elif exercise_id in ["push_ups", "pushup", "pushups", "push_up"]:
+                    exercise_id = "bodyweight_push_ups"
+                elif exercise_id in ["calf_raises", "calf_raise"]:
+                    exercise_id = "bodyweight_calf_raises"
+                elif exercise_id in ["leg_raises", "leg_raise"]:
+                    exercise_id = "hanging_leg_raises"
                 
             videos.append({
                 "id": resource.get("public_id"),

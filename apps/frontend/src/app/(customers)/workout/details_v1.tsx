@@ -162,14 +162,16 @@ export default function WorkoutDetailsScreen() {
              const firstEx = plan.exercises?.[0];
              const rawName = firstEx?.name || 'Workout';
              const modelId = rawName.toLowerCase().includes('lateral') 
-               ? 'lateral_raise' 
+               ? 'dumbbell_lateral_raises' 
                : rawName.toLowerCase().includes('squat') 
-                 ? 'squat' 
+                 ? 'bodyweight_squats' 
                  : rawName.toLowerCase().includes('shoulder') 
-                   ? 'shoulder_press' 
-                   : rawName.toLowerCase().includes('push') 
-                     ? 'pushup' 
-                     : 'bicep_curl';
+                   ? 'dumbbell_shoulder_press' 
+                   : rawName.toLowerCase().includes('deadlift')
+                     ? 'barbell_deadlift'
+                     : rawName.toLowerCase().includes('push') 
+                       ? 'bodyweight_push_ups' 
+                       : 'dumbbell_bicep_curls';
 
              router.push({ 
                pathname: '/(customers)/workout/tracker', 

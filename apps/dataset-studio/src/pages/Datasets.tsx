@@ -67,30 +67,28 @@ export interface DatasetItem {
 const FALLBACK_EXERCISES: ExerciseItem[] = [
   { id: 'barbell_bench_press', name: 'Barbell Bench Press', category: 'Strength', targetMuscle: 'Chest', equipment: 'Barbell', aiStatus: 'Active' },
   { id: 'dumbbell_bicep_curls', name: 'Dumbbell Bicep Curls', category: 'Strength', targetMuscle: 'Arms', equipment: 'Dumbbells', aiStatus: 'Active' },
-  { id: 'squat', name: 'Barbell Back Squat', category: 'Strength', targetMuscle: 'Legs', equipment: 'Barbell', aiStatus: 'Active' },
-  { id: 'push_ups', name: 'Push-Up', category: 'Bodyweight', targetMuscle: 'Chest', equipment: 'Bodyweight', aiStatus: 'Active' },
-  { id: 'deadlift', name: 'Barbell Deadlift', category: 'Strength', targetMuscle: 'Back', equipment: 'Barbell', aiStatus: 'Active' },
+  { id: 'barbell_back_squat', name: 'Barbell Back Squat', category: 'Strength', targetMuscle: 'Legs', equipment: 'Barbell', aiStatus: 'Active' },
+  { id: 'bodyweight_squats', name: 'Bodyweight Squats', category: 'Bodyweight', targetMuscle: 'Legs', equipment: 'Bodyweight', aiStatus: 'Active' },
+  { id: 'bodyweight_push_ups', name: 'Bodyweight Push-Ups', category: 'Bodyweight', targetMuscle: 'Chest', equipment: 'Bodyweight', aiStatus: 'Active' },
+  { id: 'barbell_deadlift', name: 'Barbell Deadlift', category: 'Strength', targetMuscle: 'Back', equipment: 'Barbell', aiStatus: 'Active' },
   { id: 'bulgarian_split_squats', name: 'Bulgarian Split Squats', category: 'Strength', targetMuscle: 'Legs', equipment: 'Dumbbells', aiStatus: 'Training' },
-  { id: 'pull_ups', name: 'Pull-Up', category: 'Bodyweight', targetMuscle: 'Back', equipment: 'Bodyweight', aiStatus: 'Active' },
+  { id: 'pull_ups', name: 'Pull-Up', category: 'Bodyweight', targetMuscle: 'Back', equipment: 'Pull-Up Bar', aiStatus: 'Active' },
   { id: 'dumbbell_lateral_raises', name: 'Dumbbell Lateral Raises', category: 'Strength', targetMuscle: 'Shoulders', equipment: 'Dumbbells', aiStatus: 'Active' },
   { id: 'dumbbell_shoulder_press', name: 'Dumbbell Shoulder Press', category: 'Strength', targetMuscle: 'Shoulders', equipment: 'Dumbbells', aiStatus: 'Active' },
-  { id: 'plank', name: 'Plank', category: 'Core', targetMuscle: 'Core', equipment: 'Bodyweight', aiStatus: 'Active' },
-  { id: 'russian_twists', name: 'Russian Twists', category: 'Core', targetMuscle: 'Core', equipment: 'Bodyweight', aiStatus: 'Active' },
-  { id: 'goblet_squats', name: 'Goblet Squats', category: 'Strength', targetMuscle: 'Legs', equipment: 'Kettlebell', aiStatus: 'Active' },
+  { id: 'kettlebell_russian_twists', name: 'Kettlebell Russian Twists', category: 'Core', targetMuscle: 'Core', equipment: 'Kettlebell', aiStatus: 'Active' },
+  { id: 'goblet_squats_kettlebell', name: 'Goblet Squats Kettlebell', category: 'Strength', targetMuscle: 'Legs', equipment: 'Kettlebell', aiStatus: 'Active' },
   { id: 'barbell_bent_over_row', name: 'Barbell Bent Over Row', category: 'Strength', targetMuscle: 'Back', equipment: 'Barbell', aiStatus: 'Training' },
   { id: 'bicycle_crunches', name: 'Bicycle Crunches', category: 'Core', targetMuscle: 'Core', equipment: 'Bodyweight', aiStatus: 'Active' },
   { id: 'burpees', name: 'Burpees', category: 'Cardio', targetMuscle: 'Full Body', equipment: 'Bodyweight', aiStatus: 'Training' },
   { id: 'mountain_climbers', name: 'Mountain Climbers', category: 'Cardio', targetMuscle: 'Core', equipment: 'Bodyweight', aiStatus: 'Active' },
-  { id: 'dips', name: 'Tricep Dips', category: 'Bodyweight', targetMuscle: 'Arms', equipment: 'Bodyweight', aiStatus: 'Active' },
   { id: 'jumping_jacks', name: 'Jumping Jacks', category: 'Cardio', targetMuscle: 'Full Body', equipment: 'Bodyweight', aiStatus: 'Active' },
-  { id: 'calf_raises', name: 'Calf Raises', category: 'Strength', targetMuscle: 'Legs', equipment: 'Bodyweight', aiStatus: 'Untrained' },
-  { id: 'tricep_extensions', name: 'Overhead Tricep Extension', category: 'Strength', targetMuscle: 'Arms', equipment: 'Dumbbells', aiStatus: 'Active' },
+  { id: 'bodyweight_calf_raises', name: 'Bodyweight Calf Raises', category: 'Strength', targetMuscle: 'Legs', equipment: 'Bodyweight', aiStatus: 'Active' },
   { id: 'incline_dumbbell_press', name: 'Incline Dumbbell Press', category: 'Strength', targetMuscle: 'Chest', equipment: 'Dumbbells', aiStatus: 'Active' },
   { id: 'kettlebell_swings', name: 'Kettlebell Swings', category: 'Cardio', targetMuscle: 'Full Body', equipment: 'Kettlebell', aiStatus: 'Training' },
   { id: 'banded_face_pulls', name: 'Banded Face Pulls', category: 'Strength', targetMuscle: 'Shoulders', equipment: 'Resistance Bands', aiStatus: 'Active' },
   { id: 'decline_barbell_bench_press', name: 'Decline Barbell Bench Press', category: 'Strength', targetMuscle: 'Chest', equipment: 'Barbell', aiStatus: 'Training' },
-  { id: 'glute_bridges', name: 'Glute Bridges', category: 'Bodyweight', targetMuscle: 'Legs', equipment: 'Bodyweight', aiStatus: 'Active' },
-  { id: 'leg_raises', name: 'Hanging Leg Raises', category: 'Core', targetMuscle: 'Core', equipment: 'Bodyweight', aiStatus: 'Active' },
+  { id: 'banded_glute_bridges', name: 'Banded Glute Bridges', category: 'Bodyweight', targetMuscle: 'Legs', equipment: 'Resistance Bands', aiStatus: 'Active' },
+  { id: 'hanging_leg_raises', name: 'Hanging Leg Raises', category: 'Core', targetMuscle: 'Core', equipment: 'Pull-Up Bar', aiStatus: 'Active' },
   { id: 'pike_push_ups', name: 'Pike Push Ups', category: 'Bodyweight', targetMuscle: 'Shoulders', equipment: 'Bodyweight', aiStatus: 'Untrained' },
 ];
 
@@ -212,6 +210,24 @@ export const Datasets: React.FC = () => {
             } else if (rawKey === 'lateralraise') {
               name = 'Dumbbell Lateral Raises';
               id = 'dumbbell_lateral_raises';
+            } else if (rawKey === 'shoulderpress') {
+              name = 'Dumbbell Shoulder Press';
+              id = 'dumbbell_shoulder_press';
+            } else if (rawKey === 'deadlift') {
+              name = 'Barbell Deadlift';
+              id = 'barbell_deadlift';
+            } else if (rawKey === 'squat' || rawKey === 'squats') {
+              name = 'Bodyweight Squats';
+              id = 'bodyweight_squats';
+            } else if (rawKey === 'pushup' || rawKey === 'pushups') {
+              name = 'Bodyweight Push-Ups';
+              id = 'bodyweight_push_ups';
+            } else if (rawKey === 'calfraise' || rawKey === 'calfraises') {
+              name = 'Bodyweight Calf Raises';
+              id = 'bodyweight_calf_raises';
+            } else if (rawKey === 'legraise' || rawKey === 'legraises') {
+              name = 'Hanging Leg Raises';
+              id = 'hanging_leg_raises';
             }
 
             const key = normalizeExerciseKey(name);
@@ -246,6 +262,24 @@ export const Datasets: React.FC = () => {
               } else if (rawKey === 'lateralraise') {
                 name = 'Dumbbell Lateral Raises';
                 id = 'dumbbell_lateral_raises';
+              } else if (rawKey === 'shoulderpress') {
+                name = 'Dumbbell Shoulder Press';
+                id = 'dumbbell_shoulder_press';
+              } else if (rawKey === 'deadlift') {
+                name = 'Barbell Deadlift';
+                id = 'barbell_deadlift';
+              } else if (rawKey === 'squat' || rawKey === 'squats') {
+                name = 'Bodyweight Squats';
+                id = 'bodyweight_squats';
+              } else if (rawKey === 'pushup' || rawKey === 'pushups') {
+                name = 'Bodyweight Push-Ups';
+                id = 'bodyweight_push_ups';
+              } else if (rawKey === 'calfraise' || rawKey === 'calfraises') {
+                name = 'Bodyweight Calf Raises';
+                id = 'bodyweight_calf_raises';
+              } else if (rawKey === 'legraise' || rawKey === 'legraises') {
+                name = 'Hanging Leg Raises';
+                id = 'hanging_leg_raises';
               }
               const key = normalizeExerciseKey(name);
               if (!exMap.has(key)) {
@@ -287,6 +321,54 @@ export const Datasets: React.FC = () => {
                   exerciseId: 'dumbbell_lateral_raises',
                   exerciseName: 'Dumbbell Lateral Raises',
                   name: String(item.name || '').replace(/Lateral Raise(s)?/gi, 'Dumbbell Lateral Raises'),
+                };
+              }
+              if (exId === 'shoulder_press') {
+                return {
+                  ...item,
+                  exerciseId: 'dumbbell_shoulder_press',
+                  exerciseName: 'Dumbbell Shoulder Press',
+                  name: String(item.name || '').replace(/Shoulder Press/gi, 'Dumbbell Shoulder Press'),
+                };
+              }
+              if (exId === 'deadlift') {
+                return {
+                  ...item,
+                  exerciseId: 'barbell_deadlift',
+                  exerciseName: 'Barbell Deadlift',
+                  name: String(item.name || '').replace(/Deadlift/gi, 'Barbell Deadlift'),
+                };
+              }
+              if (exId === 'squat' || exId === 'squats') {
+                return {
+                  ...item,
+                  exerciseId: 'bodyweight_squats',
+                  exerciseName: 'Bodyweight Squats',
+                  name: String(item.name || '').replace(/Squat(s)?/gi, 'Bodyweight Squats'),
+                };
+              }
+              if (exId === 'push_ups' || exId === 'pushup' || exId === 'pushups') {
+                return {
+                  ...item,
+                  exerciseId: 'bodyweight_push_ups',
+                  exerciseName: 'Bodyweight Push-Ups',
+                  name: String(item.name || '').replace(/Push[- ]?Up(s)?/gi, 'Bodyweight Push-Ups'),
+                };
+              }
+              if (exId === 'calf_raises' || exId === 'calfraise') {
+                return {
+                  ...item,
+                  exerciseId: 'bodyweight_calf_raises',
+                  exerciseName: 'Bodyweight Calf Raises',
+                  name: String(item.name || '').replace(/Calf Raise(s)?/gi, 'Bodyweight Calf Raises'),
+                };
+              }
+              if (exId === 'leg_raises' || exId === 'legraise') {
+                return {
+                  ...item,
+                  exerciseId: 'hanging_leg_raises',
+                  exerciseName: 'Hanging Leg Raises',
+                  name: String(item.name || '').replace(/Leg Raise(s)?/gi, 'Hanging Leg Raises'),
                 };
               }
               return item;
@@ -351,6 +433,30 @@ export const Datasets: React.FC = () => {
           exId = 'dumbbell_lateral_raises';
           exName = 'Dumbbell Lateral Raises';
           itemName = String(itemName || '').replace(/Lateral Raise(s)?/gi, 'Dumbbell Lateral Raises');
+        } else if (exId === 'shoulder_press') {
+          exId = 'dumbbell_shoulder_press';
+          exName = 'Dumbbell Shoulder Press';
+          itemName = String(itemName || '').replace(/Shoulder Press/gi, 'Dumbbell Shoulder Press');
+        } else if (exId === 'deadlift') {
+          exId = 'barbell_deadlift';
+          exName = 'Barbell Deadlift';
+          itemName = String(itemName || '').replace(/Deadlift/gi, 'Barbell Deadlift');
+        } else if (exId === 'squat' || exId === 'squats') {
+          exId = 'bodyweight_squats';
+          exName = 'Bodyweight Squats';
+          itemName = String(itemName || '').replace(/Squat(s)?/gi, 'Bodyweight Squats');
+        } else if (exId === 'push_ups' || exId === 'pushup' || exId === 'pushups') {
+          exId = 'bodyweight_push_ups';
+          exName = 'Bodyweight Push-Ups';
+          itemName = String(itemName || '').replace(/Push[- ]?Up(s)?/gi, 'Bodyweight Push-Ups');
+        } else if (exId === 'calf_raises' || exId === 'calfraise') {
+          exId = 'bodyweight_calf_raises';
+          exName = 'Bodyweight Calf Raises';
+          itemName = String(itemName || '').replace(/Calf Raise(s)?/gi, 'Bodyweight Calf Raises');
+        } else if (exId === 'leg_raises' || exId === 'legraise') {
+          exId = 'hanging_leg_raises';
+          exName = 'Hanging Leg Raises';
+          itemName = String(itemName || '').replace(/Leg Raise(s)?/gi, 'Hanging Leg Raises');
         }
 
         if (item.samples && item.samples.length > 0) {
@@ -394,6 +500,12 @@ export const Datasets: React.FC = () => {
             let vidExId = String(v.exercise_id || '').toLowerCase();
             if (vidExId === 'bicep_curl' || vidExId === 'bicep_curls') vidExId = 'dumbbell_bicep_curls';
             if (vidExId === 'lateral_raise' || vidExId === 'lateral_raises') vidExId = 'dumbbell_lateral_raises';
+            if (vidExId === 'shoulder_press') vidExId = 'dumbbell_shoulder_press';
+            if (vidExId === 'deadlift') vidExId = 'barbell_deadlift';
+            if (vidExId === 'squat' || vidExId === 'squats') vidExId = 'bodyweight_squats';
+            if (vidExId === 'push_ups' || vidExId === 'pushup' || vidExId === 'pushups') vidExId = 'bodyweight_push_ups';
+            if (vidExId === 'calf_raises' || vidExId === 'calfraise') vidExId = 'bodyweight_calf_raises';
+            if (vidExId === 'leg_raises' || vidExId === 'legraise') vidExId = 'hanging_leg_raises';
 
             const normVidEx = normalizeExerciseKey(vidExId);
             const matchedEx = loadedExercises.find((e) => {
@@ -408,6 +520,12 @@ export const Datasets: React.FC = () => {
               : vidExId.replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase());
             if (normalizeExerciseKey(exName) === 'bicepcurl') exName = 'Dumbbell Bicep Curls';
             if (normalizeExerciseKey(exName) === 'lateralraise') exName = 'Dumbbell Lateral Raises';
+            if (normalizeExerciseKey(exName) === 'shoulderpress') exName = 'Dumbbell Shoulder Press';
+            if (normalizeExerciseKey(exName) === 'deadlift') exName = 'Barbell Deadlift';
+            if (normalizeExerciseKey(exName) === 'squat' || normalizeExerciseKey(exName) === 'squats') exName = 'Bodyweight Squats';
+            if (normalizeExerciseKey(exName) === 'pushup' || normalizeExerciseKey(exName) === 'pushups') exName = 'Bodyweight Push-Ups';
+            if (normalizeExerciseKey(exName) === 'calfraise' || normalizeExerciseKey(exName) === 'calfraises') exName = 'Bodyweight Calf Raises';
+            if (normalizeExerciseKey(exName) === 'legraise' || normalizeExerciseKey(exName) === 'legraises') exName = 'Hanging Leg Raises';
 
             const exId = matchedEx ? String(matchedEx.id) : vidExId;
             const formLabel = v.label === 'form_violation' ? 'Form Violation' : 'Good Form';
@@ -447,6 +565,12 @@ export const Datasets: React.FC = () => {
           let exSlug = String(d.exerciseId || d.id.replace('synced-', '')).toLowerCase();
           if (exSlug === 'bicep_curl' || exSlug === 'bicep_curls') exSlug = 'dumbbell_bicep_curls';
           if (exSlug === 'lateral_raise' || exSlug === 'lateral_raises') exSlug = 'dumbbell_lateral_raises';
+          if (exSlug === 'shoulder_press') exSlug = 'dumbbell_shoulder_press';
+          if (exSlug === 'deadlift') exSlug = 'barbell_deadlift';
+          if (exSlug === 'squat' || exSlug === 'squats') exSlug = 'bodyweight_squats';
+          if (exSlug === 'push_ups' || exSlug === 'pushup') exSlug = 'bodyweight_push_ups';
+          if (exSlug === 'calf_raises' || exSlug === 'calfraise') exSlug = 'bodyweight_calf_raises';
+          if (exSlug === 'leg_raises' || exSlug === 'legraise') exSlug = 'hanging_leg_raises';
           // Avoid duplicate display if cloud videos already provide all coverage
           return !cloudCoveredExercises.has(exSlug);
         })
@@ -459,6 +583,24 @@ export const Datasets: React.FC = () => {
           } else if (exId === 'lateral_raise' || exId === 'lateral_raises') {
             exId = 'dumbbell_lateral_raises';
             exName = 'Dumbbell Lateral Raises';
+          } else if (exId === 'shoulder_press') {
+            exId = 'dumbbell_shoulder_press';
+            exName = 'Dumbbell Shoulder Press';
+          } else if (exId === 'deadlift') {
+            exId = 'barbell_deadlift';
+            exName = 'Barbell Deadlift';
+          } else if (exId === 'squat' || exId === 'squats') {
+            exId = 'bodyweight_squats';
+            exName = 'Bodyweight Squats';
+          } else if (exId === 'push_ups' || exId === 'pushup') {
+            exId = 'bodyweight_push_ups';
+            exName = 'Bodyweight Push-Ups';
+          } else if (exId === 'calf_raises' || exId === 'calfraise') {
+            exId = 'bodyweight_calf_raises';
+            exName = 'Bodyweight Calf Raises';
+          } else if (exId === 'leg_raises' || exId === 'legraise') {
+            exId = 'hanging_leg_raises';
+            exName = 'Hanging Leg Raises';
           }
           if (item.samples && item.samples.length > 0) {
             item.samples.forEach((sample: any, sIdx: number) => {
@@ -505,6 +647,30 @@ export const Datasets: React.FC = () => {
           effectiveExId = 'dumbbell_lateral_raises';
           effectiveExName = 'Dumbbell Lateral Raises';
           effectiveName = effectiveName.replace(/Lateral Raise(s)?/gi, 'Dumbbell Lateral Raises');
+        } else if (effectiveExId === 'shoulder_press') {
+          effectiveExId = 'dumbbell_shoulder_press';
+          effectiveExName = 'Dumbbell Shoulder Press';
+          effectiveName = effectiveName.replace(/Shoulder Press/gi, 'Dumbbell Shoulder Press');
+        } else if (effectiveExId === 'deadlift') {
+          effectiveExId = 'barbell_deadlift';
+          effectiveExName = 'Barbell Deadlift';
+          effectiveName = effectiveName.replace(/Deadlift/gi, 'Barbell Deadlift');
+        } else if (effectiveExId === 'squat' || effectiveExId === 'squats') {
+          effectiveExId = 'bodyweight_squats';
+          effectiveExName = 'Bodyweight Squats';
+          effectiveName = effectiveName.replace(/Squat(s)?/gi, 'Bodyweight Squats');
+        } else if (effectiveExId === 'push_ups' || effectiveExId === 'pushup') {
+          effectiveExId = 'bodyweight_push_ups';
+          effectiveExName = 'Bodyweight Push-Ups';
+          effectiveName = effectiveName.replace(/Push[- ]?Up(s)?/gi, 'Bodyweight Push-Ups');
+        } else if (effectiveExId === 'calf_raises' || effectiveExId === 'calfraise') {
+          effectiveExId = 'bodyweight_calf_raises';
+          effectiveExName = 'Bodyweight Calf Raises';
+          effectiveName = effectiveName.replace(/Calf Raise(s)?/gi, 'Bodyweight Calf Raises');
+        } else if (effectiveExId === 'leg_raises' || effectiveExId === 'legraise') {
+          effectiveExId = 'hanging_leg_raises';
+          effectiveExName = 'Hanging Leg Raises';
+          effectiveName = effectiveName.replace(/Leg Raise(s)?/gi, 'Hanging Leg Raises');
         }
 
         const normalizedItem: DatasetItem = {
@@ -599,7 +765,7 @@ export const Datasets: React.FC = () => {
 
 
 
-  // Auto-migrate legacy bicep_curl / lateral_raise selection to dumbbell variants
+  // Auto-migrate legacy bicep_curl / lateral_raise / generic selections to specific variants
   useEffect(() => {
     if (selectedExerciseId !== 'all') {
       const norm = normalizeExerciseKey(selectedExerciseId);
@@ -607,6 +773,18 @@ export const Datasets: React.FC = () => {
         setSelectedExerciseId('dumbbell_bicep_curls');
       } else if (norm === 'lateralraise' || selectedExerciseId === '5' || selectedExerciseId === 'lateral_raise') {
         setSelectedExerciseId('dumbbell_lateral_raises');
+      } else if (norm === 'shoulderpress' || selectedExerciseId === '15' || selectedExerciseId === 'shoulder_press') {
+        setSelectedExerciseId('dumbbell_shoulder_press');
+      } else if (norm === 'deadlift' || selectedExerciseId === '4') {
+        setSelectedExerciseId('barbell_deadlift');
+      } else if (norm === 'squat' || norm === 'squats' || selectedExerciseId === 'squat') {
+        setSelectedExerciseId('bodyweight_squats');
+      } else if (norm === 'pushup' || norm === 'pushups' || selectedExerciseId === '6' || selectedExerciseId === 'push_ups') {
+        setSelectedExerciseId('bodyweight_push_ups');
+      } else if (norm === 'calfraise' || norm === 'calfraises' || selectedExerciseId === 'calf_raises') {
+        setSelectedExerciseId('bodyweight_calf_raises');
+      } else if (norm === 'legraise' || norm === 'legraises' || selectedExerciseId === 'leg_raises') {
+        setSelectedExerciseId('hanging_leg_raises');
       }
     }
   }, [selectedExerciseId]);
@@ -620,6 +798,18 @@ export const Datasets: React.FC = () => {
       targetId = 'dumbbell_bicep_curls';
     } else if (targetNorm === 'lateralraise' || targetId === '5' || targetId === 'lateral_raise') {
       targetId = 'dumbbell_lateral_raises';
+    } else if (targetNorm === 'shoulderpress' || targetId === '15' || targetId === 'shoulder_press') {
+      targetId = 'dumbbell_shoulder_press';
+    } else if (targetNorm === 'deadlift' || targetId === '4') {
+      targetId = 'barbell_deadlift';
+    } else if (targetNorm === 'squat' || targetNorm === 'squats' || targetId === 'squat') {
+      targetId = 'bodyweight_squats';
+    } else if (targetNorm === 'pushup' || targetNorm === 'pushups' || targetId === '6' || targetId === 'push_ups') {
+      targetId = 'bodyweight_push_ups';
+    } else if (targetNorm === 'calfraise' || targetNorm === 'calfraises' || targetId === 'calf_raises') {
+      targetId = 'bodyweight_calf_raises';
+    } else if (targetNorm === 'legraise' || targetNorm === 'legraises' || targetId === 'leg_raises') {
+      targetId = 'hanging_leg_raises';
     }
 
     const found = (
@@ -633,6 +823,12 @@ export const Datasets: React.FC = () => {
       let cleanName = found.name;
       if (normalizeExerciseKey(cleanName) === 'bicepcurl') cleanName = 'Dumbbell Bicep Curls';
       if (normalizeExerciseKey(cleanName) === 'lateralraise') cleanName = 'Dumbbell Lateral Raises';
+      if (normalizeExerciseKey(cleanName) === 'shoulderpress') cleanName = 'Dumbbell Shoulder Press';
+      if (normalizeExerciseKey(cleanName) === 'deadlift') cleanName = 'Barbell Deadlift';
+      if (normalizeExerciseKey(cleanName) === 'squat' || normalizeExerciseKey(cleanName) === 'squats') cleanName = 'Bodyweight Squats';
+      if (normalizeExerciseKey(cleanName) === 'pushup' || normalizeExerciseKey(cleanName) === 'pushups') cleanName = 'Bodyweight Push-Ups';
+      if (normalizeExerciseKey(cleanName) === 'calfraise' || normalizeExerciseKey(cleanName) === 'calfraises') cleanName = 'Bodyweight Calf Raises';
+      if (normalizeExerciseKey(cleanName) === 'legraise' || normalizeExerciseKey(cleanName) === 'legraises') cleanName = 'Hanging Leg Raises';
       return { ...found, name: cleanName };
     }
     return null;
@@ -1361,6 +1557,10 @@ export const Datasets: React.FC = () => {
                   activeSelectedExercise?.name ||
                   (normalizeExerciseKey(selectedExerciseId) === 'bicepcurl' ? 'Dumbbell Bicep Curls' :
                    normalizeExerciseKey(selectedExerciseId) === 'lateralraise' ? 'Dumbbell Lateral Raises' :
+                   normalizeExerciseKey(selectedExerciseId) === 'shoulderpress' ? 'Dumbbell Shoulder Press' :
+                   normalizeExerciseKey(selectedExerciseId) === 'deadlift' ? 'Barbell Deadlift' :
+                   normalizeExerciseKey(selectedExerciseId) === 'squat' ? 'Bodyweight Squats' :
+                   normalizeExerciseKey(selectedExerciseId) === 'pushup' ? 'Bodyweight Push-Ups' :
                    selectedExerciseId)
                 }
                 <button

@@ -186,10 +186,27 @@ export const Exercises: React.FC = () => {
       const deduped: Exercise[] = [];
       list.forEach((e) => {
         let name = e.name;
-        if (normalizeExerciseKey(name) === 'bicepcurl') {
+        const norm = normalizeExerciseKey(name);
+        if (norm === 'bicepcurl') {
           name = 'Dumbbell Bicep Curls';
-        } else if (normalizeExerciseKey(name) === 'lateralraise') {
+        } else if (norm === 'lateralraise') {
           name = 'Dumbbell Lateral Raises';
+        } else if (norm === 'shoulderpress') {
+          name = 'Dumbbell Shoulder Press';
+        } else if (norm === 'deadlift') {
+          name = 'Barbell Deadlift';
+        } else if (norm === 'squat' || norm === 'squats') {
+          name = 'Bodyweight Squats';
+        } else if (norm === 'pushup' || norm === 'pushups') {
+          name = 'Bodyweight Push-Ups';
+        } else if (norm === 'calfraise' || norm === 'calfraises') {
+          name = 'Bodyweight Calf Raises';
+        } else if (norm === 'legraise' || norm === 'legraises') {
+          name = 'Hanging Leg Raises';
+        } else if (norm === 'russiantwist' || norm === 'russiantwists') {
+          name = 'Kettlebell Russian Twists';
+        } else if (norm === 'glutebridge' || norm === 'glutebridges') {
+          name = 'Banded Glute Bridges';
         }
         const updated = { ...e, name };
         const key = normalizeExerciseKey(updated.name);

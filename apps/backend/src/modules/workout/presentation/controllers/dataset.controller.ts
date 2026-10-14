@@ -35,6 +35,34 @@ export class DatasetController {
     ) {
       exerciseAliases.push('dumbbell_lateral_raises', 'lateral_raises', 'lateral_raise');
     }
+    if (safeExercise === 'dumbbell_shoulder_press' || safeExercise === 'shoulder_press') {
+      exerciseAliases.push('dumbbell_shoulder_press', 'shoulder_press');
+    }
+    if (
+      safeExercise === 'bodyweight_squats' ||
+      safeExercise === 'bodyweight_squat' ||
+      safeExercise === 'squat' ||
+      safeExercise === 'squats'
+    ) {
+      exerciseAliases.push('bodyweight_squats', 'bodyweight_squat', 'squat', 'squats');
+    }
+    if (safeExercise === 'barbell_deadlift' || safeExercise === 'deadlift') {
+      exerciseAliases.push('barbell_deadlift', 'deadlift');
+    }
+    if (
+      safeExercise === 'bodyweight_push_ups' ||
+      safeExercise === 'push_ups' ||
+      safeExercise === 'pushup' ||
+      safeExercise === 'pushups'
+    ) {
+      exerciseAliases.push('bodyweight_push_ups', 'push_ups', 'pushup', 'pushups');
+    }
+    if (safeExercise === 'bodyweight_calf_raises' || safeExercise === 'calf_raises' || safeExercise === 'calfraise') {
+      exerciseAliases.push('bodyweight_calf_raises', 'calf_raises', 'calfraise');
+    }
+    if (safeExercise === 'hanging_leg_raises' || safeExercise === 'leg_raises' || safeExercise === 'legraise') {
+      exerciseAliases.push('hanging_leg_raises', 'leg_raises', 'legraise');
+    }
 
     let filePath = '';
     for (const c of candidates) {

@@ -123,11 +123,12 @@ export default function WorkoutsTabScreen() {
 
   const getModelId = (name: string) => {
     const n = (name || '').toLowerCase();
-    if (n.includes('lateral')) return 'lateral_raise';
-    if (n.includes('squat')) return 'squat';
-    if (n.includes('shoulder') || n.includes('press') || n.includes('pike')) return 'shoulder_press';
-    if (n.includes('push') || n.includes('chest')) return 'pushup';
-    return 'bicep_curl';
+    if (n.includes('lateral')) return 'dumbbell_lateral_raises';
+    if (n.includes('squat')) return 'bodyweight_squats';
+    if (n.includes('shoulder') || n.includes('press') || n.includes('pike')) return 'dumbbell_shoulder_press';
+    if (n.includes('deadlift')) return 'barbell_deadlift';
+    if (n.includes('push') || n.includes('chest')) return 'bodyweight_push_ups';
+    return 'dumbbell_bicep_curls';
   };
 
   // Default exercises for routine
@@ -138,7 +139,7 @@ export default function WorkoutsTabScreen() {
       sets: 4,
       reps: 15,
       weight: 'Bodyweight',
-      modelId: 'pushup', // Routes to vision tracker
+      modelId: 'bodyweight_push_ups', // Routes to vision tracker
       setList: [
         { setNumber: '01', target: '15 reps', weight: 'Bodyweight' },
         { setNumber: '02', target: '15 reps', weight: 'Bodyweight' },
@@ -152,7 +153,7 @@ export default function WorkoutsTabScreen() {
       sets: 4,
       reps: 12,
       weight: 'Bodyweight',
-      modelId: 'shoulder_press',
+      modelId: 'dumbbell_shoulder_press',
       setList: [
         { setNumber: '01', target: '12 reps', weight: 'Bodyweight' },
         { setNumber: '02', target: '12 reps', weight: 'Bodyweight' },

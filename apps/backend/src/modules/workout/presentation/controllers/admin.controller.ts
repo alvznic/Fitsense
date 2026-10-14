@@ -42,8 +42,8 @@ const EXERCISE_ALIASES: Record<string, string> = {
   resistancebandbicepcurls: 'Resistance Band Bicep Curls',
   hammercurl: 'Dumbbell Bicep Curls',
   hammercurls: 'Dumbbell Bicep Curls',
-  squat: 'Barbell Back Squat',
-  squats: 'Barbell Back Squat',
+  squat: 'Bodyweight Squats',
+  squats: 'Bodyweight Squats',
   barbellbacksquat: 'Barbell Back Squat',
   bodyweightsquat: 'Bodyweight Squats',
   bodyweightsquats: 'Bodyweight Squats',
@@ -51,21 +51,23 @@ const EXERCISE_ALIASES: Record<string, string> = {
   benchpress: 'Barbell Bench Press',
   barbellbenchpress: 'Barbell Bench Press',
   dumbbellbenchpress: 'Barbell Bench Press',
-  pushup: 'Push-Up',
-  pushups: 'Push-Up',
-  inclinepushup: 'Push-Up',
-  diamondpushup: 'Push-Up',
-  pikepushup: 'Push-Up',
+  pushup: 'Bodyweight Push-Ups',
+  pushups: 'Bodyweight Push-Ups',
+  bodyweightpushup: 'Bodyweight Push-Ups',
+  bodyweightpushups: 'Bodyweight Push-Ups',
+  inclinepushup: 'Bodyweight Push-Ups',
+  diamondpushup: 'Bodyweight Push-Ups',
+  pikepushup: 'Pike Push Ups',
   pullup: 'Pull-Up',
   pullups: 'Pull-Up',
   chinup: 'Pull-Up',
-  shoulderpress: 'Shoulder Press',
-  dumbbellshoulderpress: 'Shoulder Press',
-  barbelloverheadpress: 'Shoulder Press',
-  deadlift: 'Deadlift',
-  barbelldeadlift: 'Deadlift',
-  romaniandeadlift: 'Deadlift',
-  dumbbellromaniandeadlift: 'Deadlift',
+  shoulderpress: 'Dumbbell Shoulder Press',
+  dumbbellshoulderpress: 'Dumbbell Shoulder Press',
+  barbelloverheadpress: 'Dumbbell Shoulder Press',
+  deadlift: 'Barbell Deadlift',
+  barbelldeadlift: 'Barbell Deadlift',
+  romaniandeadlift: 'Barbell Deadlift',
+  dumbbellromaniandeadlift: 'Barbell Deadlift',
   bulgariansplitsquat: 'Bulgarian Split Squats',
   bulgariansplitsquats: 'Bulgarian Split Squats',
   russiantwist: 'Russian Twists',
@@ -76,16 +78,16 @@ const EXERCISE_ALIASES: Record<string, string> = {
   mountainclimbers: 'Mountain Climbers',
   plank: 'Plank',
   sideplank: 'Plank',
-  calfraise: 'Calf Raises',
-  calfraises: 'Calf Raises',
+  calfraise: 'Bodyweight Calf Raises',
+  calfraises: 'Bodyweight Calf Raises',
   tricepextension: 'Tricep Extensions',
   tricepextensions: 'Tricep Extensions',
   jumpingjack: 'Jumping Jacks',
   jumpingjacks: 'Jumping Jacks',
   glutebridge: 'Glute Bridges',
   glutebridges: 'Glute Bridges',
-  legraise: 'Leg Raises',
-  legraises: 'Leg Raises',
+  legraise: 'Hanging Leg Raises',
+  legraises: 'Hanging Leg Raises',
   bicyclecrunch: 'Bicycle Crunches',
   bicyclecrunches: 'Bicycle Crunches',
   crunch: 'Crunches',
@@ -104,16 +106,19 @@ function getCanonicalExerciseName(name: string): string {
   if (key.includes('barbellbicepcurl')) return 'Barbell Bicep Curls';
   if (key.includes('resistancebandbicepcurl')) return 'Resistance Band Bicep Curls';
   if (key.includes('bicepcurl')) return 'Dumbbell Bicep Curls';
-  if (key.includes('shoulderpress')) return 'Shoulder Press';
-  if (key.includes('pushup')) return 'Push-Up';
+  if (key.includes('shoulderpress')) return 'Dumbbell Shoulder Press';
+  if (key.includes('deadlift')) return 'Barbell Deadlift';
+  if (key === 'squat' || key === 'squats' || key.includes('bodyweightsquat')) return 'Bodyweight Squats';
+  if (key.includes('pushup')) return 'Bodyweight Push-Ups';
   if (key.includes('pullup')) return 'Pull-Up';
-  if (key.includes('russiantwist')) return 'Russian Twists';
+  if (key.includes('russiantwist')) return 'Kettlebell Russian Twists';
   if (key.includes('mountainclimber')) return 'Mountain Climbers';
   if (key.includes('bulgariansplit')) return 'Bulgarian Split Squats';
   if (key.includes('burpee')) return 'Burpees';
-  if (key.includes('calfrai')) return 'Calf Raises';
+  if (key.includes('calfrai')) return 'Bodyweight Calf Raises';
+  if (key.includes('legraise')) return 'Hanging Leg Raises';
   if (key.includes('tricepextension')) return 'Tricep Extensions';
-  if (key.includes('glutebridge')) return 'Glute Bridges';
+  if (key.includes('glutebridge')) return 'Banded Glute Bridges';
 
   return raw.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
@@ -1039,7 +1044,7 @@ export class AdminController {
       },
       {
         id: 4,
-        name: 'Deadlift',
+        name: 'Barbell Deadlift',
         category: 'Strength',
         targetMuscle: 'Hamstrings, Glutes, Lower Back',
         primaryMuscles: 'Posterior Chain, Glutes, Hamstrings',
@@ -1087,7 +1092,7 @@ export class AdminController {
       },
       {
         id: 6,
-        name: 'Push-Up',
+        name: 'Bodyweight Push-Ups',
         category: 'Bodyweight',
         targetMuscle: 'Chest, Shoulders, Triceps, Core',
         primaryMuscles: 'Pectoralis Major, Triceps Brachii',
@@ -1289,7 +1294,7 @@ export class AdminController {
       },
       {
         id: 15,
-        name: 'Shoulder Press',
+        name: 'Dumbbell Shoulder Press',
         category: 'Strength',
         targetMuscle: 'Deltoids',
         primaryMuscles: 'Anterior Deltoid, Lateral Deltoid',

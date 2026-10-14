@@ -27,16 +27,16 @@ const DEFAULT_WORKOUTS: RecommendedWorkout[] = [
     imageUrl: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?q=80&w=600&auto=format&fit=crop',
   },
   {
-    id: 'squat',
-    title: 'Barbell Back Squats',
+    id: 'bodyweight_squats',
+    title: 'Bodyweight Squats',
     focus: 'Quads & Glutes',
     level: 'INTERMEDIATE',
     durationMins: 20,
     imageUrl: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=600&auto=format&fit=crop',
   },
   {
-    id: 'shoulder_press',
-    title: 'Overhead Shoulder Press',
+    id: 'dumbbell_shoulder_press',
+    title: 'Dumbbell Shoulder Press',
     focus: 'Anterior Delts & Arms',
     level: 'INTERMEDIATE',
     durationMins: 18,
@@ -93,12 +93,16 @@ export const RecommendedWorkoutList: React.FC<Props> = ({ workouts }) => {
             : getWorkoutImage(workout.title, index);
 
           const modelId = workout.id?.toLowerCase().includes('lateral') 
-            ? 'lateral_raise'
+            ? 'dumbbell_lateral_raises'
             : workout.id?.toLowerCase().includes('squat')
-              ? 'squat'
+              ? 'bodyweight_squats'
               : workout.id?.toLowerCase().includes('shoulder') || workout.title?.toLowerCase().includes('shoulder')
-                ? 'shoulder_press'
-                : 'bicep_curl';
+                ? 'dumbbell_shoulder_press'
+                : workout.id?.toLowerCase().includes('deadlift') || workout.title?.toLowerCase().includes('deadlift')
+                  ? 'barbell_deadlift'
+                  : workout.id?.toLowerCase().includes('push') || workout.title?.toLowerCase().includes('push')
+                    ? 'bodyweight_push_ups'
+                    : 'dumbbell_bicep_curls';
 
           return (
             <TouchableOpacity
