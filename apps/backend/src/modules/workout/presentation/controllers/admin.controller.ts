@@ -1589,19 +1589,24 @@ export class AdminController {
     await this.assertAdmin(req);
     AdminController.loadPersistence();
 
-    if (!body.imageUrl) {
+    if (body.imageUrl === undefined) {
       throw new BadRequestException('imageUrl is required.');
     }
 
     const key = normalizeExerciseKey(body.name || idStr);
-    AdminController.exerciseImages[key] = body.imageUrl;
-    AdminController.exerciseImages[String(idStr)] = body.imageUrl;
+    if (body.imageUrl) {
+      AdminController.exerciseImages[key] = body.imageUrl;
+      AdminController.exerciseImages[String(idStr)] = body.imageUrl;
+    } else {
+      delete AdminController.exerciseImages[key];
+      delete AdminController.exerciseImages[String(idStr)];
+    }
 
     const existing = AdminController.customExercises.find(
       (c) => c.id === Number(idStr) || normalizeExerciseKey(c.name) === key
     );
     if (existing) {
-      existing.imageUrl = body.imageUrl;
+      existing.imageUrl = body.imageUrl || undefined;
     }
     AdminController.savePersistence();
 

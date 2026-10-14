@@ -652,7 +652,7 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
       try {
         await axios.post(
           `${BACKEND_URL}/admin/exercises/${uploadingPictureEx.id}/image`,
-          { imageUrl: finalImageUrl },
+          { imageUrl: finalImageUrl, name: uploadingPictureEx.name },
           { headers: { Authorization: `Bearer ${token}` } }
         );
       } catch (beErr) {
@@ -688,16 +688,21 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
       const token = localStorage.getItem('fitsense_admin_token');
       removeExerciseImage(uploadingPictureEx.id);
       removeExerciseImage(uploadingPictureEx.name);
+      removeExerciseImage(getExerciseSlug(uploadingPictureEx.name));
 
       try {
         await axios.post(
           `${BACKEND_URL}/admin/exercises/${uploadingPictureEx.id}/image`,
-          { imageUrl: '' },
+          { imageUrl: '', name: uploadingPictureEx.name },
           { headers: { Authorization: `Bearer ${token}` } }
         );
       } catch {}
 
-      const defaultUrl = getExerciseImageUrl(uploadingPictureEx.name);
+      const defaultUrl = getExerciseImageUrl({
+        id: uploadingPictureEx.id,
+        name: uploadingPictureEx.name,
+        imageUrl: '',
+      });
       setExercises((prev) =>
         prev.map((item) =>
           item.id === uploadingPictureEx.id || normalizeExerciseKey(item.name) === normalizeExerciseKey(uploadingPictureEx.name)
