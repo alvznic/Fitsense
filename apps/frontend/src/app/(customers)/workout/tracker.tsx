@@ -16,8 +16,10 @@ import { markSetCompleted } from '../../../services/workoutChecklist';
 // Helper to get exercise details from ID
 const getExerciseMeta = (id: string) => {
     const map: Record<string, {title: string, shadowColor: string}> = {
-        'bicep_curl': { title: 'BICEP CURLS', shadowColor: '#00F0FF' },
-        'lateral_raise': { title: 'LATERAL RAISES', shadowColor: '#FF0055' },
+        'bicep_curl': { title: 'DUMBBELL BICEP CURLS', shadowColor: '#00F0FF' },
+        'dumbbell_bicep_curls': { title: 'DUMBBELL BICEP CURLS', shadowColor: '#00F0FF' },
+        'lateral_raise': { title: 'DUMBBELL LATERAL RAISES', shadowColor: '#FF0055' },
+        'dumbbell_lateral_raises': { title: 'DUMBBELL LATERAL RAISES', shadowColor: '#FF0055' },
         'shoulder_press': { title: 'SHOULDER PRESS', shadowColor: '#7000FF' },
         'pushup': { title: 'PUSH UPS', shadowColor: '#FFB800' },
         'bodyweight_squats': { title: 'BODYWEIGHT SQUATS', shadowColor: '#FF0055' },
@@ -28,7 +30,9 @@ const getExerciseMeta = (id: string) => {
 
 const defaultRepsMap: Record<string, number> = {
     'bicep_curl': 12,
+    'dumbbell_bicep_curls': 12,
     'lateral_raise': 15,
+    'dumbbell_lateral_raises': 15,
     'shoulder_press': 10,
     'pushup': 15,
     'bodyweight_squats': 15,

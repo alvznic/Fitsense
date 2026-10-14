@@ -1,8 +1,3 @@
-/**
- * FitSense Body & Posture Scanner Service
- * Communicates with Python AI Engine and manages local scan history.
- */
-
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 
@@ -54,14 +49,11 @@ export interface ScanResult {
   scannedAt: string;
   posture: PostureData;
   muscle_metrics: MuscleMetrics;
-  silhouette_outline: number[][]; // [x, y] normalized coordinates
+  silhouette_outline: number[][];
   key_joints: Record<string, [number, number]>;
   prescriptions: CorrectivePrescription[];
 }
 
-/**
- * Determine Python AI Engine HTTP endpoint.
- */
 export const getAiEngineHttpUrl = (): string => {
   if (process.env.EXPO_PUBLIC_AI_ENGINE_URL) {
     return process.env.EXPO_PUBLIC_AI_ENGINE_URL.replace(/\/$/, '');
@@ -72,15 +64,12 @@ export const getAiEngineHttpUrl = (): string => {
       const protocol = parsed.protocol === 'wss:' ? 'https:' : 'http:';
       return `${protocol}//${parsed.host}`;
     } catch {
-      // fallback
+      // Ignore URL parse error and fall back to default host
     }
   }
   return 'https://fit-sense-mobile-app.onrender.com';
 };
 
-/**
- * Send full body photo (and optional side profile) to AI Engine for posture, muscle symmetry, and body type analysis.
- */
 export const performBodyScan = async (
   imageBase64: string,
   sideImageBase64?: string,
@@ -90,8 +79,6 @@ export const performBodyScan = async (
 ): Promise<ScanResult> => {
   const baseUrl = getAiEngineHttpUrl();
   const endpoint = `${baseUrl}/api/v1/scan/posture`;
-
-  console.log(`[BodyScanner] Sending scan request to ${endpoint} (360 dual-angle: ${!!sideImageBase64})`);
 
   const response = await axios.post(
     endpoint,
@@ -104,7 +91,7 @@ export const performBodyScan = async (
       view_type: 'front',
     },
     {
-      timeout: 30000,
+      timeout: 35000,
       headers: {
         'Content-Type': 'application/json',
       },
@@ -112,7 +99,7 @@ export const performBodyScan = async (
   );
 
   if (!response.data.success) {
-    throw new Error(response.data.error || 'Body scan analysis failed.');
+    throw new Error(response.data.error || 'Full body scan could not be processed.');
   }
 
   const result: ScanResult = {
@@ -121,15 +108,95 @@ export const performBodyScan = async (
     scannedAt: new Date().toISOString(),
   };
 
-  // Persist locally
   await saveScanResult(result);
-
   return result;
 };
 
-/**
- * Save scan result to AsyncStorage.
- */
+export const generateSampleScanResult = async (): Promise<ScanResult> => {
+  const sampleSilhouette: number[][] = [
+    [0.5, 0.12], [0.55, 0.14], [0.58, 0.2], [0.68, 0.26], [0.74, 0.4], [0.72, 0.52],
+    [0.62, 0.44], [0.6, 0.54], [0.62, 0.7], [0.6, 0.86], [0.55, 0.88], [0.52, 0.62],
+    [0.48, 0.62], [0.45, 0.88], [0.4, 0.86], [0.38, 0.7], [0.4, 0.54], [0.38, 0.44],
+    [0.28, 0.52], [0.26, 0.4], [0.32, 0.26], [0.42, 0.2], [0.45, 0.14],
+  ];
+
+  const sampleJoints: Record<string, [number, number]> = {
+    nose: [0.5, 0.15],
+    left_shoulder: [0.42, 0.26],
+    right_shoulder: [0.58, 0.26],
+    left_elbow: [0.38, 0.38],
+    right_elbow: [0.62, 0.38],
+    left_wrist: [0.34, 0.5],
+    right_wrist: [0.66, 0.5],
+    left_hip: [0.45, 0.52],
+    right_hip: [0.55, 0.52],
+    left_knee: [0.44, 0.7],
+    right_knee: [0.56, 0.7],
+    left_ankle: [0.43, 0.86],
+    right_ankle: [0.57, 0.86],
+  };
+
+  const sample: ScanResult = {
+    id: `scan_${Date.now()}`,
+    scannedAt: new Date().toISOString(),
+    posture: {
+      score: 87,
+      shoulder_tilt_degrees: 1.6,
+      shoulder_status: 'OPTIMAL',
+      pelvis_tilt_degrees: 2.2,
+      pelvis_status: 'OPTIMAL',
+      head_tilt_degrees: 1.4,
+      head_status: 'OPTIMAL',
+      forward_head_cm: 2.1,
+      forward_head_status: 'OPTIMAL',
+      knee_alignment: 'OPTIMAL',
+      left_knee_angle: 176,
+      right_knee_angle: 177,
+      is_360_scan: true,
+    },
+    muscle_metrics: {
+      arm_symmetry_score: 96.4,
+      leg_symmetry_score: 94.8,
+      estimated_lean_mass_kg: 59.5,
+      estimated_fat_mass_kg: 10.5,
+      estimated_body_fat_pct: 15.0,
+      v_taper_ratio: 1.44,
+      waist_to_hip_ratio: 0.81,
+      somatotype: 'Mesomorph (Athletic V-Taper)',
+      somatotype_scores: {
+        ectomorph: 2.4,
+        mesomorph: 5.6,
+        endomorph: 2.0,
+      },
+    },
+    silhouette_outline: sampleSilhouette,
+    key_joints: sampleJoints,
+    prescriptions: [
+      {
+        exercise: 'Face Pulls with External Rotation',
+        sets: 3,
+        reps: 15,
+        reason: 'Maintains posterior rotator cuff balance and prevents anterior shoulder drift.',
+      },
+      {
+        exercise: 'Single-Leg Glute Bridges',
+        sets: 3,
+        reps: 12,
+        reason: 'Reinforces bilateral hip extension symmetry and pelvis neutrality.',
+      },
+      {
+        exercise: 'Wall Angel Slides',
+        sets: 3,
+        reps: 10,
+        reason: 'Promotes thoracic spine mobility and active scapular upward rotation.',
+      },
+    ],
+  };
+
+  await saveScanResult(sample);
+  return sample;
+};
+
 export const saveScanResult = async (result: ScanResult): Promise<void> => {
   try {
     const existing = await getScanHistory();
@@ -140,9 +207,6 @@ export const saveScanResult = async (result: ScanResult): Promise<void> => {
   }
 };
 
-/**
- * Retrieve all saved scans (newest first).
- */
 export const getScanHistory = async (): Promise<ScanResult[]> => {
   try {
     const data = await AsyncStorage.getItem(STORAGE_KEY);
@@ -154,17 +218,29 @@ export const getScanHistory = async (): Promise<ScanResult[]> => {
   }
 };
 
-/**
- * Get the most recent scan result.
- */
 export const getLatestScan = async (): Promise<ScanResult | null> => {
   const history = await getScanHistory();
   return history.length > 0 ? history[0] : null;
 };
 
-/**
- * Compare two scans to compute month-over-month progression deltas.
- */
+export const deleteScan = async (scanId: string): Promise<void> => {
+  try {
+    const history = await getScanHistory();
+    const filtered = history.filter((s) => s.id !== scanId);
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
+  } catch (err) {
+    console.error('[BodyScanner] Failed to delete scan:', err);
+  }
+};
+
+export const clearScanHistory = async (): Promise<void> => {
+  try {
+    await AsyncStorage.removeItem(STORAGE_KEY);
+  } catch (err) {
+    console.error('[BodyScanner] Failed to clear scan history:', err);
+  }
+};
+
 export const compareScans = (older: ScanResult, newer: ScanResult) => {
   return {
     postureScoreDelta: newer.posture.score - older.posture.score,

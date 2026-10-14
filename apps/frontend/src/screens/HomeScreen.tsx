@@ -14,15 +14,15 @@ export type ExerciseMetadata = {
 
 export const EXERCISES: ExerciseMetadata[] = [
     {
-        id: 'bicep_curl',
-        title: 'BICEP CURLS',
+        id: 'dumbbell_bicep_curls',
+        title: 'DUMBBELL BICEP CURLS',
         description: 'Build massive arms. Keep elbows tucked in and avoid swinging your body.',
         color: '#1E1E24',
         shadowColor: '#00F0FF', // Cyan glow
     },
     {
-        id: 'lateral_raise',
-        title: 'LATERAL RAISES',
+        id: 'dumbbell_lateral_raises',
+        title: 'DUMBBELL LATERAL RAISES',
         description: 'Target your side delts. Lift smoothly and control the descent.',
         color: '#1E1E24',
         shadowColor: '#FF0055', // Neon Pink glow

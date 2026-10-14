@@ -66,13 +66,13 @@ export interface DatasetItem {
 
 const FALLBACK_EXERCISES: ExerciseItem[] = [
   { id: 'barbell_bench_press', name: 'Barbell Bench Press', category: 'Strength', targetMuscle: 'Chest', equipment: 'Barbell', aiStatus: 'Active' },
-  { id: 'bicep_curl', name: 'Bicep Curl', category: 'Strength', targetMuscle: 'Arms', equipment: 'Dumbbells', aiStatus: 'Active' },
+  { id: 'dumbbell_bicep_curls', name: 'Dumbbell Bicep Curls', category: 'Strength', targetMuscle: 'Arms', equipment: 'Dumbbells', aiStatus: 'Active' },
   { id: 'squat', name: 'Barbell Back Squat', category: 'Strength', targetMuscle: 'Legs', equipment: 'Barbell', aiStatus: 'Active' },
   { id: 'push_ups', name: 'Push-Up', category: 'Bodyweight', targetMuscle: 'Chest', equipment: 'Bodyweight', aiStatus: 'Active' },
   { id: 'deadlift', name: 'Barbell Deadlift', category: 'Strength', targetMuscle: 'Back', equipment: 'Barbell', aiStatus: 'Active' },
   { id: 'bulgarian_split_squats', name: 'Bulgarian Split Squats', category: 'Strength', targetMuscle: 'Legs', equipment: 'Dumbbells', aiStatus: 'Training' },
   { id: 'pull_ups', name: 'Pull-Up', category: 'Bodyweight', targetMuscle: 'Back', equipment: 'Bodyweight', aiStatus: 'Active' },
-  { id: 'lateral_raises', name: 'Lateral Raise', category: 'Strength', targetMuscle: 'Shoulders', equipment: 'Dumbbells', aiStatus: 'Active' },
+  { id: 'dumbbell_lateral_raises', name: 'Dumbbell Lateral Raises', category: 'Strength', targetMuscle: 'Shoulders', equipment: 'Dumbbells', aiStatus: 'Active' },
   { id: 'dumbbell_shoulder_press', name: 'Dumbbell Shoulder Press', category: 'Strength', targetMuscle: 'Shoulders', equipment: 'Dumbbells', aiStatus: 'Active' },
   { id: 'plank', name: 'Plank', category: 'Core', targetMuscle: 'Core', equipment: 'Bodyweight', aiStatus: 'Active' },
   { id: 'russian_twists', name: 'Russian Twists', category: 'Core', targetMuscle: 'Core', equipment: 'Bodyweight', aiStatus: 'Active' },
@@ -193,15 +193,41 @@ export const Datasets: React.FC = () => {
           timeout: 45000,
         });
         if (res.data && Array.isArray(res.data) && res.data.length > 0) {
-          loadedExercises = res.data.map((e: any) => ({
-            id: String(e.id),
-            name: e.name,
-            category: e.category || 'Strength',
-            difficulty: e.difficulty,
-            targetMuscle: e.primaryMuscles || e.targetMuscle || 'Full Body',
-            equipment: e.equipment || 'Bodyweight',
-            aiStatus: e.aiStatus || 'Active',
-          }));
+          const exMap = new Map<string, ExerciseItem>();
+          const deletedKeys = new Set<string>();
+          try {
+            const rawDel = localStorage.getItem('fitsense_deleted_exercises');
+            if (rawDel) {
+              JSON.parse(rawDel).forEach((k: string) => deletedKeys.add(normalizeExerciseKey(k)));
+            }
+          } catch {}
+
+          res.data.forEach((e: any) => {
+            let name = e.name;
+            let id = String(e.id);
+            const rawKey = normalizeExerciseKey(name);
+            if (rawKey === 'bicepcurl') {
+              name = 'Dumbbell Bicep Curls';
+              id = 'dumbbell_bicep_curls';
+            } else if (rawKey === 'lateralraise') {
+              name = 'Dumbbell Lateral Raises';
+              id = 'dumbbell_lateral_raises';
+            }
+
+            const key = normalizeExerciseKey(name);
+            if (!deletedKeys.has(key) && !deletedKeys.has(String(e.id)) && !deletedKeys.has(id) && !exMap.has(key)) {
+              exMap.set(key, {
+                id,
+                name,
+                category: e.category || 'Strength',
+                difficulty: e.difficulty,
+                targetMuscle: e.primaryMuscles || e.targetMuscle || 'Full Body',
+                equipment: e.equipment || 'Dumbbells',
+                aiStatus: e.aiStatus || 'Active',
+              });
+            }
+          });
+          loadedExercises = Array.from(exMap.values());
           setExercises(loadedExercises);
         }
       } catch {
@@ -209,12 +235,29 @@ export const Datasets: React.FC = () => {
         try {
           const aiRes = await axios.get(`${AI_ENGINE_URL}/dataset/exercises`, { timeout: 45000 });
           if (aiRes.data.status === 'success' && aiRes.data.exercises?.length > 0) {
-            loadedExercises = aiRes.data.exercises.map((e: any) => ({
-              id: e.id,
-              name: e.name,
-              category: 'Strength',
-              aiStatus: 'Active',
-            }));
+            const exMap = new Map<string, ExerciseItem>();
+            aiRes.data.exercises.forEach((e: any) => {
+              let name = e.name;
+              let id = String(e.id);
+              const rawKey = normalizeExerciseKey(name);
+              if (rawKey === 'bicepcurl') {
+                name = 'Dumbbell Bicep Curls';
+                id = 'dumbbell_bicep_curls';
+              } else if (rawKey === 'lateralraise') {
+                name = 'Dumbbell Lateral Raises';
+                id = 'dumbbell_lateral_raises';
+              }
+              const key = normalizeExerciseKey(name);
+              if (!exMap.has(key)) {
+                exMap.set(key, {
+                  id,
+                  name,
+                  category: 'Strength',
+                  aiStatus: 'Active',
+                });
+              }
+            });
+            loadedExercises = Array.from(exMap.values());
             setExercises(loadedExercises);
           }
         } catch { /* use fallback */ }
@@ -227,13 +270,27 @@ export const Datasets: React.FC = () => {
         if (localRaw) {
           let parsed = JSON.parse(localRaw);
           if (Array.isArray(parsed)) {
-            // Wipe legacy bicep_curl cache so user starts over completely clean
-            if (localStorage.getItem('fitsense_bicep_clean_v5') !== 'true') {
-              parsed = parsed.filter(
-                (item: any) => String(item.exerciseId).toLowerCase() !== 'bicep_curl'
-              );
-              localStorage.setItem('fitsense_bicep_clean_v5', 'true');
-            }
+            // Remap legacy bicep_curl and lateral_raise into dumbbell variants
+            parsed = parsed.map((item: any) => {
+              const exId = String(item.exerciseId || '').toLowerCase();
+              if (exId === 'bicep_curl' || exId === 'bicep_curls') {
+                return {
+                  ...item,
+                  exerciseId: 'dumbbell_bicep_curls',
+                  exerciseName: 'Dumbbell Bicep Curls',
+                  name: String(item.name || '').replace(/Bicep Curl(s)?/gi, 'Dumbbell Bicep Curls'),
+                };
+              }
+              if (exId === 'lateral_raise' || exId === 'lateral_raises') {
+                return {
+                  ...item,
+                  exerciseId: 'dumbbell_lateral_raises',
+                  exerciseName: 'Dumbbell Lateral Raises',
+                  name: String(item.name || '').replace(/Lateral Raise(s)?/gi, 'Dumbbell Lateral Raises'),
+                };
+              }
+              return item;
+            });
 
             // Clean out expired temporary blob: URLs and guarantee every item is strictly 1-by-1
             const cleaned: DatasetItem[] = [];
@@ -282,24 +339,33 @@ export const Datasets: React.FC = () => {
       const userPoolFingerprints = new Set<string>();
 
       const addToPool = (item: any) => {
-        // Exclude legacy bicep_curl unless uploaded in current clean session
-        const exId = String(item.exerciseId || '').toLowerCase();
-        if (exId === 'bicep_curl' && !String(item.id).startsWith('ds-new-')) {
-          return;
+        let exId = String(item.exerciseId || '').toLowerCase();
+        let exName = item.exerciseName;
+        let itemName = item.name;
+
+        if (exId === 'bicep_curl' || exId === 'bicep_curls') {
+          exId = 'dumbbell_bicep_curls';
+          exName = 'Dumbbell Bicep Curls';
+          itemName = String(itemName || '').replace(/Bicep Curl(s)?/gi, 'Dumbbell Bicep Curls');
+        } else if (exId === 'lateral_raise' || exId === 'lateral_raises') {
+          exId = 'dumbbell_lateral_raises';
+          exName = 'Dumbbell Lateral Raises';
+          itemName = String(itemName || '').replace(/Lateral Raise(s)?/gi, 'Dumbbell Lateral Raises');
         }
+
         if (item.samples && item.samples.length > 0) {
           item.samples.forEach((sample: any, sIdx: number) => {
             const singleItem: DatasetItem = {
               id: item.samples.length === 1 ? String(item.id) : `${item.id}-${sIdx}`,
-              exerciseId: item.exerciseId,
-              exerciseName: item.exerciseName,
-              name: item.samples.length === 1 ? item.name : `${item.name} (${sIdx + 1})`,
+              exerciseId: exId,
+              exerciseName: exName,
+              name: item.samples.length === 1 ? itemName : `${itemName} (${sIdx + 1})`,
               category: item.category || 'Strength',
               videoCount: 1,
               uploadDate: sample.createdAt ? new Date(sample.createdAt).toISOString() : item.uploadDate || new Date().toISOString(),
               status: item.status || 'Ready',
               aiModelStatus: item.aiModelStatus || 'Active',
-              description: item.description || `Training clip for ${item.exerciseName} (${sample.label || 'Good Form'}).`,
+              description: item.description || `Training clip for ${exName} (${sample.label || 'Good Form'}).`,
               samples: [sample],
             };
             const fp = getVideoFingerprint(singleItem);
@@ -325,18 +391,25 @@ export const Datasets: React.FC = () => {
         if (cloudRes.data.status === 'success' && Array.isArray(cloudRes.data.videos)) {
           const cloudVideos = cloudRes.data.videos;
           cloudDatasets = cloudVideos.map((v: any, idx: number) => {
-            const normVidEx = normalizeExerciseKey(v.exercise_id);
+            let vidExId = String(v.exercise_id || '').toLowerCase();
+            if (vidExId === 'bicep_curl' || vidExId === 'bicep_curls') vidExId = 'dumbbell_bicep_curls';
+            if (vidExId === 'lateral_raise' || vidExId === 'lateral_raises') vidExId = 'dumbbell_lateral_raises';
+
+            const normVidEx = normalizeExerciseKey(vidExId);
             const matchedEx = loadedExercises.find((e) => {
               return (
-                String(e.id).toLowerCase() === String(v.exercise_id).toLowerCase() ||
+                String(e.id).toLowerCase() === vidExId ||
                 normalizeExerciseKey(e.id) === normVidEx ||
                 normalizeExerciseKey(e.name) === normVidEx
               );
             });
-            const exName = matchedEx
+            let exName = matchedEx
               ? matchedEx.name
-              : (v.exercise_id || 'Exercise').replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase());
-            const exId = matchedEx ? String(matchedEx.id) : v.exercise_id;
+              : vidExId.replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase());
+            if (normalizeExerciseKey(exName) === 'bicepcurl') exName = 'Dumbbell Bicep Curls';
+            if (normalizeExerciseKey(exName) === 'lateralraise') exName = 'Dumbbell Lateral Raises';
+
+            const exId = matchedEx ? String(matchedEx.id) : vidExId;
             const formLabel = v.label === 'form_violation' ? 'Form Violation' : 'Good Form';
 
             return {
@@ -363,7 +436,7 @@ export const Datasets: React.FC = () => {
         }
       } catch { /* cloud fetch skipped */ }
 
-      // 6. Backend local synced videos (ONLY for exercises that have 0 videos in Cloudinary, and NEVER bicep_curl)
+      // 6. Backend local synced videos
       const cloudCoveredExercises = new Set<string>(
         cloudDatasets.map((d) => String(d.exerciseId).toLowerCase())
       );
@@ -371,26 +444,35 @@ export const Datasets: React.FC = () => {
       const unpackedSynced: DatasetItem[] = [];
       backendDatasets
         .filter((d) => {
-          const exSlug = String(d.exerciseId || d.id.replace('synced-', '')).toLowerCase();
-          // Never load bicep_curl from legacy disk sync (user deleted to start over!)
-          if (exSlug === 'bicep_curl' || exSlug.includes('bicep')) return false;
-          // Never duplicate exercises already covered in live Cloudinary
+          let exSlug = String(d.exerciseId || d.id.replace('synced-', '')).toLowerCase();
+          if (exSlug === 'bicep_curl' || exSlug === 'bicep_curls') exSlug = 'dumbbell_bicep_curls';
+          if (exSlug === 'lateral_raise' || exSlug === 'lateral_raises') exSlug = 'dumbbell_lateral_raises';
+          // Avoid duplicate display if cloud videos already provide all coverage
           return !cloudCoveredExercises.has(exSlug);
         })
         .forEach((item: any) => {
+          let exId = String(item.exerciseId || item.id.replace('synced-', '')).toLowerCase();
+          let exName = item.exerciseName;
+          if (exId === 'bicep_curl' || exId === 'bicep_curls') {
+            exId = 'dumbbell_bicep_curls';
+            exName = 'Dumbbell Bicep Curls';
+          } else if (exId === 'lateral_raise' || exId === 'lateral_raises') {
+            exId = 'dumbbell_lateral_raises';
+            exName = 'Dumbbell Lateral Raises';
+          }
           if (item.samples && item.samples.length > 0) {
             item.samples.forEach((sample: any, sIdx: number) => {
               unpackedSynced.push({
                 id: `${item.id}-${sIdx}`,
-                exerciseId: item.exerciseId,
-                exerciseName: item.exerciseName,
-                name: `${item.exerciseName} - Clip #${sIdx + 1}`,
+                exerciseId: exId,
+                exerciseName: exName,
+                name: `${exName} - Clip #${sIdx + 1}`,
                 category: item.category || 'Strength',
                 videoCount: 1,
                 uploadDate: sample.createdAt ? new Date(sample.createdAt).toISOString() : item.uploadDate || new Date().toISOString(),
                 status: 'Ready',
                 aiModelStatus: 'Active',
-                description: `${sample.label || 'Good Form'} execution video for ${item.exerciseName}.`,
+                description: `${sample.label || 'Good Form'} execution video for ${exName}.`,
                 samples: [sample],
               });
             });
@@ -402,11 +484,49 @@ export const Datasets: React.FC = () => {
       const seenFingerprints = new Set<string>();
       const combined1by1: DatasetItem[] = [];
 
+      const deletedDatasetFps = new Set<string>();
+      try {
+        const rawDel = localStorage.getItem('fitsense_deleted_dataset_fps');
+        if (rawDel) {
+          JSON.parse(rawDel).forEach((f: string) => deletedDatasetFps.add(f));
+        }
+      } catch {}
+
       const addSingle = (item: DatasetItem) => {
-        const fp = getVideoFingerprint(item);
+        let effectiveExId = String(item.exerciseId || '').toLowerCase();
+        let effectiveExName = item.exerciseName;
+        let effectiveName = item.name;
+
+        if (effectiveExId === 'bicep_curl' || effectiveExId === 'bicep_curls') {
+          effectiveExId = 'dumbbell_bicep_curls';
+          effectiveExName = 'Dumbbell Bicep Curls';
+          effectiveName = effectiveName.replace(/Bicep Curl(s)?/gi, 'Dumbbell Bicep Curls');
+        } else if (effectiveExId === 'lateral_raise' || effectiveExId === 'lateral_raises') {
+          effectiveExId = 'dumbbell_lateral_raises';
+          effectiveExName = 'Dumbbell Lateral Raises';
+          effectiveName = effectiveName.replace(/Lateral Raise(s)?/gi, 'Dumbbell Lateral Raises');
+        }
+
+        const normalizedItem: DatasetItem = {
+          ...item,
+          exerciseId: effectiveExId,
+          exerciseName: effectiveExName,
+          name: effectiveName,
+        };
+
+        const fp = getVideoFingerprint(normalizedItem);
+        const pubId = extractCloudinaryPublicId(normalizedItem);
+        if (
+          deletedDatasetFps.has(normalizedItem.id) ||
+          deletedDatasetFps.has(fp) ||
+          (pubId && deletedDatasetFps.has(pubId)) ||
+          deletedDatasetFps.has(String(normalizedItem.exerciseId))
+        ) {
+          return;
+        }
         if (seenFingerprints.has(fp)) return;
         seenFingerprints.add(fp);
-        combined1by1.push(item);
+        combined1by1.push(normalizedItem);
       };
 
       // Priority 1: User uploads (keeps user's custom names and descriptions)
@@ -479,15 +599,43 @@ export const Datasets: React.FC = () => {
 
 
 
+  // Auto-migrate legacy bicep_curl / lateral_raise selection to dumbbell variants
+  useEffect(() => {
+    if (selectedExerciseId !== 'all') {
+      const norm = normalizeExerciseKey(selectedExerciseId);
+      if (norm === 'bicepcurl' || selectedExerciseId === '1' || selectedExerciseId === 'bicep_curl') {
+        setSelectedExerciseId('dumbbell_bicep_curls');
+      } else if (norm === 'lateralraise' || selectedExerciseId === '5' || selectedExerciseId === 'lateral_raise') {
+        setSelectedExerciseId('dumbbell_lateral_raises');
+      }
+    }
+  }, [selectedExerciseId]);
+
   // Currently selected exercise object (if any)
   const activeSelectedExercise = useMemo(() => {
     if (selectedExerciseId === 'all') return null;
-    return (
-      exercises.find((e) => String(e.id) === String(selectedExerciseId)) ||
-      exercises.find((e) => normalizeExerciseKey(e.id) === normalizeExerciseKey(selectedExerciseId)) ||
-      exercises.find((e) => normalizeExerciseKey(e.name) === normalizeExerciseKey(selectedExerciseId)) ||
+    let targetId = selectedExerciseId;
+    const targetNorm = normalizeExerciseKey(targetId);
+    if (targetNorm === 'bicepcurl' || targetId === '1' || targetId === 'bicep_curl') {
+      targetId = 'dumbbell_bicep_curls';
+    } else if (targetNorm === 'lateralraise' || targetId === '5' || targetId === 'lateral_raise') {
+      targetId = 'dumbbell_lateral_raises';
+    }
+
+    const found = (
+      exercises.find((e) => String(e.id) === String(targetId)) ||
+      exercises.find((e) => normalizeExerciseKey(e.id) === normalizeExerciseKey(targetId)) ||
+      exercises.find((e) => normalizeExerciseKey(e.name) === normalizeExerciseKey(targetId)) ||
       null
     );
+
+    if (found) {
+      let cleanName = found.name;
+      if (normalizeExerciseKey(cleanName) === 'bicepcurl') cleanName = 'Dumbbell Bicep Curls';
+      if (normalizeExerciseKey(cleanName) === 'lateralraise') cleanName = 'Dumbbell Lateral Raises';
+      return { ...found, name: cleanName };
+    }
+    return null;
   }, [exercises, selectedExerciseId]);
 
   // Summary Statistics
@@ -811,11 +959,17 @@ export const Datasets: React.FC = () => {
       });
     } catch { /* continue */ }
 
-    // 3. Delete from LocalStorage
+    // 3. Delete from LocalStorage and record deleted fingerprint
     try {
       const stored = JSON.parse(localStorage.getItem('fitsense_uploaded_datasets') || '[]');
       const filtered = stored.filter((s: any) => s.id !== targetId && getVideoFingerprint(s) !== targetFp);
       localStorage.setItem('fitsense_uploaded_datasets', JSON.stringify(filtered));
+
+      const deletedFps = JSON.parse(localStorage.getItem('fitsense_deleted_dataset_fps') || '[]');
+      if (targetId) deletedFps.push(targetId);
+      if (targetFp) deletedFps.push(targetFp);
+      if (publicId) deletedFps.push(publicId);
+      localStorage.setItem('fitsense_deleted_dataset_fps', JSON.stringify(deletedFps));
     } catch { /* continue */ }
 
     // 4. Update React state
@@ -1203,7 +1357,12 @@ export const Datasets: React.FC = () => {
 
             {selectedExerciseId !== 'all' && (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-50 border border-red-200 text-[#8B0000] text-xs font-semibold">
-                Exercise: {activeSelectedExercise?.name || selectedExerciseId}
+                Exercise: {
+                  activeSelectedExercise?.name ||
+                  (normalizeExerciseKey(selectedExerciseId) === 'bicepcurl' ? 'Dumbbell Bicep Curls' :
+                   normalizeExerciseKey(selectedExerciseId) === 'lateralraise' ? 'Dumbbell Lateral Raises' :
+                   selectedExerciseId)
+                }
                 <button
                   onClick={() => setSelectedExerciseId('all')}
                   className="hover:text-red-800 p-0.5 rounded cursor-pointer"

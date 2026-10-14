@@ -26,6 +26,12 @@ async def upload_training_video(
     video: UploadFile = File(...)
 ):
     try:
+        # Canonicalize exercise IDs
+        if exercise_id in ["bicep_curl", "bicep_curls"]:
+            exercise_id = "dumbbell_bicep_curls"
+        elif exercise_id in ["lateral_raise", "lateral_raises"]:
+            exercise_id = "dumbbell_lateral_raises"
+
         # Read the video file bytes
         file_content = await video.read()
         
@@ -81,13 +87,23 @@ async def delete_training_video(public_id: str = Query(...)):
         if len(parts) >= 3:
             exercise_id = parts[1]
             label = parts[2]
-            filename = parts[-1] + ".webm"
+            file_base = parts[-1]
             
             base_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__)))), "data", "training_videos")
-            local_filepath = os.path.join(base_dir, exercise_id, label, filename)
-            
-            if os.path.exists(local_filepath):
-                os.remove(local_filepath)
+            candidate_dirs = [exercise_id]
+            if exercise_id in ["lateral_raises", "lateral_raise", "dumbbell_lateral_raises"]:
+                candidate_dirs.extend(["lateral_raises", "lateral_raise", "dumbbell_lateral_raises"])
+            elif exercise_id in ["bicep_curl", "bicep_curls", "dumbbell_bicep_curls"]:
+                candidate_dirs.extend(["bicep_curl", "bicep_curls", "dumbbell_bicep_curls"])
+
+            for edir in set(candidate_dirs):
+                for ext in [".webm", ".mp4", ".mov", ".mkv", ""]:
+                    local_filepath = os.path.join(base_dir, edir, label, file_base + ext)
+                    if os.path.exists(local_filepath):
+                        try:
+                            os.remove(local_filepath)
+                        except Exception:
+                            pass
                 
         return {"status": "success", "message": "Video deleted from both systems"}
         
@@ -115,6 +131,10 @@ async def list_training_videos():
             if len(parts) >= 3:
                 exercise_id = parts[1]
                 label = parts[2]
+                if exercise_id in ["lateral_raises", "lateral_raise"]:
+                    exercise_id = "dumbbell_lateral_raises"
+                elif exercise_id in ["bicep_curl", "bicep_curls"]:
+                    exercise_id = "dumbbell_bicep_curls"
                 
             videos.append({
                 "id": resource.get("public_id"),

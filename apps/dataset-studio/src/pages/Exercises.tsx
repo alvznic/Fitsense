@@ -26,6 +26,13 @@ import axios from 'axios';
 
 const BACKEND_URL = import.meta.env.VITE_API_URL || 'https://fit-sense-mobile-app-vsvn.onrender.com';
 
+export const normalizeExerciseKey = (str: string | number = ''): string => {
+  return String(str)
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
+    .replace(/s$/, '');
+};
+
 export interface AiViolationTrigger {
   name: string;
   description: string;
@@ -157,7 +164,41 @@ export const Exercises: React.FC = () => {
         headers: { Authorization: `Bearer ${token}`, 'Bypass-Tunnel-Reminder': 'true' },
         timeout: 45000,
       });
-      setExercises(res.data || []);
+      let list: Exercise[] = res.data || [];
+      // 1. Filter out client-side deleted exercises
+      try {
+        const deletedRaw = localStorage.getItem('fitsense_deleted_exercises');
+        if (deletedRaw) {
+          const deletedKeys = new Set(
+            JSON.parse(deletedRaw).map((k: string) => normalizeExerciseKey(k))
+          );
+          list = list.filter(
+            (e) =>
+              !deletedKeys.has(normalizeExerciseKey(e.name)) &&
+              !deletedKeys.has(normalizeExerciseKey(String(e.id))) &&
+              !deletedKeys.has(String(e.id))
+          );
+        }
+      } catch {}
+
+      // 2. Strictly deduplicate exercises by canonical normalized key
+      const seen = new Set<string>();
+      const deduped: Exercise[] = [];
+      list.forEach((e) => {
+        let name = e.name;
+        if (normalizeExerciseKey(name) === 'bicepcurl') {
+          name = 'Dumbbell Bicep Curls';
+        } else if (normalizeExerciseKey(name) === 'lateralraise') {
+          name = 'Dumbbell Lateral Raises';
+        }
+        const updated = { ...e, name };
+        const key = normalizeExerciseKey(updated.name);
+        if (!seen.has(key)) {
+          seen.add(key);
+          deduped.push(updated);
+        }
+      });
+      setExercises(deduped);
     } catch (err: any) {
       if (err.response?.status === 401 || err.response?.status === 403) {
         setError('Authentication expired or unauthorized. Please log out and log in again.');
@@ -419,7 +460,29 @@ export const Exercises: React.FC = () => {
       await axios.delete(`${BACKEND_URL}/admin/exercises/${deletingExercise.id}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      setExercises((prev) => prev.filter((e) => e.id !== deletingExercise.id));
+
+      // Store deleted exercise identifiers in localStorage so it never resurrects
+      try {
+        const stored = JSON.parse(localStorage.getItem('fitsense_deleted_exercises') || '[]');
+        stored.push(
+          String(deletingExercise.id),
+          deletingExercise.name,
+          normalizeExerciseKey(deletingExercise.name)
+        );
+        if (normalizeExerciseKey(deletingExercise.name).includes('lateralraise')) {
+          stored.push('lateralraise', 'lateralraises', 'lateral_raise', 'lateral_raises', 'Lateral Raise', 'Lateral Raises');
+        }
+        localStorage.setItem('fitsense_deleted_exercises', JSON.stringify(stored));
+      } catch {}
+
+      const targetKey = normalizeExerciseKey(deletingExercise.name);
+      setExercises((prev) =>
+        prev.filter(
+          (e) =>
+            e.id !== deletingExercise.id &&
+            normalizeExerciseKey(e.name) !== targetKey
+        )
+      );
       setToastMessage(`Exercise "${deletingExercise.name}" removed from library.`);
       setDeletingExercise(null);
     } catch (err: any) {

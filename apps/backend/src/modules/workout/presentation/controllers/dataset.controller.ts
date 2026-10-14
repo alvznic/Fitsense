@@ -24,13 +24,28 @@ export class DatasetController {
       'd:/FitSense/FIT-SENSE-MOBILE-APP/apps/ai-engine/data/training_videos',
     ];
 
+    const exerciseAliases = [safeExercise];
+    if (safeExercise === 'dumbbell_bicep_curls' || safeExercise === 'bicep_curl' || safeExercise === 'bicep_curls') {
+      exerciseAliases.push('dumbbell_bicep_curls', 'bicep_curl', 'bicep_curls');
+    }
+    if (
+      safeExercise === 'dumbbell_lateral_raises' ||
+      safeExercise === 'lateral_raises' ||
+      safeExercise === 'lateral_raise'
+    ) {
+      exerciseAliases.push('dumbbell_lateral_raises', 'lateral_raises', 'lateral_raise');
+    }
+
     let filePath = '';
     for (const c of candidates) {
-      const target = path.join(c, safeExercise, safeLabel, safeFilename);
-      if (fs.existsSync(target)) {
-        filePath = target;
-        break;
+      for (const ex of Array.from(new Set(exerciseAliases))) {
+        const target = path.join(c, ex, safeLabel, safeFilename);
+        if (fs.existsSync(target)) {
+          filePath = target;
+          break;
+        }
       }
+      if (filePath) break;
     }
 
     if (!filePath || !fs.existsSync(filePath)) {

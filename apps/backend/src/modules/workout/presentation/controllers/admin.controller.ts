@@ -18,10 +18,173 @@ import { PrismaService } from '../../../../database/prisma.service';
 import * as fs from 'fs';
 import * as path from 'path';
 
+export function normalizeExerciseKey(str: string | number = ''): string {
+  return String(str)
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
+    .replace(/s$/, '');
+}
+
+const EXERCISE_ALIASES: Record<string, string> = {
+  lateralraise: 'Dumbbell Lateral Raises',
+  lateralraises: 'Dumbbell Lateral Raises',
+  dumbbelllateralraise: 'Dumbbell Lateral Raises',
+  dumbbelllateralraises: 'Dumbbell Lateral Raises',
+  resistancebandlateralraise: 'Resistance Band Lateral Raises',
+  resistancebandlateralraises: 'Resistance Band Lateral Raises',
+  bicepcurl: 'Dumbbell Bicep Curls',
+  bicepcurls: 'Dumbbell Bicep Curls',
+  barbellbicepcurl: 'Barbell Bicep Curls',
+  barbellbicepcurls: 'Barbell Bicep Curls',
+  dumbbellbicepcurl: 'Dumbbell Bicep Curls',
+  dumbbellbicepcurls: 'Dumbbell Bicep Curls',
+  resistancebandbicepcurl: 'Resistance Band Bicep Curls',
+  resistancebandbicepcurls: 'Resistance Band Bicep Curls',
+  hammercurl: 'Dumbbell Bicep Curls',
+  hammercurls: 'Dumbbell Bicep Curls',
+  squat: 'Barbell Back Squat',
+  squats: 'Barbell Back Squat',
+  barbellbacksquat: 'Barbell Back Squat',
+  bodyweightsquat: 'Bodyweight Squats',
+  bodyweightsquats: 'Bodyweight Squats',
+  jumpsquat: 'Barbell Back Squat',
+  benchpress: 'Barbell Bench Press',
+  barbellbenchpress: 'Barbell Bench Press',
+  dumbbellbenchpress: 'Barbell Bench Press',
+  pushup: 'Push-Up',
+  pushups: 'Push-Up',
+  inclinepushup: 'Push-Up',
+  diamondpushup: 'Push-Up',
+  pikepushup: 'Push-Up',
+  pullup: 'Pull-Up',
+  pullups: 'Pull-Up',
+  chinup: 'Pull-Up',
+  shoulderpress: 'Shoulder Press',
+  dumbbellshoulderpress: 'Shoulder Press',
+  barbelloverheadpress: 'Shoulder Press',
+  deadlift: 'Deadlift',
+  barbelldeadlift: 'Deadlift',
+  romaniandeadlift: 'Deadlift',
+  dumbbellromaniandeadlift: 'Deadlift',
+  bulgariansplitsquat: 'Bulgarian Split Squats',
+  bulgariansplitsquats: 'Bulgarian Split Squats',
+  russiantwist: 'Russian Twists',
+  russiantwists: 'Russian Twists',
+  burpee: 'Burpees',
+  burpees: 'Burpees',
+  mountainclimber: 'Mountain Climbers',
+  mountainclimbers: 'Mountain Climbers',
+  plank: 'Plank',
+  sideplank: 'Plank',
+  calfraise: 'Calf Raises',
+  calfraises: 'Calf Raises',
+  tricepextension: 'Tricep Extensions',
+  tricepextensions: 'Tricep Extensions',
+  jumpingjack: 'Jumping Jacks',
+  jumpingjacks: 'Jumping Jacks',
+  glutebridge: 'Glute Bridges',
+  glutebridges: 'Glute Bridges',
+  legraise: 'Leg Raises',
+  legraises: 'Leg Raises',
+  bicyclecrunch: 'Bicycle Crunches',
+  bicyclecrunches: 'Bicycle Crunches',
+  crunch: 'Crunches',
+  crunches: 'Crunches',
+};
+
+function getCanonicalExerciseName(name: string): string {
+  const raw = String(name || '').trim();
+  if (!raw) return '';
+  const key = normalizeExerciseKey(raw);
+  if (EXERCISE_ALIASES[key]) {
+    return EXERCISE_ALIASES[key];
+  }
+  if (key.includes('resistancebandlateralraise')) return 'Resistance Band Lateral Raises';
+  if (key.includes('lateralraise')) return 'Dumbbell Lateral Raises';
+  if (key.includes('barbellbicepcurl')) return 'Barbell Bicep Curls';
+  if (key.includes('resistancebandbicepcurl')) return 'Resistance Band Bicep Curls';
+  if (key.includes('bicepcurl')) return 'Dumbbell Bicep Curls';
+  if (key.includes('shoulderpress')) return 'Shoulder Press';
+  if (key.includes('pushup')) return 'Push-Up';
+  if (key.includes('pullup')) return 'Pull-Up';
+  if (key.includes('russiantwist')) return 'Russian Twists';
+  if (key.includes('mountainclimber')) return 'Mountain Climbers';
+  if (key.includes('bulgariansplit')) return 'Bulgarian Split Squats';
+  if (key.includes('burpee')) return 'Burpees';
+  if (key.includes('calfrai')) return 'Calf Raises';
+  if (key.includes('tricepextension')) return 'Tricep Extensions';
+  if (key.includes('glutebridge')) return 'Glute Bridges';
+
+  return raw.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
 @Controller('admin')
 @UseGuards(AuthGuard('jwt'))
 export class AdminController {
   public static workoutStatusMap: Map<number | string, 'Active' | 'Inactive'> = new Map();
+  private static persistenceLoaded = false;
+  private static deletedExerciseKeys: Set<string> = new Set();
+  private static deletedDatasetIds: Set<string> = new Set();
+  private static customExercises: any[] = [];
+
+  private static getStoragePath(): string {
+    const dir = path.resolve(process.cwd(), 'data');
+    if (!fs.existsSync(dir)) {
+      try {
+        fs.mkdirSync(dir, { recursive: true });
+      } catch {}
+    }
+    return path.join(dir, 'admin_persistence.json');
+  }
+
+  private static loadPersistence(): void {
+    if (AdminController.persistenceLoaded) return;
+    AdminController.persistenceLoaded = true;
+    try {
+      const p = AdminController.getStoragePath();
+      if (fs.existsSync(p)) {
+        const raw = fs.readFileSync(p, 'utf-8');
+        const data = JSON.parse(raw);
+        if (Array.isArray(data.deletedExerciseKeys)) {
+          AdminController.deletedExerciseKeys = new Set(data.deletedExerciseKeys);
+        }
+        if (Array.isArray(data.deletedDatasetIds)) {
+          AdminController.deletedDatasetIds = new Set(data.deletedDatasetIds);
+        }
+        if (Array.isArray(data.customExercises)) {
+          AdminController.customExercises = data.customExercises;
+        }
+      }
+    } catch (e) {
+      console.warn('Could not load admin persistence:', e);
+    }
+  }
+
+  private static savePersistence(): void {
+    try {
+      const p = AdminController.getStoragePath();
+      const data = {
+        deletedExerciseKeys: Array.from(AdminController.deletedExerciseKeys),
+        deletedDatasetIds: Array.from(AdminController.deletedDatasetIds),
+        customExercises: AdminController.customExercises,
+      };
+      fs.writeFileSync(p, JSON.stringify(data, null, 2), 'utf-8');
+    } catch (e) {
+      console.warn('Could not save admin persistence:', e);
+    }
+  }
+
+  private static isDatasetDeleted(id: string, exerciseId?: string | number): boolean {
+    AdminController.loadPersistence();
+    if (AdminController.deletedDatasetIds.has(String(id))) return true;
+    if (exerciseId) {
+      const exStr = String(exerciseId);
+      if (AdminController.deletedDatasetIds.has(exStr)) return true;
+      if (AdminController.deletedDatasetIds.has(normalizeExerciseKey(exStr))) return true;
+      if (AdminController.deletedDatasetIds.has(`synced-${exStr}`)) return true;
+    }
+    return false;
+  }
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -773,6 +936,7 @@ export class AdminController {
   @Get('exercises')
   async getExercises(@Request() req: any) {
     await this.assertAdmin(req);
+    AdminController.loadPersistence();
 
     // Collect distinct exercises from WorkoutExercise and ExerciseSession in the DB
     const [workoutExercises, exerciseSessions] = await Promise.all([
@@ -782,19 +946,23 @@ export class AdminController {
 
     const usageCountMap: Record<string, number> = {};
     workoutExercises.forEach((we) => {
-      const key = we.name.trim();
-      usageCountMap[key] = (usageCountMap[key] || 0) + 1;
+      const canonical = getCanonicalExerciseName(we.name);
+      if (canonical) {
+        usageCountMap[canonical] = (usageCountMap[canonical] || 0) + 1;
+      }
     });
     exerciseSessions.forEach((es) => {
-      const key = es.exerciseName.trim();
-      usageCountMap[key] = (usageCountMap[key] || 0) + 1;
+      const canonical = getCanonicalExerciseName(es.exerciseName);
+      if (canonical) {
+        usageCountMap[canonical] = (usageCountMap[canonical] || 0) + 1;
+      }
     });
 
     // FitSense Exercise Catalog with verified AI detection models, form checkpoints, and AI mistake triggers
     const defaultCatalog = [
       {
         id: 1,
-        name: 'Bicep Curl',
+        name: 'Dumbbell Bicep Curls',
         category: 'Strength',
         targetMuscle: 'Biceps, Forearms',
         primaryMuscles: 'Biceps Brachii',
@@ -895,7 +1063,7 @@ export class AdminController {
       },
       {
         id: 5,
-        name: 'Lateral Raise',
+        name: 'Dumbbell Lateral Raises',
         category: 'Strength',
         targetMuscle: 'Lateral Deltoids',
         primaryMuscles: 'Lateral Deltoid',
@@ -1144,18 +1312,53 @@ export class AdminController {
       },
     ];
 
-    const catalogNames = new Set(defaultCatalog.map((c) => c.name.toLowerCase()));
-    const result = defaultCatalog.map((item) => ({
-      ...item,
-      usageCount: usageCountMap[item.name] || 0,
-    }));
+    const catalogKeyMap = new Map<string, any>();
+    const result: any[] = [];
 
-    let nextId = result.length + 1;
-    for (const [dbName, count] of Object.entries(usageCountMap)) {
-      if (!catalogNames.has(dbName.toLowerCase()) && dbName.trim().length > 0) {
+    // 1. Process Default Catalog
+    defaultCatalog.forEach((item) => {
+      const key = normalizeExerciseKey(item.name);
+      if (
+        !AdminController.deletedExerciseKeys.has(key) &&
+        !AdminController.deletedExerciseKeys.has(String(item.id))
+      ) {
+        catalogKeyMap.set(key, item);
+        result.push({
+          ...item,
+          usageCount: usageCountMap[item.name] || 0,
+        });
+      }
+    });
+
+    // 2. Process Persisted Custom Exercises
+    AdminController.customExercises.forEach((custom) => {
+      const key = normalizeExerciseKey(custom.name);
+      if (
+        !catalogKeyMap.has(key) &&
+        !AdminController.deletedExerciseKeys.has(key) &&
+        !AdminController.deletedExerciseKeys.has(String(custom.id))
+      ) {
+        catalogKeyMap.set(key, custom);
+        result.push({
+          ...custom,
+          usageCount: usageCountMap[custom.name] || custom.usageCount || 0,
+        });
+      }
+    });
+
+    // 3. Process Non-Catalog exercises from DB usage
+    let nextId = 100;
+    for (const [canonicalName, count] of Object.entries(usageCountMap)) {
+      const key = normalizeExerciseKey(canonicalName);
+      if (
+        !catalogKeyMap.has(key) &&
+        !AdminController.deletedExerciseKeys.has(key) &&
+        canonicalName.trim().length > 0
+      ) {
+        catalogKeyMap.set(key, true);
         result.push({
           id: nextId++,
-          name: dbName,
+          name: canonicalName,
           category: 'Strength' as const,
           targetMuscle: 'Various Muscles',
           primaryMuscles: 'Target Muscle Group',
@@ -1179,7 +1382,18 @@ export class AdminController {
       }
     }
 
-    return result;
+    // 4. Strictly deduplicate result by canonical key
+    const seen = new Set<string>();
+    const deduplicatedResult: any[] = [];
+    result.forEach((item) => {
+      const key = normalizeExerciseKey(item.name);
+      if (!seen.has(key)) {
+        seen.add(key);
+        deduplicatedResult.push(item);
+      }
+    });
+
+    return deduplicatedResult;
   }
 
   // ── POST /admin/exercises ─────────────────────────────────────────────────────
@@ -1207,14 +1421,26 @@ export class AdminController {
     },
   ) {
     await this.assertAdmin(req);
+    AdminController.loadPersistence();
 
     if (!body.name || !body.name.trim()) {
       throw new BadRequestException('Exercise name is required.');
     }
 
-    return {
+    const canonicalName = getCanonicalExerciseName(body.name);
+    const key = normalizeExerciseKey(canonicalName);
+
+    // Un-delete if previously deleted
+    AdminController.deletedExerciseKeys.delete(key);
+    AdminController.deletedExerciseKeys.delete(normalizeExerciseKey(body.name));
+
+    const existingIdx = AdminController.customExercises.findIndex(
+      (c) => normalizeExerciseKey(c.name) === key
+    );
+
+    const newExercise = {
       id: Date.now(),
-      name: body.name.trim(),
+      name: canonicalName,
       category: body.category || 'Strength',
       targetMuscle: `${body.primaryMuscles || ''}, ${body.secondaryMuscles || ''}`.replace(/^, |, $/g, '') || 'Full Body',
       primaryMuscles: body.primaryMuscles || 'Primary Muscles',
@@ -1230,6 +1456,18 @@ export class AdminController {
       ],
       usageCount: 0,
     };
+
+    if (existingIdx >= 0) {
+      AdminController.customExercises[existingIdx] = {
+        ...AdminController.customExercises[existingIdx],
+        ...newExercise,
+      };
+    } else {
+      AdminController.customExercises.push(newExercise);
+    }
+    AdminController.savePersistence();
+
+    return newExercise;
   }
 
   // ── PATCH /admin/exercises/:id ────────────────────────────────────────────────
@@ -1258,11 +1496,16 @@ export class AdminController {
     },
   ) {
     await this.assertAdmin(req);
+    AdminController.loadPersistence();
     const exerciseId = Number(idStr);
 
-    return {
-      id: exerciseId,
-      name: body.name,
+    const existingIdx = AdminController.customExercises.findIndex(
+      (c) => c.id === exerciseId || normalizeExerciseKey(c.name) === normalizeExerciseKey(idStr)
+    );
+
+    const updated = {
+      id: exerciseId || Date.now(),
+      name: body.name ? getCanonicalExerciseName(body.name) : undefined,
       category: body.category,
       primaryMuscles: body.primaryMuscles,
       secondaryMuscles: body.secondaryMuscles,
@@ -1274,28 +1517,111 @@ export class AdminController {
       formCues: body.formCues,
       commonMistakes: body.commonMistakes,
     };
+
+    if (existingIdx >= 0) {
+      AdminController.customExercises[existingIdx] = {
+        ...AdminController.customExercises[existingIdx],
+        ...updated,
+      };
+      AdminController.savePersistence();
+    }
+
+    return updated;
   }
 
   // ── DELETE /admin/exercises/:id ───────────────────────────────────────────────
   @Delete('exercises/:id')
   async deleteExercise(@Request() req: any, @Param('id') idStr: string) {
     await this.assertAdmin(req);
-    const exerciseId = Number(idStr);
-    return { success: true, message: `Exercise ${exerciseId} deleted from library.` };
+    AdminController.loadPersistence();
+
+    const numId = Number(idStr);
+    let targetName = idStr;
+
+    // Search custom exercises
+    const customMatch = AdminController.customExercises.find(
+      (c) => c.id === numId || normalizeExerciseKey(c.name) === normalizeExerciseKey(idStr)
+    );
+    if (customMatch) {
+      targetName = customMatch.name;
+    }
+
+    const canonicalName = getCanonicalExerciseName(targetName);
+    const key = normalizeExerciseKey(canonicalName);
+    const rawKey = normalizeExerciseKey(idStr);
+
+    // Add to persistent deleted keys
+    AdminController.deletedExerciseKeys.add(key);
+    AdminController.deletedExerciseKeys.add(rawKey);
+    AdminController.deletedExerciseKeys.add(String(idStr));
+    if (targetName) {
+      AdminController.deletedExerciseKeys.add(normalizeExerciseKey(targetName));
+    }
+    // Lateral raise specific alias purge
+    if (key.includes('lateralraise') || rawKey.includes('lateralraise')) {
+      AdminController.deletedExerciseKeys.add('lateralraise');
+      AdminController.deletedExerciseKeys.add('lateralraises');
+      AdminController.deletedExerciseKeys.add('lateral_raise');
+      AdminController.deletedExerciseKeys.add('lateral_raises');
+    }
+
+    // Remove from custom exercises
+    AdminController.customExercises = AdminController.customExercises.filter(
+      (c) => normalizeExerciseKey(c.name) !== key && String(c.id) !== idStr
+    );
+    AdminController.savePersistence();
+
+    // Clean DB records so they never resurrect on next query
+    try {
+      await Promise.all([
+        this.prisma.workoutExercise.deleteMany({
+          where: {
+            OR: [
+              { name: { equals: canonicalName, mode: 'insensitive' } },
+              { name: { equals: targetName, mode: 'insensitive' } },
+              { name: { contains: key, mode: 'insensitive' } },
+            ],
+          },
+        }),
+        this.prisma.exerciseSession.deleteMany({
+          where: {
+            OR: [
+              { exerciseName: { equals: canonicalName, mode: 'insensitive' } },
+              { exerciseName: { equals: targetName, mode: 'insensitive' } },
+              { exerciseName: { contains: key, mode: 'insensitive' } },
+            ],
+          },
+        }),
+      ]);
+    } catch (e) {
+      console.warn('DB exercise delete warning:', e);
+    }
+
+    return {
+      success: true,
+      message: `Exercise "${canonicalName || targetName}" permanently deleted from library.`,
+    };
   }
 
   // ── GET /admin/datasets ───────────────────────────────────────────────────────
   @Get('datasets')
   async getDatasets(@Request() req: any) {
     await this.assertAdmin(req);
+    AdminController.loadPersistence();
     const scanned = AdminController.scanSyncedDatasets();
     const uploaded = AdminController.inMemoryDatasets;
 
     // Merge: uploaded ones take precedence over scanned ones with same ID
     const map = new Map<string, any>();
-    uploaded.forEach((d) => map.set(d.id, d));
+    uploaded.forEach((d) => {
+      if (!AdminController.isDatasetDeleted(d.id, d.exerciseId)) {
+        map.set(d.id, d);
+      }
+    });
     scanned.forEach((d) => {
-      if (!map.has(d.id)) map.set(d.id, d);
+      if (!AdminController.isDatasetDeleted(d.id, d.exerciseId) && !map.has(d.id)) {
+        map.set(d.id, d);
+      }
     });
 
     return Array.from(map.values());
@@ -1361,8 +1687,16 @@ export class AdminController {
   @Delete('datasets/:id')
   async deleteDataset(@Request() req: any, @Param('id') idStr: string) {
     await this.assertAdmin(req);
+    AdminController.loadPersistence();
+
+    AdminController.deletedDatasetIds.add(String(idStr));
+    const cleanSlug = idStr.replace(/^synced-/, '').replace(/^cloud-/, '');
+    AdminController.deletedDatasetIds.add(cleanSlug);
+    AdminController.deletedDatasetIds.add(normalizeExerciseKey(cleanSlug));
+    AdminController.savePersistence();
+
     AdminController.inMemoryDatasets = AdminController.inMemoryDatasets.filter(
-      (d) => d.id !== idStr
+      (d) => d.id !== idStr && String(d.exerciseId) !== cleanSlug
     );
     return { success: true, message: `Dataset ${idStr} removed.` };
   }
@@ -1388,6 +1722,7 @@ export class AdminController {
   }> = [];
 
   private static scanSyncedDatasets(): any[] {
+    AdminController.loadPersistence();
     const candidates = [
       path.resolve(process.cwd(), '../ai-engine/data/training_videos'),
       path.resolve(process.cwd(), 'apps/ai-engine/data/training_videos'),
@@ -1433,6 +1768,9 @@ export class AdminController {
 
       for (const exDir of exerciseDirs) {
         const exSlug = exDir.name;
+        if (AdminController.isDatasetDeleted(`synced-${exSlug}`, exSlug)) {
+          continue;
+        }
         const exPath = path.join(baseDir, exSlug);
         const subDirs = fs.readdirSync(exPath, { withFileTypes: true })
           .filter((d) => d.isDirectory());

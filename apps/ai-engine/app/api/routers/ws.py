@@ -38,15 +38,22 @@ def load_exercise_model(exercise_name: str):
     if exercise_name in loaded_models:
         return loaded_models[exercise_name], loaded_exercises[exercise_name]
     
+    # Internal module/model aliases
+    internal_name = exercise_name
+    if exercise_name in ["dumbbell_bicep_curls", "bicep_curls", "bicep_curl"]:
+        internal_name = "bicep_curl"
+    elif exercise_name in ["dumbbell_lateral_raises", "lateral_raises", "lateral_raise"]:
+        internal_name = "lateral_raise"
+
     # Load module
     try:
-        exercise_module = importlib.import_module(f"app.services.exercises.{exercise_name}")
+        exercise_module = importlib.import_module(f"app.services.exercises.{internal_name}")
     except ModuleNotFoundError:
-        raise ValueError(f"Exercise module {exercise_name} not found")
+        raise ValueError(f"Exercise module {internal_name} not found")
         
     # Load ML Model
     MODELS_DIR = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "data", "models"))
-    model_path = os.path.join(MODELS_DIR, exercise_name, "model.pkl")
+    model_path = os.path.join(MODELS_DIR, internal_name, "model.pkl")
     
     if not os.path.exists(model_path):
         raise ValueError(f"Trained model not found at {model_path}")
