@@ -1317,6 +1317,18 @@ export class AdminController {
       },
     ];
 
+    // Compute dataset counts across synced disk datasets and in-memory uploaded datasets
+    const scanned = AdminController.scanSyncedDatasets();
+    const uploaded = AdminController.inMemoryDatasets;
+    const allDatasets = [...scanned, ...uploaded];
+    const datasetCountMap: Record<string, number> = {};
+    allDatasets.forEach((d) => {
+      const canonical = getCanonicalExerciseName(d.exerciseName || d.exerciseId);
+      if (canonical) {
+        datasetCountMap[canonical] = (datasetCountMap[canonical] || 0) + (d.samples?.length || 1);
+      }
+    });
+
     const catalogKeyMap = new Map<string, any>();
     const result: any[] = [];
 
@@ -1331,6 +1343,7 @@ export class AdminController {
         result.push({
           ...item,
           usageCount: usageCountMap[item.name] || 0,
+          datasetCount: datasetCountMap[item.name] || 0,
         });
       }
     });
@@ -1347,6 +1360,7 @@ export class AdminController {
         result.push({
           ...custom,
           usageCount: usageCountMap[custom.name] || custom.usageCount || 0,
+          datasetCount: datasetCountMap[custom.name] || 0,
         });
       }
     });
@@ -1383,6 +1397,7 @@ export class AdminController {
             { name: 'Compromised Joint Alignment', description: 'Joint deviation under heavy loads', severity: 'High' as const, detectionStatus: 'Active' as const }
           ],
           usageCount: count,
+          datasetCount: datasetCountMap[canonicalName] || 0,
         });
       }
     }

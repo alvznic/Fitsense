@@ -20,31 +20,33 @@ import {
   Info,
   SlidersHorizontal,
   RotateCcw,
+  Database,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import axios from 'axios';
 import type { PageKey } from '../components/Sidebar';
 
 const BACKEND_URL = import.meta.env.VITE_API_URL || 'https://fit-sense-mobile-app-vsvn.onrender.com';
+const AI_ENGINE_URL = import.meta.env.VITE_AI_ENGINE_URL || 'https://fit-sense-mobile-app.onrender.com';
 
 export const normalizeExerciseKey = (str: string | number = ''): string => {
   return String(str)
     .toLowerCase()
     .replace(/[^a-z0-9]/g, '')
-    .replace(/s$/, '');
+    .replace(/([^s])s$/, '$1');
 };
 
 export const getExerciseSlug = (name: string): string => {
   const norm = normalizeExerciseKey(name);
   if (norm === 'bicepcurl') return 'dumbbell_bicep_curls';
   if (norm === 'lateralraise') return 'dumbbell_lateral_raises';
-  if (norm === 'shoulderpress') return 'dumbbell_shoulder_press';
+  if (norm === 'shoulderpress' || norm === 'shoulderpres') return 'dumbbell_shoulder_press';
   if (norm === 'deadlift') return 'barbell_deadlift';
   if (norm === 'squat' || norm === 'squats') return 'bodyweight_squats';
   if (norm === 'pushup' || norm === 'pushups') return 'bodyweight_push_ups';
   if (norm === 'calfraise' || norm === 'calfraises') return 'bodyweight_calf_raises';
   if (norm === 'legraise' || norm === 'legraises') return 'hanging_leg_raises';
-  return name
+  return String(name)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '');
@@ -72,6 +74,7 @@ export interface Exercise {
   formCues?: string[];
   commonMistakes?: AiViolationTrigger[] | string[];
   usageCount?: number;
+  datasetCount?: number;
 }
 
 const difficultyBadgeStyle = {
@@ -151,6 +154,29 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Dynamic Dataset Counts per Exercise
+  const [datasetCountMap, setDatasetCountMap] = useState<Record<string, number>>(() => {
+    try {
+      const cached = localStorage.getItem('fitsense_cached_dataset_counts');
+      return cached ? JSON.parse(cached) : {};
+    } catch {
+      return {};
+    }
+  });
+
+  const getDatasetCount = (exercise: Exercise | null): number => {
+    if (!exercise) return 0;
+    const slug = getExerciseSlug(exercise.name);
+    const norm = normalizeExerciseKey(exercise.name);
+    return (
+      datasetCountMap[slug] ??
+      datasetCountMap[norm] ??
+      datasetCountMap[String(exercise.id)] ??
+      exercise.datasetCount ??
+      0
+    );
+  };
+
   const handleRowClick = (exercise: Exercise) => {
     const slug = getExerciseSlug(exercise.name);
     try {
@@ -170,7 +196,7 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
   const [equipmentFilter, setEquipmentFilter] = useState('All');
   const [targetMuscleFilter, setTargetMuscleFilter] = useState('All');
   const [aiStatusFilter, setAiStatusFilter] = useState('All');
-  const [sortBy, setSortBy] = useState<'usage' | 'name' | 'difficulty'>('usage');
+  const [sortBy, setSortBy] = useState<'usage' | 'datasets' | 'name' | 'difficulty'>('usage');
 
   // Filter Popover Open State
   const [isFilterOpen, setIsFilterOpen] = useState(false);
@@ -188,6 +214,100 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [deletingExercise, setDeletingExercise] = useState<Exercise | null>(null);
 
+  const fetchDatasetCounts = async () => {
+    const token = localStorage.getItem('fitsense_admin_token');
+    const newCounts: Record<string, number> = {};
+    const seenFp = new Set<string>();
+
+    const record = (rawName: string, fpKey: string) => {
+      let ex = String(rawName || '');
+      if (ex === 'bicep_curl' || ex === 'bicep_curls') ex = 'dumbbell_bicep_curls';
+      if (ex === 'lateral_raise' || ex === 'lateral_raises') ex = 'dumbbell_lateral_raises';
+      if (ex === 'shoulder_press') ex = 'dumbbell_shoulder_press';
+      if (ex === 'deadlift') ex = 'barbell_deadlift';
+      if (ex === 'squat' || ex === 'squats') ex = 'bodyweight_squats';
+      if (ex === 'push_ups' || ex === 'pushup') ex = 'bodyweight_push_ups';
+      if (ex === 'calf_raises' || ex === 'calfraise') ex = 'bodyweight_calf_raises';
+      if (ex === 'leg_raises' || ex === 'legraise') ex = 'hanging_leg_raises';
+
+      const slug = getExerciseSlug(ex);
+      const norm = normalizeExerciseKey(ex);
+      const uniqueId = `${slug}_${fpKey}`;
+
+      if (!seenFp.has(uniqueId)) {
+        seenFp.add(uniqueId);
+        if (slug) newCounts[slug] = (newCounts[slug] || 0) + 1;
+        if (norm && norm !== slug) newCounts[norm] = (newCounts[norm] || 0) + 1;
+      }
+    };
+
+    // 1. Local Storage user uploads
+    try {
+      const localRaw = localStorage.getItem('fitsense_uploaded_datasets');
+      if (localRaw) {
+        const parsed = JSON.parse(localRaw);
+        if (Array.isArray(parsed)) {
+          parsed.forEach((item: any) => {
+            const ex = item.exerciseName || item.exerciseId || '';
+            if (item.samples && item.samples.length > 0) {
+              item.samples.forEach((s: any, idx: number) => {
+                record(ex, s.url || s.id || `${item.id}-${idx}`);
+              });
+            } else {
+              record(ex, String(item.id || item.name));
+            }
+          });
+        }
+      }
+    } catch {}
+
+    if (Object.keys(newCounts).length > 0) {
+      setDatasetCountMap((prev) => ({ ...prev, ...newCounts }));
+    }
+
+    // 2. Fetch from Backend and AI Engine
+    try {
+      const [bRes, aiRes] = await Promise.allSettled([
+        axios.get(`${BACKEND_URL}/admin/datasets`, {
+          headers: { Authorization: `Bearer ${token}`, 'Bypass-Tunnel-Reminder': 'true' },
+          timeout: 45000,
+        }),
+        axios.get(`${AI_ENGINE_URL}/dataset/list`, { timeout: 45000 }),
+      ]);
+
+      if (bRes.status === 'fulfilled' && Array.isArray(bRes.value.data)) {
+        bRes.value.data.forEach((item: any) => {
+          const ex = item.exerciseName || item.exerciseId || '';
+          if (item.samples && item.samples.length > 0) {
+            item.samples.forEach((s: any, idx: number) => {
+              record(ex, s.url || s.id || `${item.id}-${idx}`);
+            });
+          } else {
+            record(ex, String(item.id || item.name));
+          }
+        });
+      }
+
+      if (
+        aiRes.status === 'fulfilled' &&
+        aiRes.value.data?.status === 'success' &&
+        Array.isArray(aiRes.value.data.videos)
+      ) {
+        aiRes.value.data.videos.forEach((v: any) => {
+          const ex = v.exercise_name || v.exercise_id || '';
+          record(ex, v.url || v.public_id || v.id || v.filename || Math.random());
+        });
+      }
+
+      if (Object.keys(newCounts).length > 0) {
+        setDatasetCountMap(newCounts);
+        try {
+          localStorage.setItem('fitsense_cached_dataset_counts', JSON.stringify(newCounts));
+        } catch {}
+      }
+    } catch {}
+  };
+
   const fetchExercises = async () => {
     setLoading(true);
     setError(null);
@@ -198,6 +318,7 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
         timeout: 45000,
       });
       let list: Exercise[] = res.data || [];
+
       // 1. Filter out client-side deleted exercises
       try {
         const deletedRaw = localStorage.getItem('fitsense_deleted_exercises');
@@ -224,7 +345,7 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
           name = 'Dumbbell Bicep Curls';
         } else if (norm === 'lateralraise') {
           name = 'Dumbbell Lateral Raises';
-        } else if (norm === 'shoulderpress') {
+        } else if (norm === 'shoulderpress' || norm === 'shoulderpres') {
           name = 'Dumbbell Shoulder Press';
         } else if (norm === 'deadlift') {
           name = 'Barbell Deadlift';
@@ -263,6 +384,7 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
 
   useEffect(() => {
     fetchExercises();
+    fetchDatasetCounts();
   }, []);
 
   useEffect(() => {
@@ -362,6 +484,9 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
       .sort((a, b) => {
         if (sortBy === 'usage') {
           return (b.usageCount || 0) - (a.usageCount || 0);
+        }
+        if (sortBy === 'datasets') {
+          return getDatasetCount(b) - getDatasetCount(a);
         }
         if (sortBy === 'name') {
           return a.name.localeCompare(b.name);
@@ -790,6 +915,7 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                 className="text-sm border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-700 pl-3 pr-8 py-2.5 focus:outline-none focus:border-[#8B0000] transition-all cursor-pointer font-medium appearance-none shadow-xs"
               >
                 <option value="usage">Sort: Most Used</option>
+                <option value="datasets">Sort: Most Datasets</option>
                 <option value="name">Sort: Name (A-Z)</option>
                 <option value="difficulty">Sort: Difficulty</option>
               </select>
@@ -934,6 +1060,7 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                     <th className="px-4 py-3.5">Equipment</th>
                     <th className="px-4 py-3.5">Difficulty</th>
                     <th className="px-4 py-3.5">AI Detection</th>
+                    <th className="px-4 py-3.5">Datasets</th>
                     <th className="px-4 py-3.5">Workout Usage</th>
                     <th className="px-5 py-3.5 text-right">Actions</th>
                   </tr>
@@ -1019,6 +1146,33 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                             <span className={cn('w-1.5 h-1.5 rounded-full', aiConfig.dot)} />
                             {e.aiStatus}
                           </span>
+                        </td>
+
+                        {/* Datasets */}
+                        <td className="px-4 py-4">
+                          {(() => {
+                            const count = getDatasetCount(e);
+                            return (
+                              <button
+                                onClick={(ev) => {
+                                  ev.stopPropagation();
+                                  handleRowClick(e);
+                                }}
+                                className={cn(
+                                  'font-bold px-2.5 py-1 rounded-lg inline-flex items-center gap-1.5 transition-all text-xs cursor-pointer',
+                                  count > 0
+                                    ? 'bg-[#8B0000]/10 text-[#8B0000] border border-[#8B0000]/20 hover:bg-[#8B0000]/15 shadow-xs'
+                                    : 'bg-zinc-50 text-zinc-400 border border-dashed border-zinc-200 hover:bg-zinc-100 hover:text-zinc-600'
+                                )}
+                                title={`View ${count} datasets for ${e.name}`}
+                              >
+                                <Database className={cn('w-3 h-3', count > 0 ? 'text-[#8B0000]' : 'text-zinc-400')} />
+                                <span>
+                                  {count} {count === 1 ? 'dataset' : 'datasets'}
+                                </span>
+                              </button>
+                            );
+                          })()}
                         </td>
 
                         {/* Usage */}
@@ -1193,9 +1347,18 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                 )}
                 <div className="flex items-center gap-2 pt-1 border-t border-zinc-200/60">
                   <span className="font-bold text-zinc-600 uppercase text-[10px] tracking-wider w-28">
+                    Datasets:
+                  </span>
+                  <span className="font-bold text-[#8B0000] flex items-center gap-1.5 text-xs">
+                    <Database className="w-3.5 h-3.5" />
+                    {getDatasetCount(selected)} training {getDatasetCount(selected) === 1 ? 'dataset' : 'datasets'} available
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 pt-1 border-t border-zinc-200/60">
+                  <span className="font-bold text-zinc-600 uppercase text-[10px] tracking-wider w-28">
                     Workout Adoption:
                   </span>
-                  <span className="font-bold text-[#8B0000]">
+                  <span className="font-bold text-zinc-800">
                     Used in {selected.usageCount || 0} workout templates
                   </span>
                 </div>
