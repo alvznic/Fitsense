@@ -13,8 +13,9 @@ const VALID_PAGES: PageKey[] = ['dashboard', 'users', 'workouts', 'exercises', '
 
 function getInitialPage(): PageKey {
   try {
-    // 1. Check URL Hash (e.g. #datasets or #/datasets)
-    const hash = window.location.hash.replace(/^#\/?/, '').trim().toLowerCase();
+    // 1. Check URL Hash (e.g. #datasets or #datasets?exercise=... or #/datasets)
+    const rawHash = window.location.hash.replace(/^#\/?/, '').trim();
+    const hash = rawHash.split('?')[0].toLowerCase();
     if (VALID_PAGES.includes(hash as PageKey)) {
       return hash as PageKey;
     }
@@ -60,6 +61,7 @@ function App() {
     localStorage.removeItem('fitsense_admin_token');
     localStorage.removeItem('fitsense_admin_user');
     localStorage.removeItem('fitsense_admin_page');
+    localStorage.removeItem('fitsense_admin_selected_exercise');
     window.location.hash = '';
     setCurrentUser(null);
     setAuthToken(null);
@@ -67,12 +69,39 @@ function App() {
 
   // ── Navigation State ──────────────────────────────────────────────────────
   const [activePage, setActivePage] = useState<PageKey>(getInitialPage);
+  const [selectedDatasetExercise, setSelectedDatasetExercise] = useState<string | null>(() => {
+    try {
+      const rawHash = window.location.hash;
+      if (rawHash.includes('?')) {
+        const query = rawHash.split('?')[1];
+        const params = new URLSearchParams(query);
+        const ex = params.get('exercise');
+        if (ex) return ex;
+      }
+      return localStorage.getItem('fitsense_admin_selected_exercise') || null;
+    } catch {
+      return null;
+    }
+  });
 
-  const handleNavigate = (page: PageKey) => {
+  const handleNavigate = (page: PageKey, exerciseId?: string | number) => {
     setActivePage(page);
     try {
       localStorage.setItem('fitsense_admin_page', page);
-      window.location.hash = page;
+      if (page === 'datasets') {
+        if (exerciseId) {
+          const exStr = String(exerciseId);
+          setSelectedDatasetExercise(exStr);
+          localStorage.setItem('fitsense_admin_selected_exercise', exStr);
+          window.location.hash = `datasets?exercise=${encodeURIComponent(exStr)}`;
+        } else {
+          setSelectedDatasetExercise(null);
+          localStorage.removeItem('fitsense_admin_selected_exercise');
+          window.location.hash = 'datasets';
+        }
+      } else {
+        window.location.hash = page;
+      }
     } catch {
       // ignore
     }
@@ -81,26 +110,46 @@ function App() {
   // Sync with browser back/forward and hash changes
   useEffect(() => {
     const handleHashChange = () => {
-      const hash = window.location.hash.replace(/^#\/?/, '').trim().toLowerCase();
-      if (VALID_PAGES.includes(hash as PageKey)) {
-        setActivePage(hash as PageKey);
+      const rawHash = window.location.hash.replace(/^#\/?/, '').trim();
+      const pageKey = rawHash.split('?')[0].toLowerCase() as PageKey;
+      if (VALID_PAGES.includes(pageKey)) {
+        setActivePage(pageKey);
         try {
-          localStorage.setItem('fitsense_admin_page', hash);
+          localStorage.setItem('fitsense_admin_page', pageKey);
         } catch {}
+
+        if (pageKey === 'datasets') {
+          if (rawHash.includes('?')) {
+            const query = rawHash.split('?')[1];
+            const params = new URLSearchParams(query);
+            const ex = params.get('exercise');
+            if (ex) {
+              setSelectedDatasetExercise(ex);
+              try {
+                localStorage.setItem('fitsense_admin_selected_exercise', ex);
+              } catch {}
+            }
+          }
+        }
       }
     };
 
     // If logged in and hash is empty or different, sync hash with activePage
     if (currentUser && authToken) {
-      const currentHash = window.location.hash.replace(/^#\/?/, '').trim().toLowerCase();
+      const currentRaw = window.location.hash.replace(/^#\/?/, '').trim();
+      const currentHash = currentRaw.split('?')[0].toLowerCase();
       if (!currentHash || !VALID_PAGES.includes(currentHash as PageKey)) {
-        window.location.hash = activePage;
+        if (activePage === 'datasets' && selectedDatasetExercise) {
+          window.location.hash = `datasets?exercise=${encodeURIComponent(selectedDatasetExercise)}`;
+        } else {
+          window.location.hash = activePage;
+        }
       }
     }
 
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
-  }, [currentUser, authToken, activePage]);
+  }, [currentUser, authToken, activePage, selectedDatasetExercise]);
 
   // ── Auth Gate ─────────────────────────────────────────────────────────────
   if (!currentUser || !authToken) {
@@ -117,9 +166,20 @@ function App() {
       case 'workouts':
         return <Workouts />;
       case 'exercises':
-        return <Exercises />;
+        return <Exercises onNavigate={handleNavigate} />;
       case 'datasets':
-        return <Datasets />;
+        return (
+          <Datasets
+            initialExerciseId={selectedDatasetExercise}
+            onClearExerciseFilter={() => {
+              setSelectedDatasetExercise(null);
+              try {
+                localStorage.removeItem('fitsense_admin_selected_exercise');
+                window.location.hash = 'datasets';
+              } catch {}
+            }}
+          />
+        );
       case 'activity':
         return <Activity />;
       default:

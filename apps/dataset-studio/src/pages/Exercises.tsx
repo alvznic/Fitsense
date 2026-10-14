@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import axios from 'axios';
+import type { PageKey } from '../components/Sidebar';
 
 const BACKEND_URL = import.meta.env.VITE_API_URL || 'https://fit-sense-mobile-app-vsvn.onrender.com';
 
@@ -31,6 +32,22 @@ export const normalizeExerciseKey = (str: string | number = ''): string => {
     .toLowerCase()
     .replace(/[^a-z0-9]/g, '')
     .replace(/s$/, '');
+};
+
+export const getExerciseSlug = (name: string): string => {
+  const norm = normalizeExerciseKey(name);
+  if (norm === 'bicepcurl') return 'dumbbell_bicep_curls';
+  if (norm === 'lateralraise') return 'dumbbell_lateral_raises';
+  if (norm === 'shoulderpress') return 'dumbbell_shoulder_press';
+  if (norm === 'deadlift') return 'barbell_deadlift';
+  if (norm === 'squat' || norm === 'squats') return 'bodyweight_squats';
+  if (norm === 'pushup' || norm === 'pushups') return 'bodyweight_push_ups';
+  if (norm === 'calfraise' || norm === 'calfraises') return 'bodyweight_calf_raises';
+  if (norm === 'legraise' || norm === 'legraises') return 'hanging_leg_raises';
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
 };
 
 export interface AiViolationTrigger {
@@ -125,10 +142,26 @@ const emptyExerciseForm = {
 
 const EXERCISES_PER_PAGE = 8;
 
-export const Exercises: React.FC = () => {
+export interface ExercisesProps {
+  onNavigate?: (page: PageKey, exerciseId?: string | number) => void;
+}
+
+export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const handleRowClick = (exercise: Exercise) => {
+    const slug = getExerciseSlug(exercise.name);
+    try {
+      localStorage.setItem('fitsense_admin_page', 'datasets');
+      localStorage.setItem('fitsense_admin_selected_exercise', slug);
+      window.location.hash = `datasets?exercise=${encodeURIComponent(slug)}`;
+    } catch {}
+    if (onNavigate) {
+      onNavigate('datasets', slug);
+    }
+  };
 
   // Search & Filter state
   const [search, setSearch] = useState('');
@@ -909,7 +942,12 @@ export const Exercises: React.FC = () => {
                   {paginatedExercises.map((e) => {
                     const aiConfig = aiStatusConfig[e.aiStatus] || aiStatusConfig.Active;
                     return (
-                      <tr key={e.id} className="hover:bg-zinc-50/70 transition-colors group">
+                      <tr
+                        key={e.id}
+                        onClick={() => handleRowClick(e)}
+                        className="hover:bg-red-50/40 transition-colors group cursor-pointer"
+                        title={`Click to view datasets for ${e.name}`}
+                      >
                         {/* Name */}
                         <td className="px-5 py-4">
                           <div className="flex items-center gap-3">
@@ -917,8 +955,11 @@ export const Exercises: React.FC = () => {
                               <Zap className="w-4 h-4" />
                             </div>
                             <div>
-                              <p className="font-bold text-zinc-900 text-sm leading-tight group-hover:text-[#8B0000] transition-colors">
+                              <p className="font-bold text-zinc-900 text-sm leading-tight group-hover:text-[#8B0000] transition-colors flex items-center gap-1.5">
                                 {e.name}
+                                <span className="opacity-0 group-hover:opacity-100 transition-opacity text-[10px] text-[#8B0000] font-normal">
+                                  View Datasets &rarr;
+                                </span>
                               </p>
                               {e.description && (
                                 <p className="text-[11px] text-zinc-400 line-clamp-1 max-w-xs mt-0.5">
@@ -989,24 +1030,33 @@ export const Exercises: React.FC = () => {
                         </td>
 
                         {/* Actions */}
-                        <td className="px-5 py-4 text-right">
+                        <td className="px-5 py-4 text-right" onClick={(ev) => ev.stopPropagation()}>
                           <div className="flex items-center justify-end gap-1.5">
                             <button
-                              onClick={() => openView(e)}
+                              onClick={(ev) => {
+                                ev.stopPropagation();
+                                openView(e);
+                              }}
                               className="p-1.5 rounded-lg text-zinc-600 hover:bg-zinc-100 transition-colors border border-zinc-200 cursor-pointer shadow-xs"
                               title="View Exercise Details & AI Triggers"
                             >
                               <Eye className="w-3.5 h-3.5" />
                             </button>
                             <button
-                              onClick={() => openEdit(e)}
+                              onClick={(ev) => {
+                                ev.stopPropagation();
+                                openEdit(e);
+                              }}
                               className="p-1.5 rounded-lg text-blue-700 bg-blue-50/60 hover:bg-blue-100 transition-colors border border-blue-200 cursor-pointer shadow-xs"
                               title="Edit Exercise Information"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
                             </button>
                             <button
-                              onClick={() => setDeletingExercise(e)}
+                              onClick={(ev) => {
+                                ev.stopPropagation();
+                                setDeletingExercise(e);
+                              }}
                               className="p-1.5 rounded-lg text-red-600 bg-red-50 hover:bg-red-100 transition-colors border border-red-200 cursor-pointer shadow-xs"
                               title="Delete Exercise"
                             >

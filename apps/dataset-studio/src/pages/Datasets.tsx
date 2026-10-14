@@ -129,7 +129,12 @@ export const normalizeExerciseKey = (str: string | number = ''): string => {
 
 const DATASETS_PER_PAGE = 9;
 
-export const Datasets: React.FC = () => {
+export interface DatasetsProps {
+  initialExerciseId?: string | null;
+  onClearExerciseFilter?: () => void;
+}
+
+export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearExerciseFilter }) => {
   // Main Data States
   const [exercises, setExercises] = useState<ExerciseItem[]>(FALLBACK_EXERCISES);
   const [datasets, setDatasets] = useState<DatasetItem[]>(INITIAL_DATASETS);
@@ -138,7 +143,21 @@ export const Datasets: React.FC = () => {
 
   // Search & Filter States
   const [search, setSearch] = useState('');
-  const [selectedExerciseId, setSelectedExerciseId] = useState<string>('all');
+  const [selectedExerciseId, setSelectedExerciseId] = useState<string>(() => {
+    if (initialExerciseId) return initialExerciseId;
+    try {
+      const rawHash = window.location.hash;
+      if (rawHash.includes('?')) {
+        const query = rawHash.split('?')[1];
+        const params = new URLSearchParams(query);
+        const ex = params.get('exercise');
+        if (ex) return ex;
+      }
+      const saved = localStorage.getItem('fitsense_admin_selected_exercise');
+      if (saved) return saved;
+    } catch {}
+    return 'all';
+  });
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
   const [aiModelStatusFilter, setAiModelStatusFilter] = useState('All');
@@ -765,6 +784,33 @@ export const Datasets: React.FC = () => {
 
 
 
+  // Sync selectedExerciseId if initialExerciseId prop changes
+  useEffect(() => {
+    if (initialExerciseId) {
+      setSelectedExerciseId(initialExerciseId);
+    }
+  }, [initialExerciseId]);
+
+  // Sync selectedExerciseId to URL hash and localStorage
+  useEffect(() => {
+    try {
+      if (selectedExerciseId && selectedExerciseId !== 'all') {
+        localStorage.setItem('fitsense_admin_selected_exercise', selectedExerciseId);
+        const currentHash = window.location.hash.split('?')[0].replace(/^#\/?/, '').trim();
+        if (currentHash === 'datasets') {
+          window.location.hash = `datasets?exercise=${encodeURIComponent(selectedExerciseId)}`;
+        }
+      } else if (selectedExerciseId === 'all') {
+        localStorage.removeItem('fitsense_admin_selected_exercise');
+        const currentHash = window.location.hash.split('?')[0].replace(/^#\/?/, '').trim();
+        if (currentHash === 'datasets') {
+          window.location.hash = 'datasets';
+        }
+        onClearExerciseFilter?.();
+      }
+    } catch {}
+  }, [selectedExerciseId, onClearExerciseFilter]);
+
   // Auto-migrate legacy bicep_curl / lateral_raise / generic selections to specific variants
   useEffect(() => {
     if (selectedExerciseId !== 'all') {
@@ -831,7 +877,24 @@ export const Datasets: React.FC = () => {
       if (normalizeExerciseKey(cleanName) === 'legraise' || normalizeExerciseKey(cleanName) === 'legraises') cleanName = 'Hanging Leg Raises';
       return { ...found, name: cleanName };
     }
-    return null;
+
+    const cleanName = (
+      targetNorm === 'bicepcurl' ? 'Dumbbell Bicep Curls' :
+      targetNorm === 'lateralraise' ? 'Dumbbell Lateral Raises' :
+      targetNorm === 'shoulderpress' ? 'Dumbbell Shoulder Press' :
+      targetNorm === 'deadlift' ? 'Barbell Deadlift' :
+      targetNorm === 'squat' ? 'Bodyweight Squats' :
+      targetNorm === 'pushup' ? 'Bodyweight Push-Ups' :
+      targetNorm === 'calfraise' ? 'Bodyweight Calf Raises' :
+      targetNorm === 'legraise' ? 'Hanging Leg Raises' :
+      targetId.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
+    );
+    return {
+      id: targetId,
+      name: cleanName,
+      category: 'Strength',
+      aiStatus: 'Active',
+    } as ExerciseItem;
   }, [exercises, selectedExerciseId]);
 
   // Summary Statistics
