@@ -1949,7 +1949,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                       title="Click to remove from mobile app guide"
                     >
                       <Star className="w-3.5 h-3.5 fill-white" />
-                      <span>{isSettingReference === ds.id ? 'Updating...' : 'Active Mobile Reference (Click to Unset)'}</span>
+                      <span>{isSettingReference === ds.id ? 'Updating...' : 'Show on Mobile: Active Guide (Click to Unset)'}</span>
                     </button>
                   ) : (
                     <button
@@ -1958,11 +1958,11 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                         handleSetReferenceVideo(ds);
                       }}
                       disabled={isSettingReference === ds.id}
-                      className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg bg-white hover:bg-amber-50 hover:text-amber-800 hover:border-amber-300 border border-zinc-200 text-xs font-semibold text-zinc-700 transition-all shadow-2xs cursor-pointer disabled:opacity-50"
+                      className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg bg-white hover:bg-amber-50 hover:text-amber-800 hover:border-amber-300 border border-zinc-200 text-xs font-bold text-zinc-700 transition-all shadow-2xs cursor-pointer disabled:opacity-50"
                       title="Display this video as the official reference guide on mobile"
                     >
                       <Smartphone className="w-3.5 h-3.5 text-amber-600" />
-                      <span>{isSettingReference === ds.id ? 'Saving...' : 'Set as Mobile Reference Video'}</span>
+                      <span>{isSettingReference === ds.id ? 'Saving...' : 'Show on Mobile: Set as Guide Video'}</span>
                     </button>
                   )}
                 </div>

@@ -28,7 +28,6 @@ import {
   Link as LinkIcon,
   Star,
   Smartphone,
-  Play,
   Video,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
@@ -1398,7 +1397,7 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                     <th className="px-4 py-3.5">Difficulty</th>
                     <th className="px-4 py-3.5">AI Detection</th>
                     <th className="px-4 py-3.5">Datasets</th>
-                    <th className="px-4 py-3.5">Reference Video</th>
+                    <th className="px-4 py-3.5">Show on Mobile</th>
                     <th className="px-4 py-3.5">Workout Usage</th>
                     <th className="px-5 py-3.5 text-right">Actions</th>
                   </tr>
@@ -1454,7 +1453,7 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                                 const key = normalizeExerciseKey(e.name);
                                 const refVideo = referenceVideos[key] || referenceVideos[String(e.id)] || e.referenceVideo;
                                 return (
-                                  <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                                  <div className="flex items-center gap-1.5 mt-2 flex-wrap">
                                     <button
                                       type="button"
                                       onClick={(ev) => {
@@ -1462,15 +1461,15 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                                         openSelectRefVideo(e);
                                       }}
                                       className={cn(
-                                        'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold transition-all cursor-pointer shadow-2xs border',
+                                        'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer shadow-2xs border',
                                         refVideo?.url
-                                          ? 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100'
-                                          : 'bg-zinc-50 text-zinc-600 border-zinc-200 hover:bg-amber-50 hover:text-amber-800 hover:border-amber-300'
+                                          ? 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
+                                          : 'bg-zinc-100 text-zinc-700 border-zinc-300 hover:bg-amber-50 hover:text-amber-900 hover:border-amber-400'
                                       )}
-                                      title={refVideo?.url ? 'Change mobile reference guide video' : 'Assign mobile reference guide video'}
+                                      title={refVideo?.url ? 'Change mobile reference guide video' : 'Choose video to show on mobile app'}
                                     >
-                                      <Smartphone className="w-2.5 h-2.5 text-amber-600" />
-                                      <span>{refVideo?.url ? 'Guide Video: Active' : 'Assign Guide Video'}</span>
+                                      <Smartphone className="w-3.5 h-3.5 text-amber-600" />
+                                      <span>{refVideo?.url ? 'Show on Mobile: Active' : 'Show on Mobile: Choose Video'}</span>
                                     </button>
                                     {refVideo?.url && (
                                       <button
@@ -1479,7 +1478,7 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                                           ev.stopPropagation();
                                           setPreviewingRefVideo({ url: refVideo.url, title: e.name, label: refVideo.label || 'Good Form' });
                                         }}
-                                        className="text-[10px] text-zinc-400 hover:text-zinc-700 font-semibold underline cursor-pointer"
+                                        className="text-xs text-zinc-500 hover:text-zinc-900 font-semibold underline cursor-pointer px-1 py-0.5"
                                         title="Preview video"
                                       >
                                         Preview
@@ -1570,7 +1569,7 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                           })()}
                         </td>
 
-                        {/* Mobile Reference Video */}
+                        {/* Show on Mobile Guide Column */}
                         <td className="px-4 py-4" onClick={(ev) => ev.stopPropagation()}>
                           {(() => {
                             const key = normalizeExerciseKey(e.name);
@@ -1580,7 +1579,7 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                                 <div className="flex items-center gap-1.5">
                                   <button
                                     onClick={() => setPreviewingRefVideo({ url: refVideo.url, title: e.name, label: refVideo.label || 'Good Form' })}
-                                    className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200/90 text-amber-800 text-xs font-bold inline-flex items-center gap-1.5 hover:bg-amber-100 transition-colors shadow-2xs cursor-pointer"
+                                    className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200/90 text-amber-900 text-xs font-bold inline-flex items-center gap-1.5 hover:bg-amber-100 transition-colors shadow-2xs cursor-pointer"
                                     title="Preview mobile reference video"
                                   >
                                     <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
@@ -1588,8 +1587,8 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                                   </button>
                                   <button
                                     onClick={() => openSelectRefVideo(e)}
-                                    className="text-[11px] text-zinc-400 hover:text-zinc-700 font-medium underline cursor-pointer"
-                                    title="Change assigned video"
+                                    className="text-xs text-zinc-500 hover:text-zinc-800 font-medium underline cursor-pointer"
+                                    title="Change video to show on mobile"
                                   >
                                     Change
                                   </button>
@@ -1599,11 +1598,11 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                             return (
                               <button
                                 onClick={() => openSelectRefVideo(e)}
-                                className="px-2.5 py-1 rounded-lg bg-white border border-dashed border-zinc-200 text-zinc-500 hover:border-amber-400 hover:text-amber-800 hover:bg-amber-50/50 text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"
-                                title="Assign a video from datasets for mobile users"
+                                className="px-2.5 py-1 rounded-lg bg-zinc-50 border border-dashed border-zinc-300 text-zinc-600 hover:border-amber-400 hover:text-amber-900 hover:bg-amber-50/50 text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"
+                                title="Choose a video from datasets to show on mobile"
                               >
-                                <Smartphone className="w-3 h-3 text-zinc-400" />
-                                <span>Assign Video</span>
+                                <Smartphone className="w-3.5 h-3.5 text-zinc-400" />
+                                <span>Choose Video</span>
                               </button>
                             );
                           })()}
