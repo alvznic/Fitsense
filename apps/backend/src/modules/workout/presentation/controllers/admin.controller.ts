@@ -283,23 +283,38 @@ export class AdminController {
       3: 'Advanced',
     };
 
-    return customers.map((c) => ({
+    const formatCustomer = (c: any) => ({
       id: c.id,
       name: `${c.firstName} ${c.lastName}`.trim(),
       firstName: c.firstName,
       lastName: c.lastName,
-      email: c.User.email,
+      email: c.User?.email ?? '-',
       gender: c.gender ?? '-',
       age: c.age ?? '-',
+      weight: c.weight ?? null,
+      weightUnit: c.weightUnit ?? 'kg',
+      height: c.height ?? null,
       goal: c.goal ?? '-',
       fitnessLevel: fitnessLevelMap[c.fitnessLevel ?? 0] ?? 'Unknown',
       fitnessLevelNum: c.fitnessLevel ?? 1,
-      registered: c.User.createdAt.toISOString().split('T')[0],
-      provider: c.User.provider,
-      sessionCount: c.workoutSessions.length,
-      // A user is "Active" if they have at least 1 completed session
-      status: c.workoutSessions.length > 0 ? 'Active' : 'Inactive',
-    }));
+      commitmentDays: c.commitmentDays ?? null,
+      equipment: Array.isArray(c.equipment) ? c.equipment : [],
+      availableDays: Array.isArray(c.availableDays) ? c.availableDays : [],
+      injuries: Array.isArray(c.injuries) ? c.injuries : [],
+      workoutDuration: c.workoutDuration ?? null,
+      targetAreas: Array.isArray(c.targetAreas) ? c.targetAreas : [],
+      environment: c.environment ?? null,
+      dislikes: Array.isArray(c.dislikes) ? c.dislikes : [],
+      pacing: c.pacing ?? null,
+      registered: c.User?.createdAt ? c.User.createdAt.toISOString().split('T')[0] : '-',
+      createdAt: c.createdAt ? c.createdAt.toISOString() : null,
+      updatedAt: c.updatedAt ? c.updatedAt.toISOString() : null,
+      provider: c.User?.provider ?? 'LOCAL',
+      sessionCount: c.workoutSessions?.length ?? 0,
+      status: (c.workoutSessions?.length ?? 0) > 0 ? 'Active' : 'Inactive',
+    });
+
+    return customers.map(formatCustomer);
   }
 
   // ── PATCH /admin/users/:id ────────────────────────────────────────────────────
@@ -314,8 +329,20 @@ export class AdminController {
       email?: string;
       gender?: string;
       age?: number | string;
+      weight?: number | string;
+      weightUnit?: string;
+      height?: number | string;
       goal?: string;
       fitnessLevel?: number | string;
+      commitmentDays?: number | string;
+      equipment?: string[];
+      availableDays?: string[];
+      injuries?: string[];
+      workoutDuration?: string;
+      targetAreas?: string[];
+      environment?: string;
+      dislikes?: string[];
+      pacing?: string;
     },
   ) {
     await this.assertAdmin(req);
@@ -339,6 +366,15 @@ export class AdminController {
       const parsedAge = Number(body.age);
       customerUpdateData.age = isNaN(parsedAge) ? null : parsedAge;
     }
+    if (body.weight !== undefined) {
+      const parsedWeight = Number(body.weight);
+      customerUpdateData.weight = isNaN(parsedWeight) ? null : parsedWeight;
+    }
+    if (body.weightUnit !== undefined) customerUpdateData.weightUnit = body.weightUnit;
+    if (body.height !== undefined) {
+      const parsedHeight = Number(body.height);
+      customerUpdateData.height = isNaN(parsedHeight) ? null : parsedHeight;
+    }
     if (body.goal !== undefined) customerUpdateData.goal = body.goal;
     if (body.fitnessLevel !== undefined) {
       const levelMap: Record<string, number> = { Beginner: 1, Intermediate: 2, Advanced: 3 };
@@ -348,6 +384,18 @@ export class AdminController {
           : Number(body.fitnessLevel);
       customerUpdateData.fitnessLevel = isNaN(parsedLevel) ? 1 : parsedLevel;
     }
+    if (body.commitmentDays !== undefined) {
+      const parsedDays = Number(body.commitmentDays);
+      customerUpdateData.commitmentDays = isNaN(parsedDays) ? null : parsedDays;
+    }
+    if (body.equipment !== undefined) customerUpdateData.equipment = body.equipment;
+    if (body.availableDays !== undefined) customerUpdateData.availableDays = body.availableDays;
+    if (body.injuries !== undefined) customerUpdateData.injuries = body.injuries;
+    if (body.workoutDuration !== undefined) customerUpdateData.workoutDuration = body.workoutDuration;
+    if (body.targetAreas !== undefined) customerUpdateData.targetAreas = body.targetAreas;
+    if (body.environment !== undefined) customerUpdateData.environment = body.environment;
+    if (body.dislikes !== undefined) customerUpdateData.dislikes = body.dislikes;
+    if (body.pacing !== undefined) customerUpdateData.pacing = body.pacing;
 
     // If email is being updated, check if it is taken
     if (body.email && body.email.trim().toLowerCase() !== customer.User.email.toLowerCase()) {
@@ -384,22 +432,38 @@ export class AdminController {
       3: 'Advanced',
     };
 
-    return {
-      id: updatedCustomer.id,
-      name: `${updatedCustomer.firstName} ${updatedCustomer.lastName}`.trim(),
-      firstName: updatedCustomer.firstName,
-      lastName: updatedCustomer.lastName,
-      email: updatedCustomer.User.email,
-      gender: updatedCustomer.gender ?? '-',
-      age: updatedCustomer.age ?? '-',
-      goal: updatedCustomer.goal ?? '-',
-      fitnessLevel: fitnessLevelMap[updatedCustomer.fitnessLevel ?? 0] ?? 'Unknown',
-      fitnessLevelNum: updatedCustomer.fitnessLevel ?? 1,
-      registered: updatedCustomer.User.createdAt.toISOString().split('T')[0],
-      provider: updatedCustomer.User.provider,
-      sessionCount: updatedCustomer.workoutSessions.length,
-      status: updatedCustomer.workoutSessions.length > 0 ? 'Active' : 'Inactive',
-    };
+    const formatCustomer = (c: any) => ({
+      id: c.id,
+      name: `${c.firstName} ${c.lastName}`.trim(),
+      firstName: c.firstName,
+      lastName: c.lastName,
+      email: c.User?.email ?? '-',
+      gender: c.gender ?? '-',
+      age: c.age ?? '-',
+      weight: c.weight ?? null,
+      weightUnit: c.weightUnit ?? 'kg',
+      height: c.height ?? null,
+      goal: c.goal ?? '-',
+      fitnessLevel: fitnessLevelMap[c.fitnessLevel ?? 0] ?? 'Unknown',
+      fitnessLevelNum: c.fitnessLevel ?? 1,
+      commitmentDays: c.commitmentDays ?? null,
+      equipment: Array.isArray(c.equipment) ? c.equipment : [],
+      availableDays: Array.isArray(c.availableDays) ? c.availableDays : [],
+      injuries: Array.isArray(c.injuries) ? c.injuries : [],
+      workoutDuration: c.workoutDuration ?? null,
+      targetAreas: Array.isArray(c.targetAreas) ? c.targetAreas : [],
+      environment: c.environment ?? null,
+      dislikes: Array.isArray(c.dislikes) ? c.dislikes : [],
+      pacing: c.pacing ?? null,
+      registered: c.User?.createdAt ? c.User.createdAt.toISOString().split('T')[0] : '-',
+      createdAt: c.createdAt ? c.createdAt.toISOString() : null,
+      updatedAt: c.updatedAt ? c.updatedAt.toISOString() : null,
+      provider: c.User?.provider ?? 'LOCAL',
+      sessionCount: c.workoutSessions?.length ?? 0,
+      status: (c.workoutSessions?.length ?? 0) > 0 ? 'Active' : 'Inactive',
+    });
+
+    return formatCustomer(updatedCustomer);
   }
 
   // ── DELETE /admin/users/:id ───────────────────────────────────────────────────
