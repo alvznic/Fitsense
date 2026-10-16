@@ -7,7 +7,7 @@ import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { api } from '../../../services/api';
 import { getCompletedSets, toggleSetCompleted, clearCompletedSets } from '../../../services/workoutChecklist';
-import { getExerciseDetails, fetchReferenceVideos, ExerciseDetail } from '../../../services/exerciseCatalog';
+import { getExerciseDetails, fetchReferenceVideos, subscribeReferenceVideos, ExerciseDetail } from '../../../services/exerciseCatalog';
 import { ExerciseDetailModal } from '../../../components/workout/ExerciseDetailModal';
 
 export default function WorkoutsTabScreen() {
@@ -33,6 +33,7 @@ export default function WorkoutsTabScreen() {
   // Full Guide Exercise Details Modal State
   const [selectedDetailExercise, setSelectedDetailExercise] = useState<ExerciseDetail | null>(null);
   const [isDetailModalVisible, setIsDetailModalVisible] = useState(false);
+  const [, setRefVideosTick] = useState<number>(0);
 
   // Full 7-day schedule starting on Sunday - no hardcoded training flags
   const DAYS = [
@@ -44,6 +45,38 @@ export default function WorkoutsTabScreen() {
     { key: 'Friday', label: 'FRI' },
     { key: 'Saturday', label: 'SAT' },
   ];
+
+  // Real-time synchronization of admin-assigned reference videos
+  useEffect(() => {
+    fetchReferenceVideos().catch(() => {});
+    const unsubscribe = subscribeReferenceVideos(() => {
+      setRefVideosTick((t) => t + 1);
+    });
+    return unsubscribe;
+  }, []);
+
+  // Poll reference videos every 2.5s while the guide modal is open for zero-refresh reflection
+  useEffect(() => {
+    if (!isDetailModalVisible) return;
+    const interval = setInterval(() => {
+      fetchReferenceVideos().then(() => {
+        if (selectedDetailExercise) {
+          const id = selectedDetailExercise.name || selectedDetailExercise.id;
+          const fresh = safeGetExerciseDetail(id);
+          setSelectedDetailExercise((prev) => {
+            if (!prev) return fresh;
+            if (prev.videoUrl === fresh.videoUrl) return prev;
+            return {
+              ...prev,
+              videoUrl: fresh.videoUrl,
+              referenceVideo: fresh.referenceVideo,
+            };
+          });
+        }
+      }).catch(() => {});
+    }, 2500);
+    return () => clearInterval(interval);
+  }, [isDetailModalVisible, selectedDetailExercise?.name, selectedDetailExercise?.id]);
 
   const fetchPlans = async () => {
     try {
@@ -494,7 +527,7 @@ export default function WorkoutsTabScreen() {
                 const isExerciseFinished = numCompleted === exercise.setList.length && exercise.setList.length > 0;
                 const nextUncompletedIndex = exercise.setList.findIndex((_: any, sIdx: number) => !completedSets[`${exercise.id}-${sIdx}`]);
                 const activeSetIndex = nextUncompletedIndex !== -1 ? nextUncompletedIndex : 0;
-                const details = exercise.detail || getExerciseDetails(exercise.name || exercise.id);
+                const details = safeGetExerciseDetail(exercise.name || exercise.id);
 
                 return (
                   <View 

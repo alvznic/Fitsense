@@ -385,8 +385,10 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
 
     // 2. Background non-blocking persistence
     const token = localStorage.getItem('fitsense_admin_token');
+    const slug = getExerciseSlug(targetEx.name || targetEx.id);
     const aiPayload = {
-      exercise_id: String(targetEx.id),
+      exercise_id: slug,
+      raw_exercise_id: String(targetEx.id),
       exercise_name: targetEx.name,
       video_url: cleanUrlStr,
       public_id: publicId,
@@ -397,13 +399,16 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
       publicId,
       label,
       name: targetEx.name,
+      exercise_id: slug,
+      id: String(targetEx.id),
     };
 
     Promise.allSettled([
-      axios.post(`${AI_ENGINE_URL}/dataset/reference_video`, aiPayload, { timeout: 15000 }),
+      axios.post(`${AI_ENGINE_URL}/dataset/reference_video`, aiPayload, { timeout: 35000 }),
+      axios.post(`${BACKEND_URL}/datasets/reference-video`, backendPayload, { timeout: 35000 }),
       axios.post(`${BACKEND_URL}/admin/exercises/${targetEx.id}/reference-video`, backendPayload, {
         headers: { Authorization: `Bearer ${token}` },
-        timeout: 15000,
+        timeout: 35000,
       }),
     ]).catch((err) => {
       console.warn('Background sync warning for reference video:', err);
@@ -413,9 +418,11 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
   const handleUnsetRefVideoFromList = () => {
     if (!selectingRefEx) return;
     const targetEx = selectingRefEx;
+    const slug = getExerciseSlug(targetEx.name || targetEx.id);
 
     const keys = [
       normalizeExerciseKey(targetEx.name),
+      slug,
       getExerciseSlug(targetEx.name),
       String(targetEx.id),
       normalizeExerciseKey(String(targetEx.id)),
@@ -453,13 +460,21 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
     const token = localStorage.getItem('fitsense_admin_token');
     Promise.allSettled([
       axios.delete(`${AI_ENGINE_URL}/dataset/reference_video`, {
+        params: { exercise_id: slug },
+        timeout: 35000,
+      }),
+      axios.delete(`${AI_ENGINE_URL}/dataset/reference_video`, {
         params: { exercise_id: String(targetEx.id) },
-        timeout: 15000,
+        timeout: 35000,
+      }),
+      axios.delete(`${BACKEND_URL}/datasets/reference-video`, {
+        params: { exercise_id: String(targetEx.id), name: targetEx.name },
+        timeout: 35000,
       }),
       axios.delete(`${BACKEND_URL}/admin/exercises/${targetEx.id}/reference-video`, {
         headers: { Authorization: `Bearer ${token}` },
         params: { name: targetEx.name },
-        timeout: 15000,
+        timeout: 35000,
       }),
     ]).catch((err) => {
       console.warn('Background delete warning for reference video:', err);

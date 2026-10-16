@@ -178,7 +178,7 @@ export class AdminController {
     }
   }
 
-  private static savePersistence(): void {
+  public static savePersistence(): void {
     try {
       const p = AdminController.getStoragePath();
       const data = {

@@ -770,38 +770,130 @@ export const EXERCISE_CATALOG: Record<string, ExerciseDetail> = {
   },
 };
 
+export const getExerciseAliases = (nameOrId: string = ''): string[] => {
+  const norm = normalizeExerciseKey(nameOrId);
+  const aliases = new Set<string>();
+  if (nameOrId) {
+    aliases.add(String(nameOrId));
+    aliases.add(String(nameOrId).toLowerCase());
+  }
+  if (norm) aliases.add(norm);
+
+  if (norm === '1' || norm.includes('bicepcurl') || norm.includes('hammercurl')) {
+    ['1', 'dumbbell_bicep_curls', 'bicep_curl', 'bicep_curls', 'bicepcurl', 'bicepcurls', 'dumbbellbicepcurl', 'dumbbellbicepcurls', 'Dumbbell Bicep Curls', 'Bicep Curls'].forEach((a) => aliases.add(a));
+  }
+  if (norm === '5' || norm.includes('lateralraise')) {
+    ['5', 'dumbbell_lateral_raises', 'lateral_raise', 'lateral_raises', 'lateralraise', 'lateralraises', 'dumbbelllateralraise', 'dumbbelllateralraises', 'Dumbbell Lateral Raises', 'Lateral Raises'].forEach((a) => aliases.add(a));
+  }
+  if (norm === '15' || norm.includes('shoulderpress') || norm.includes('overheadpress')) {
+    ['15', 'dumbbell_shoulder_press', 'shoulder_press', 'shoulderpress', 'dumbbellshoulderpress', 'Dumbbell Shoulder Press', 'Shoulder Press'].forEach((a) => aliases.add(a));
+  }
+  if (norm === '4' || norm.includes('deadlift')) {
+    ['4', 'barbell_deadlift', 'deadlift', 'deadlifts', 'barbelldeadlift', 'Barbell Deadlift', 'Deadlift'].forEach((a) => aliases.add(a));
+  }
+  if (norm === '3' || norm.includes('squat')) {
+    ['3', 'bodyweight_squats', 'squat', 'squats', 'bodyweightsquat', 'bodyweightsquats', 'barbell_back_squat', 'barbellbacksquat', 'Bodyweight Squats', 'Squats'].forEach((a) => aliases.add(a));
+  }
+  if (norm === '6' || norm.includes('pushup')) {
+    ['6', 'bodyweight_push_ups', 'push_ups', 'pushup', 'pushups', 'push_up', 'bodyweightpushup', 'bodyweightpushups', 'Bodyweight Push-Ups', 'Push-ups', 'Push-Ups'].forEach((a) => aliases.add(a));
+  }
+  if (norm.includes('calfraise')) {
+    ['bodyweight_calf_raises', 'calf_raises', 'calf_raise', 'calfraise', 'calfraises', 'Bodyweight Calf Raises', 'Calf Raises'].forEach((a) => aliases.add(a));
+  }
+  if (norm.includes('legraise')) {
+    ['hanging_leg_raises', 'leg_raises', 'leg_raise', 'legraise', 'legraises', 'Hanging Leg Raises', 'Leg Raises'].forEach((a) => aliases.add(a));
+  }
+  if (norm === '8' || norm.includes('plank')) {
+    ['8', 'plank', 'Plank'].forEach((a) => aliases.add(a));
+  }
+  return Array.from(aliases);
+};
+
 let RUNTIME_REFERENCE_VIDEOS: Record<string, any> = {};
+const refVideoListeners = new Set<() => void>();
+
+export const subscribeReferenceVideos = (callback: () => void) => {
+  refVideoListeners.add(callback);
+  return () => {
+    refVideoListeners.delete(callback);
+  };
+};
+
+export const notifyReferenceVideosUpdated = () => {
+  refVideoListeners.forEach((cb) => {
+    try { cb(); } catch {}
+  });
+};
 
 export const setRuntimeReferenceVideos = (map: Record<string, any>) => {
-  RUNTIME_REFERENCE_VIDEOS = { ...RUNTIME_REFERENCE_VIDEOS, ...map };
+  if (!map || typeof map !== 'object') return;
+  const next = { ...RUNTIME_REFERENCE_VIDEOS };
+  
+  Object.entries(map).forEach(([key, item]: [string, any]) => {
+    const url = item?.video_url || item?.url;
+    if (!url) return;
+
+    const normEntry = {
+      url,
+      video_url: url,
+      publicId: item.public_id || item.publicId || '',
+      public_id: item.public_id || item.publicId || '',
+      label: item.label || 'Good Form',
+      exerciseName: item.exercise_name || item.exerciseName || '',
+      updatedAt: item.updated_at || item.setAt || new Date().toISOString(),
+    };
+
+    const aliases = [
+      ...getExerciseAliases(key),
+      ...getExerciseAliases(item.exercise_id),
+      ...getExerciseAliases(item.raw_exercise_id),
+      ...getExerciseAliases(item.exercise_name || item.exerciseName),
+    ];
+
+    aliases.forEach((alias) => {
+      next[alias] = normEntry;
+    });
+  });
+
+  RUNTIME_REFERENCE_VIDEOS = next;
+  notifyReferenceVideosUpdated();
 };
 
 export const getRuntimeReferenceVideos = () => RUNTIME_REFERENCE_VIDEOS;
 
 export const fetchReferenceVideos = async (): Promise<Record<string, any>> => {
-  try {
-    const aiEngineUrl = process.env.EXPO_PUBLIC_AI_ENGINE_URL || 'https://fit-sense-mobile-app.onrender.com';
-    const res = await fetch(`${aiEngineUrl}/dataset/reference_videos`);
-    if (res.ok) {
-      const data = await res.json();
-      if (data?.status === 'success' && data?.reference_videos) {
-        setRuntimeReferenceVideos(data.reference_videos);
-        return data.reference_videos;
-      }
-    }
-  } catch {}
+  const timestamp = Date.now();
+  const aiEngineUrl = process.env.EXPO_PUBLIC_AI_ENGINE_URL || 'https://fit-sense-mobile-app.onrender.com';
+  const backendUrl = process.env.EXPO_PUBLIC_API_URL || 'https://fit-sense-mobile-app-vsvn.onrender.com';
 
-  try {
-    const backendUrl = process.env.EXPO_PUBLIC_API_URL || 'https://fit-sense-mobile-app-vsvn.onrender.com';
-    const bRes = await fetch(`${backendUrl}/datasets/reference-videos`);
-    if (bRes.ok) {
-      const bData = await bRes.json();
-      if (bData?.success && bData?.referenceVideos) {
-        setRuntimeReferenceVideos(bData.referenceVideos);
-        return bData.referenceVideos;
+  const mergedMap: Record<string, any> = {};
+
+  const [aiRes, bRes] = await Promise.allSettled([
+    fetch(`${aiEngineUrl}/dataset/reference_videos?_t=${timestamp}`, { cache: 'no-store' }),
+    fetch(`${backendUrl}/datasets/reference-videos?_t=${timestamp}`, { cache: 'no-store' }),
+  ]);
+
+  if (aiRes.status === 'fulfilled' && aiRes.value.ok) {
+    try {
+      const data = await aiRes.value.json();
+      if (data?.status === 'success' && data?.reference_videos) {
+        Object.assign(mergedMap, data.reference_videos);
       }
-    }
-  } catch {}
+    } catch {}
+  }
+
+  if (bRes.status === 'fulfilled' && bRes.value.ok) {
+    try {
+      const bData = await bRes.value.json();
+      if (bData?.success && bData?.referenceVideos) {
+        Object.assign(mergedMap, bData.referenceVideos);
+      }
+    } catch {}
+  }
+
+  if (Object.keys(mergedMap).length > 0) {
+    setRuntimeReferenceVideos(mergedMap);
+  }
 
   return RUNTIME_REFERENCE_VIDEOS;
 };
@@ -979,13 +1071,24 @@ function enrichWithReferenceVideo(detail: ExerciseDetail): ExerciseDetail {
   const modelNorm = normalizeExerciseKey(detail.modelId || '');
   const idNorm = normalizeExerciseKey(detail.id || '');
 
-  // 1. Admin-assigned reference video has first priority
-  const ref =
-    RUNTIME_REFERENCE_VIDEOS[norm] ||
-    RUNTIME_REFERENCE_VIDEOS[detail.id] ||
-    RUNTIME_REFERENCE_VIDEOS[detail.name] ||
-    RUNTIME_REFERENCE_VIDEOS[modelNorm] ||
-    RUNTIME_REFERENCE_VIDEOS[idNorm];
+  // 1. Admin-assigned reference video has first priority (checked across all exercise aliases)
+  const candidateKeys = [
+    ...getExerciseAliases(detail.id),
+    ...getExerciseAliases(detail.name),
+    ...getExerciseAliases(detail.modelId),
+    norm,
+    idNorm,
+    modelNorm,
+  ];
+
+  let ref: any = null;
+  for (const k of candidateKeys) {
+    if (RUNTIME_REFERENCE_VIDEOS[k]) {
+      ref = RUNTIME_REFERENCE_VIDEOS[k];
+      break;
+    }
+  }
+
   if (ref) {
     const url = ref.video_url || ref.url;
     if (url) {

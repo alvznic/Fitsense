@@ -328,8 +328,10 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
 
     // 2. Background non-blocking persistence
     const token = localStorage.getItem('fitsense_admin_token');
+    const slug = getExerciseSlug(dataset.exerciseName || dataset.exerciseId);
     const payload = {
-      exercise_id: String(dataset.exerciseId),
+      exercise_id: slug,
+      raw_exercise_id: String(dataset.exerciseId),
       exercise_name: dataset.exerciseName,
       video_url: cleanUrlStr,
       public_id: pubId,
@@ -340,13 +342,16 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
       publicId: pubId,
       label: sample.label || 'Good Form',
       name: dataset.exerciseName,
+      exercise_id: slug,
+      id: String(dataset.exerciseId),
     };
 
     Promise.allSettled([
-      axios.post(`${AI_ENGINE_URL}/dataset/reference_video`, payload, { timeout: 15000 }),
+      axios.post(`${AI_ENGINE_URL}/dataset/reference_video`, payload, { timeout: 35000 }),
+      axios.post(`${BACKEND_URL}/datasets/reference-video`, backendPayload, { timeout: 35000 }),
       axios.post(`${BACKEND_URL}/admin/exercises/${dataset.exerciseId}/reference-video`, backendPayload, {
         headers: { Authorization: `Bearer ${token}` },
-        timeout: 15000,
+        timeout: 35000,
       }),
     ]).catch((e) => {
       console.warn('Background sync warning for reference video:', e);
@@ -354,9 +359,11 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
   };
 
   const handleUnsetReferenceVideo = (dataset: DatasetItem) => {
+    const slug = getExerciseSlug(dataset.exerciseName || dataset.exerciseId);
     const targetKeys = [
       normalizeExerciseKey(dataset.exerciseId),
       normalizeExerciseKey(dataset.exerciseName),
+      slug,
       getExerciseSlug(dataset.exerciseId),
       getExerciseSlug(dataset.exerciseName),
       String(dataset.exerciseId),
@@ -389,13 +396,21 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
     const token = localStorage.getItem('fitsense_admin_token');
     Promise.allSettled([
       axios.delete(`${AI_ENGINE_URL}/dataset/reference_video`, {
+        params: { exercise_id: slug },
+        timeout: 35000,
+      }),
+      axios.delete(`${AI_ENGINE_URL}/dataset/reference_video`, {
         params: { exercise_id: String(dataset.exerciseId) },
-        timeout: 15000,
+        timeout: 35000,
+      }),
+      axios.delete(`${BACKEND_URL}/datasets/reference-video`, {
+        params: { exercise_id: String(dataset.exerciseId), name: dataset.exerciseName },
+        timeout: 35000,
       }),
       axios.delete(`${BACKEND_URL}/admin/exercises/${dataset.exerciseId}/reference-video`, {
         headers: { Authorization: `Bearer ${token}` },
         params: { name: dataset.exerciseName },
-        timeout: 15000,
+        timeout: 35000,
       }),
     ]).catch((e) => {
       console.warn('Background delete warning for reference video:', e);

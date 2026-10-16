@@ -22,24 +22,28 @@ cloudinary.config(
 
 router = APIRouter(prefix="/dataset", tags=["Dataset"])
 
-def canonicalize_exercise_id(exercise_id: str) -> str:
+def canonicalize_exercise_id(exercise_id: str, exercise_name: str = "") -> str:
     cleaned = str(exercise_id or "").strip().lower()
-    if cleaned in ["bicep_curl", "bicep_curls"]:
+    name_cleaned = str(exercise_name or "").strip().lower()
+
+    if cleaned in ["1", "bicep_curl", "bicep_curls", "bicepcurl"] or "bicep" in name_cleaned:
         return "dumbbell_bicep_curls"
-    if cleaned in ["lateral_raise", "lateral_raises"]:
+    if cleaned in ["5", "lateral_raise", "lateral_raises", "lateralraise"] or "lateral" in name_cleaned:
         return "dumbbell_lateral_raises"
-    if cleaned in ["shoulder_press", "shoulderpress"]:
+    if cleaned in ["15", "shoulder_press", "shoulderpress"] or "shoulder" in name_cleaned:
         return "dumbbell_shoulder_press"
-    if cleaned in ["squat", "squats"]:
+    if cleaned in ["3", "squat", "squats"] or "squat" in name_cleaned:
         return "bodyweight_squats"
-    if cleaned in ["deadlift", "deadlifts"]:
+    if cleaned in ["4", "deadlift", "deadlifts"] or "deadlift" in name_cleaned:
         return "barbell_deadlift"
-    if cleaned in ["push_ups", "pushup", "pushups", "push_up"]:
+    if cleaned in ["6", "push_ups", "pushup", "pushups", "push_up", "bodyweight_push_ups", "bodyweightpushup"] or "push" in name_cleaned:
         return "bodyweight_push_ups"
-    if cleaned in ["calf_raises", "calf_raise"]:
+    if cleaned in ["calf_raises", "calf_raise", "calfraise"] or "calf" in name_cleaned:
         return "bodyweight_calf_raises"
-    if cleaned in ["leg_raises", "leg_raise"]:
+    if cleaned in ["leg_raises", "leg_raise", "legraise"] or "leg" in name_cleaned:
         return "hanging_leg_raises"
+    if cleaned in ["8", "plank"] or "plank" in name_cleaned:
+        return "plank"
     return cleaned
 
 def get_ref_videos_file_path() -> str:
@@ -313,7 +317,7 @@ async def get_reference_videos():
 @router.post("/reference_video")
 async def set_reference_video(payload: ReferenceVideoPayload):
     try:
-        canon_id = canonicalize_exercise_id(payload.exercise_id)
+        canon_id = canonicalize_exercise_id(payload.exercise_id, payload.exercise_name or "")
         ref_videos = load_reference_videos()
         
         video_entry = {
@@ -326,10 +330,19 @@ async def set_reference_video(payload: ReferenceVideoPayload):
             "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         }
         
+        # Clean out any older/stale entries for this exact exercise
+        keys_to_clean = []
+        for k, v in ref_videos.items():
+            if canonicalize_exercise_id(k, v.get("exercise_name", "")) == canon_id:
+                keys_to_clean.append(k)
+        for k in keys_to_clean:
+            del ref_videos[k]
+
         ref_videos[canon_id] = video_entry
-        # Also store original id if different to facilitate multi-key lookups
-        if payload.exercise_id and payload.exercise_id != canon_id:
-            ref_videos[payload.exercise_id] = video_entry
+        if payload.exercise_id:
+            ref_videos[str(payload.exercise_id)] = video_entry
+        if payload.exercise_name:
+            ref_videos[str(payload.exercise_name)] = video_entry
 
         save_reference_videos(ref_videos)
         return {
@@ -346,19 +359,18 @@ async def delete_reference_video(exercise_id: str = Query(...)):
         canon_id = canonicalize_exercise_id(exercise_id)
         ref_videos = load_reference_videos()
         
-        removed = False
-        if canon_id in ref_videos:
-            del ref_videos[canon_id]
-            removed = True
-        if exercise_id in ref_videos:
-            del ref_videos[exercise_id]
-            removed = True
+        keys_to_clean = []
+        for k, v in ref_videos.items():
+            if canonicalize_exercise_id(k, v.get("exercise_name", "")) == canon_id:
+                keys_to_clean.append(k)
+        for k in keys_to_clean:
+            del ref_videos[k]
             
         save_reference_videos(ref_videos)
         return {
             "status": "success",
             "message": f"Reference video removed for {exercise_id}",
-            "removed": removed
+            "removed": len(keys_to_clean) > 0
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

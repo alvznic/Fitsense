@@ -31,7 +31,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
 
   useEffect(() => {
     setIsPlayingVideo(false);
-  }, [exercise?.id, visible]);
+  }, [exercise?.id, exercise?.videoUrl, visible]);
 
   if (!visible || !exercise) return null;
 

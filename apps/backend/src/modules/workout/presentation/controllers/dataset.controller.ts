@@ -1,8 +1,8 @@
-import { Controller, Get, Param, Req, Res, NotFoundException } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Body, Query, Param, Req, Res, NotFoundException, BadRequestException } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import * as fs from 'fs';
 import * as path from 'path';
-import { AdminController } from './admin.controller';
+import { AdminController, normalizeExerciseKey } from './admin.controller';
 
 @Controller('datasets')
 export class DatasetController {
@@ -10,6 +10,53 @@ export class DatasetController {
   getReferenceVideos() {
     AdminController.loadPersistence();
     return { success: true, referenceVideos: AdminController.referenceVideos || {} };
+  }
+
+  @Post('reference-video')
+  setReferenceVideo(
+    @Body() body: { exercise_id?: string; exercise_name?: string; video_url?: string; videoUrl?: string; publicId?: string; public_id?: string; label?: string; name?: string; id?: string },
+  ) {
+    AdminController.loadPersistence();
+    const url = body.videoUrl || body.video_url;
+    const name = body.name || body.exercise_name || '';
+    const id = body.id || body.exercise_id || '';
+    if (!url) {
+      throw new BadRequestException('Video URL is required');
+    }
+    const key = normalizeExerciseKey(name || id);
+    const videoData = {
+      url,
+      video_url: url,
+      publicId: body.publicId || body.public_id,
+      label: body.label || 'Good Form',
+      exerciseName: name,
+      setAt: new Date().toISOString(),
+    };
+    if (key) AdminController.referenceVideos[key] = videoData;
+    if (id) AdminController.referenceVideos[String(id)] = videoData;
+    if (name) AdminController.referenceVideos[name] = videoData;
+    AdminController.savePersistence();
+    return { success: true, referenceVideo: videoData };
+  }
+
+  @Delete('reference-video')
+  deleteReferenceVideo(
+    @Query('exercise_id') exerciseId?: string,
+    @Query('name') name?: string,
+  ) {
+    AdminController.loadPersistence();
+    const key = normalizeExerciseKey(name || exerciseId);
+    if (key && AdminController.referenceVideos[key]) {
+      delete AdminController.referenceVideos[key];
+    }
+    if (exerciseId && AdminController.referenceVideos[String(exerciseId)]) {
+      delete AdminController.referenceVideos[String(exerciseId)];
+    }
+    if (name && AdminController.referenceVideos[name]) {
+      delete AdminController.referenceVideos[name];
+    }
+    AdminController.savePersistence();
+    return { success: true };
   }
 
   @Get('stream/:exerciseId/:label/:filename')
