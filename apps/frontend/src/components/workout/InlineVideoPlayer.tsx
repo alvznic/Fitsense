@@ -31,10 +31,10 @@ export const InlineVideoPlayer: React.FC<InlineVideoPlayerProps> = ({ videoUrl }
   }
 
   if (ExpoVideo?.useVideoPlayer && ExpoVideo?.VideoView) {
-    return <NativeVideoPlayer videoUrl={videoUrl} />;
+    return <NativeVideoPlayer key={videoUrl} videoUrl={videoUrl} />;
   }
 
-  return <FallbackVideoPlayer videoUrl={videoUrl} />;
+  return <FallbackVideoPlayer key={videoUrl} videoUrl={videoUrl} />;
 };
 
 const NativeVideoPlayer: React.FC<InlineVideoPlayerProps> = ({ videoUrl }) => {

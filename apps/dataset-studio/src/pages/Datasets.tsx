@@ -124,6 +124,13 @@ export const extractCloudinaryPublicId = (item: any): string | null => {
   return null;
 };
 
+export const getExerciseSlug = (name: string | number = ''): string => {
+  return String(name || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+};
+
 export const normalizeExerciseKey = (str: string | number = ''): string => {
   return String(str)
     .toLowerCase()
@@ -229,120 +236,170 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Mobile Reference Video States
-  const [referenceVideos, setReferenceVideos] = useState<Record<string, { url: string; publicId?: string; label?: string; exerciseName?: string }>>({});
+  const [referenceVideos, setReferenceVideos] = useState<Record<string, any>>(() => {
+    try {
+      const cached = localStorage.getItem('fitsense_reference_videos');
+      if (cached) return JSON.parse(cached);
+    } catch {}
+    return {};
+  });
   const [isSettingReference, setIsSettingReference] = useState<string | null>(null);
+
+  const cleanVideoUrl = (u?: string): string => {
+    if (!u) return '';
+    return u.split('?')[0].replace(/^https?:\/\//, '').trim();
+  };
 
   const isReferenceVideo = (dataset: DatasetItem): boolean => {
     if (!dataset.samples?.[0]?.url) return false;
-    const sampleUrl = dataset.samples[0].url.split('?')[0];
-    const key = normalizeExerciseKey(dataset.exerciseId);
-    const ref = referenceVideos[key] || referenceVideos[String(dataset.exerciseId)];
-    if (!ref?.url) return false;
-    return ref.url.split('?')[0] === sampleUrl;
+    const sampleClean = cleanVideoUrl(dataset.samples[0].url);
+    if (!sampleClean) return false;
+
+    const keysToCheck = [
+      normalizeExerciseKey(dataset.exerciseId),
+      normalizeExerciseKey(dataset.exerciseName),
+      getExerciseSlug(dataset.exerciseId),
+      getExerciseSlug(dataset.exerciseName),
+      String(dataset.exerciseId),
+      dataset.exerciseName,
+    ].filter(Boolean);
+
+    for (const k of keysToCheck) {
+      const ref = referenceVideos[k];
+      if (ref) {
+        const refUrl = ref.url || ref.video_url;
+        if (refUrl && cleanVideoUrl(refUrl) === sampleClean) {
+          return true;
+        }
+      }
+    }
+    return false;
   };
 
-  const handleSetReferenceVideo = async (dataset: DatasetItem) => {
+  const handleSetReferenceVideo = (dataset: DatasetItem) => {
     const sample = dataset.samples?.[0];
     if (!sample?.url) return;
-    setIsSettingReference(dataset.id);
+    const pubId = extractCloudinaryPublicId(dataset) || undefined;
+    const cleanUrlStr = sample.url.startsWith('http://') ? sample.url.replace('http://', 'https://') : sample.url;
+
+    const targetKeys = [
+      normalizeExerciseKey(dataset.exerciseId),
+      normalizeExerciseKey(dataset.exerciseName),
+      getExerciseSlug(dataset.exerciseId),
+      getExerciseSlug(dataset.exerciseName),
+      String(dataset.exerciseId),
+      dataset.exerciseName,
+    ].filter(Boolean);
+
+    const updatedEntry = {
+      url: cleanUrlStr,
+      video_url: cleanUrlStr,
+      publicId: pubId || '',
+      public_id: pubId || '',
+      label: sample.label || 'Good Form',
+      exerciseName: dataset.exerciseName,
+      exercise_name: dataset.exerciseName,
+      exerciseId: dataset.exerciseId,
+      exercise_id: dataset.exerciseId,
+      updatedAt: new Date().toISOString(),
+    };
+
+    // 1. Instant optimistic update
+    setReferenceVideos((prev) => {
+      const next = { ...prev };
+      targetKeys.forEach((k) => { next[k] = updatedEntry; });
+      return next;
+    });
+
     try {
-      const pubId = extractCloudinaryPublicId(dataset) || undefined;
-      const payload = {
-        exercise_id: String(dataset.exerciseId),
-        exercise_name: dataset.exerciseName,
-        video_url: sample.url,
-        public_id: pubId,
-        label: sample.label || 'Good Form',
-      };
+      const stored = JSON.parse(localStorage.getItem('fitsense_reference_videos') || '{}');
+      targetKeys.forEach((k) => { stored[k] = updatedEntry; });
+      localStorage.setItem('fitsense_reference_videos', JSON.stringify(stored));
+    } catch {}
 
-      // 1. Send to AI Engine
-      try {
-        await axios.post(`${AI_ENGINE_URL}/dataset/reference_video`, payload, { timeout: 15000 });
-      } catch (e) {
-        console.warn('Could not save reference video to AI engine:', e);
-      }
+    window.dispatchEvent(new CustomEvent('fitsense_ref_video_updated', {
+      detail: { keys: targetKeys, entry: updatedEntry }
+    }));
 
-      // 2. Send to Backend
-      try {
-        const token = localStorage.getItem('fitsense_admin_token');
-        await axios.post(
-          `${BACKEND_URL}/admin/exercises/${dataset.exerciseId}/reference-video`,
-          {
-            videoUrl: sample.url,
-            publicId: pubId,
-            label: sample.label || 'Good Form',
-            name: dataset.exerciseName,
-          },
-          { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 }
-        );
-      } catch (e) {
-        console.warn('Could not save reference video to backend:', e);
-      }
+    setToastMessage(`Assigned mobile reference video for ${dataset.exerciseName}!`);
 
-      const key = normalizeExerciseKey(dataset.exerciseId);
-      const updatedEntry = {
-        url: sample.url,
-        publicId: pubId,
-        label: sample.label || 'Good Form',
-        exerciseName: dataset.exerciseName,
-      };
+    setIsSettingReference(dataset.id);
+    setTimeout(() => setIsSettingReference(null), 300);
 
-      setReferenceVideos((prev) => ({
-        ...prev,
-        [key]: updatedEntry,
-        [String(dataset.exerciseId)]: updatedEntry,
-      }));
+    // 2. Background non-blocking persistence
+    const token = localStorage.getItem('fitsense_admin_token');
+    const payload = {
+      exercise_id: String(dataset.exerciseId),
+      exercise_name: dataset.exerciseName,
+      video_url: cleanUrlStr,
+      public_id: pubId,
+      label: sample.label || 'Good Form',
+    };
+    const backendPayload = {
+      videoUrl: cleanUrlStr,
+      publicId: pubId,
+      label: sample.label || 'Good Form',
+      name: dataset.exerciseName,
+    };
 
-      setToastMessage(`Assigned mobile reference video for ${dataset.exerciseName}!`);
-    } catch (err: any) {
-      setToastMessage(`Failed to set reference video: ${err?.message || 'Error'}`);
-    } finally {
-      setIsSettingReference(null);
-    }
+    Promise.allSettled([
+      axios.post(`${AI_ENGINE_URL}/dataset/reference_video`, payload, { timeout: 15000 }),
+      axios.post(`${BACKEND_URL}/admin/exercises/${dataset.exerciseId}/reference-video`, backendPayload, {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 15000,
+      }),
+    ]).catch((e) => {
+      console.warn('Background sync warning for reference video:', e);
+    });
   };
 
-  const handleUnsetReferenceVideo = async (dataset: DatasetItem) => {
-    setIsSettingReference(dataset.id);
+  const handleUnsetReferenceVideo = (dataset: DatasetItem) => {
+    const targetKeys = [
+      normalizeExerciseKey(dataset.exerciseId),
+      normalizeExerciseKey(dataset.exerciseName),
+      getExerciseSlug(dataset.exerciseId),
+      getExerciseSlug(dataset.exerciseName),
+      String(dataset.exerciseId),
+      dataset.exerciseName,
+    ].filter(Boolean);
+
+    // 1. Instant optimistic removal
+    setReferenceVideos((prev) => {
+      const next = { ...prev };
+      targetKeys.forEach((k) => { delete next[k]; });
+      return next;
+    });
+
     try {
-      // 1. Remove from AI engine
-      try {
-        await axios.delete(`${AI_ENGINE_URL}/dataset/reference_video`, {
-          params: { exercise_id: String(dataset.exerciseId) },
-          timeout: 15000,
-        });
-      } catch (e) {
-        console.warn('Could not remove reference video from AI engine:', e);
-      }
+      const stored = JSON.parse(localStorage.getItem('fitsense_reference_videos') || '{}');
+      targetKeys.forEach((k) => { delete stored[k]; });
+      localStorage.setItem('fitsense_reference_videos', JSON.stringify(stored));
+    } catch {}
 
-      // 2. Remove from Backend
-      try {
-        const token = localStorage.getItem('fitsense_admin_token');
-        await axios.delete(
-          `${BACKEND_URL}/admin/exercises/${dataset.exerciseId}/reference-video`,
-          {
-            headers: { Authorization: `Bearer ${token}` },
-            params: { name: dataset.exerciseName },
-            timeout: 15000,
-          }
-        );
-      } catch (e) {
-        console.warn('Could not remove reference video from backend:', e);
-      }
+    window.dispatchEvent(new CustomEvent('fitsense_ref_video_removed', {
+      detail: { keys: targetKeys }
+    }));
 
-      const key = normalizeExerciseKey(dataset.exerciseId);
-      setReferenceVideos((prev) => {
-        const next = { ...prev };
-        delete next[key];
-        delete next[String(dataset.exerciseId)];
-        return next;
-      });
+    setToastMessage(`Removed reference video for ${dataset.exerciseName}.`);
 
-      setToastMessage(`Removed reference video for ${dataset.exerciseName}.`);
-    } catch (err: any) {
-      setToastMessage(`Failed to remove reference video: ${err?.message || 'Error'}`);
-    } finally {
-      setIsSettingReference(null);
-    }
+    setIsSettingReference(dataset.id);
+    setTimeout(() => setIsSettingReference(null), 300);
+
+    // 2. Background non-blocking deletion
+    const token = localStorage.getItem('fitsense_admin_token');
+    Promise.allSettled([
+      axios.delete(`${AI_ENGINE_URL}/dataset/reference_video`, {
+        params: { exercise_id: String(dataset.exerciseId) },
+        timeout: 15000,
+      }),
+      axios.delete(`${BACKEND_URL}/admin/exercises/${dataset.exerciseId}/reference-video`, {
+        headers: { Authorization: `Bearer ${token}` },
+        params: { name: dataset.exerciseName },
+        timeout: 15000,
+      }),
+    ]).catch((e) => {
+      console.warn('Background delete warning for reference video:', e);
+    });
   };
 
   // Fetch Exercises, Backend Datasets, Cloudinary Videos, and Persistent Local Datasets
@@ -412,12 +469,28 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
         } catch { /* use fallback */ }
       }
 
-      // 1b. Fetch Reference Videos from AI engine and Backend
+      // 1b. Fetch Reference Videos from AI engine and Backend with normalization & caching
       let loadedRefVideos: Record<string, any> = {};
+      try {
+        const cached = localStorage.getItem('fitsense_reference_videos');
+        if (cached) loadedRefVideos = JSON.parse(cached);
+      } catch {}
+
       try {
         const aiRefRes = await axios.get(`${AI_ENGINE_URL}/dataset/reference_videos`, { timeout: 15000 });
         if (aiRefRes.data?.status === 'success' && aiRefRes.data?.reference_videos) {
-          loadedRefVideos = { ...aiRefRes.data.reference_videos };
+          Object.entries(aiRefRes.data.reference_videos).forEach(([k, item]: [string, any]) => {
+            const url = item?.url || item?.video_url;
+            if (url) {
+              const normItem = { ...item, url, video_url: url };
+              loadedRefVideos[k] = normItem;
+              loadedRefVideos[normalizeExerciseKey(k)] = normItem;
+              if (item.exercise_name) {
+                loadedRefVideos[normalizeExerciseKey(item.exercise_name)] = normItem;
+                loadedRefVideos[getExerciseSlug(item.exercise_name)] = normItem;
+              }
+            }
+          });
         }
       } catch {}
       try {
@@ -426,10 +499,27 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
           timeout: 15000,
         });
         if (backendRefRes.data?.success && backendRefRes.data?.referenceVideos) {
-          loadedRefVideos = { ...loadedRefVideos, ...backendRefRes.data.referenceVideos };
+          Object.entries(backendRefRes.data.referenceVideos).forEach(([k, item]: [string, any]) => {
+            const url = item?.url || item?.video_url;
+            if (url) {
+              const normItem = { ...item, url, video_url: url };
+              loadedRefVideos[k] = normItem;
+              loadedRefVideos[normalizeExerciseKey(k)] = normItem;
+              if (item.exerciseName) {
+                loadedRefVideos[normalizeExerciseKey(item.exerciseName)] = normItem;
+                loadedRefVideos[getExerciseSlug(item.exerciseName)] = normItem;
+              }
+            }
+          });
         }
       } catch {}
-      setReferenceVideos(loadedRefVideos);
+
+      if (Object.keys(loadedRefVideos).length > 0) {
+        setReferenceVideos((prev) => ({ ...loadedRefVideos, ...prev }));
+        try {
+          localStorage.setItem('fitsense_reference_videos', JSON.stringify(loadedRefVideos));
+        } catch {}
+      }
 
       // 2. Load Local Storage Persisted Datasets (guaranteed instant restore)
       let storedDatasets: DatasetItem[] = [];
@@ -836,6 +926,39 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
 
   useEffect(() => {
     fetchData();
+
+    const handleRefVideoUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent).detail;
+      if (detail?.entry && Array.isArray(detail?.keys)) {
+        setReferenceVideos((prev) => {
+          const next = { ...prev };
+          detail.keys.forEach((k: string) => {
+            next[k] = detail.entry;
+          });
+          return next;
+        });
+      }
+    };
+
+    const handleRefVideoRemoved = (ev: Event) => {
+      const detail = (ev as CustomEvent).detail;
+      if (Array.isArray(detail?.keys)) {
+        setReferenceVideos((prev) => {
+          const next = { ...prev };
+          detail.keys.forEach((k: string) => {
+            delete next[k];
+          });
+          return next;
+        });
+      }
+    };
+
+    window.addEventListener('fitsense_ref_video_updated', handleRefVideoUpdated);
+    window.addEventListener('fitsense_ref_video_removed', handleRefVideoRemoved);
+    return () => {
+      window.removeEventListener('fitsense_ref_video_updated', handleRefVideoUpdated);
+      window.removeEventListener('fitsense_ref_video_removed', handleRefVideoRemoved);
+    };
   }, []);
 
   // Toast Timer

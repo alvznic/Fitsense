@@ -50,7 +50,7 @@ export const normalizeExerciseKey = (str: string | number = ''): string => {
     .replace(/([^s])s$/, '$1');
 };
 
-export const getExerciseSlug = (name: string): string => {
+export const getExerciseSlug = (name: string | number = ''): string => {
   const norm = normalizeExerciseKey(name);
   if (norm === 'bicepcurl') return 'dumbbell_bicep_curls';
   if (norm === 'lateralraise') return 'dumbbell_lateral_raises';
@@ -250,11 +250,58 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
   const pictureFileInputRef = useRef<HTMLInputElement>(null);
 
   // Mobile Reference Video States
-  const [referenceVideos, setReferenceVideos] = useState<Record<string, { url: string; publicId?: string; label?: string; exerciseName?: string }>>({});
+  const [referenceVideos, setReferenceVideos] = useState<Record<string, any>>(() => {
+    try {
+      const cached = localStorage.getItem('fitsense_reference_videos');
+      if (cached) return JSON.parse(cached);
+    } catch {}
+    return {};
+  });
   const [selectingRefEx, setSelectingRefEx] = useState<Exercise | null>(null);
   const [availableRefVideos, setAvailableRefVideos] = useState<Array<{ id: string; url: string; label: string; createdAt?: string }>>([]);
   const [loadingRefVideos, setLoadingRefVideos] = useState<boolean>(false);
   const [previewingRefVideo, setPreviewingRefVideo] = useState<{ url: string; title: string; label: string } | null>(null);
+
+  const cleanVideoUrl = (u?: string): string => {
+    if (!u) return '';
+    return u.split('?')[0].replace(/^https?:\/\//, '').trim();
+  };
+
+  const getExerciseRefVideo = (e: { id: string | number; name: string; referenceVideo?: any }) => {
+    const keys = [
+      normalizeExerciseKey(e.name),
+      getExerciseSlug(e.name),
+      String(e.id),
+      normalizeExerciseKey(String(e.id)),
+      e.name,
+    ].filter(Boolean);
+
+    for (const k of keys) {
+      const found = referenceVideos[k];
+      if (found && (found.url || found.video_url)) {
+        return {
+          ...found,
+          url: found.url || found.video_url,
+        };
+      }
+    }
+
+    if (e.referenceVideo && (e.referenceVideo.url || e.referenceVideo.video_url)) {
+      return {
+        ...e.referenceVideo,
+        url: e.referenceVideo.url || e.referenceVideo.video_url,
+      };
+    }
+
+    return null;
+  };
+
+  const isCurrentVideo = (itemUrl: string) => {
+    if (!selectingRefEx) return false;
+    const currentRef = getExerciseRefVideo(selectingRefEx);
+    if (!currentRef?.url) return false;
+    return cleanVideoUrl(currentRef.url) === cleanVideoUrl(itemUrl);
+  };
 
   const openSelectRefVideo = async (exercise: Exercise) => {
     setSelectingRefEx(exercise);
@@ -283,84 +330,140 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
     }
   };
 
-  const handleSetRefVideoFromList = async (videoUrl: string, label: string, publicId?: string) => {
+  const handleSetRefVideoFromList = (videoUrl: string, label: string, publicId?: string) => {
     if (!selectingRefEx) return;
+    const targetEx = selectingRefEx;
+    const cleanUrlStr = videoUrl.startsWith('http://') ? videoUrl.replace('http://', 'https://') : videoUrl;
+
+    const keys = [
+      normalizeExerciseKey(targetEx.name),
+      getExerciseSlug(targetEx.name),
+      String(targetEx.id),
+      normalizeExerciseKey(String(targetEx.id)),
+      targetEx.name,
+    ].filter(Boolean);
+
+    const videoEntry = {
+      url: cleanUrlStr,
+      video_url: cleanUrlStr,
+      publicId: publicId || '',
+      public_id: publicId || '',
+      label: label || 'Good Form',
+      exerciseName: targetEx.name,
+      exercise_name: targetEx.name,
+      exerciseId: targetEx.id,
+      exercise_id: targetEx.id,
+      updatedAt: new Date().toISOString(),
+    };
+
+    // 1. Instant optimistic update across state, exercises list, and localStorage
+    setReferenceVideos((prev) => {
+      const next = { ...prev };
+      keys.forEach((k) => { next[k] = videoEntry; });
+      return next;
+    });
+
+    setExercises((prev) =>
+      prev.map((item) =>
+        item.id === targetEx.id || normalizeExerciseKey(item.name) === normalizeExerciseKey(targetEx.name)
+          ? { ...item, referenceVideo: videoEntry }
+          : item
+      )
+    );
+
     try {
-      const payload = {
-        exercise_id: String(selectingRefEx.id),
-        exercise_name: selectingRefEx.name,
-        video_url: videoUrl,
-        public_id: publicId,
-        label,
-      };
+      const stored = JSON.parse(localStorage.getItem('fitsense_reference_videos') || '{}');
+      keys.forEach((k) => { stored[k] = videoEntry; });
+      localStorage.setItem('fitsense_reference_videos', JSON.stringify(stored));
+    } catch {}
 
-      try {
-        await axios.post(`${AI_ENGINE_URL}/dataset/reference_video`, payload, { timeout: 15000 });
-      } catch (e) {
-        console.warn('AI engine ref video save error:', e);
-      }
+    window.dispatchEvent(new CustomEvent('fitsense_ref_video_updated', {
+      detail: { keys, entry: videoEntry }
+    }));
 
-      try {
-        const token = localStorage.getItem('fitsense_admin_token');
-        await axios.post(
-          `${BACKEND_URL}/admin/exercises/${selectingRefEx.id}/reference-video`,
-          { videoUrl, publicId, label, name: selectingRefEx.name },
-          { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 }
-        );
-      } catch (e) {
-        console.warn('Backend ref video save error:', e);
-      }
+    setToastMessage(`Assigned mobile reference video for ${targetEx.name}!`);
 
-      const key = normalizeExerciseKey(selectingRefEx.name);
-      const videoEntry = { url: videoUrl, publicId, label, exerciseName: selectingRefEx.name };
-      setReferenceVideos((prev) => ({
-        ...prev,
-        [key]: videoEntry,
-        [String(selectingRefEx.id)]: videoEntry,
-      }));
+    // 2. Background non-blocking persistence
+    const token = localStorage.getItem('fitsense_admin_token');
+    const aiPayload = {
+      exercise_id: String(targetEx.id),
+      exercise_name: targetEx.name,
+      video_url: cleanUrlStr,
+      public_id: publicId,
+      label,
+    };
+    const backendPayload = {
+      videoUrl: cleanUrlStr,
+      publicId,
+      label,
+      name: targetEx.name,
+    };
 
-      setToastMessage(`Assigned reference video for ${selectingRefEx.name}!`);
-      setSelectingRefEx(null);
-    } catch (err: any) {
-      setToastMessage(`Failed to set reference video: ${err?.message || 'Error'}`);
-    }
+    Promise.allSettled([
+      axios.post(`${AI_ENGINE_URL}/dataset/reference_video`, aiPayload, { timeout: 15000 }),
+      axios.post(`${BACKEND_URL}/admin/exercises/${targetEx.id}/reference-video`, backendPayload, {
+        headers: { Authorization: `Bearer ${token}` },
+        timeout: 15000,
+      }),
+    ]).catch((err) => {
+      console.warn('Background sync warning for reference video:', err);
+    });
   };
 
-  const handleUnsetRefVideoFromList = async () => {
+  const handleUnsetRefVideoFromList = () => {
     if (!selectingRefEx) return;
+    const targetEx = selectingRefEx;
+
+    const keys = [
+      normalizeExerciseKey(targetEx.name),
+      getExerciseSlug(targetEx.name),
+      String(targetEx.id),
+      normalizeExerciseKey(String(targetEx.id)),
+      targetEx.name,
+    ].filter(Boolean);
+
+    // 1. Instant optimistic removal
+    setReferenceVideos((prev) => {
+      const next = { ...prev };
+      keys.forEach((k) => { delete next[k]; });
+      return next;
+    });
+
+    setExercises((prev) =>
+      prev.map((item) =>
+        item.id === targetEx.id || normalizeExerciseKey(item.name) === normalizeExerciseKey(targetEx.name)
+          ? { ...item, referenceVideo: undefined }
+          : item
+      )
+    );
+
     try {
-      try {
-        await axios.delete(`${AI_ENGINE_URL}/dataset/reference_video`, {
-          params: { exercise_id: String(selectingRefEx.id) },
-          timeout: 15000,
-        });
-      } catch {}
+      const stored = JSON.parse(localStorage.getItem('fitsense_reference_videos') || '{}');
+      keys.forEach((k) => { delete stored[k]; });
+      localStorage.setItem('fitsense_reference_videos', JSON.stringify(stored));
+    } catch {}
 
-      try {
-        const token = localStorage.getItem('fitsense_admin_token');
-        await axios.delete(
-          `${BACKEND_URL}/admin/exercises/${selectingRefEx.id}/reference-video`,
-          {
-            headers: { Authorization: `Bearer ${token}` },
-            params: { name: selectingRefEx.name },
-            timeout: 15000,
-          }
-        );
-      } catch {}
+    window.dispatchEvent(new CustomEvent('fitsense_ref_video_removed', {
+      detail: { keys }
+    }));
 
-      const key = normalizeExerciseKey(selectingRefEx.name);
-      setReferenceVideos((prev) => {
-        const next = { ...prev };
-        delete next[key];
-        delete next[String(selectingRefEx.id)];
-        return next;
-      });
+    setToastMessage(`Removed mobile reference video for ${targetEx.name}.`);
 
-      setToastMessage(`Removed reference video for ${selectingRefEx.name}.`);
-      setSelectingRefEx(null);
-    } catch (err: any) {
-      setToastMessage(`Failed to remove reference video: ${err?.message || 'Error'}`);
-    }
+    // 2. Background non-blocking deletion
+    const token = localStorage.getItem('fitsense_admin_token');
+    Promise.allSettled([
+      axios.delete(`${AI_ENGINE_URL}/dataset/reference_video`, {
+        params: { exercise_id: String(targetEx.id) },
+        timeout: 15000,
+      }),
+      axios.delete(`${BACKEND_URL}/admin/exercises/${targetEx.id}/reference-video`, {
+        headers: { Authorization: `Bearer ${token}` },
+        params: { name: targetEx.name },
+        timeout: 15000,
+      }),
+    ]).catch((err) => {
+      console.warn('Background delete warning for reference video:', err);
+    });
   };
 
   const fetchDatasetCounts = async () => {
@@ -520,11 +623,28 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
           deduped.push(updatedWithImage);
         }
       });
-      // 3. Fetch Reference Videos mapping
+      // 3. Fetch Reference Videos mapping with localStorage caching & normalization
+      let loadedRefMap: Record<string, any> = {};
+      try {
+        const cached = localStorage.getItem('fitsense_reference_videos');
+        if (cached) loadedRefMap = JSON.parse(cached);
+      } catch {}
+
       try {
         const refRes = await axios.get(`${AI_ENGINE_URL}/dataset/reference_videos`, { timeout: 15000 });
         if (refRes.data?.status === 'success' && refRes.data?.reference_videos) {
-          setReferenceVideos(refRes.data.reference_videos);
+          Object.entries(refRes.data.reference_videos).forEach(([k, item]: [string, any]) => {
+            const url = item?.url || item?.video_url;
+            if (url) {
+              const normItem = { ...item, url, video_url: url };
+              loadedRefMap[k] = normItem;
+              loadedRefMap[normalizeExerciseKey(k)] = normItem;
+              if (item.exercise_name) {
+                loadedRefMap[normalizeExerciseKey(item.exercise_name)] = normItem;
+                loadedRefMap[getExerciseSlug(item.exercise_name)] = normItem;
+              }
+            }
+          });
         }
       } catch {}
       try {
@@ -534,9 +654,27 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
           timeout: 15000,
         });
         if (bRefRes.data?.success && bRefRes.data?.referenceVideos) {
-          setReferenceVideos((prev) => ({ ...prev, ...bRefRes.data.referenceVideos }));
+          Object.entries(bRefRes.data.referenceVideos).forEach(([k, item]: [string, any]) => {
+            const url = item?.url || item?.video_url;
+            if (url) {
+              const normItem = { ...item, url, video_url: url };
+              loadedRefMap[k] = normItem;
+              loadedRefMap[normalizeExerciseKey(k)] = normItem;
+              if (item.exerciseName) {
+                loadedRefMap[normalizeExerciseKey(item.exerciseName)] = normItem;
+                loadedRefMap[getExerciseSlug(item.exerciseName)] = normItem;
+              }
+            }
+          });
         }
       } catch {}
+
+      if (Object.keys(loadedRefMap).length > 0) {
+        setReferenceVideos((prev) => ({ ...loadedRefMap, ...prev }));
+        try {
+          localStorage.setItem('fitsense_reference_videos', JSON.stringify(loadedRefMap));
+        } catch {}
+      }
 
       setExercises(deduped);
     } catch (err: any) {
@@ -558,9 +696,58 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
     const handleImagesUpdated = () => {
       setImageRefreshKey((k) => k + 1);
     };
+
+    const handleRefVideoUpdated = (ev: Event) => {
+      const detail = (ev as CustomEvent).detail;
+      if (detail?.entry && Array.isArray(detail?.keys)) {
+        setReferenceVideos((prev) => {
+          const next = { ...prev };
+          detail.keys.forEach((k: string) => {
+            next[k] = detail.entry;
+          });
+          return next;
+        });
+        if (detail.exerciseId || detail.exerciseName) {
+          setExercises((prev) =>
+            prev.map((item) =>
+              item.id === detail.exerciseId || normalizeExerciseKey(item.name) === normalizeExerciseKey(detail.exerciseName || '')
+                ? { ...item, referenceVideo: detail.entry }
+                : item
+            )
+          );
+        }
+      }
+    };
+
+    const handleRefVideoRemoved = (ev: Event) => {
+      const detail = (ev as CustomEvent).detail;
+      if (Array.isArray(detail?.keys)) {
+        setReferenceVideos((prev) => {
+          const next = { ...prev };
+          detail.keys.forEach((k: string) => {
+            delete next[k];
+          });
+          return next;
+        });
+        if (detail.exerciseId || detail.exerciseName) {
+          setExercises((prev) =>
+            prev.map((item) =>
+              item.id === detail.exerciseId || normalizeExerciseKey(item.name) === normalizeExerciseKey(detail.exerciseName || '')
+                ? { ...item, referenceVideo: undefined }
+                : item
+            )
+          );
+        }
+      }
+    };
+
     window.addEventListener('fitsense_exercise_images_updated', handleImagesUpdated);
+    window.addEventListener('fitsense_ref_video_updated', handleRefVideoUpdated);
+    window.addEventListener('fitsense_ref_video_removed', handleRefVideoRemoved);
     return () => {
       window.removeEventListener('fitsense_exercise_images_updated', handleImagesUpdated);
+      window.removeEventListener('fitsense_ref_video_updated', handleRefVideoUpdated);
+      window.removeEventListener('fitsense_ref_video_removed', handleRefVideoRemoved);
     };
   }, []);
 
@@ -1450,8 +1637,7 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                                 </p>
                               )}
                               {(() => {
-                                const key = normalizeExerciseKey(e.name);
-                                const refVideo = referenceVideos[key] || referenceVideos[String(e.id)] || e.referenceVideo;
+                                const refVideo = getExerciseRefVideo(e);
                                 return (
                                   <div className="flex items-center gap-1.5 mt-2 flex-wrap">
                                     <button
@@ -1572,8 +1758,7 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                         {/* Show on Mobile Guide Column */}
                         <td className="px-4 py-4" onClick={(ev) => ev.stopPropagation()}>
                           {(() => {
-                            const key = normalizeExerciseKey(e.name);
-                            const refVideo = referenceVideos[key] || referenceVideos[String(e.id)] || e.referenceVideo;
+                            const refVideo = getExerciseRefVideo(e);
                             if (refVideo?.url) {
                               return (
                                 <div className="flex items-center gap-1.5">
@@ -2713,9 +2898,7 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                   {availableRefVideos.map((item) => {
-                    const key = normalizeExerciseKey(selectingRefEx.name);
-                    const currentRef = referenceVideos[key] || referenceVideos[String(selectingRefEx.id)];
-                    const isCurrent = currentRef?.url?.split('?')[0] === item.url.split('?')[0];
+                    const isCurrent = isCurrentVideo(item.url);
 
                     return (
                       <div

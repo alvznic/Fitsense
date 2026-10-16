@@ -110,7 +110,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
 
           {/* Hero Visual Container with Dataset Video Playback */}
           <View className="relative w-full h-56 bg-slate-950 overflow-hidden">
-            {isPlayingVideo && hasVideo ? (
+            {isPlayingVideo && hasVideo && exercise.videoUrl ? (
               <InlineVideoPlayer videoUrl={exercise.videoUrl} />
             ) : (
               <Image

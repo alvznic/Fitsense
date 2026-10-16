@@ -173,9 +173,23 @@ export default function WorkoutsTabScreen() {
     try {
       Haptics.selectionAsync();
     } catch {}
-    const detail = safeGetExerciseDetail(ex?.name || ex?.id || ex?.detail?.name || ex?.detail?.id);
+    const identifier = ex?.name || ex?.id || ex?.detail?.name || ex?.detail?.id;
+    const detail = safeGetExerciseDetail(identifier);
     setSelectedDetailExercise(detail);
     setIsDetailModalVisible(true);
+
+    // Concurrently refresh reference videos in background to immediately reflect any admin change
+    fetchReferenceVideos().then(() => {
+      const refreshed = safeGetExerciseDetail(identifier);
+      setSelectedDetailExercise((prev) => {
+        if (!prev) return refreshed;
+        return {
+          ...prev,
+          videoUrl: refreshed.videoUrl,
+          referenceVideo: refreshed.referenceVideo,
+        };
+      });
+    }).catch(() => {});
   };
 
   const handleLaunchTrackerFromModal = (detail: ExerciseDetail) => {
