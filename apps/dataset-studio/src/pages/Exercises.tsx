@@ -26,6 +26,10 @@ import {
   Image as ImageIcon,
   Dumbbell,
   Link as LinkIcon,
+  Star,
+  Smartphone,
+  Play,
+  Video,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import axios from 'axios';
@@ -85,6 +89,14 @@ export interface Exercise {
   description?: string;
   instructions?: string;
   imageUrl?: string;
+  videoUrl?: string;
+  referenceVideo?: {
+    url: string;
+    publicId?: string;
+    label?: string;
+    exerciseName?: string;
+    setAt?: string;
+  };
   formCues?: string[];
   commonMistakes?: AiViolationTrigger[] | string[];
   usageCount?: number;
@@ -237,6 +249,120 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
   const [isSavingPicture, setIsSavingPicture] = useState<boolean>(false);
   const [, setImageRefreshKey] = useState<number>(0);
   const pictureFileInputRef = useRef<HTMLInputElement>(null);
+
+  // Mobile Reference Video States
+  const [referenceVideos, setReferenceVideos] = useState<Record<string, { url: string; publicId?: string; label?: string; exerciseName?: string }>>({});
+  const [selectingRefEx, setSelectingRefEx] = useState<Exercise | null>(null);
+  const [availableRefVideos, setAvailableRefVideos] = useState<Array<{ id: string; url: string; label: string; createdAt?: string }>>([]);
+  const [loadingRefVideos, setLoadingRefVideos] = useState<boolean>(false);
+  const [previewingRefVideo, setPreviewingRefVideo] = useState<{ url: string; title: string; label: string } | null>(null);
+
+  const openSelectRefVideo = async (exercise: Exercise) => {
+    setSelectingRefEx(exercise);
+    setLoadingRefVideos(true);
+    try {
+      const res = await axios.get(`${AI_ENGINE_URL}/dataset/list`, { timeout: 30000 });
+      if (res.data?.status === 'success' && Array.isArray(res.data?.videos)) {
+        const exSlug = getExerciseSlug(exercise.name);
+        const normKey = normalizeExerciseKey(exercise.name);
+        const filtered = res.data.videos.filter((v: any) => {
+          const vSlug = String(v.exercise_id || '').toLowerCase();
+          const vNorm = normalizeExerciseKey(vSlug);
+          return vSlug === exSlug || vNorm === normKey || normalizeExerciseKey(exercise.id) === vNorm;
+        }).map((v: any, idx: number) => ({
+          id: v.id || `video-${idx}`,
+          url: v.url?.startsWith('http://') ? v.url.replace('http://', 'https://') : v.url,
+          label: v.label === 'form_violation' ? 'Form Violation' : 'Good Form',
+          createdAt: v.created_at ? v.created_at.split('T')[0] : undefined,
+        }));
+        setAvailableRefVideos(filtered);
+      }
+    } catch {
+      setAvailableRefVideos([]);
+    } finally {
+      setLoadingRefVideos(false);
+    }
+  };
+
+  const handleSetRefVideoFromList = async (videoUrl: string, label: string, publicId?: string) => {
+    if (!selectingRefEx) return;
+    try {
+      const payload = {
+        exercise_id: String(selectingRefEx.id),
+        exercise_name: selectingRefEx.name,
+        video_url: videoUrl,
+        public_id: publicId,
+        label,
+      };
+
+      try {
+        await axios.post(`${AI_ENGINE_URL}/dataset/reference_video`, payload, { timeout: 15000 });
+      } catch (e) {
+        console.warn('AI engine ref video save error:', e);
+      }
+
+      try {
+        const token = localStorage.getItem('fitsense_admin_token');
+        await axios.post(
+          `${BACKEND_URL}/admin/exercises/${selectingRefEx.id}/reference-video`,
+          { videoUrl, publicId, label, name: selectingRefEx.name },
+          { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 }
+        );
+      } catch (e) {
+        console.warn('Backend ref video save error:', e);
+      }
+
+      const key = normalizeExerciseKey(selectingRefEx.name);
+      const videoEntry = { url: videoUrl, publicId, label, exerciseName: selectingRefEx.name };
+      setReferenceVideos((prev) => ({
+        ...prev,
+        [key]: videoEntry,
+        [String(selectingRefEx.id)]: videoEntry,
+      }));
+
+      setToastMessage(`Assigned reference video for ${selectingRefEx.name}!`);
+      setSelectingRefEx(null);
+    } catch (err: any) {
+      setToastMessage(`Failed to set reference video: ${err?.message || 'Error'}`);
+    }
+  };
+
+  const handleUnsetRefVideoFromList = async () => {
+    if (!selectingRefEx) return;
+    try {
+      try {
+        await axios.delete(`${AI_ENGINE_URL}/dataset/reference_video`, {
+          params: { exercise_id: String(selectingRefEx.id) },
+          timeout: 15000,
+        });
+      } catch {}
+
+      try {
+        const token = localStorage.getItem('fitsense_admin_token');
+        await axios.delete(
+          `${BACKEND_URL}/admin/exercises/${selectingRefEx.id}/reference-video`,
+          {
+            headers: { Authorization: `Bearer ${token}` },
+            params: { name: selectingRefEx.name },
+            timeout: 15000,
+          }
+        );
+      } catch {}
+
+      const key = normalizeExerciseKey(selectingRefEx.name);
+      setReferenceVideos((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        delete next[String(selectingRefEx.id)];
+        return next;
+      });
+
+      setToastMessage(`Removed reference video for ${selectingRefEx.name}.`);
+      setSelectingRefEx(null);
+    } catch (err: any) {
+      setToastMessage(`Failed to remove reference video: ${err?.message || 'Error'}`);
+    }
+  };
 
   const fetchDatasetCounts = async () => {
     const token = localStorage.getItem('fitsense_admin_token');
@@ -395,6 +521,24 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
           deduped.push(updatedWithImage);
         }
       });
+      // 3. Fetch Reference Videos mapping
+      try {
+        const refRes = await axios.get(`${AI_ENGINE_URL}/dataset/reference_videos`, { timeout: 15000 });
+        if (refRes.data?.status === 'success' && refRes.data?.reference_videos) {
+          setReferenceVideos(refRes.data.reference_videos);
+        }
+      } catch {}
+      try {
+        const token = localStorage.getItem('fitsense_admin_token');
+        const bRefRes = await axios.get(`${BACKEND_URL}/admin/exercises/reference-videos`, {
+          headers: { Authorization: `Bearer ${token}` },
+          timeout: 15000,
+        });
+        if (bRefRes.data?.success && bRefRes.data?.referenceVideos) {
+          setReferenceVideos((prev) => ({ ...prev, ...bRefRes.data.referenceVideos }));
+        }
+      } catch {}
+
       setExercises(deduped);
     } catch (err: any) {
       if (err.response?.status === 401 || err.response?.status === 403) {
@@ -1254,6 +1398,7 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                     <th className="px-4 py-3.5">Difficulty</th>
                     <th className="px-4 py-3.5">AI Detection</th>
                     <th className="px-4 py-3.5">Datasets</th>
+                    <th className="px-4 py-3.5">Reference Video</th>
                     <th className="px-4 py-3.5">Workout Usage</th>
                     <th className="px-5 py-3.5 text-right">Actions</th>
                   </tr>
@@ -1305,6 +1450,44 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                                   {e.description}
                                 </p>
                               )}
+                              {(() => {
+                                const key = normalizeExerciseKey(e.name);
+                                const refVideo = referenceVideos[key] || referenceVideos[String(e.id)] || e.referenceVideo;
+                                return (
+                                  <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
+                                    <button
+                                      type="button"
+                                      onClick={(ev) => {
+                                        ev.stopPropagation();
+                                        openSelectRefVideo(e);
+                                      }}
+                                      className={cn(
+                                        'inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold transition-all cursor-pointer shadow-2xs border',
+                                        refVideo?.url
+                                          ? 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100'
+                                          : 'bg-zinc-50 text-zinc-600 border-zinc-200 hover:bg-amber-50 hover:text-amber-800 hover:border-amber-300'
+                                      )}
+                                      title={refVideo?.url ? 'Change mobile reference guide video' : 'Assign mobile reference guide video'}
+                                    >
+                                      <Smartphone className="w-2.5 h-2.5 text-amber-600" />
+                                      <span>{refVideo?.url ? 'Guide Video: Active' : 'Assign Guide Video'}</span>
+                                    </button>
+                                    {refVideo?.url && (
+                                      <button
+                                        type="button"
+                                        onClick={(ev) => {
+                                          ev.stopPropagation();
+                                          setPreviewingRefVideo({ url: refVideo.url, title: e.name, label: refVideo.label || 'Good Form' });
+                                        }}
+                                        className="text-[10px] text-zinc-400 hover:text-zinc-700 font-semibold underline cursor-pointer"
+                                        title="Preview video"
+                                      >
+                                        Preview
+                                      </button>
+                                    )}
+                                  </div>
+                                );
+                              })()}
                             </div>
                           </div>
                         </td>
@@ -1382,6 +1565,45 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                                 <span>
                                   {count} {count === 1 ? 'dataset' : 'datasets'}
                                 </span>
+                              </button>
+                            );
+                          })()}
+                        </td>
+
+                        {/* Mobile Reference Video */}
+                        <td className="px-4 py-4" onClick={(ev) => ev.stopPropagation()}>
+                          {(() => {
+                            const key = normalizeExerciseKey(e.name);
+                            const refVideo = referenceVideos[key] || referenceVideos[String(e.id)] || e.referenceVideo;
+                            if (refVideo?.url) {
+                              return (
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    onClick={() => setPreviewingRefVideo({ url: refVideo.url, title: e.name, label: refVideo.label || 'Good Form' })}
+                                    className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200/90 text-amber-800 text-xs font-bold inline-flex items-center gap-1.5 hover:bg-amber-100 transition-colors shadow-2xs cursor-pointer"
+                                    title="Preview mobile reference video"
+                                  >
+                                    <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
+                                    <span>Active Video</span>
+                                  </button>
+                                  <button
+                                    onClick={() => openSelectRefVideo(e)}
+                                    className="text-[11px] text-zinc-400 hover:text-zinc-700 font-medium underline cursor-pointer"
+                                    title="Change assigned video"
+                                  >
+                                    Change
+                                  </button>
+                                </div>
+                              );
+                            }
+                            return (
+                              <button
+                                onClick={() => openSelectRefVideo(e)}
+                                className="px-2.5 py-1 rounded-lg bg-white border border-dashed border-zinc-200 text-zinc-500 hover:border-amber-400 hover:text-amber-800 hover:bg-amber-50/50 text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"
+                                title="Assign a video from datasets for mobile users"
+                              >
+                                <Smartphone className="w-3 h-3 text-zinc-400" />
+                                <span>Assign Video</span>
                               </button>
                             );
                           })()}
@@ -1559,14 +1781,25 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                       <p className="text-xs font-semibold text-zinc-300 uppercase tracking-wider">Exercise Visual Reference</p>
                       <p className="text-white font-bold text-base">{selected.name}</p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => openUploadPictureModal(selected)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/90 hover:bg-white text-zinc-900 text-xs font-semibold shadow-md transition-all cursor-pointer backdrop-blur-xs"
-                    >
-                      <Camera className="w-3.5 h-3.5 text-[#8B0000]" />
-                      Change Picture
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openSelectRefVideo(selected)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold shadow-md transition-all cursor-pointer"
+                        title="Change or assign mobile guide video"
+                      >
+                        <Smartphone className="w-3.5 h-3.5 text-white" />
+                        Guide Video
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openUploadPictureModal(selected)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/90 hover:bg-white text-zinc-900 text-xs font-semibold shadow-md transition-all cursor-pointer backdrop-blur-xs"
+                      >
+                        <Camera className="w-3.5 h-3.5 text-[#8B0000]" />
+                        Change Picture
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1719,15 +1952,24 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
 
             {/* Modal Footer */}
             <div className="flex items-center justify-between px-6 py-4 border-t border-zinc-100 bg-zinc-50/50">
-              <button
-                onClick={() => {
-                  closeModal();
-                  openEdit(selected);
-                }}
-                className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-xl hover:bg-blue-100 transition-all cursor-pointer"
-              >
-                <Edit2 className="w-3.5 h-3.5" /> Edit Exercise
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => {
+                    closeModal();
+                    openEdit(selected);
+                  }}
+                  className="flex items-center gap-2 px-4 py-2 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-xl hover:bg-blue-100 transition-all cursor-pointer"
+                >
+                  <Edit2 className="w-3.5 h-3.5" /> Edit Exercise
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openSelectRefVideo(selected)}
+                  className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl hover:bg-amber-100 transition-all cursor-pointer"
+                >
+                  <Smartphone className="w-3.5 h-3.5 text-amber-600" /> Reference Video
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={closeModal}
@@ -1828,6 +2070,78 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                       </div>
                     )}
                   </div>
+                </div>
+
+                {/* Mobile Reference Guide Video Field */}
+                <div className="sm:col-span-2">
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-xs font-bold text-zinc-700">Mobile Reference Guide Video</label>
+                    {selected && (
+                      <button
+                        type="button"
+                        onClick={() => openSelectRefVideo(selected)}
+                        className="text-[11px] text-[#8B0000] hover:underline font-semibold cursor-pointer"
+                      >
+                        Choose from Datasets
+                      </button>
+                    )}
+                  </div>
+                  {(() => {
+                    const key = normalizeExerciseKey(form.name || selected?.name || '');
+                    const refVideo = referenceVideos[key] || (selected ? referenceVideos[String(selected.id)] || selected.referenceVideo : undefined);
+                    if (refVideo?.url) {
+                      return (
+                        <div className="flex items-center justify-between p-3 rounded-xl bg-amber-50/70 border border-amber-200 text-xs">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-7 h-7 rounded-lg bg-amber-100 flex items-center justify-center text-amber-800 flex-shrink-0">
+                              <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="font-bold text-zinc-800 truncate">Active Reference Video</p>
+                              <p className="text-[11px] text-zinc-500 truncate">{refVideo.label || 'Good Form'} clip assigned</p>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setPreviewingRefVideo({ url: refVideo.url, title: form.name, label: refVideo.label || 'Good Form' })}
+                              className="px-2.5 py-1 rounded-lg bg-white border border-amber-200 text-amber-800 text-[11px] font-semibold hover:bg-amber-100 cursor-pointer"
+                            >
+                              Preview
+                            </button>
+                            {selected && (
+                              <button
+                                type="button"
+                                onClick={() => openSelectRefVideo(selected)}
+                                className="px-2.5 py-1 rounded-lg bg-amber-500 text-white text-[11px] font-bold hover:bg-amber-600 cursor-pointer shadow-xs"
+                              >
+                                Change
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    }
+                    return (
+                      <div className="flex items-center justify-between p-3 rounded-xl bg-zinc-50 border border-dashed border-zinc-200 text-xs">
+                        <div className="flex items-center gap-2 text-zinc-500">
+                          <Smartphone className="w-4 h-4 text-zinc-400" />
+                          <span>No reference video chosen yet</span>
+                        </div>
+                        {selected ? (
+                          <button
+                            type="button"
+                            onClick={() => openSelectRefVideo(selected)}
+                            className="px-3 py-1 rounded-lg bg-white border border-zinc-200 hover:border-amber-400 hover:text-amber-800 text-zinc-700 text-[11px] font-semibold transition-colors cursor-pointer"
+                          >
+                            Assign Video
+                          </button>
+                        ) : (
+                          <span className="text-[11px] text-zinc-400">Save exercise first to assign clip</span>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 <div>
@@ -2295,6 +2609,203 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                   )}
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Preview Reference Video Modal */}
+      {previewingRefVideo && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-white rounded-3xl border border-zinc-200 shadow-2xl max-w-xl w-full overflow-hidden flex flex-col">
+            <div className="flex items-center justify-between p-5 border-b border-zinc-100 bg-white">
+              <div className="flex items-center gap-2">
+                <Star className="w-4 h-4 fill-amber-500 text-amber-500" />
+                <h3 className="font-bold text-zinc-900 text-sm">
+                  Mobile Reference Video: {previewingRefVideo.title}
+                </h3>
+                <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  {previewingRefVideo.label}
+                </span>
+              </div>
+              <button
+                onClick={() => setPreviewingRefVideo(null)}
+                className="p-1 rounded-full hover:bg-zinc-100 text-zinc-400 hover:text-zinc-600 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-5 bg-black">
+              <div className="relative aspect-video rounded-xl overflow-hidden bg-black flex items-center justify-center">
+                <video
+                  src={previewingRefVideo.url}
+                  controls
+                  autoPlay
+                  loop
+                  playsInline
+                  className="w-full h-full object-contain"
+                />
+              </div>
+            </div>
+            <div className="p-4 bg-zinc-50 border-t border-zinc-100 flex items-center justify-between">
+              <p className="text-xs text-zinc-500">
+                This video is actively shown to mobile users in the workout movement guide.
+              </p>
+              <button
+                onClick={() => setPreviewingRefVideo(null)}
+                className="px-4 py-1.5 bg-zinc-800 text-white rounded-xl text-xs font-semibold hover:bg-zinc-900 transition-colors cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Select Reference Video Picker Modal */}
+      {selectingRefEx && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs animate-in fade-in duration-150">
+          <div className="bg-white rounded-3xl border border-zinc-200 shadow-2xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden">
+            <div className="flex items-center justify-between p-5 border-b border-zinc-100 bg-white flex-shrink-0">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 font-bold">
+                  <Smartphone className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-zinc-900 text-base leading-tight">
+                    Select Mobile Reference Video
+                  </h3>
+                  <p className="text-xs text-zinc-500 mt-0.5">
+                    Choose the dataset video that athletes see as the technique demo for <strong className="text-zinc-800">{selectingRefEx.name}</strong>.
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setSelectingRefEx(null)}
+                className="p-1.5 rounded-full hover:bg-zinc-100 text-zinc-400 hover:text-zinc-600 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-3 flex-1">
+              {loadingRefVideos ? (
+                <div className="py-12 text-center text-zinc-500">
+                  <RefreshCw className="w-8 h-8 text-[#8B0000] animate-spin mx-auto mb-2" />
+                  <p className="text-xs font-semibold">Loading dataset videos for this exercise...</p>
+                </div>
+              ) : availableRefVideos.length === 0 ? (
+                <div className="py-12 text-center text-zinc-400 bg-zinc-50 rounded-2xl border border-dashed border-zinc-200 p-8">
+                  <Video className="w-10 h-10 text-zinc-300 mx-auto mb-2" />
+                  <p className="text-sm font-bold text-zinc-700 mb-1">No dataset videos recorded yet</p>
+                  <p className="text-xs text-zinc-500 max-w-md mx-auto mb-4">
+                    To display a video for {selectingRefEx.name}, record or upload training videos in the Datasets tab.
+                  </p>
+                  <button
+                    onClick={() => {
+                      const slug = getExerciseSlug(selectingRefEx.name);
+                      setSelectingRefEx(null);
+                      if (onNavigate) onNavigate('datasets', slug);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#8B0000] text-white text-xs font-semibold rounded-xl hover:bg-[#720000] cursor-pointer"
+                  >
+                    Go to Datasets tab
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {availableRefVideos.map((item) => {
+                    const key = normalizeExerciseKey(selectingRefEx.name);
+                    const currentRef = referenceVideos[key] || referenceVideos[String(selectingRefEx.id)];
+                    const isCurrent = currentRef?.url?.split('?')[0] === item.url.split('?')[0];
+
+                    return (
+                      <div
+                        key={item.id}
+                        className={cn(
+                          'rounded-2xl border p-3 flex flex-col justify-between transition-all bg-white',
+                          isCurrent
+                            ? 'border-amber-400 bg-amber-50/30 shadow-xs ring-2 ring-amber-400/30'
+                            : 'border-zinc-200 hover:border-zinc-300 hover:shadow-xs'
+                        )}
+                      >
+                        <div className="relative aspect-video rounded-xl overflow-hidden bg-black mb-2.5">
+                          <video
+                            src={item.url}
+                            loop
+                            muted
+                            playsInline
+                            className="w-full h-full object-cover"
+                            onMouseEnter={(e) => {
+                              const p = e.currentTarget.play();
+                              if (p !== undefined) p.catch(() => {});
+                            }}
+                            onMouseLeave={(e) => {
+                              e.currentTarget.pause();
+                              e.currentTarget.currentTime = 0;
+                            }}
+                          />
+                          <div className="absolute top-2 left-2">
+                            <span
+                              className={cn(
+                                'text-[10px] font-bold px-2 py-0.5 rounded-full backdrop-blur-md border text-white',
+                                item.label === 'Form Violation'
+                                  ? 'bg-rose-500/90 border-rose-400'
+                                  : 'bg-emerald-500/90 border-emerald-400'
+                              )}
+                            >
+                              {item.label}
+                            </span>
+                          </div>
+                          {isCurrent && (
+                            <div className="absolute top-2 right-2">
+                              <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-500 text-white border border-amber-300 shadow-sm flex items-center gap-1">
+                                <Star className="w-2.5 h-2.5 fill-white" /> Active
+                              </span>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between text-[11px] text-zinc-500 font-medium">
+                            <span>{item.label}</span>
+                            {item.createdAt && <span>{item.createdAt}</span>}
+                          </div>
+
+                          {isCurrent ? (
+                            <button
+                              onClick={handleUnsetRefVideoFromList}
+                              className="w-full py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                            >
+                              <Star className="w-3.5 h-3.5 fill-white" />
+                              Active Mobile Reference (Click to Unset)
+                            </button>
+                          ) : (
+                            <button
+                              onClick={() => handleSetRefVideoFromList(item.url, item.label, item.id)}
+                              className="w-full py-2 px-3 rounded-xl bg-zinc-900 hover:bg-[#8B0000] text-white text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-2xs"
+                            >
+                              <Smartphone className="w-3.5 h-3.5" />
+                              Select as Mobile Reference
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="p-4 bg-zinc-50 border-t border-zinc-100 flex items-center justify-between flex-shrink-0">
+              <span className="text-xs text-zinc-500">
+                {availableRefVideos.length} training video{availableRefVideos.length === 1 ? '' : 's'} available
+              </span>
+              <button
+                onClick={() => setSelectingRefEx(null)}
+                className="px-4 py-1.5 bg-white border border-zinc-200 text-zinc-700 rounded-xl text-xs font-semibold hover:bg-zinc-100 cursor-pointer shadow-2xs"
+              >
+                Close
+              </button>
             </div>
           </div>
         </div>

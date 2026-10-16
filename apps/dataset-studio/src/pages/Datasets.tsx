@@ -27,6 +27,8 @@ import {
   FolderOpen,
   Dumbbell,
   Target,
+  Smartphone,
+  Star,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import { StatCard } from '../components/StatCard';
@@ -226,7 +228,122 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
   const [uploadProgress, setUploadProgress] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Mobile Reference Video States
+  const [referenceVideos, setReferenceVideos] = useState<Record<string, { url: string; publicId?: string; label?: string; exerciseName?: string }>>({});
+  const [isSettingReference, setIsSettingReference] = useState<string | null>(null);
 
+  const isReferenceVideo = (dataset: DatasetItem): boolean => {
+    if (!dataset.samples?.[0]?.url) return false;
+    const sampleUrl = dataset.samples[0].url.split('?')[0];
+    const key = normalizeExerciseKey(dataset.exerciseId);
+    const ref = referenceVideos[key] || referenceVideos[String(dataset.exerciseId)];
+    if (!ref?.url) return false;
+    return ref.url.split('?')[0] === sampleUrl;
+  };
+
+  const handleSetReferenceVideo = async (dataset: DatasetItem) => {
+    const sample = dataset.samples?.[0];
+    if (!sample?.url) return;
+    setIsSettingReference(dataset.id);
+    try {
+      const pubId = extractCloudinaryPublicId(dataset) || undefined;
+      const payload = {
+        exercise_id: String(dataset.exerciseId),
+        exercise_name: dataset.exerciseName,
+        video_url: sample.url,
+        public_id: pubId,
+        label: sample.label || 'Good Form',
+      };
+
+      // 1. Send to AI Engine
+      try {
+        await axios.post(`${AI_ENGINE_URL}/dataset/reference_video`, payload, { timeout: 15000 });
+      } catch (e) {
+        console.warn('Could not save reference video to AI engine:', e);
+      }
+
+      // 2. Send to Backend
+      try {
+        const token = localStorage.getItem('fitsense_admin_token');
+        await axios.post(
+          `${BACKEND_URL}/admin/exercises/${dataset.exerciseId}/reference-video`,
+          {
+            videoUrl: sample.url,
+            publicId: pubId,
+            label: sample.label || 'Good Form',
+            name: dataset.exerciseName,
+          },
+          { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 }
+        );
+      } catch (e) {
+        console.warn('Could not save reference video to backend:', e);
+      }
+
+      const key = normalizeExerciseKey(dataset.exerciseId);
+      const updatedEntry = {
+        url: sample.url,
+        publicId: pubId,
+        label: sample.label || 'Good Form',
+        exerciseName: dataset.exerciseName,
+      };
+
+      setReferenceVideos((prev) => ({
+        ...prev,
+        [key]: updatedEntry,
+        [String(dataset.exerciseId)]: updatedEntry,
+      }));
+
+      setToastMessage(`Assigned mobile reference video for ${dataset.exerciseName}!`);
+    } catch (err: any) {
+      setToastMessage(`Failed to set reference video: ${err?.message || 'Error'}`);
+    } finally {
+      setIsSettingReference(null);
+    }
+  };
+
+  const handleUnsetReferenceVideo = async (dataset: DatasetItem) => {
+    setIsSettingReference(dataset.id);
+    try {
+      // 1. Remove from AI engine
+      try {
+        await axios.delete(`${AI_ENGINE_URL}/dataset/reference_video`, {
+          params: { exercise_id: String(dataset.exerciseId) },
+          timeout: 15000,
+        });
+      } catch (e) {
+        console.warn('Could not remove reference video from AI engine:', e);
+      }
+
+      // 2. Remove from Backend
+      try {
+        const token = localStorage.getItem('fitsense_admin_token');
+        await axios.delete(
+          `${BACKEND_URL}/admin/exercises/${dataset.exerciseId}/reference-video`,
+          {
+            headers: { Authorization: `Bearer ${token}` },
+            params: { name: dataset.exerciseName },
+            timeout: 15000,
+          }
+        );
+      } catch (e) {
+        console.warn('Could not remove reference video from backend:', e);
+      }
+
+      const key = normalizeExerciseKey(dataset.exerciseId);
+      setReferenceVideos((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        delete next[String(dataset.exerciseId)];
+        return next;
+      });
+
+      setToastMessage(`Removed reference video for ${dataset.exerciseName}.`);
+    } catch (err: any) {
+      setToastMessage(`Failed to remove reference video: ${err?.message || 'Error'}`);
+    } finally {
+      setIsSettingReference(null);
+    }
+  };
 
   // Fetch Exercises, Backend Datasets, Cloudinary Videos, and Persistent Local Datasets
   const fetchData = async () => {
@@ -294,6 +411,25 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
           }
         } catch { /* use fallback */ }
       }
+
+      // 1b. Fetch Reference Videos from AI engine and Backend
+      let loadedRefVideos: Record<string, any> = {};
+      try {
+        const aiRefRes = await axios.get(`${AI_ENGINE_URL}/dataset/reference_videos`, { timeout: 15000 });
+        if (aiRefRes.data?.status === 'success' && aiRefRes.data?.reference_videos) {
+          loadedRefVideos = { ...aiRefRes.data.reference_videos };
+        }
+      } catch {}
+      try {
+        const backendRefRes = await axios.get(`${BACKEND_URL}/admin/exercises/reference-videos`, {
+          headers: { Authorization: `Bearer ${token}` },
+          timeout: 15000,
+        });
+        if (backendRefRes.data?.success && backendRefRes.data?.referenceVideos) {
+          loadedRefVideos = { ...loadedRefVideos, ...backendRefRes.data.referenceVideos };
+        }
+      } catch {}
+      setReferenceVideos(loadedRefVideos);
 
       // 2. Load Local Storage Persisted Datasets (guaranteed instant restore)
       let storedDatasets: DatasetItem[] = [];
@@ -1692,10 +1828,15 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                     )}
 
                     {/* Top Overlay Badges */}
-                    <div className="absolute top-3 left-3 flex items-center gap-1.5">
+                    <div className="absolute top-3 left-3 flex items-center gap-1.5 flex-wrap max-w-[70%]">
                       <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-black/70 backdrop-blur-md text-white border border-white/20">
                         {ds.category}
                       </span>
+                      {isReferenceVideo(ds) && (
+                        <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-amber-500 text-white border border-amber-300 shadow-sm flex items-center gap-1">
+                          <Star className="w-3 h-3 fill-white" /> Mobile Reference
+                        </span>
+                      )}
                     </div>
 
                     <div className="absolute top-3 right-3 flex items-center gap-1.5">
@@ -1793,6 +1934,37 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
+                </div>
+
+                {/* Mobile Reference Video Selector Button */}
+                <div className="px-3 pb-3 pt-0 bg-zinc-50 border-t border-zinc-100/60">
+                  {isReferenceVideo(ds) ? (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleUnsetReferenceVideo(ds);
+                      }}
+                      disabled={isSettingReference === ds.id}
+                      className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition-all shadow-xs cursor-pointer disabled:opacity-50"
+                      title="Click to remove from mobile app guide"
+                    >
+                      <Star className="w-3.5 h-3.5 fill-white" />
+                      <span>{isSettingReference === ds.id ? 'Updating...' : 'Active Mobile Reference (Click to Unset)'}</span>
+                    </button>
+                  ) : (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleSetReferenceVideo(ds);
+                      }}
+                      disabled={isSettingReference === ds.id}
+                      className="w-full flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg bg-white hover:bg-amber-50 hover:text-amber-800 hover:border-amber-300 border border-zinc-200 text-xs font-semibold text-zinc-700 transition-all shadow-2xs cursor-pointer disabled:opacity-50"
+                      title="Display this video as the official reference guide on mobile"
+                    >
+                      <Smartphone className="w-3.5 h-3.5 text-amber-600" />
+                      <span>{isSettingReference === ds.id ? 'Saving...' : 'Set as Mobile Reference Video'}</span>
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -2469,6 +2641,27 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
           {/* Modal Footer */}
           <div className="p-6 pt-4 pb-6 border-t border-zinc-100 flex items-center justify-between flex-shrink-0 bg-white">
             <div className="flex items-center gap-2">
+              {isReferenceVideo(viewingDataset) ? (
+                <button
+                  onClick={() => handleUnsetReferenceVideo(viewingDataset)}
+                  disabled={isSettingReference === viewingDataset.id}
+                  className="flex items-center gap-1.5 px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-xl transition-all cursor-pointer shadow-xs disabled:opacity-50"
+                  title="Remove from mobile app guide"
+                >
+                  <Star className="w-3.5 h-3.5 fill-white" />
+                  {isSettingReference === viewingDataset.id ? 'Updating...' : 'Active Mobile Reference (Click to Unset)'}
+                </button>
+              ) : (
+                <button
+                  onClick={() => handleSetReferenceVideo(viewingDataset)}
+                  disabled={isSettingReference === viewingDataset.id}
+                  className="flex items-center gap-1.5 px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold rounded-xl transition-all cursor-pointer shadow-2xs disabled:opacity-50"
+                  title="Display this video as the official reference guide on mobile"
+                >
+                  <Smartphone className="w-3.5 h-3.5 text-amber-600" />
+                  {isSettingReference === viewingDataset.id ? 'Saving...' : 'Set as Mobile Reference Video'}
+                </button>
+              )}
               <button
                 onClick={() => {
                   const dsToManage = viewingDataset;

@@ -1,0 +1,1179 @@
+/**
+ * FitSense Exercise Catalog & Knowledge Base
+ * Rich exercise metadata, muscular anatomy targets, pro coaching cues,
+ * high-resolution fitness imagery, and computer vision tracking configurations.
+ */
+
+export interface FormMistake {
+  name: string;
+  description: string;
+  severity: 'High' | 'Medium' | 'Low';
+}
+
+export interface ExerciseDetail {
+  id: string;
+  name: string;
+  category: 'Strength' | 'Bodyweight' | 'Core' | 'Cardio' | 'Mobility' | 'Flexibility';
+  equipment: string;
+  difficulty: 'Beginner' | 'Intermediate' | 'Advanced';
+  targetMuscle: string;
+  primaryMuscles: string;
+  secondaryMuscles: string;
+  imageUrl: string;
+  videoUrl?: string;
+  referenceVideo?: {
+    url: string;
+    publicId?: string;
+    label?: string;
+    exerciseName?: string;
+  };
+  description: string;
+  instructions: string[];
+  formCues: string[];
+  commonMistakes: FormMistake[];
+  trackingPoints: string;
+  modelId: string;
+  themeColor: string;
+}
+
+export function normalizeExerciseKey(str: string | number = ''): string {
+  return String(str)
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
+    .replace(/([^s])s$/, '$1');
+}
+
+export const EXERCISE_CATALOG: Record<string, ExerciseDetail> = {
+  dumbbell_bicep_curls: {
+    id: 'dumbbell_bicep_curls',
+    name: 'Dumbbell Bicep Curls',
+    category: 'Strength',
+    equipment: 'Dumbbells',
+    difficulty: 'Beginner',
+    targetMuscle: 'Biceps, Forearms',
+    primaryMuscles: 'Biceps Brachii',
+    secondaryMuscles: 'Brachialis, Forearm Flexors',
+    imageUrl: 'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=800&auto=format&fit=crop&q=80',
+    description: 'Classic single-joint isolation movement for developing bicep peak, arm thickness, and forearm grip strength.',
+    instructions: [
+      'Stand tall with feet shoulder-width apart, holding dumbbells at your sides with palms forward.',
+      'Pin your elbows firmly beside your ribcage without letting them swing forward.',
+      'Curl the dumbbells upward by contracting your biceps until fully squeezed at chest level.',
+      'Pause for 1 second at peak contraction, then lower slowly with a 2-3 second controlled tempo.',
+    ],
+    formCues: [
+      'Pin elbows firmly to your ribcage with zero forward elbow drift',
+      'Maintain an upright spine and avoid swinging the hips or torso',
+      'Achieve full arm extension at the bottom of every repetition',
+      'Squeeze biceps hard for 1 second at peak contraction',
+    ],
+    commonMistakes: [
+      { name: 'Elbow Drift', description: 'Elbows moving forward turns the movement into a front delt raise.', severity: 'Medium' },
+      { name: 'Torso Momentum', description: 'Using lower back extension to heave heavy dumbbells upward.', severity: 'High' },
+      { name: 'Incomplete Range', description: 'Cutting the bottom extension short, reducing muscle fiber recruitment.', severity: 'Medium' },
+      { name: 'Dropping Weights', description: 'Rushing the eccentric lowering phase without muscular tension.', severity: 'Low' },
+    ],
+    trackingPoints: 'Elbow flare, arm swing, full flexion angle, eccentric velocity',
+    modelId: 'dumbbell_bicep_curls',
+    themeColor: '#00F0FF',
+  },
+
+  barbell_bicep_curls: {
+    id: 'barbell_bicep_curls',
+    name: 'Barbell Bicep Curls',
+    category: 'Strength',
+    equipment: 'Barbell',
+    difficulty: 'Intermediate',
+    targetMuscle: 'Biceps Brachii, Forearms',
+    primaryMuscles: 'Biceps Brachii (Long & Short Heads)',
+    secondaryMuscles: 'Brachialis, Brachioradialis',
+    imageUrl: 'https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?w=800&auto=format&fit=crop&q=80',
+    description: 'Heavy bilateral barbell movement allowing maximum mechanical overload on the biceps for mass and pulling power.',
+    instructions: [
+      'Grip the barbell with an underhand, shoulder-width grip while standing with an engaged core.',
+      'Keep your upper arms stationary and elbows tucked at your sides.',
+      'Curl the bar upward toward shoulder level until biceps are fully contracted.',
+      'Lower the bar slowly under strict control until arms are fully extended.',
+    ],
+    formCues: [
+      'Lock your elbows at your sides as fixed pivot points',
+      'Keep wrists straight without excessive inward wrist curling',
+      'Maintain solid abdominal bracing to protect the lumbar spine',
+      'Avoid swinging or leaning back as the bar ascends',
+    ],
+    commonMistakes: [
+      { name: 'Torso Heave', description: 'Leaning backward to gain momentum on heavy barbell lifts.', severity: 'High' },
+      { name: 'Elbow Flare', description: 'Elbows drifting outward, shifting stress to anterior shoulders.', severity: 'Medium' },
+      { name: 'Wrist Collapse', description: 'Letting wrists bend backward under heavy bar loading.', severity: 'Low' },
+    ],
+    trackingPoints: 'Barbell path, torso inclination, elbow angle, rep tempo',
+    modelId: 'dumbbell_bicep_curls',
+    themeColor: '#0284C7',
+  },
+
+  resistance_band_bicep_curls: {
+    id: 'resistance_band_bicep_curls',
+    name: 'Resistance Band Bicep Curls',
+    category: 'Strength',
+    equipment: 'Resistance Band',
+    difficulty: 'Beginner',
+    targetMuscle: 'Biceps, Forearms',
+    primaryMuscles: 'Biceps Brachii',
+    secondaryMuscles: 'Brachialis, Forearm Flexors',
+    imageUrl: 'https://images.unsplash.com/photo-1598289431512-b97b0917affc?w=800&auto=format&fit=crop&q=80',
+    description: 'Variable-resistance arm exercise delivering peak tension at maximum contraction with minimal joint strain.',
+    instructions: [
+      'Stand on the center of the resistance band with feet hip-width apart.',
+      'Hold the handles with palms facing forward, arms extended at your sides.',
+      'Curl upward against the elastic resistance until your hands reach chest height.',
+      'Resist the elastic band pull as you lower your hands over 3 seconds.',
+    ],
+    formCues: [
+      'Widen your foot stance to increase resistance band tension',
+      'Maintain constant elastic tension throughout the entire repetition',
+      'Never allow the band to snap your arms downward abruptly',
+    ],
+    commonMistakes: [
+      { name: 'Band Snapback', description: 'Losing control during eccentric return phase.', severity: 'Medium' },
+      { name: 'Slack at Bottom', description: 'Losing tension at bottom lockout due to loose band grip.', severity: 'Low' },
+    ],
+    trackingPoints: 'Contraction velocity, band stretch height, elbow position',
+    modelId: 'dumbbell_bicep_curls',
+    themeColor: '#0EA5E9',
+  },
+
+  dumbbell_lateral_raises: {
+    id: 'dumbbell_lateral_raises',
+    name: 'Dumbbell Lateral Raises',
+    category: 'Strength',
+    equipment: 'Dumbbells',
+    difficulty: 'Beginner',
+    targetMuscle: 'Lateral Deltoids',
+    primaryMuscles: 'Lateral Deltoid',
+    secondaryMuscles: 'Supraspinatus, Upper Trapezius',
+    imageUrl: 'https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?w=800&auto=format&fit=crop&q=80',
+    description: 'Shoulder width isolation movement targeting the lateral deltoid head for a sculpted, capped physique.',
+    instructions: [
+      'Stand upright holding dumbbells at your thighs with palms facing each other and a slight forward hip hinge.',
+      'With a slight bend in your elbows, raise the weights outward in the scapular plane (30 degrees forward of midline).',
+      'Raise until your elbows are level with your shoulders, pouring water analogy with hands.',
+      'Pause briefly at the peak, then lower smoothly over 2-3 seconds.',
+    ],
+    formCues: [
+      'Lead with your elbows rather than wrists or hands',
+      'Raise in the scapular plane, 30 degrees forward of your direct sides',
+      'Keep shoulders depressed down without shrugging to your ears',
+      'Control the lowering phase without dropping the dumbbells',
+    ],
+    commonMistakes: [
+      { name: 'Trap Shrugging', description: 'Shoulders elevating toward ears, stealing tension from lateral delts.', severity: 'Medium' },
+      { name: 'Hip Bounce', description: 'Bouncing knees and hips to launch weights upward.', severity: 'High' },
+      { name: 'Hands Higher than Elbows', description: 'Internal rotation causing shoulder impingement risk.', severity: 'High' },
+    ],
+    trackingPoints: 'Arm elevation height, scapular plane angle, torso stability, bilateral symmetry',
+    modelId: 'dumbbell_lateral_raises',
+    themeColor: '#FF0055',
+  },
+
+  resistance_band_lateral_raises: {
+    id: 'resistance_band_lateral_raises',
+    name: 'Resistance Band Lateral Raises',
+    category: 'Strength',
+    equipment: 'Resistance Band',
+    difficulty: 'Beginner',
+    targetMuscle: 'Lateral Deltoids',
+    primaryMuscles: 'Lateral Deltoid',
+    secondaryMuscles: 'Upper Trapezius, Core',
+    imageUrl: 'https://images.unsplash.com/photo-1518611012118-696072aa579a?w=800&auto=format&fit=crop&q=80',
+    description: 'Joint-friendly shoulder exercise providing smooth accommodating resistance directly where delts are strongest.',
+    instructions: [
+      'Stand on the middle of the band, holding handles or ends down at your sides.',
+      'With soft elbows, raise arms outward until elbows reach parallel with shoulders.',
+      'Hold the peak contraction against the stretched band for 1 full second.',
+      'Lower smoothly back to starting position without letting band jerk your arms down.',
+    ],
+    formCues: [
+      'Keep shoulders pushed down away from your neck',
+      'Maintain continuous band tension even at bottom position',
+      'Control the return tempo without dropping arms',
+    ],
+    commonMistakes: [
+      { name: 'Shrugging Upward', description: 'Over-activating upper traps to raise the band.', severity: 'Medium' },
+      { name: 'Arm Jerking', description: 'Snapping arms upward instead of smooth delt contraction.', severity: 'Medium' },
+    ],
+    trackingPoints: 'Elbow elevation level, bilateral symmetry, head/neck alignment',
+    modelId: 'dumbbell_lateral_raises',
+    themeColor: '#E11D48',
+  },
+
+  bodyweight_push_ups: {
+    id: 'bodyweight_push_ups',
+    name: 'Bodyweight Push-Ups',
+    category: 'Bodyweight',
+    equipment: 'Bodyweight',
+    difficulty: 'Beginner',
+    targetMuscle: 'Chest, Shoulders, Triceps, Core',
+    primaryMuscles: 'Pectoralis Major',
+    secondaryMuscles: 'Anterior Deltoids, Triceps Brachii, Rectus Abdominis',
+    imageUrl: 'https://images.unsplash.com/photo-1598971639058-fab3c3109a00?w=800&auto=format&fit=crop&q=80',
+    description: 'Foundational horizontal compound movement building upper-body pushing power, chest density, and total core rigidity.',
+    instructions: [
+      'Start in a high plank with hands slightly wider than shoulder-width, fingers spread forward.',
+      'Engage glutes and brace your core so your body forms a straight line from head to heels.',
+      'Lower your chest until 1-2 inches above the ground, tucking elbows at a 45-degree angle.',
+      'Press the floor away explosively through palms back to full plank lockout.',
+    ],
+    formCues: [
+      'Tuck elbows at 45 degrees, avoiding the dangerous T-shape flare',
+      'Squeeze glutes and brace core to prevent lower back sagging',
+      'Touch chest close to floor on every single repetition',
+      'Keep head neutral without craning chin forward',
+    ],
+    commonMistakes: [
+      { name: 'Hip Sagging', description: 'Pelvis dropping toward floor due to unbraced core.', severity: 'High' },
+      { name: 'Flared Elbows', description: 'Elbows flared 90 degrees wide causing shoulder capsule strain.', severity: 'High' },
+      { name: 'Half Reps', description: 'Stopping several inches above floor, missing chest stretch.', severity: 'Medium' },
+      { name: 'Piked Hips', description: 'Sticking glutes up in the air to unload chest tension.', severity: 'Medium' },
+    ],
+    trackingPoints: 'Chest floor distance, elbow tuck angle, spine neutral alignment, lock out extension',
+    modelId: 'bodyweight_push_ups',
+    themeColor: '#FFB800',
+  },
+
+  pike_push_ups: {
+    id: 'pike_push_ups',
+    name: 'Pike Push-Ups',
+    category: 'Bodyweight',
+    equipment: 'Bodyweight',
+    difficulty: 'Intermediate',
+    targetMuscle: 'Shoulders, Upper Chest, Triceps',
+    primaryMuscles: 'Anterior Deltoids, Upper Trapezius',
+    secondaryMuscles: 'Triceps Brachii, Serratus Anterior',
+    imageUrl: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=800&auto=format&fit=crop&q=80',
+    description: 'Bodyweight vertical pressing progression shifting body mass directly onto the shoulders and overhead stabilizers.',
+    instructions: [
+      'Begin in a downward-dog posture with hands shoulder-width and hips piked high.',
+      'Look between your feet and shift weight onto balls of feet and palms.',
+      'Lower the crown of your head forward in a tripod formation ahead of hands.',
+      'Press firmly through hands back upward into high pike extension.',
+    ],
+    formCues: [
+      'Keep hips piked high in an inverted V posture',
+      'Head descends forward of your hands forming a tripod',
+      'Lock out shoulders completely at the top of each repetition',
+    ],
+    commonMistakes: [
+      { name: 'Hips Dropping', description: 'Collapsing into a regular push-up, losing shoulder load.', severity: 'High' },
+      { name: 'Elbow Flaring', description: 'Flaring elbows outward instead of tracking backward.', severity: 'Medium' },
+    ],
+    trackingPoints: 'Hip height angle, head descent path, arm lockout extension',
+    modelId: 'dumbbell_shoulder_press',
+    themeColor: '#8B5CF6',
+  },
+
+  dumbbell_shoulder_press: {
+    id: 'dumbbell_shoulder_press',
+    name: 'Dumbbell Shoulder Press',
+    category: 'Strength',
+    equipment: 'Dumbbells',
+    difficulty: 'Intermediate',
+    targetMuscle: 'Shoulders, Triceps',
+    primaryMuscles: 'Anterior & Lateral Deltoids',
+    secondaryMuscles: 'Triceps Brachii, Upper Chest, Core',
+    imageUrl: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=800&auto=format&fit=crop&q=80',
+    description: 'Essential vertical press for building boulder shoulder caps, overhead strength, and upper body power.',
+    instructions: [
+      'Sit on a bench with back support or stand tall holding dumbbells at shoulder level.',
+      'Rotate palms facing forward or slight semi-neutral grip, elbows directly under wrists.',
+      'Press dumbbells smoothly upward until arms are extended overhead without clanking.',
+      'Lower slowly over 2-3 seconds back to ear level under full control.',
+    ],
+    formCues: [
+      'Brace core firmly to keep your lower back flat without excessive arching',
+      'Keep pressing path in line with ears rather than pressing forward',
+      'Do not clang dumbbells together violently at the top',
+      'Lower weights to ear level for full muscle stretch',
+    ],
+    commonMistakes: [
+      { name: 'Lumbar Hyperextension', description: 'Arching lower back backward to turn lift into an incline press.', severity: 'High' },
+      { name: 'Flared Elbows', description: 'Elbows pressed too far backward stressing rotator cuffs.', severity: 'Medium' },
+      { name: 'Partial Lockout', description: 'Failing to reach full overhead vertical arm alignment.', severity: 'Low' },
+    ],
+    trackingPoints: 'Overhead lockout, dumbbell symmetry, torso arch angle, elbow verticality',
+    modelId: 'dumbbell_shoulder_press',
+    themeColor: '#7000FF',
+  },
+
+  barbell_overhead_press: {
+    id: 'barbell_overhead_press',
+    name: 'Barbell Overhead Press',
+    category: 'Strength',
+    equipment: 'Barbell',
+    difficulty: 'Intermediate',
+    targetMuscle: 'Deltoids, Upper Chest, Triceps',
+    primaryMuscles: 'Anterior Deltoids, Medial Deltoids',
+    secondaryMuscles: 'Triceps, Upper Trapezius, Abdominals',
+    imageUrl: 'https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?w=800&auto=format&fit=crop&q=80',
+    description: 'The definitive test of standing overhead pressing strength, thoracic mobility, and whole-body stability.',
+    instructions: [
+      'Rest barbell across front clavicles with hands just outside shoulders.',
+      'Squeeze glutes, brace abs, and tilt chin back slightly to clear the bar path.',
+      'Press bar vertically in a straight line, pulling head forward under the bar once cleared.',
+      'Lock out overhead with bar centered over mid-foot, then lower under control.',
+    ],
+    formCues: [
+      'Lock glutes and abs tight for an unyielding foundation',
+      'Move your head around the bar path, not the bar around your head',
+      'Finish with bar stacked over shoulders, hips, and midfoot',
+    ],
+    commonMistakes: [
+      { name: 'Severe Back Arch', description: 'Leaning backward excessively under heavy bar loads.', severity: 'High' },
+      { name: 'Looping Bar', description: 'Pushing bar forward in an arc instead of straight vertical line.', severity: 'High' },
+    ],
+    trackingPoints: 'Vertical bar path, head through window position, knee lock',
+    modelId: 'dumbbell_shoulder_press',
+    themeColor: '#6366F1',
+  },
+
+  barbell_back_squat: {
+    id: 'barbell_back_squat',
+    name: 'Barbell Back Squat',
+    category: 'Strength',
+    equipment: 'Barbell',
+    difficulty: 'Intermediate',
+    targetMuscle: 'Quadriceps, Glutes, Hamstrings',
+    primaryMuscles: 'Quadriceps, Gluteus Maximus',
+    secondaryMuscles: 'Hamstrings, Spinal Erectors, Core',
+    imageUrl: 'https://images.unsplash.com/photo-1574680096145-d05b474e2155?w=800&auto=format&fit=crop&q=80',
+    description: 'The king of lower-body compound lifts for maximum leg strength, athletic power, and total body muscle growth.',
+    instructions: [
+      'Rest barbell securely across upper traps, gripping bar with hands outside shoulders.',
+      'Step out with feet shoulder-width apart, toes turned outward 15-30 degrees.',
+      'Inhale deeply, brace abdominal wall 360 degrees, and push hips back while bending knees.',
+      'Descend until your hip crease breaks below parallel with knee tops.',
+      'Drive powerfully through mid-foot and heels to return upright.',
+    ],
+    formCues: [
+      'Keep chest proud and upper back tight into the bar',
+      'Knees track outward in line with your 2nd and 3rd toes',
+      'Achieve parallel or sub-parallel depth on every repetition',
+      'Distribute weight evenly across heels and midfoot',
+    ],
+    commonMistakes: [
+      { name: 'Knee Valgus', description: 'Knees caving inward during ascent, placing severe strain on ACL.', severity: 'High' },
+      { name: 'Heel Rise', description: 'Weight shifting forward onto toes, throwing balance forward.', severity: 'High' },
+      { name: 'Butt Wink', description: 'Excessive lumbar flexion rounding at bottom of squat depth.', severity: 'Medium' },
+    ],
+    trackingPoints: 'Hip crease depth, knee valgus collapse, torso angle, heel grounding',
+    modelId: 'bodyweight_squats',
+    themeColor: '#10B981',
+  },
+
+  bodyweight_squats: {
+    id: 'bodyweight_squats',
+    name: 'Bodyweight Squats',
+    category: 'Bodyweight',
+    equipment: 'Bodyweight',
+    difficulty: 'Beginner',
+    targetMuscle: 'Quads, Glutes, Hamstrings',
+    primaryMuscles: 'Quadriceps, Gluteus Maximus',
+    secondaryMuscles: 'Hamstrings, Calves, Abdominals',
+    imageUrl: 'https://images.unsplash.com/photo-1566241142559-40e1dab266c6?w=800&auto=format&fit=crop&q=80',
+    description: 'Fundamental lower body movement establishing pristine hip mobility, leg endurance, and knee stability.',
+    instructions: [
+      'Stand with feet shoulder-width apart, arms held out in front for balance.',
+      'Initiate by pushing hips back and bending knees simultaneously.',
+      'Descend smoothly until thighs are parallel with the floor.',
+      'Push through mid-foot and heels to return to standing lockout.',
+    ],
+    formCues: [
+      'Keep chest elevated and eyes looking forward',
+      'Track knees over toes without inward wobble',
+      'Keep entire foot planted firmly on the floor',
+    ],
+    commonMistakes: [
+      { name: 'Knees Caving', description: 'Knees collapsing inward during ascent phase.', severity: 'High' },
+      { name: 'Shallow Depth', description: 'Stopping quarter-way down before thighs reach parallel.', severity: 'Medium' },
+    ],
+    trackingPoints: 'Squat depth ratio, knee alignment, torso tilt angle',
+    modelId: 'bodyweight_squats',
+    themeColor: '#059669',
+  },
+
+  barbell_deadlift: {
+    id: 'barbell_deadlift',
+    name: 'Barbell Deadlift',
+    category: 'Strength',
+    equipment: 'Barbell',
+    difficulty: 'Advanced',
+    targetMuscle: 'Posterior Chain, Glutes, Hamstrings, Back',
+    primaryMuscles: 'Gluteus Maximus, Hamstrings, Spinal Erectors',
+    secondaryMuscles: 'Latissimus Dorsi, Trapezius, Forearms, Core',
+    imageUrl: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=800&auto=format&fit=crop&q=80',
+    description: 'Premier pulling lift building raw posterior chain horsepower, spinal resilience, and back density.',
+    instructions: [
+      'Stand with barbell centered over mid-foot, shins 1 inch away from the bar.',
+      'Hinge at hips, bend knees slightly, and grip bar just outside your legs.',
+      'Pull chest tall, depress lats into back pockets, and lock spine into neutral.',
+      'Drive feet through floor, extending knees and hips simultaneously to stand tall.',
+    ],
+    formCues: [
+      'Keep bar sliding directly against or close to shins and thighs',
+      'Lock lats tight before the bar breaks off the floor',
+      'Ascend hips and chest at the identical rate',
+      'Stand tall at top without leaning back past neutral',
+    ],
+    commonMistakes: [
+      { name: 'Cat Back Rounding', description: 'Lumbar flexion under load, putting disc structures at high risk.', severity: 'High' },
+      { name: 'Bar Drift', description: 'Bar traveling forward away from legs increasing torque on spine.', severity: 'High' },
+      { name: 'Hyperextension', description: 'Leaning excessively backward at lockout past straight posture.', severity: 'Medium' },
+    ],
+    trackingPoints: 'Lumbar curvature, bar distance from shins, hip hinge synchronization',
+    modelId: 'barbell_deadlift',
+    themeColor: '#10B981',
+  },
+
+  barbell_bench_press: {
+    id: 'barbell_bench_press',
+    name: 'Barbell Bench Press',
+    category: 'Strength',
+    equipment: 'Barbell',
+    difficulty: 'Intermediate',
+    targetMuscle: 'Chest, Triceps, Anterior Deltoids',
+    primaryMuscles: 'Pectoralis Major',
+    secondaryMuscles: 'Anterior Deltoids, Triceps Brachii',
+    imageUrl: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=800&auto=format&fit=crop&q=80',
+    description: 'The definitive horizontal pressing benchmark for developing chest mass, shoulder girdle stability, and pressing power.',
+    instructions: [
+      'Lie flat on the bench with eyes directly under the racked bar, feet planted.',
+      'Grip the bar slightly wider than shoulder-width, pulling shoulder blades together.',
+      'Unrack, stabilize over mid-chest, and inhale as you lower the bar under control.',
+      'Touch light chest contact, then press forcefully back up to arm lockout.',
+    ],
+    formCues: [
+      'Squeeze shoulder blades back and down into the bench pad',
+      'Keep elbows tucked at a 45 to 60 degree angle',
+      'Maintain strong leg drive with heels glued to the floor',
+    ],
+    commonMistakes: [
+      { name: 'Sternum Bouncing', description: 'Bouncing bar off ribcage instead of muscular control.', severity: 'High' },
+      { name: 'Butt Lifting', description: 'Hips lifting off the bench pad to force leverage.', severity: 'Medium' },
+      { name: 'Wrists Rolling', description: 'Wrists rolling back under bar weight causing joint strain.', severity: 'Low' },
+    ],
+    trackingPoints: 'Bar touch depth, elbow tuck angle, bar horizontal travel, wrist verticality',
+    modelId: 'bodyweight_push_ups',
+    themeColor: '#F59E0B',
+  },
+
+  dumbbell_bench_press: {
+    id: 'dumbbell_bench_press',
+    name: 'Dumbbell Bench Press',
+    category: 'Strength',
+    equipment: 'Dumbbells',
+    difficulty: 'Intermediate',
+    targetMuscle: 'Chest, Triceps, Shoulders',
+    primaryMuscles: 'Pectoralis Major',
+    secondaryMuscles: 'Anterior Deltoids, Triceps',
+    imageUrl: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=800&auto=format&fit=crop&q=80',
+    description: 'Dumbbell horizontal press allowing deeper pectoralis stretch, independent limb balance, and natural wrist rotation.',
+    instructions: [
+      'Lie back on bench holding dumbbells with arms extended over chest.',
+      'Lower dumbbells slowly outward until dumbbells reach chest level.',
+      'Press inward and upward along a natural arc until weights meet at the top.',
+    ],
+    formCues: [
+      'Keep elbows tucked 45 degrees relative to torso',
+      'Feel deep chest stretch at bottom without over-dropping shoulders',
+      'Press through chest contraction rather than flinging weights',
+    ],
+    commonMistakes: [
+      { name: 'Dumbbell Clanking', description: 'Banging weights together at peak and losing muscle tension.', severity: 'Low' },
+      { name: 'Flared Elbows', description: 'Elbows flared wide into a harsh 90 degree angle.', severity: 'High' },
+    ],
+    trackingPoints: 'Dumbbell symmetry, elbow angle, chest level depth',
+    modelId: 'bodyweight_push_ups',
+    themeColor: '#F97316',
+  },
+
+  bulgarian_split_squats: {
+    id: 'bulgarian_split_squats',
+    name: 'Bulgarian Split Squats',
+    category: 'Strength',
+    equipment: 'Dumbbells / Bodyweight',
+    difficulty: 'Intermediate',
+    targetMuscle: 'Quads, Glutes',
+    primaryMuscles: 'Quadriceps, Gluteus Medius & Maximus',
+    secondaryMuscles: 'Hamstrings, Calves, Core',
+    imageUrl: 'https://images.unsplash.com/photo-1434608519344-49d77a699e1d?w=800&auto=format&fit=crop&q=80',
+    description: 'Unilateral powerhouse exercise resolving left-right strength imbalances and sculpting powerful glutes and quads.',
+    instructions: [
+      'Stand 2-3 feet in front of bench. Rest top of rear foot on the bench surface.',
+      'Keep 85% of body weight rooted through your front foot.',
+      'Descend straight down until rear knee hovers just above the floor.',
+      'Drive through front heel and midfoot to return upright.',
+    ],
+    formCues: [
+      'Keep front knee tracking directly over 2nd and 3rd toes',
+      'Maintain an upright torso with a slight athletic forward hinge',
+      'Control the descent smoothly without smashing rear knee',
+    ],
+    commonMistakes: [
+      { name: 'Knee Collapse', description: 'Front knee wobbling inward toward body center.', severity: 'High' },
+      { name: 'Front Heel Lift', description: 'Foot placed too close to bench causing heel to elevate.', severity: 'Medium' },
+    ],
+    trackingPoints: 'Front knee valgus, depth clearance, pelvic leveling',
+    modelId: 'bodyweight_squats',
+    themeColor: '#059669',
+  },
+
+  dumbbell_lunges: {
+    id: 'dumbbell_lunges',
+    name: 'Dumbbell Lunges',
+    category: 'Strength',
+    equipment: 'Dumbbells',
+    difficulty: 'Beginner',
+    targetMuscle: 'Quadriceps, Glutes, Hamstrings',
+    primaryMuscles: 'Quadriceps, Gluteus Maximus',
+    secondaryMuscles: 'Adductors, Calves, Core',
+    imageUrl: 'https://images.unsplash.com/photo-1434608519344-49d77a699e1d?w=800&auto=format&fit=crop&q=80',
+    description: 'Dynamic single-leg movement cultivating functional balance, stride power, and unilateral quad strength.',
+    instructions: [
+      'Stand tall holding dumbbells at your sides.',
+      'Take a large step forward and lower hips until both knees form 90-degree angles.',
+      'Push off front foot firmly to return to the starting position.',
+    ],
+    formCues: [
+      'Keep front knee directly above front ankle at bottom',
+      'Torso stays tall and upright throughout the step',
+      'Do not allow front heel to lift off the ground',
+    ],
+    commonMistakes: [
+      { name: 'Forward Knee Drift', description: 'Knee shearing far forward past toes with heel elevated.', severity: 'Medium' },
+      { name: 'Lateral Wobble', description: 'Losing balance and letting knees cave inward.', severity: 'High' },
+    ],
+    trackingPoints: 'Lunge depth angle, torso verticality, knee tracking',
+    modelId: 'bodyweight_squats',
+    themeColor: '#10B981',
+  },
+
+  kettlebell_russian_twists: {
+    id: 'kettlebell_russian_twists',
+    name: 'Kettlebell Russian Twists',
+    category: 'Core',
+    equipment: 'Kettlebell / Bodyweight',
+    difficulty: 'Beginner',
+    targetMuscle: 'Obliques, Abdominals',
+    primaryMuscles: 'Internal & External Obliques',
+    secondaryMuscles: 'Rectus Abdominis, Hip Flexors',
+    imageUrl: 'https://images.unsplash.com/photo-1518611012118-696072aa579a?w=800&auto=format&fit=crop&q=80',
+    description: 'Rotational core powerhouse training rotational kinetic chain strength and athletic abdominal control.',
+    instructions: [
+      'Sit on floor with knees bent and feet elevated 2 inches off ground.',
+      'Lean torso backward 45 degrees to engage deep abdominals.',
+      'Rotate kettlebell across your torso from hip to hip in a controlled arc.',
+    ],
+    formCues: [
+      'Rotate through your thoracic ribcage, not just swinging arms',
+      'Keep chest elevated without hunching back into a ball',
+      'Breathe steadily with each rotation',
+    ],
+    commonMistakes: [
+      { name: 'Lumbar Collapse', description: 'Rounding lower back severely and losing abdominal brace.', severity: 'High' },
+      { name: 'Arm Swinging', description: 'Swinging arms across body without actually rotating the torso.', severity: 'Medium' },
+    ],
+    trackingPoints: 'Torso lean angle, rotational excursion, chest openness',
+    modelId: 'bodyweight_squats',
+    themeColor: '#EC4899',
+  },
+
+  burpees: {
+    id: 'burpees',
+    name: 'Burpees',
+    category: 'Cardio',
+    equipment: 'Bodyweight',
+    difficulty: 'Advanced',
+    targetMuscle: 'Full Body, Cardiovascular',
+    primaryMuscles: 'Quadriceps, Chest, Deltoids',
+    secondaryMuscles: 'Calves, Core, Triceps',
+    imageUrl: 'https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?w=800&auto=format&fit=crop&q=80',
+    description: 'High-intensity conditioning builder elevating VO2 max, explosive hip extension, and anaerobic stamina.',
+    instructions: [
+      'Drop from standing into a squat, placing palms firmly on floor.',
+      'Kick feet back into a plank, lowering chest smoothly to ground.',
+      'Press up, jump feet forward back under hips, and leap vertically with arms overhead.',
+    ],
+    formCues: [
+      'Land softly on balls of feet with bent knees',
+      'Maintain braced plank during the ground touch',
+      'Achieve full vertical hip extension on the jump',
+    ],
+    commonMistakes: [
+      { name: 'Lower Back Dip', description: 'Letting spine collapse downward when kicking feet back.', severity: 'High' },
+      { name: 'Stiff Landing', description: 'Landing with locked knees absorbing shock into joints.', severity: 'High' },
+    ],
+    trackingPoints: 'Ground transition speed, jump verticality, plank alignment',
+    modelId: 'bodyweight_push_ups',
+    themeColor: '#EF4444',
+  },
+
+  mountain_climbers: {
+    id: 'mountain_climbers',
+    name: 'Mountain Climbers',
+    category: 'Cardio',
+    equipment: 'Bodyweight',
+    difficulty: 'Beginner',
+    targetMuscle: 'Core, Hip Flexors, Shoulders',
+    primaryMuscles: 'Rectus Abdominis, Hip Flexors',
+    secondaryMuscles: 'Anterior Deltoids, Calves',
+    imageUrl: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=800&auto=format&fit=crop&q=80',
+    description: 'Plank-based metabolic conditioner strengthening core endurance and shoulder girdle stability under speed.',
+    instructions: [
+      'Start in high plank with palms directly under shoulders.',
+      'Drive one knee forward toward chest without letting hips pike.',
+      'Quickly alternate legs in a smooth running cadence.',
+    ],
+    formCues: [
+      'Keep shoulders pinned directly over wrists',
+      'Hips stay level and low in a straight plank line',
+      'Drive knees directly forward rather than outward',
+    ],
+    commonMistakes: [
+      { name: 'Hips Piking', description: 'Raising glutes into air to reduce abdominal load.', severity: 'Medium' },
+      { name: 'Shoulders Shifting', description: 'Drifting body backward off wrists.', severity: 'Medium' },
+    ],
+    trackingPoints: 'Knee drive distance, hip level consistency, cadence',
+    modelId: 'bodyweight_push_ups',
+    themeColor: '#F59E0B',
+  },
+
+  bodyweight_calf_raises: {
+    id: 'bodyweight_calf_raises',
+    name: 'Bodyweight Calf Raises',
+    category: 'Strength',
+    equipment: 'Bodyweight',
+    difficulty: 'Beginner',
+    targetMuscle: 'Calves',
+    primaryMuscles: 'Gastrocnemius, Soleus',
+    secondaryMuscles: 'Tibialis Posterior',
+    imageUrl: 'https://images.unsplash.com/photo-1508215885820-4523e431397b?w=800&auto=format&fit=crop&q=80',
+    description: 'Lower leg isolation movement building ankle resilience, explosive calf power, and Achilles tendon health.',
+    instructions: [
+      'Stand tall with feet hip-width apart, holding a wall or rail for balance.',
+      'Rise up onto the balls of your feet as high as possible.',
+      'Hold the peak contraction for 1-2 seconds, then lower slowly.',
+    ],
+    formCues: [
+      'Drive through the big toe and ball of foot',
+      'Avoid rolling ankles outward at peak height',
+      'Pause for 1 second at top contraction',
+    ],
+    commonMistakes: [
+      { name: 'Ankle Supination', description: 'Rolling weight onto outer edge of feet.', severity: 'Medium' },
+      { name: 'Bouncing Reps', description: 'Rushing reps without pausing at peak contraction.', severity: 'Low' },
+    ],
+    trackingPoints: 'Ankle extension height, pause duration, heel descent',
+    modelId: 'bodyweight_squats',
+    themeColor: '#14B8A6',
+  },
+
+  banded_glute_bridges: {
+    id: 'banded_glute_bridges',
+    name: 'Banded Glute Bridges',
+    category: 'Strength',
+    equipment: 'Resistance Band',
+    difficulty: 'Beginner',
+    targetMuscle: 'Glutes, Hamstrings',
+    primaryMuscles: 'Gluteus Maximus, Gluteus Medius',
+    secondaryMuscles: 'Hamstrings, Core',
+    imageUrl: 'https://images.unsplash.com/photo-1518310383802-640c2de311b2?w=800&auto=format&fit=crop&q=80',
+    description: 'Premier glute activation exercise awakening posterior chain power and stabilizing the pelvic girdle.',
+    instructions: [
+      'Lie on back with loop band above knees, feet flat on floor hip-width apart.',
+      'Push knees outward against band tension and drive through heels.',
+      'Bridge hips up until thighs and torso align in a straight plane.',
+      'Squeeze glutes hard for 2 seconds at top, then lower smoothly.',
+    ],
+    formCues: [
+      'Maintain constant outward knee pressure against band',
+      'Keep ribcage down and avoid hyperextending lumbar spine',
+      'Drive through heels and squeeze glutes hard at the top',
+    ],
+    commonMistakes: [
+      { name: 'Lower Back Arching', description: 'Arching spine instead of true hip extension.', severity: 'High' },
+      { name: 'Knee Collapse', description: 'Letting band drag knees inward.', severity: 'Medium' },
+    ],
+    trackingPoints: 'Hip elevation plane, knee outward angle, hold duration',
+    modelId: 'bodyweight_squats',
+    themeColor: '#D946EF',
+  },
+
+  pull_up: {
+    id: 'pull_up',
+    name: 'Pull-Ups',
+    category: 'Strength',
+    equipment: 'Pull-up Bar',
+    difficulty: 'Advanced',
+    targetMuscle: 'Back, Lats, Biceps',
+    primaryMuscles: 'Latissimus Dorsi',
+    secondaryMuscles: 'Biceps Brachii, Rhomboids, Trapezius',
+    imageUrl: 'https://images.unsplash.com/photo-1597452485669-2c7bb5fef90d?w=800&auto=format&fit=crop&q=80',
+    description: 'The premier upper-body vertical pulling benchmark building back width, pulling strength, and grip resilience.',
+    instructions: [
+      'Grip the bar with an overhand grip slightly wider than shoulders.',
+      'Hang with arms fully extended and engage shoulder blades downward.',
+      'Pull chest up toward bar by driving elbows down into back pockets.',
+      'Clear bar with chin, hold for 1 second, and lower under control.',
+    ],
+    formCues: [
+      'Initiate every pull by depressing scapulae down',
+      'Drive elbows down towards hips rather than pulling with forearms',
+      'Avoid swinging legs or using kipping momentum',
+    ],
+    commonMistakes: [
+      { name: 'Kipping', description: 'Swinging legs to bypass back muscular engagement.', severity: 'Medium' },
+      { name: 'Half Hang', description: 'Failing to reach full dead hang extension at bottom.', severity: 'Medium' },
+    ],
+    trackingPoints: 'Chin elevation over bar, dead hang extension, torso sway',
+    modelId: 'dumbbell_lateral_raises',
+    themeColor: '#3B82F6',
+  },
+
+  plank: {
+    id: 'plank',
+    name: 'Plank',
+    category: 'Core',
+    equipment: 'Bodyweight',
+    difficulty: 'Beginner',
+    targetMuscle: 'Deep Core, Abdominals',
+    primaryMuscles: 'Transverse Abdominis, Rectus Abdominis',
+    secondaryMuscles: 'Anterior Deltoids, Glutes, Quadriceps',
+    imageUrl: 'https://images.unsplash.com/photo-1566241142559-40e1dab266c6?w=800&auto=format&fit=crop&q=80',
+    description: 'Isometric anti-extension core staple building endurance, spinal protection, and abdominal tension.',
+    instructions: [
+      'Rest on forearms with elbows directly under shoulders.',
+      'Extend legs straight back, resting on balls of feet.',
+      'Tighten abs, squeeze glutes, and tuck tailbone slightly.',
+      'Hold rigid bridge posture while breathing rhythmically.',
+    ],
+    formCues: [
+      'Tuck tailbone slightly to engage lower abdominals',
+      'Push floor away with forearms so shoulder blades stay flat',
+      'Keep eyes looking at the floor between forearms',
+    ],
+    commonMistakes: [
+      { name: 'Sagging Hips', description: 'Pelvis sinking down, straining lumbar vertebrae.', severity: 'High' },
+      { name: 'Piked Glutes', description: 'Hiking hips into air to unload abdominal core.', severity: 'Medium' },
+    ],
+    trackingPoints: 'Spinal line deviation, hip sag detection, duration timer',
+    modelId: 'bodyweight_push_ups',
+    themeColor: '#0284C7',
+  },
+};
+
+let RUNTIME_REFERENCE_VIDEOS: Record<string, any> = {};
+
+export const setRuntimeReferenceVideos = (map: Record<string, any>) => {
+  RUNTIME_REFERENCE_VIDEOS = { ...RUNTIME_REFERENCE_VIDEOS, ...map };
+};
+
+export const getRuntimeReferenceVideos = () => RUNTIME_REFERENCE_VIDEOS;
+
+export const fetchReferenceVideos = async (): Promise<Record<string, any>> => {
+  try {
+    const aiEngineUrl = process.env.EXPO_PUBLIC_AI_ENGINE_URL || 'https://fit-sense-mobile-app.onrender.com';
+    const res = await fetch(`${aiEngineUrl}/dataset/reference_videos`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.status === 'success' && data?.reference_videos) {
+        setRuntimeReferenceVideos(data.reference_videos);
+        return data.reference_videos;
+      }
+    }
+  } catch {}
+
+  try {
+    const backendUrl = process.env.EXPO_PUBLIC_API_URL || 'https://fit-sense-mobile-app-vsvn.onrender.com';
+    const bRes = await fetch(`${backendUrl}/datasets/reference-videos`);
+    if (bRes.ok) {
+      const bData = await bRes.json();
+      if (bData?.success && bData?.referenceVideos) {
+        setRuntimeReferenceVideos(bData.referenceVideos);
+        return bData.referenceVideos;
+      }
+    }
+  } catch {}
+
+  return RUNTIME_REFERENCE_VIDEOS;
+};
+
+const DATASET_DEFAULT_VIDEOS: Record<string, { url: string; label: string }> = {
+  // Push-ups
+  bodyweightpushup: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790050714/fitsense_datasets/push_ups/good_form/video_1790050714113.mp4',
+    label: 'Good Form',
+  },
+  pushup: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790050714/fitsense_datasets/push_ups/good_form/video_1790050714113.mp4',
+    label: 'Good Form',
+  },
+  pushups: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790050714/fitsense_datasets/push_ups/good_form/video_1790050714113.mp4',
+    label: 'Good Form',
+  },
+  bodyweightpushups: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790050714/fitsense_datasets/push_ups/good_form/video_1790050714113.mp4',
+    label: 'Good Form',
+  },
+
+  // Bicep Curls
+  dumbbellbicepcurl: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791869348/fitsense_datasets/dumbbell_bicep_curls/good_form/video_1791869347218.mp4',
+    label: 'Good Form',
+  },
+  bicepcurl: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791869348/fitsense_datasets/dumbbell_bicep_curls/good_form/video_1791869347218.mp4',
+    label: 'Good Form',
+  },
+  bicepcurls: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791869348/fitsense_datasets/dumbbell_bicep_curls/good_form/video_1791869347218.mp4',
+    label: 'Good Form',
+  },
+  barbellbicepcurl: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791605622/fitsense_datasets/barbell_bicep_curls/good_form/video_1791605622401.mp4',
+    label: 'Good Form',
+  },
+
+  // Shoulder Press & Overhead Press
+  dumbbellshoulderpress: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790051892/fitsense_datasets/shoulder_press/good_form/video_1790051892195.mp4',
+    label: 'Good Form',
+  },
+  shoulderpress: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790051892/fitsense_datasets/shoulder_press/good_form/video_1790051892195.mp4',
+    label: 'Good Form',
+  },
+  shoulderpres: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790051892/fitsense_datasets/shoulder_press/good_form/video_1790051892195.mp4',
+    label: 'Good Form',
+  },
+  pikepushup: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790051892/fitsense_datasets/shoulder_press/good_form/video_1790051892195.mp4',
+    label: 'Good Form',
+  },
+
+  // Squats
+  bodyweightsquat: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789741861/fitsense_datasets/bodyweight_squats/good_form/video_1789741860614.mp4',
+    label: 'Good Form',
+  },
+  squat: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789741861/fitsense_datasets/bodyweight_squats/good_form/video_1789741860614.mp4',
+    label: 'Good Form',
+  },
+  squats: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789741861/fitsense_datasets/bodyweight_squats/good_form/video_1789741860614.mp4',
+    label: 'Good Form',
+  },
+  barbellbacksquat: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789741861/fitsense_datasets/bodyweight_squats/good_form/video_1789741860614.mp4',
+    label: 'Good Form',
+  },
+
+  // Deadlift
+  barbelldeadlift: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791880332/fitsense_datasets/deadlift/good_form/video_1791880331397.mp4',
+    label: 'Good Form',
+  },
+  deadlift: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791880332/fitsense_datasets/deadlift/good_form/video_1791880331397.mp4',
+    label: 'Good Form',
+  },
+
+  // Calf Raises
+  bodyweightcalfrai: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789739412/fitsense_datasets/calf_raises/good_form/video_1789739412058.mp4',
+    label: 'Good Form',
+  },
+  calfrai: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789739412/fitsense_datasets/calf_raises/good_form/video_1789739412058.mp4',
+    label: 'Good Form',
+  },
+  calfraise: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789739412/fitsense_datasets/calf_raises/good_form/video_1789739412058.mp4',
+    label: 'Good Form',
+  },
+
+  // Pull-ups
+  pullup: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791607179/fitsense_datasets/pull_ups/good_form/video_1791607179136.mp4',
+    label: 'Good Form',
+  },
+  pullups: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791607179/fitsense_datasets/pull_ups/good_form/video_1791607179136.mp4',
+    label: 'Good Form',
+  },
+
+  // Plank
+  plank: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791607772/fitsense_datasets/plank/good_form/video_1791607772381.mp4',
+    label: 'Good Form',
+  },
+
+  // Russian Twists
+  kettlebellrussiantwist: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790827108/fitsense_datasets/russian_twists/good_form/video_1790827107530.mp4',
+    label: 'Good Form',
+  },
+  russiantwist: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790827108/fitsense_datasets/russian_twists/good_form/video_1790827107530.mp4',
+    label: 'Good Form',
+  },
+
+  // Lunges
+  dumbbelllunge: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791876929/fitsense_datasets/dumbbell_lunges/good_form/video_1791876928095.mp4',
+    label: 'Good Form',
+  },
+  lunge: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791876929/fitsense_datasets/dumbbell_lunges/good_form/video_1791876928095.mp4',
+    label: 'Good Form',
+  },
+
+  // Leg Raises
+  hanginglegrai: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789445995/fitsense_datasets/leg_raises/good_form/video_1789445997484.mp4',
+    label: 'Good Form',
+  },
+  legrai: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789445995/fitsense_datasets/leg_raises/good_form/video_1789445997484.mp4',
+    label: 'Good Form',
+  },
+
+  // High Knees
+  highknee: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789296757/fitsense_datasets/high_knees/good_form/video_1789296756869.mp4',
+    label: 'Good Form',
+  },
+
+  // Jumping Jacks
+  jumpingjack: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789296587/fitsense_datasets/jumping_jacks/good_form/video_1789296584465.mp4',
+    label: 'Good Form',
+  },
+
+  // Banded Lateral Walks
+  bandedlateralwalk: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790234343/fitsense_datasets/banded_lateral_walks/good_form/video_1790234342136.mp4',
+    label: 'Good Form',
+  },
+
+  // Goblet Squat
+  gobletsquat: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791870982/fitsense_datasets/goblet_squats_dumbbell/good_form/video_1791870981893.mp4',
+    label: 'Good Form',
+  },
+};
+
+function enrichWithReferenceVideo(detail: ExerciseDetail): ExerciseDetail {
+  const norm = normalizeExerciseKey(detail.name || detail.id);
+  const modelNorm = normalizeExerciseKey(detail.modelId || '');
+  const idNorm = normalizeExerciseKey(detail.id || '');
+
+  // 1. Admin-assigned reference video has first priority
+  const ref =
+    RUNTIME_REFERENCE_VIDEOS[norm] ||
+    RUNTIME_REFERENCE_VIDEOS[detail.id] ||
+    RUNTIME_REFERENCE_VIDEOS[detail.name] ||
+    RUNTIME_REFERENCE_VIDEOS[modelNorm] ||
+    RUNTIME_REFERENCE_VIDEOS[idNorm];
+  if (ref) {
+    const url = ref.video_url || ref.url;
+    if (url) {
+      return {
+        ...detail,
+        videoUrl: url,
+        referenceVideo: {
+          url,
+          publicId: ref.public_id || ref.publicId,
+          label: ref.label || 'Good Form',
+          exerciseName: ref.exercise_name || ref.exerciseName || detail.name,
+        },
+      };
+    }
+  }
+
+  // 2. Official Cloudinary dataset video for this exercise (direct key match)
+  const def =
+    DATASET_DEFAULT_VIDEOS[norm] ||
+    DATASET_DEFAULT_VIDEOS[detail.id] ||
+    DATASET_DEFAULT_VIDEOS[idNorm] ||
+    DATASET_DEFAULT_VIDEOS[modelNorm];
+  if (def?.url) {
+    return {
+      ...detail,
+      videoUrl: def.url,
+      referenceVideo: {
+        url: def.url,
+        label: def.label,
+        exerciseName: detail.name,
+      },
+    };
+  }
+
+  // 3. Resilient fallback matching across default dataset videos
+  for (const [key, item] of Object.entries(DATASET_DEFAULT_VIDEOS)) {
+    if (
+      (norm && (norm.includes(key) || key.includes(norm))) ||
+      (modelNorm && (modelNorm.includes(key) || key.includes(modelNorm))) ||
+      (idNorm && (idNorm.includes(key) || key.includes(idNorm)))
+    ) {
+      return {
+        ...detail,
+        videoUrl: item.url,
+        referenceVideo: {
+          url: item.url,
+          label: item.label,
+          exerciseName: detail.name,
+        },
+      };
+    }
+  }
+
+  return detail;
+}
+
+/**
+ * Intelligent resolver that matches any exercise name or slug to its detailed entry
+ */
+function getBaseExerciseDetails(nameOrId: string = ''): ExerciseDetail {
+  const raw = String(nameOrId || '').trim();
+  const norm = normalizeExerciseKey(raw);
+
+  // 1. Direct exact catalog key match
+  if (EXERCISE_CATALOG[raw]) return EXERCISE_CATALOG[raw];
+  if (EXERCISE_CATALOG[norm]) return EXERCISE_CATALOG[norm];
+
+  // 2. Specific equipment evaluation (equipment-aware matching)
+  if (norm.includes('barbellbicepcurl') || norm.includes('barbellcurl')) {
+    return EXERCISE_CATALOG.barbell_bicep_curls;
+  }
+  if (norm.includes('resistancebandbicepcurl') || norm.includes('bandbicepcurl')) {
+    return EXERCISE_CATALOG.resistance_band_bicep_curls;
+  }
+  if (norm.includes('dumbbellbicepcurl') || norm.includes('bicepcurl') || norm.includes('hammercurl')) {
+    return EXERCISE_CATALOG.dumbbell_bicep_curls;
+  }
+
+  if (norm.includes('resistancebandlateralraise') || norm.includes('bandlateralraise')) {
+    return EXERCISE_CATALOG.resistance_band_lateral_raises;
+  }
+  if (norm.includes('lateralraise')) {
+    return EXERCISE_CATALOG.dumbbell_lateral_raises;
+  }
+
+  if (norm.includes('pikepushup')) {
+    return EXERCISE_CATALOG.pike_push_ups;
+  }
+  if (norm.includes('pushup')) {
+    return EXERCISE_CATALOG.bodyweight_push_ups;
+  }
+
+  if (norm.includes('barbelloverheadpress')) {
+    return EXERCISE_CATALOG.barbell_overhead_press;
+  }
+  if (norm.includes('shoulderpress') || norm.includes('overheadpress')) {
+    return EXERCISE_CATALOG.dumbbell_shoulder_press;
+  }
+
+  if (norm.includes('barbellbacksquat') || norm.includes('barbellsquat')) {
+    return EXERCISE_CATALOG.barbell_back_squat;
+  }
+  if (norm.includes('bulgariansplitsquat') || norm.includes('splitsquat')) {
+    return EXERCISE_CATALOG.bulgarian_split_squats;
+  }
+  if (norm.includes('squat')) {
+    return EXERCISE_CATALOG.bodyweight_squats;
+  }
+
+  if (norm.includes('deadlift')) {
+    return EXERCISE_CATALOG.barbell_deadlift;
+  }
+
+  if (norm.includes('barbellbenchpress')) {
+    return EXERCISE_CATALOG.barbell_bench_press;
+  }
+  if (norm.includes('dumbbellbenchpress') || norm.includes('benchpress')) {
+    return EXERCISE_CATALOG.dumbbell_bench_press;
+  }
+
+  if (norm.includes('lunge')) {
+    return EXERCISE_CATALOG.dumbbell_lunges;
+  }
+  if (norm.includes('russiantwist')) {
+    return EXERCISE_CATALOG.kettlebell_russian_twists;
+  }
+  if (norm.includes('glutebridge')) {
+    return EXERCISE_CATALOG.banded_glute_bridges;
+  }
+  if (norm.includes('calfraise')) {
+    return EXERCISE_CATALOG.bodyweight_calf_raises;
+  }
+  if (norm.includes('mountainclimber')) {
+    return EXERCISE_CATALOG.mountain_climbers;
+  }
+  if (norm.includes('burpee')) {
+    return EXERCISE_CATALOG.burpees;
+  }
+  if (norm.includes('pullup')) {
+    return EXERCISE_CATALOG.pull_up;
+  }
+  if (norm.includes('plank')) {
+    return EXERCISE_CATALOG.plank;
+  }
+
+  // 3. Resilient synthesized fallback for any new or custom exercise
+  return {
+    id: norm || 'custom_exercise',
+    name: raw || 'Exercise Details',
+    category: 'Strength',
+    equipment: raw.toLowerCase().includes('barbell')
+      ? 'Barbell'
+      : raw.toLowerCase().includes('dumbbell')
+      ? 'Dumbbells'
+      : raw.toLowerCase().includes('band')
+      ? 'Resistance Band'
+      : raw.toLowerCase().includes('kettlebell')
+      ? 'Kettlebell'
+      : 'Bodyweight',
+    difficulty: 'Intermediate',
+    targetMuscle: 'Target Musculature',
+    primaryMuscles: 'Agonist Muscle Group',
+    secondaryMuscles: 'Stabilizers & Core',
+    imageUrl: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=800&auto=format&fit=crop&q=80',
+    description: `Targeted athletic exercise focusing on functional movement, muscular tension, and joint stability.`,
+    instructions: [
+      'Position yourself in a balanced, grounded stance with engaged core stabilizers.',
+      'Initiate the concentric movement under controlled muscular contraction.',
+      'Hold the peak contraction briefly to maximize tension.',
+      'Lower smoothly with an elongated 2-3 second eccentric tempo.',
+    ],
+    formCues: [
+      'Maintain rigid spinal neutral posture throughout',
+      'Control the eccentric lowering phase with zero momentum',
+      'Breathe out during exertion, breathe in during return',
+    ],
+    commonMistakes: [
+      { name: 'Using Momentum', description: 'Swinging or jerking the weight rather than isolating target muscles.', severity: 'High' },
+      { name: 'Incomplete Range of Motion', description: 'Cutting the repetition short, missing optimal muscle stretch.', severity: 'Medium' },
+    ],
+    trackingPoints: 'Range of motion, joint alignment, repetition tempo',
+    modelId: 'bodyweight_push_ups',
+    themeColor: '#00F0FF',
+  };
+};
+
+export function getExerciseDetails(nameOrId: string = ''): ExerciseDetail {
+  const base = getBaseExerciseDetails(nameOrId);
+  return enrichWithReferenceVideo(base);
+}
+

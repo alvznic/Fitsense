@@ -3,8 +3,12 @@ import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, Alert, Sta
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
+import * as Haptics from 'expo-haptics';
 import { api } from '../../../services/api';
 import { getCompletedSets, toggleSetCompleted, clearCompletedSets } from '../../../services/workoutChecklist';
+import { getExerciseDetails, fetchReferenceVideos, ExerciseDetail } from '../../../services/exerciseCatalog';
+import { ExerciseDetailModal } from '../../../components/workout/ExerciseDetailModal';
 
 export default function WorkoutsTabScreen() {
   const router = useRouter();
@@ -26,7 +30,11 @@ export default function WorkoutsTabScreen() {
   // Set checklist completed status (persisted in AsyncStorage)
   const [completedSets, setCompletedSets] = useState<Record<string, boolean>>({});
 
-  // Full 7-day schedule starting on Sunday — no hardcoded training flags
+  // Full Guide Exercise Details Modal State
+  const [selectedDetailExercise, setSelectedDetailExercise] = useState<ExerciseDetail | null>(null);
+  const [isDetailModalVisible, setIsDetailModalVisible] = useState(false);
+
+  // Full 7-day schedule starting on Sunday - no hardcoded training flags
   const DAYS = [
     { key: 'Sunday', label: 'SUN' },
     { key: 'Monday', label: 'MON' },
@@ -64,6 +72,8 @@ export default function WorkoutsTabScreen() {
   useFocusEffect(
     useCallback(() => {
       fetchPlans();
+      // Fetch latest admin-assigned reference exercise videos
+      fetchReferenceVideos().catch(() => {});
       // Sync completed sets checklist when returning from tracker or other screens
       getCompletedSets().then(sets => {
         if (sets) setCompletedSets(sets);
@@ -115,20 +125,83 @@ export default function WorkoutsTabScreen() {
   };
 
   const toggleSet = async (key: string) => {
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    } catch {}
     // Optimistic local update
     setCompletedSets(prev => ({ ...prev, [key]: !prev[key] }));
     const updated = await toggleSetCompleted(key);
     if (updated) setCompletedSets(updated);
   };
 
+  const safeGetExerciseDetail = (nameOrId: string = ''): ExerciseDetail => {
+    try {
+      if (typeof getExerciseDetails === 'function') {
+        const d = getExerciseDetails(nameOrId);
+        if (d && d.name) return d;
+      }
+    } catch {}
+    const safeName = String(nameOrId || 'Exercise');
+    return {
+      id: safeName.toLowerCase().replace(/[^a-z0-9]/g, '_'),
+      name: safeName,
+      category: 'Strength',
+      equipment: 'Bodyweight',
+      difficulty: 'Intermediate',
+      targetMuscle: 'Target Musculature',
+      primaryMuscles: 'Agonist Muscle Group',
+      secondaryMuscles: 'Stabilizers & Core',
+      imageUrl: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=800&auto=format&fit=crop&q=80',
+      description: 'Athletic exercise focusing on muscular control and form.',
+      instructions: [
+        'Position yourself with grounded posture and engaged core.',
+        'Execute the movement through full range of motion.',
+        'Lower smoothly under controlled eccentric tempo.'
+      ],
+      formCues: [
+        'Keep spine neutral throughout the movement',
+        'Control the descent with zero momentum'
+      ],
+      commonMistakes: [],
+      trackingPoints: 'Range of motion, repetition tempo',
+      modelId: 'bodyweight_push_ups',
+      themeColor: '#00F0FF'
+    };
+  };
+
+  const openExerciseDetails = (ex: any) => {
+    try {
+      Haptics.selectionAsync();
+    } catch {}
+    const detail = safeGetExerciseDetail(ex?.name || ex?.id || ex?.detail?.name || ex?.detail?.id);
+    setSelectedDetailExercise(detail);
+    setIsDetailModalVisible(true);
+  };
+
+  const handleLaunchTrackerFromModal = (detail: ExerciseDetail) => {
+    setIsDetailModalVisible(false);
+    const match = exercises.find((e: any) => e.name.toLowerCase() === detail.name.toLowerCase()) || exercises[0];
+    const sIdx = match?.setList?.findIndex((_: any, idx: number) => !completedSets[`${match.id}-${idx}`]);
+    const activeIdx = sIdx !== -1 && sIdx !== undefined ? sIdx : 0;
+
+    router.push({
+      pathname: '/(customers)/workout/tracker',
+      params: { 
+        id: detail.modelId || 'dumbbell_bicep_curls',
+        exerciseId: String(match?.id || 1),
+        exerciseName: detail.name,
+        targetReps: String(match?.reps || 15),
+        targetSets: String(match?.sets || 4),
+        setIndex: String(activeIdx),
+        planId: currentPlan?.id ? String(currentPlan.id) : undefined,
+        planName: currentPlan?.name || 'Workout Routine'
+      }
+    });
+  };
+
   const getModelId = (name: string) => {
-    const n = (name || '').toLowerCase();
-    if (n.includes('lateral')) return 'dumbbell_lateral_raises';
-    if (n.includes('squat')) return 'bodyweight_squats';
-    if (n.includes('shoulder') || n.includes('press') || n.includes('pike')) return 'dumbbell_shoulder_press';
-    if (n.includes('deadlift')) return 'barbell_deadlift';
-    if (n.includes('push') || n.includes('chest')) return 'bodyweight_push_ups';
-    return 'dumbbell_bicep_curls';
+    const detail = safeGetExerciseDetail(name);
+    return detail.modelId || 'bodyweight_push_ups';
   };
 
   // Default exercises for routine
@@ -139,7 +212,8 @@ export default function WorkoutsTabScreen() {
       sets: 4,
       reps: 15,
       weight: 'Bodyweight',
-      modelId: 'bodyweight_push_ups', // Routes to vision tracker
+      modelId: 'bodyweight_push_ups',
+      detail: safeGetExerciseDetail('Push-ups'),
       setList: [
         { setNumber: '01', target: '15 reps', weight: 'Bodyweight' },
         { setNumber: '02', target: '15 reps', weight: 'Bodyweight' },
@@ -154,6 +228,7 @@ export default function WorkoutsTabScreen() {
       reps: 12,
       weight: 'Bodyweight',
       modelId: 'dumbbell_shoulder_press',
+      detail: safeGetExerciseDetail('Pike Push-ups'),
       setList: [
         { setNumber: '01', target: '12 reps', weight: 'Bodyweight' },
         { setNumber: '02', target: '12 reps', weight: 'Bodyweight' },
@@ -176,19 +251,23 @@ export default function WorkoutsTabScreen() {
   const nextWorkoutDay = availableDays.find(d => d.toLowerCase() !== selectedDay.toLowerCase());
 
   const exercises = hasPlanForDay 
-    ? currentPlan.exercises.map((ex: any, idx: number) => ({
-        id: ex.id || idx + 1,
-        name: ex.name,
-        sets: ex.sets || 4,
-        reps: ex.reps || 15,
-        weight: ex.weight || 'Bodyweight',
-        modelId: getModelId(ex.name),
-        setList: Array.from({ length: ex.sets || 4 }).map((_, i) => ({
-          setNumber: String(i + 1).padStart(2, '0'),
-          target: `${ex.reps || 15} reps`,
-          weight: ex.weight || 'Bodyweight'
-        }))
-      }))
+    ? currentPlan.exercises.map((ex: any, idx: number) => {
+        const detail = safeGetExerciseDetail(ex.name);
+        return {
+          id: ex.id || idx + 1,
+          name: ex.name,
+          sets: ex.sets || 4,
+          reps: ex.reps || 15,
+          weight: ex.weight || 'Bodyweight',
+          modelId: detail.modelId || getModelId(ex.name),
+          detail,
+          setList: Array.from({ length: ex.sets || 4 }).map((_, i) => ({
+            setNumber: String(i + 1).padStart(2, '0'),
+            target: `${ex.reps || 15} reps`,
+            weight: ex.weight || 'Bodyweight'
+          }))
+        };
+      })
     : defaultExercises;
 
   return (
@@ -234,7 +313,7 @@ export default function WorkoutsTabScreen() {
           </View>
         </View>
 
-        {/* Training days info — dynamic from profile */}
+        {/* Training days info - dynamic from profile */}
         <Text className="text-slate-400 text-xs font-semibold mt-0.5">
           Training days:{' '}
           <Text className="text-[#E61E4D] font-bold">
@@ -340,10 +419,10 @@ export default function WorkoutsTabScreen() {
                 </Text>
 
                 {[
-                  { icon: '💧', title: 'Hydrate Well', desc: 'Aim for 2–3L of water to flush out metabolic waste from training.' },
-                  { icon: '😴', title: 'Prioritize Sleep', desc: '7–9 hours of quality sleep is when muscle protein synthesis peaks.' },
+                  { icon: '💧', title: 'Hydrate Well', desc: 'Aim for 2-3L of water to flush out metabolic waste from training.' },
+                  { icon: '😴', title: 'Prioritize Sleep', desc: '7-9 hours of quality sleep is when muscle protein synthesis peaks.' },
                   { icon: '🥗', title: 'Eat for Recovery', desc: 'Maintain protein intake (0.8g/lb) even on rest days to support muscle repair.' },
-                  { icon: '🚶', title: 'Light Walking', desc: 'A 15–20 min easy walk improves blood flow without adding fatigue.' },
+                  { icon: '🚶', title: 'Light Walking', desc: 'A 15-20 min easy walk improves blood flow without adding fatigue.' },
                 ].map((tip, i) => (
                   <View key={i} className="flex-row items-start mb-3">
                     <View className="w-9 h-9 rounded-xl bg-slate-50 border border-slate-100 items-center justify-center mr-3 mt-0.5">
@@ -394,79 +473,149 @@ export default function WorkoutsTabScreen() {
                 </Text>
               </View>
 
-              {/* Exercise Accordion Cards */}
+              {/* Enhanced Exercise Accordion Cards */}
               {exercises.map((exercise: any, index: number) => {
                 const isExpanded = expandedIndex === index;
                 const numCompleted = exercise.setList.filter((_: any, sIdx: number) => !!completedSets[`${exercise.id}-${sIdx}`]).length;
                 const isExerciseFinished = numCompleted === exercise.setList.length && exercise.setList.length > 0;
                 const nextUncompletedIndex = exercise.setList.findIndex((_: any, sIdx: number) => !completedSets[`${exercise.id}-${sIdx}`]);
                 const activeSetIndex = nextUncompletedIndex !== -1 ? nextUncompletedIndex : 0;
+                const details = exercise.detail || getExerciseDetails(exercise.name || exercise.id);
 
                 return (
                   <View 
                     key={exercise.id}
-                    className="bg-white rounded-[28px] p-5 mb-4 shadow-sm border border-slate-100/90"
+                    className="bg-white rounded-[26px] p-5 mb-4 shadow-sm border border-slate-100/90 overflow-hidden"
                   >
-                    {/* Accordion Header */}
-                    <TouchableOpacity
-                      activeOpacity={0.7}
-                      onPress={() => setExpandedIndex(isExpanded ? -1 : index)}
-                      className="flex-row items-center justify-between"
-                    >
-                      <View className="flex-row items-center flex-1">
-                        <View 
-                          className={`w-10 h-10 rounded-2xl items-center justify-center mr-3.5 ${
-                            isExerciseFinished 
-                              ? 'bg-emerald-500' 
-                              : index === 0 
-                                ? 'bg-[#E61E4D]' 
-                                : 'bg-slate-100'
-                          }`}
+                    {/* Card Header Row */}
+                    <View className="flex-row items-center justify-between">
+                      <TouchableOpacity
+                        activeOpacity={0.75}
+                        onPress={() => setExpandedIndex(isExpanded ? -1 : index)}
+                        className="flex-row items-center flex-1 mr-2"
+                      >
+                        {/* High-Resolution Exercise Thumbnail */}
+                        <TouchableOpacity
+                          activeOpacity={0.85}
+                          onPress={() => openExerciseDetails(exercise)}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          className="relative mr-3.5"
                         >
-                          {isExerciseFinished ? (
-                            <Ionicons name="checkmark" size={20} color="#FFFFFF" />
-                          ) : (
-                            <Text 
-                              className={`font-black text-base ${
-                                index === 0 ? 'text-white' : 'text-slate-700'
-                              }`}
-                            >
-                              {index + 1}
-                            </Text>
-                          )}
-                        </View>
+                          <View className="w-14 h-14 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 shadow-2xs">
+                            <Image
+                              source={{ uri: details.imageUrl }}
+                              style={{ width: 56, height: 56 }}
+                              contentFit="cover"
+                              transition={200}
+                            />
+                          </View>
 
-                        <View className="flex-1 mr-2">
-                          <Text className="text-slate-900 font-extrabold text-base">
+                          {/* Completion or Step Order Badge */}
+                          <View 
+                            className={`absolute -top-1.5 -left-1.5 w-5.5 h-5.5 rounded-full items-center justify-center border-2 border-white shadow-2xs ${
+                              isExerciseFinished 
+                                ? 'bg-emerald-500' 
+                                : index === 0 
+                                  ? 'bg-[#E61E4D]' 
+                                  : 'bg-slate-900'
+                            }`}
+                          >
+                            {isExerciseFinished ? (
+                              <Ionicons name="checkmark" size={11} color="#FFFFFF" />
+                            ) : (
+                              <Text className="font-black text-[10px] text-white">
+                                {index + 1}
+                              </Text>
+                            )}
+                          </View>
+                        </TouchableOpacity>
+
+                        {/* Title and Specs */}
+                        <View className="flex-1">
+                          <Text className="text-slate-900 font-extrabold text-[15px] leading-tight" numberOfLines={1}>
                             {exercise.name}
                           </Text>
-                          <View className="flex-row items-center mt-0.5">
-                            <Text className="text-slate-400 text-xs font-semibold">
-                              {exercise.sets} sets · {exercise.reps} reps
-                            </Text>
-                            <Text className="text-slate-300 text-xs mx-1.5">•</Text>
-                            <Text className={`text-xs font-extrabold ${isExerciseFinished ? 'text-emerald-500' : numCompleted > 0 ? 'text-amber-500' : 'text-slate-400'}`}>
+                          
+                          <Text className="text-slate-500 font-medium text-xs mt-0.5" numberOfLines={1}>
+                            <Text className="text-slate-700 font-bold">{details.primaryMuscles.split(',')[0]}</Text>
+                            {' · '}
+                            <Text className="text-slate-500">{details.equipment}</Text>
+                          </Text>
+
+                          {/* Sets & Completion Tag */}
+                          <View className="flex-row items-center mt-1.5">
+                            <View className="bg-[#FFF1F2] border border-[#FECDD3] px-2 py-0.5 rounded-md mr-2">
+                              <Text className="text-[#E61E4D] font-extrabold text-[10px]">
+                                {exercise.sets} sets × {exercise.reps} reps
+                              </Text>
+                            </View>
+
+                            <Text className={`text-[11px] font-bold ${
+                              isExerciseFinished 
+                                ? 'text-emerald-600' 
+                                : numCompleted > 0 
+                                  ? 'text-amber-600' 
+                                  : 'text-slate-400'
+                            }`}>
                               {numCompleted}/{exercise.sets} done
                             </Text>
                           </View>
                         </View>
-                      </View>
+                      </TouchableOpacity>
 
-                      {/* Up / Down Chevron Circle */}
-                      <View className="w-8 h-8 rounded-full bg-slate-50 items-center justify-center border border-slate-100">
-                        <Ionicons 
-                          name={isExpanded ? 'chevron-up' : 'chevron-down'} 
-                          size={18} 
-                          color="#64748B" 
-                        />
-                      </View>
-                    </TouchableOpacity>
+                      {/* Right Action Icons: Dedicated "Guide" Button + Chevron */}
+                      <View className="flex-row items-center gap-1.5">
+                        <TouchableOpacity
+                          activeOpacity={0.8}
+                          onPress={() => openExerciseDetails(exercise)}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          className="bg-slate-50 border border-slate-200/90 px-3 py-1.5 rounded-xl flex-row items-center shadow-2xs"
+                        >
+                          <Ionicons name="book-outline" size={13} color="#E61E4D" style={{ marginRight: 3 }} />
+                          <Text className="text-[#E61E4D] font-extrabold text-xs">Guide</Text>
+                        </TouchableOpacity>
 
-                    {/* Expanded Content: Set Table & AI Tracker Banner */}
+                        <TouchableOpacity
+                          activeOpacity={0.7}
+                          onPress={() => setExpandedIndex(isExpanded ? -1 : index)}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          className="w-8 h-8 rounded-full bg-slate-50 items-center justify-center border border-slate-100"
+                        >
+                          <Ionicons 
+                            name={isExpanded ? 'chevron-up' : 'chevron-down'} 
+                            size={16} 
+                            color="#64748B" 
+                          />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+
+                    {/* Expanded Content: Form Tip Strip, Set Table, & AI Tracker */}
                     {isExpanded && (
-                      <View className="mt-5 pt-3 border-t border-slate-100">
-                        {/* Table Header */}
-                        <View className="flex-row justify-between items-center px-1 mb-3">
+                      <View className="mt-4 pt-3.5 border-t border-slate-100">
+                        {/* Quick Form Cue Strip with Tap to Full Guide */}
+                        <TouchableOpacity
+                          activeOpacity={0.85}
+                          onPress={() => openExerciseDetails(exercise)}
+                          className="bg-slate-50/90 border border-slate-200/70 rounded-2xl p-3 mb-4 flex-row items-center justify-between"
+                        >
+                          <View className="flex-row items-center flex-1 mr-2">
+                            <View className="w-6 h-6 rounded-lg bg-[#E61E4D]/10 items-center justify-center mr-2">
+                              <Ionicons name="sparkles" size={12} color="#E61E4D" />
+                            </View>
+                            <Text className="text-slate-700 font-medium text-xs flex-1" numberOfLines={1}>
+                              Form Tip: <Text className="font-bold text-slate-900">{details.formCues[0]}</Text>
+                            </Text>
+                          </View>
+
+                          <View className="flex-row items-center bg-white border border-slate-200 px-2.5 py-1 rounded-full shadow-2xs">
+                            <Text className="text-[#E61E4D] font-extrabold text-[11px] mr-0.5">Full Guide</Text>
+                            <Ionicons name="chevron-forward" size={12} color="#E61E4D" />
+                          </View>
+                        </TouchableOpacity>
+
+                        {/* Set Table Column Headers */}
+                        <View className="flex-row justify-between items-center px-2 mb-2">
                           <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider w-12">
                             SET
                           </Text>
@@ -481,7 +630,7 @@ export default function WorkoutsTabScreen() {
                           </Text>
                         </View>
 
-                        {/* Rows */}
+                        {/* Set Rows with large tap targets and comfortable padding */}
                         {exercise.setList.map((set: any, sIdx: number) => {
                           const setKey = `${exercise.id}-${sIdx}`;
                           const isDone = completedSets[setKey] || false;
@@ -489,8 +638,8 @@ export default function WorkoutsTabScreen() {
                           return (
                             <View
                               key={sIdx}
-                              className={`flex-row justify-between items-center py-2.5 px-1 border-b border-slate-50 ${
-                                isDone ? 'opacity-70 bg-emerald-50/20' : ''
+                              className={`flex-row justify-between items-center py-3 px-3 rounded-xl mb-1.5 ${
+                                isDone ? 'bg-emerald-50/40 border border-emerald-100/60' : 'bg-slate-50/70'
                               }`}
                             >
                               <TouchableOpacity
@@ -513,10 +662,10 @@ export default function WorkoutsTabScreen() {
                                 <Text className="text-slate-700 font-bold text-sm w-12">
                                   {set.setNumber}
                                 </Text>
-                                <Text className="text-slate-900 font-bold text-sm flex-1 text-center">
+                                <Text className="text-slate-900 font-extrabold text-sm flex-1 text-center">
                                   {set.target}
                                 </Text>
-                                <Text className="text-slate-500 font-medium text-xs flex-1 text-center">
+                                <Text className="text-slate-500 font-semibold text-xs flex-1 text-center">
                                   {set.weight}
                                 </Text>
                               </TouchableOpacity>
@@ -524,6 +673,7 @@ export default function WorkoutsTabScreen() {
                               <TouchableOpacity
                                 activeOpacity={0.7}
                                 onPress={() => toggleSet(setKey)}
+                                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                                 className="w-12 items-end"
                               >
                                 <View 
@@ -540,72 +690,46 @@ export default function WorkoutsTabScreen() {
                           );
                         })}
 
-                        {/* AI REAL-TIME TRACKER BANNER (Inside Card) */}
-                        <View className={`rounded-2xl p-4 mt-5 flex-row items-center justify-between shadow-md ${
-                          isExerciseFinished 
-                            ? 'bg-[#0B1E19] border border-emerald-500/30' 
-                            : 'bg-[#0F1428] border border-cyan-500/20'
-                        }`}>
-                          <View className="flex-row items-center flex-1 pr-2">
-                            <View className={`w-10 h-10 rounded-xl items-center justify-center mr-3 ${
-                              isExerciseFinished 
-                                ? 'bg-emerald-950/80 border border-emerald-500/40' 
-                                : 'bg-cyan-950/80 border border-cyan-500/30'
-                            }`}>
-                              <Ionicons 
-                                name={isExerciseFinished ? "checkmark-done" : "scan"} 
-                                size={20} 
-                                color={isExerciseFinished ? "#10B981" : "#00F0FF"} 
-                              />
-                            </View>
-                            <View>
-                              <Text className="text-white font-extrabold text-xs tracking-wide uppercase">
-                                {isExerciseFinished ? `ALL ${exercise.sets} SETS COMPLETED` : 'AI REAL-TIME TRACKER'}
-                              </Text>
-                              <Text className={`text-[11px] font-semibold mt-0.5 ${
-                                isExerciseFinished ? 'text-emerald-400' : 'text-cyan-300'
-                              }`}>
-                                {isExerciseFinished 
-                                  ? `Target ${exercise.reps} reps verified via AI Vision` 
-                                  : `Set ${activeSetIndex + 1} of ${exercise.sets} • Target: ${exercise.reps} reps`}
-                              </Text>
-                            </View>
-                          </View>
-
-                          <TouchableOpacity
-                            activeOpacity={0.85}
-                            onPress={() => router.push({
-                              pathname: '/(customers)/workout/tracker',
-                              params: { 
-                                id: exercise.modelId || 'bicep_curl',
-                                exerciseId: String(exercise.id),
-                                exerciseName: exercise.name,
-                                targetReps: String(exercise.reps || 15),
-                                targetSets: String(exercise.sets || 4),
-                                setIndex: String(isExerciseFinished ? 0 : activeSetIndex),
-                                planId: currentPlan?.id ? String(currentPlan.id) : undefined,
-                                planName: currentPlan?.name || 'Workout Routine'
-                              }
-                            })}
-                            className={`${
-                              isExerciseFinished 
-                                ? 'bg-white/10 border border-white/20' 
-                                : 'bg-[#00F0FF]'
-                            } px-4 py-2 rounded-full flex-row items-center shadow-sm`}
-                          >
-                            <Text className={`${
-                              isExerciseFinished ? 'text-white' : 'text-slate-950'
-                            } font-black text-xs tracking-wider`}>
-                              {isExerciseFinished ? 'RE-DO' : `LAUNCH SET ${activeSetIndex + 1}`}
-                            </Text>
-                            <Ionicons 
-                              name={isExerciseFinished ? "refresh" : "chevron-forward"} 
-                              size={isExerciseFinished ? 12 : 14} 
-                              color={isExerciseFinished ? "#FFFFFF" : "#020617"} 
-                              style={{ marginLeft: 3 }} 
-                            />
-                          </TouchableOpacity>
-                        </View>
+                        {/* Minimalist AI Launch Button with Generous Padding */}
+                        <TouchableOpacity
+                          activeOpacity={0.82}
+                          onPress={() => router.push({
+                            pathname: '/(customers)/workout/tracker',
+                            params: { 
+                              id: exercise.modelId || 'bicep_curl',
+                              exerciseId: String(exercise.id),
+                              exerciseName: exercise.name,
+                              targetReps: String(exercise.reps || 15),
+                              targetSets: String(exercise.sets || 4),
+                              setIndex: String(isExerciseFinished ? 0 : activeSetIndex),
+                              planId: currentPlan?.id ? String(currentPlan.id) : undefined,
+                              planName: currentPlan?.name || 'Workout Routine'
+                            }
+                          })}
+                          className={`mt-4 py-3.5 px-5 rounded-2xl flex-row items-center justify-center border shadow-xs ${
+                            isExerciseFinished 
+                              ? 'bg-emerald-50 border-emerald-200' 
+                              : 'bg-slate-900 border-slate-900'
+                          }`}
+                        >
+                          <Ionicons 
+                            name={isExerciseFinished ? "checkmark-circle" : "videocam"} 
+                            size={16} 
+                            color={isExerciseFinished ? "#059669" : "#FFFFFF"} 
+                            style={{ marginRight: 8 }} 
+                          />
+                          <Text className={`font-black text-xs uppercase tracking-wider ${
+                            isExerciseFinished ? 'text-emerald-800' : 'text-white'
+                          }`}>
+                            {isExerciseFinished ? 'Re-do Set with AI Camera' : `Launch Set ${activeSetIndex + 1} with AI Camera`}
+                          </Text>
+                          <Ionicons 
+                            name="chevron-forward" 
+                            size={13} 
+                            color={isExerciseFinished ? "#059669" : "#94A3B8"} 
+                            style={{ marginLeft: 6 }} 
+                          />
+                        </TouchableOpacity>
                       </View>
                     )}
                   </View>
@@ -615,6 +739,16 @@ export default function WorkoutsTabScreen() {
           )}
         </View>
       </ScrollView>
+
+      {/* Comprehensive Full Guide Exercise Details Modal */}
+      {isDetailModalVisible && selectedDetailExercise ? (
+        <ExerciseDetailModal
+          visible={isDetailModalVisible}
+          exercise={selectedDetailExercise}
+          onClose={() => setIsDetailModalVisible(false)}
+          onLaunchTracker={handleLaunchTrackerFromModal}
+        />
+      ) : null}
     </SafeAreaView>
   );
 }

@@ -2,9 +2,16 @@ import { Controller, Get, Param, Req, Res, NotFoundException } from '@nestjs/com
 import type { Request, Response } from 'express';
 import * as fs from 'fs';
 import * as path from 'path';
+import { AdminController } from './admin.controller';
 
 @Controller('datasets')
 export class DatasetController {
+  @Get('reference-videos')
+  getReferenceVideos() {
+    AdminController.loadPersistence();
+    return { success: true, referenceVideos: AdminController.referenceVideos || {} };
+  }
+
   @Get('stream/:exerciseId/:label/:filename')
   streamVideo(
     @Param('exerciseId') exerciseId: string,

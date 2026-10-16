@@ -137,6 +137,7 @@ export class AdminController {
   private static deletedDatasetIds: Set<string> = new Set();
   private static customExercises: any[] = [];
   private static exerciseImages: Record<string, string> = {};
+  public static referenceVideos: Record<string, { url: string; publicId?: string; label?: string; exerciseName?: string; setAt?: string }> = {};
 
   private static getStoragePath(): string {
     const dir = path.resolve(process.cwd(), 'data');
@@ -148,7 +149,7 @@ export class AdminController {
     return path.join(dir, 'admin_persistence.json');
   }
 
-  private static loadPersistence(): void {
+  public static loadPersistence(): void {
     if (AdminController.persistenceLoaded) return;
     AdminController.persistenceLoaded = true;
     try {
@@ -168,6 +169,9 @@ export class AdminController {
         if (data.exerciseImages && typeof data.exerciseImages === 'object') {
           AdminController.exerciseImages = data.exerciseImages;
         }
+        if (data.referenceVideos && typeof data.referenceVideos === 'object') {
+          AdminController.referenceVideos = data.referenceVideos;
+        }
       }
     } catch (e) {
       console.warn('Could not load admin persistence:', e);
@@ -182,6 +186,7 @@ export class AdminController {
         deletedDatasetIds: Array.from(AdminController.deletedDatasetIds),
         customExercises: AdminController.customExercises,
         exerciseImages: AdminController.exerciseImages,
+        referenceVideos: AdminController.referenceVideos,
       };
       fs.writeFileSync(p, JSON.stringify(data, null, 2), 'utf-8');
     } catch (e) {
@@ -284,9 +289,9 @@ export class AdminController {
       firstName: c.firstName,
       lastName: c.lastName,
       email: c.User.email,
-      gender: c.gender ?? '—',
-      age: c.age ?? '—',
-      goal: c.goal ?? '—',
+      gender: c.gender ?? '-',
+      age: c.age ?? '-',
+      goal: c.goal ?? '-',
       fitnessLevel: fitnessLevelMap[c.fitnessLevel ?? 0] ?? 'Unknown',
       fitnessLevelNum: c.fitnessLevel ?? 1,
       registered: c.User.createdAt.toISOString().split('T')[0],
@@ -385,9 +390,9 @@ export class AdminController {
       firstName: updatedCustomer.firstName,
       lastName: updatedCustomer.lastName,
       email: updatedCustomer.User.email,
-      gender: updatedCustomer.gender ?? '—',
-      age: updatedCustomer.age ?? '—',
-      goal: updatedCustomer.goal ?? '—',
+      gender: updatedCustomer.gender ?? '-',
+      age: updatedCustomer.age ?? '-',
+      goal: updatedCustomer.goal ?? '-',
       fitnessLevel: fitnessLevelMap[updatedCustomer.fitnessLevel ?? 0] ?? 'Unknown',
       fitnessLevelNum: updatedCustomer.fitnessLevel ?? 1,
       registered: updatedCustomer.User.createdAt.toISOString().split('T')[0],
@@ -712,7 +717,7 @@ export class AdminController {
         template.usersMap.set(p.customer.id, {
           id: p.customer.id,
           name: `${p.customer.firstName} ${p.customer.lastName}`.trim(),
-          email: p.customer.User?.email ?? '—',
+          email: p.customer.User?.email ?? '-',
           status: completedCount > 0 ? 'Active' : 'Assigned',
           dateStarted: p.createdAt.toISOString().split('T')[0],
           completedSessions: completedCount,
@@ -734,7 +739,7 @@ export class AdminController {
             tpl.usersMap.set(s.customer.id, {
               id: s.customer.id,
               name: `${s.customer.firstName} ${s.customer.lastName}`.trim(),
-              email: s.customer.User?.email ?? '—',
+              email: s.customer.User?.email ?? '-',
               status: 'Completed',
               dateStarted: s.completedAt.toISOString().split('T')[0],
               completedSessions: 1,
@@ -1351,9 +1356,12 @@ export class AdminController {
       ) {
         catalogKeyMap.set(key, item);
         const imageUrl = AdminController.exerciseImages[key] || AdminController.exerciseImages[String(item.id)] || (item as any).imageUrl;
+        const refVideo = AdminController.referenceVideos[key] || AdminController.referenceVideos[String(item.id)];
         result.push({
           ...item,
           imageUrl,
+          videoUrl: refVideo?.url || (item as any).videoUrl,
+          referenceVideo: refVideo,
           usageCount: usageCountMap[item.name] || 0,
           datasetCount: datasetCountMap[item.name] || 0,
         });
@@ -1370,9 +1378,12 @@ export class AdminController {
       ) {
         catalogKeyMap.set(key, custom);
         const imageUrl = AdminController.exerciseImages[key] || AdminController.exerciseImages[String(custom.id)] || custom.imageUrl;
+        const refVideo = AdminController.referenceVideos[key] || AdminController.referenceVideos[String(custom.id)];
         result.push({
           ...custom,
           imageUrl,
+          videoUrl: refVideo?.url || custom.videoUrl,
+          referenceVideo: refVideo,
           usageCount: usageCountMap[custom.name] || custom.usageCount || 0,
           datasetCount: datasetCountMap[custom.name] || 0,
         });
@@ -1390,6 +1401,7 @@ export class AdminController {
       ) {
         catalogKeyMap.set(key, true);
         const imageUrl = AdminController.exerciseImages[key] || undefined;
+        const refVideo = AdminController.referenceVideos[key];
         result.push({
           id: nextId++,
           name: canonicalName,
@@ -1402,6 +1414,9 @@ export class AdminController {
           aiStatus: 'Active' as const,
           description: `Custom exercise sequence configured for athlete workout plans.`,
           instructions: 'Perform exercise with controlled cadence, neutral spinal alignment, and steady rhythmic breathing.',
+          imageUrl,
+          videoUrl: refVideo?.url,
+          referenceVideo: refVideo,
           formCues: [
             'Maintain neutral spinal alignment',
             'Controlled 2-3 second eccentric tempo',
@@ -1411,7 +1426,6 @@ export class AdminController {
             { name: 'Excessive Momentum', description: 'Using body swing rather than isolated muscle contraction', severity: 'Medium' as const, detectionStatus: 'Active' as const },
             { name: 'Compromised Joint Alignment', description: 'Joint deviation under heavy loads', severity: 'High' as const, detectionStatus: 'Active' as const }
           ],
-          imageUrl,
           usageCount: count,
           datasetCount: datasetCountMap[canonicalName] || 0,
         });
@@ -1611,6 +1625,59 @@ export class AdminController {
     AdminController.savePersistence();
 
     return { success: true, imageUrl: body.imageUrl };
+  }
+
+  // Reference Video REST Endpoints
+  @Get('exercises/reference-videos')
+  async getReferenceVideos() {
+    AdminController.loadPersistence();
+    return { success: true, referenceVideos: AdminController.referenceVideos };
+  }
+
+  @Post('exercises/:id/reference-video')
+  async setReferenceVideo(
+    @Request() req: any,
+    @Param('id') idStr: string,
+    @Body() body: { videoUrl: string; publicId?: string; label?: string; name?: string },
+  ) {
+    await this.assertAdmin(req);
+    AdminController.loadPersistence();
+
+    if (!body.videoUrl) {
+      throw new BadRequestException('videoUrl is required.');
+    }
+
+    const key = normalizeExerciseKey(body.name || idStr);
+    const videoData = {
+      url: body.videoUrl,
+      publicId: body.publicId,
+      label: body.label || 'Good Form',
+      exerciseName: body.name,
+      setAt: new Date().toISOString(),
+    };
+
+    AdminController.referenceVideos[key] = videoData;
+    AdminController.referenceVideos[String(idStr)] = videoData;
+    AdminController.savePersistence();
+
+    return { success: true, referenceVideo: videoData };
+  }
+
+  @Delete('exercises/:id/reference-video')
+  async deleteReferenceVideo(
+    @Request() req: any,
+    @Param('id') idStr: string,
+    @Query('name') name?: string,
+  ) {
+    await this.assertAdmin(req);
+    AdminController.loadPersistence();
+
+    const key = normalizeExerciseKey(name || idStr);
+    delete AdminController.referenceVideos[key];
+    delete AdminController.referenceVideos[String(idStr)];
+    AdminController.savePersistence();
+
+    return { success: true, message: 'Reference video removed' };
   }
 
   // ── DELETE /admin/exercises/:id ───────────────────────────────────────────────

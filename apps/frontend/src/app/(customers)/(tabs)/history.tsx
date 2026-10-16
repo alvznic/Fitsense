@@ -147,9 +147,9 @@ export default function HistoryScreen() {
           {/* Date Grid */}
           {calendarRows.map((row, rIdx) => (
             <View key={rIdx} className="flex-row justify-between items-center my-1.5">
-              {row.map((col, cIdx) => {
+              {row.map((col: any, cIdx) => {
                 const isSelected = col.day === selectedDate && !col.isPrev && !col.isNext;
-                const isDimmed = col.isPrev || col.isNext;
+                const isDimmed = Boolean(col.isPrev || col.isNext);
 
                 return (
                   <TouchableOpacity
