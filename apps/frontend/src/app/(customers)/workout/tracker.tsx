@@ -57,7 +57,8 @@ export default function WorkoutTrackingScreen() {
         targetReps: paramTargetReps, 
         targetSets: paramTargetSets, 
         setIndex: paramSetIndex, 
-        setKey: paramSetKey 
+        setKey: paramSetKey,
+        restSecs: paramRestSecs
     } = useLocalSearchParams<{ 
         id: string; 
         planId?: string; 
@@ -68,6 +69,7 @@ export default function WorkoutTrackingScreen() {
         targetSets?: string; 
         setIndex?: string; 
         setKey?: string; 
+        restSecs?: string;
     }>();
 
     const router = useRouter();
@@ -78,6 +80,12 @@ export default function WorkoutTrackingScreen() {
     const targetReps = paramTargetReps ? parseInt(paramTargetReps, 10) : (defaultRepsMap[id] || 12);
     const totalSets = paramTargetSets ? parseInt(paramTargetSets, 10) : 4;
     const initialSetIndex = paramSetIndex ? parseInt(paramSetIndex, 10) : 0;
+
+    // Rest Time Configuration
+    const defaultRestSecs = paramRestSecs ? Math.max(10, parseInt(paramRestSecs, 10)) : 45;
+    const [restRemaining, setRestRemaining] = useState<number | null>(null);
+    const [activeRestDuration, setActiveRestDuration] = useState<number>(defaultRestSecs);
+    const [isResting, setIsResting] = useState<boolean>(false);
 
     const [currentSetIndex, setCurrentSetIndex] = useState(initialSetIndex);
     const [setBaseReps, setSetBaseReps] = useState(0);
@@ -121,18 +129,69 @@ export default function WorkoutTrackingScreen() {
 
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
             Speech.stop();
-            Speech.speak(`Target reached! Set ${currentSetIndex + 1} completed!`, { rate: 1.1 });
-        }
-    }, [repsInCurrentSet, targetReps, isSetCompleted, currentSetIndex, exerciseId, id, isTracking]);
 
-    // Handle proceeding to the next set
+            const isLastSet = currentSetIndex + 1 >= totalSets;
+            if (!isLastSet) {
+                Speech.speak(`Target reached! Set ${currentSetIndex + 1} completed! Rest for ${activeRestDuration} seconds.`, { rate: 1.1 });
+                setRestRemaining(activeRestDuration);
+                setIsResting(true);
+            } else {
+                Speech.speak(`Target reached! All ${totalSets} sets completed! Fantastic job!`, { rate: 1.1 });
+                setIsResting(false);
+                setRestRemaining(null);
+            }
+        }
+    }, [repsInCurrentSet, targetReps, isSetCompleted, currentSetIndex, exerciseId, id, isTracking, totalSets, activeRestDuration]);
+
+    // Proceed to next set
     const handleNextSet = () => {
         setSetBaseReps(feedbackData?.reps || 0);
         setCurrentSetIndex(prev => prev + 1);
         setIsSetCompleted(false);
+        setIsResting(false);
+        setRestRemaining(null);
+        setActiveRestDuration(defaultRestSecs);
         Speech.speak(`Starting Set ${currentSetIndex + 2}. Target is ${targetReps} reps.`, { rate: 1.1 });
         setCountdown(3);
     };
+
+    // Skip Rest Action
+    const handleSkipRest = () => {
+        setIsResting(false);
+        setRestRemaining(null);
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
+        Speech.stop();
+        Speech.speak(`Rest skipped! Starting Set ${currentSetIndex + 2}.`, { rate: 1.1 });
+        handleNextSet();
+    };
+
+    // Add +15 Seconds to Rest Action
+    const handleAddRest = (seconds: number = 15) => {
+        setRestRemaining(prev => (prev !== null ? prev + seconds : seconds));
+        setActiveRestDuration(prev => prev + seconds);
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    };
+
+    // Rest Countdown Timer Effect
+    useEffect(() => {
+        if (!isResting || restRemaining === null) return;
+
+        if (restRemaining <= 0) {
+            setIsResting(false);
+            setRestRemaining(null);
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+            Speech.stop();
+            Speech.speak(`Rest complete! Starting Set ${currentSetIndex + 2}.`, { rate: 1.1 });
+            handleNextSet();
+            return;
+        }
+
+        const timer = setTimeout(() => {
+            setRestRemaining(prev => (prev !== null ? prev - 1 : null));
+        }, 1000);
+
+        return () => clearTimeout(timer);
+    }, [isResting, restRemaining, currentSetIndex]);
 
     // Save session to backend
     const handleStopTracking = async () => {
@@ -356,45 +415,116 @@ export default function WorkoutTrackingScreen() {
                 </View>
             </View>
 
-            {/* Set Completion Celebration Card (Auto-Checklist Notice) */}
+            {/* Set Completion & Rest Countdown Overlay */}
             {isSetCompleted && (
-                <View className="absolute top-[160px] left-6 right-6 bg-[#0F172A]/95 p-6 rounded-3xl border border-cyan-400/50 shadow-2xl items-center z-30">
-                    <View className="w-16 h-16 rounded-full bg-cyan-400/20 border-2 border-cyan-400 items-center justify-center mb-3">
-                        <Ionicons name="checkmark-done" size={36} color="#00F0FF" />
+                <View className="absolute top-[130px] left-5 right-5 bg-slate-950/95 p-6 rounded-3xl border border-cyan-400/50 shadow-2xl items-center z-30">
+                    <View className="w-14 h-14 rounded-full bg-cyan-400/20 border-2 border-cyan-400 items-center justify-center mb-2">
+                        <Ionicons 
+                            name={currentSetIndex + 1 >= totalSets ? "trophy" : isResting ? "hourglass-outline" : "checkmark-done"} 
+                            size={28} 
+                            color="#00F0FF" 
+                        />
                     </View>
-                    <Text className="text-white text-xl font-black text-center">
-                        {currentSetIndex + 1 >= totalSets ? 'ALL SETS COMPLETED! 🎉' : `SET ${currentSetIndex + 1} COMPLETE! 🎉`}
-                    </Text>
-                    <Text className="text-cyan-300 text-xs font-semibold text-center mt-1">
-                        {repsInCurrentSet} / {targetReps} reps done • Auto-checked in your routine!
+
+                    <Text className="text-white text-lg font-black text-center uppercase tracking-wide">
+                        {currentSetIndex + 1 >= totalSets 
+                            ? 'ALL SETS COMPLETED! 🎉' 
+                            : isResting 
+                                ? `REST TIME • SET ${currentSetIndex + 1} DONE` 
+                                : `SET ${currentSetIndex + 1} COMPLETE! 🎉`}
                     </Text>
 
-                    <View className="flex-row items-center justify-between mt-5 w-full">
-                        {currentSetIndex + 1 < totalSets ? (
+                    <Text className="text-cyan-300 text-xs font-semibold text-center mt-1">
+                        {repsInCurrentSet} / {targetReps} reps completed • Auto-checked in routine
+                    </Text>
+
+                    {/* REST TIMER SECTION (Active between sets) */}
+                    {isResting && restRemaining !== null && currentSetIndex + 1 < totalSets ? (
+                        <View className="w-full mt-4 items-center">
+                            {/* Digital Recovery Countdown Card */}
+                            <View className="bg-slate-900/90 w-full py-4 px-4 rounded-2xl border border-cyan-500/30 items-center justify-center">
+                                <Text className="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest mb-1">
+                                    RECOVERY TIME REMAINING
+                                </Text>
+                                <Text className="font-mono text-5xl font-black tracking-tight" style={{ color: '#00F0FF' }}>
+                                    {Math.floor(restRemaining / 60).toString().padStart(2, '0')}:{(restRemaining % 60).toString().padStart(2, '0')}
+                                </Text>
+
+                                {/* Progress Bar */}
+                                <View className="w-full h-2 bg-slate-800 rounded-full mt-3 overflow-hidden border border-white/5">
+                                    <View 
+                                        className="h-full bg-cyan-400 rounded-full" 
+                                        style={{ 
+                                            width: `${Math.max(0, Math.min(100, Math.round(((activeRestDuration - restRemaining) / (activeRestDuration || 1)) * 100)))}%` 
+                                        }} 
+                                    />
+                                </View>
+
+                                {/* Next Set Preview */}
+                                <View className="mt-3 flex-row items-center bg-cyan-950/60 px-3 py-1.5 rounded-full border border-cyan-500/30">
+                                    <Ionicons name="barbell-outline" size={13} color="#00F0FF" />
+                                    <Text className="text-cyan-200 text-[11px] font-bold ml-1.5">
+                                        Up Next: Set {currentSetIndex + 2} of {totalSets} • {targetReps} Reps
+                                    </Text>
+                                </View>
+                            </View>
+
+                            {/* Rest Actions: +15s and Skip Rest */}
+                            <View className="flex-row items-center justify-between mt-4 w-full gap-2">
+                                <TouchableOpacity
+                                    activeOpacity={0.8}
+                                    onPress={() => handleAddRest(15)}
+                                    className="bg-slate-800/90 border border-slate-700 px-4 py-3.5 rounded-full flex-row items-center justify-center"
+                                >
+                                    <Ionicons name="add" size={16} color="#00F0FF" />
+                                    <Text className="text-cyan-300 font-extrabold text-xs ml-1 uppercase tracking-wider">
+                                        +15s
+                                    </Text>
+                                </TouchableOpacity>
+
+                                <TouchableOpacity
+                                    activeOpacity={0.85}
+                                    onPress={handleSkipRest}
+                                    className="flex-1 bg-[#00F0FF] py-3.5 rounded-full flex-row items-center justify-center shadow-lg shadow-cyan-500/30"
+                                >
+                                    <Ionicons name="play-forward" size={16} color="#020617" />
+                                    <Text className="text-slate-950 font-black text-xs uppercase tracking-wider ml-1">
+                                        SKIP REST ⚡
+                                    </Text>
+                                </TouchableOpacity>
+                            </View>
+
+                            {/* End Workout Early */}
                             <TouchableOpacity
-                                activeOpacity={0.85}
-                                onPress={handleNextSet}
-                                className="flex-1 bg-[#00F0FF] py-3.5 rounded-full items-center mr-2 shadow-lg shadow-cyan-500/30"
+                                activeOpacity={0.7}
+                                onPress={async () => {
+                                    await handleStopTracking();
+                                    router.back();
+                                }}
+                                className="mt-3 py-1.5 px-3"
                             >
-                                <Text className="text-slate-950 font-black text-xs uppercase tracking-wider">
-                                    NEXT SET ({currentSetIndex + 2}/{totalSets})
+                                <Text className="text-slate-400 text-[11px] font-bold uppercase tracking-wider">
+                                    End Workout Early
                                 </Text>
                             </TouchableOpacity>
-                        ) : null}
-
-                        <TouchableOpacity
-                            activeOpacity={0.85}
-                            onPress={async () => {
-                                await handleStopTracking();
-                                router.back();
-                            }}
-                            className={`flex-1 ${currentSetIndex + 1 >= totalSets ? 'bg-emerald-400' : 'bg-white/15 border border-white/20'} py-3.5 rounded-full items-center`}
-                        >
-                            <Text className={`${currentSetIndex + 1 >= totalSets ? 'text-slate-950 font-black' : 'text-white font-bold'} text-xs uppercase tracking-wider`}>
-                                {currentSetIndex + 1 >= totalSets ? 'RETURN TO WORKOUT' : 'FINISH'}
-                            </Text>
-                        </TouchableOpacity>
-                    </View>
+                        </View>
+                    ) : (
+                        /* All Sets Complete Actions */
+                        <View className="mt-5 w-full">
+                            <TouchableOpacity
+                                activeOpacity={0.85}
+                                onPress={async () => {
+                                    await handleStopTracking();
+                                    router.back();
+                                }}
+                                className="w-full bg-emerald-400 py-3.5 rounded-full items-center shadow-lg shadow-emerald-500/30"
+                            >
+                                <Text className="text-slate-950 font-black text-xs uppercase tracking-wider">
+                                    RETURN TO WORKOUT ROUTINE
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
+                    )}
                 </View>
             )}
             
