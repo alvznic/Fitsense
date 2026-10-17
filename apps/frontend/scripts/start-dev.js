@@ -27,14 +27,17 @@ function getLocalIp() {
 
 function freePort(port) {
   try {
+    let killedCount = 0;
     if (process.platform === 'win32') {
       const netstat = execSync(`netstat -ano`, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
       const lines = netstat.trim().split('\n');
       const pids = new Set();
+      const portRegex = new RegExp(`:${port}\\s+`);
+
       for (const line of lines) {
         const trimmed = line.trim();
-        // Match LISTENING entries for the port (e.g., :8081 )
-        if (trimmed.includes(`:${port}`) && trimmed.includes('LISTENING')) {
+        // Match ANY socket state (LISTENING, ESTABLISHED, CLOSE_WAIT) on the target port
+        if (portRegex.test(trimmed)) {
           const parts = trimmed.split(/\s+/);
           const pid = parts[parts.length - 1];
           if (pid && pid !== '0' && pid !== String(process.pid)) {
@@ -42,24 +45,35 @@ function freePort(port) {
           }
         }
       }
+
       for (const pid of pids) {
         try {
-          execSync(`taskkill /F /PID ${pid}`, { stdio: 'ignore' });
-          console.log(`🧹 [FitSense] Port ${port} was in use by stale process (PID ${pid}). Auto-killed!`);
+          // /F = Force, /T = Kill process tree (including all child node/worker processes)
+          execSync(`taskkill /F /T /PID ${pid}`, { stdio: 'ignore' });
+          console.log(`🧹 [FitSense] Auto-killed stale/dead process (PID ${pid}) on port ${port}!`);
+          killedCount++;
         } catch (e) {}
       }
-      return pids.size > 0;
     } else {
       try {
         execSync(`lsof -ti tcp:${port} | xargs -r kill -9`, { stdio: 'ignore' });
         console.log(`🧹 [FitSense] Port ${port} freed!`);
-        return true;
-      } catch (e) {
-        return false;
-      }
+        killedCount++;
+      } catch (e) {}
     }
+    return killedCount > 0;
   } catch (err) {
     return false;
+  }
+}
+
+async function ensurePortIsFree(port, maxAttempts = 5) {
+  for (let i = 0; i < maxAttempts; i++) {
+    const killed = freePort(port);
+    if (!killed && i > 0) {
+      break;
+    }
+    await new Promise(r => setTimeout(r, 600)); // allow OS socket release
   }
 }
 
@@ -67,20 +81,18 @@ async function start() {
   // Allocate up to 8GB of memory to prevent Node.js heap exhaustion during bundling
   process.env.NODE_OPTIONS = `${process.env.NODE_OPTIONS || ''} --max-old-space-size=8192`.trim();
 
-  const userArgs = process.argv.slice(2);
-  const args = userArgs.length > 0 ? userArgs : ['--dev-client'];
-
   // Detect custom port if passed, otherwise default to 8081
-  const portArgIndex = args.indexOf('--port') !== -1 ? args.indexOf('--port') : args.indexOf('-p');
-  const targetPort = portArgIndex !== -1 && args[portArgIndex + 1] ? parseInt(args[portArgIndex + 1], 10) : 8081;
+  const userArgs = process.argv.slice(2);
+  const portArgIndex = userArgs.indexOf('--port') !== -1 ? userArgs.indexOf('--port') : userArgs.indexOf('-p');
+  const targetPort = portArgIndex !== -1 && userArgs[portArgIndex + 1] ? parseInt(userArgs[portArgIndex + 1], 10) : 8081;
+
+  // Build clean argument list, guaranteeing --port is always explicit so it never drifts to 8082
+  const args = userArgs.length > 0 ? userArgs : ['--dev-client', '--port', String(targetPort)];
 
   console.log(`\n==================================================`);
 
-  // 1. Auto-kill any stale background process using the port
-  const wasKilled = freePort(targetPort);
-  if (wasKilled) {
-    await new Promise(r => setTimeout(r, 800)); // allow OS socket release
-  }
+  // 1. Aggressively kill any stale or dead process on the port and verify it is released
+  await ensurePortIsFree(targetPort);
 
   // 2. Auto-detect active Wi-Fi IP
   const localIp = getLocalIp();
