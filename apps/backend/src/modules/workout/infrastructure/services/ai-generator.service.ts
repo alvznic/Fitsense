@@ -1,19 +1,66 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { GoogleGenAI, Type } from '@google/genai';
 import { ConfigService } from '@nestjs/config';
+import { PrismaService } from '../../../../database/prisma.service';
 import * as fs from 'fs';
 import * as path from 'path';
+
+export interface ExerciseCatalogItem {
+  name: string;
+  category: string;
+  equipment: string;
+  movementType: string;
+  primaryMuscles?: string | null;
+  hasAiTracking: boolean;
+}
 
 @Injectable()
 export class AiGeneratorService {
   private readonly logger = new Logger(AiGeneratorService.name);
   private ai: GoogleGenAI;
 
-  constructor(private readonly configService: ConfigService) {
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly prisma: PrismaService,
+  ) {
     this.ai = new GoogleGenAI({ apiKey: this.configService.get<string>('GEMINI_API_KEY') });
   }
 
-  private loadAiEngineExercises(): Array<{ id: string; name: string }> {
+  /**
+   * Fetches exercises directly from PostgreSQL database.
+   * Filters for active exercises with real-time AI camera tracking enabled,
+   * guaranteeing users are only prescribed exercises the mobile vision system can track.
+   */
+  async getDatabaseExercises(): Promise<ExerciseCatalogItem[]> {
+    try {
+      const exercises = await this.prisma.exercise.findMany({
+        where: {
+          aiStatus: 'Active',
+          hasAiTracking: true,
+        },
+        select: {
+          name: true,
+          category: true,
+          equipment: true,
+          movementType: true,
+          primaryMuscles: true,
+          hasAiTracking: true,
+        },
+        orderBy: { name: 'asc' },
+      });
+
+      if (exercises && exercises.length > 0) {
+        this.logger.log(`Dynamically loaded ${exercises.length} active AI-trackable exercises from database.`);
+        return exercises;
+      }
+    } catch (e) {
+      this.logger.warn('Failed to fetch exercises from database, falling back to local file/list', e);
+    }
+
+    return this.loadAiEngineExercises();
+  }
+
+  private loadAiEngineExercises(): ExerciseCatalogItem[] {
     try {
       const candidates = [
         path.resolve(process.cwd(), '../ai-engine/data/exercises.json'),
@@ -27,7 +74,7 @@ export class AiGeneratorService {
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed) && parsed.length > 0) {
             this.logger.log(`Successfully synced ${parsed.length} exercises from ai-engine catalog: ${p}`);
-            return parsed;
+            return parsed.map((item: any) => this.inferExerciseMetadata(item.name || item.id));
           }
         }
       }
@@ -35,7 +82,6 @@ export class AiGeneratorService {
       this.logger.warn('Failed to read ai-engine exercises.json dynamically, using verified fallback list', e);
     }
 
-    // Direct mirror of apps/ai-engine/data/exercises.json
     return [
       {"id":"banded_face_pulls","name":"Banded Face Pulls"},
       {"id":"banded_glute_bridges","name":"Banded Glute Bridges"},
@@ -78,7 +124,47 @@ export class AiGeneratorService {
       {"id":"pike_push_ups","name":"Pike Push Ups"},
       {"id":"resistance_band_bicep_curls","name":"Resistance Band Bicep Curls"},
       {"id":"resistance_band_lateral_raises","name":"Resistance Band Lateral Raises"}
-    ];
+    ].map((item) => this.inferExerciseMetadata(item.name));
+  }
+
+  private inferExerciseMetadata(name: string): ExerciseCatalogItem {
+    const clean = name.toLowerCase();
+    const isBarbell = clean.includes('barbell');
+    const isDumbbell = clean.includes('dumbbell') || clean.includes('bulgarian');
+    const isKettlebell = clean.includes('kettlebell') || clean.includes('goblet');
+    const isBand = clean.includes('band');
+
+    const equipment = isBarbell
+      ? 'Barbell'
+      : isDumbbell
+      ? 'Dumbbells'
+      : isKettlebell
+      ? 'Kettlebell'
+      : isBand
+      ? 'Resistance Bands'
+      : 'Bodyweight';
+
+    const isIsolation =
+      clean.includes('raise') ||
+      clean.includes('curl') ||
+      clean.includes('twist') ||
+      clean.includes('bridge') ||
+      clean.includes('calf');
+
+    const isCardio =
+      clean.includes('jack') ||
+      clean.includes('burpee') ||
+      clean.includes('high knee') ||
+      clean.includes('climber');
+
+    return {
+      name,
+      category: isCardio ? 'Cardio' : clean.includes('squat') || clean.includes('lunge') || clean.includes('deadlift') ? 'Lower Body' : 'Upper Body',
+      equipment,
+      movementType: isCardio ? 'Cardio' : isIsolation ? 'Isolation' : 'Compound',
+      primaryMuscles: '',
+      hasAiTracking: true,
+    };
   }
 
   async generateWorkoutPlan(customerProfile: any): Promise<any> {
@@ -94,13 +180,38 @@ export class AiGeneratorService {
     const injuries = customerProfile.injuries?.length > 0 ? customerProfile.injuries.join(', ') : 'None';
     const age = customerProfile.age || 25;
     const gender = customerProfile.gender || 'Any';
+    const rawWeight = customerProfile.weight || 70;
+    const weightUnit = (customerProfile.weightUnit || 'kg').toLowerCase();
     const weight = customerProfile.weight ? `${customerProfile.weight} ${customerProfile.weightUnit}` : 'Average';
     const environment = customerProfile.environment || 'Commercial Gym';
     const dislikes = customerProfile.dislikes?.length > 0 ? customerProfile.dislikes.join(', ') : 'None';
     const pacing = customerProfile.pacing || 'Balanced';
 
-    const aiEngineCatalog = this.loadAiEngineExercises();
-    const allowedExerciseNames = aiEngineCatalog.map(e => `"${e.name}"`).join(', ');
+    // Sports-science dynamic target weight calibration based on bodyweight, fitness level, and gender
+    const userWeightKg = Math.round(weightUnit === 'lbs' ? rawWeight * 0.453592 : rawWeight);
+    const fitnessFactor = 0.8 + ((fitnessLevel - 1) * 0.12); // Level 1: 0.8x, Level 3: 1.04x, Level 5: 1.28x
+    const genderFactor = (gender || '').toLowerCase() === 'female' ? 0.72 : 1.0;
+    const multiplier = fitnessFactor * genderFactor;
+
+    // Calibrated working weight benchmarks
+    const dbIsoKg = Math.max(2, Math.round(userWeightKg * 0.06 * multiplier)); // e.g. 70kg * 0.06 * 1.0 = ~4-6kg per hand
+    const dbCmpKg = Math.max(6, Math.round(userWeightKg * 0.16 * multiplier)); // e.g. 70kg * 0.16 * 1.0 = ~12-16kg per hand
+    const bbCmpKg = Math.max(20, Math.round(userWeightKg * 0.65 * multiplier)); // e.g. 70kg * 0.65 * 1.0 = ~45-65kg total
+    const kbCmpKg = Math.max(8, Math.round(userWeightKg * 0.18 * multiplier)); // e.g. ~12-16kg
+
+    const dbIsoLbs = Math.round(dbIsoKg * 2.2);
+    const dbCmpLbs = Math.round(dbCmpKg * 2.2);
+    const bbCmpLbs = Math.round(bbCmpKg * 2.2);
+    const kbCmpLbs = Math.round(kbCmpKg * 2.2);
+
+    // Fetch dynamic database catalog (AI-trackable active exercises)
+    const dbCatalog = await this.getDatabaseExercises();
+    const formattedCatalog = dbCatalog
+      .map(
+        (e) =>
+          `- "${e.name}" [Equipment: ${e.equipment} | Movement: ${e.movementType} | Category: ${e.category}${e.primaryMuscles ? ` | Focus: ${e.primaryMuscles}` : ''}]`
+      )
+      .join('\n');
 
     const prompt = `
       Act as an elite personal trainer and sports scientist. 
@@ -120,29 +231,20 @@ export class AiGeneratorService {
       - Gender: ${gender}
       - Weight: ${weight}
       
-      CRITICAL INSTRUCTION - AI-ENGINE STRICT CATALOG:
-      You are ONLY allowed to build the routines using exercises from the FitSense AI-Engine catalog below.
+      CRITICAL INSTRUCTION - STRICT DATABASE EXERCISE CATALOG:
+      You are ONLY allowed to construct routines using exercises from the FitSense Database Catalog below.
       You MUST match the exercise names EXACTLY as listed. Do NOT invent, rephrase, or use any other exercises:
-      [${allowedExerciseNames}]
+${formattedCatalog}
       
-      REALISTIC WEIGHT ASSIGNMENT RULES (MANDATORY):
-      For EVERY exercise in the routine, you MUST specify a physiologically appropriate weight in the 'targetWeight' field:
-      - Dumbbell Lateral Raises: '6 kg (12 lbs)' per hand. (Lateral deltoid is a small isolation muscle; NEVER suggest heavy weight or bodyweight!).
-      - Dumbbell Bicep Curls: '10 kg (22 lbs)' per hand.
-      - Dumbbell Shoulder Press, Incline Dumbbell Press, Dumbbell Bench Press: '14 kg (30 lbs)' to '16 kg (35 lbs)'.
-      - Dumbbell Rows: '14 kg (30 lbs)' per hand.
-      - Dumbbell Lunges, Bulgarian Split Squats: '10 kg (22 lbs)' per hand.
-      - Goblet Squats Kettlebell: '16 kg (35 lbs)'.
-      - Barbell Deadlift: '60 kg (135 lbs)' to '80 kg (175 lbs)'.
-      - Barbell Back Squat, Barbell Bench Press: '50 kg (110 lbs)'.
-      - Barbell Bent Over Row: '40 kg (90 lbs)'.
-      - Barbell Overhead Press: '30 kg (65 lbs)'.
-      - Barbell Romanian Deadlift: '50 kg (110 lbs)'.
-      - Kettlebell Swings: '16 kg (35 lbs)'.
-      - Kettlebell Overhead Press, Kettlebell Rows: '12 kg (25 lbs)'.
-      - Kettlebell Russian Twists: '8 kg (18 lbs)'.
-      - Resistance Band exercises: 'Light Band', 'Medium Band', or 'Heavy Band'.
-      - Bodyweight movements (Bodyweight Push-Ups, Pike Push Ups, Bodyweight Squats, Bodyweight Calf Raises, Burpees, Jumping Jacks, High Knees, Bicycle Crunches, Mountain Climbers, Hanging Leg Raises): 'Bodyweight'.
+      DYNAMIC SPORTS-SCIENCE WEIGHT CALIBRATION RULES (MANDATORY):
+      The user weighs ${userWeightKg} kg (~${Math.round(userWeightKg * 2.2)} lbs), has a fitness level of ${fitnessLevel}/5, and gender is ${gender}.
+      You MUST specify a physiologically calibrated 'targetWeight' for EVERY exercise:
+      - Dumbbell Isolation (e.g. Lateral Raises, Bicep Curls): '${dbIsoKg} kg (${dbIsoLbs} lbs)' per hand. (NEVER suggest heavy weight or bodyweight!).
+      - Dumbbell Compound (e.g. Shoulder Press, Bench Press, Lunges, Rows, Pullover): '${dbCmpKg} kg (${dbCmpLbs} lbs)' per hand.
+      - Barbell Compound (e.g. Back Squat, Bench Press, Deadlift, Bent Over Row, Overhead Press): '${bbCmpKg} kg (${bbCmpLbs} lbs)'.
+      - Kettlebell Movements (e.g. Swings, Goblet Squats, Lunges, Rows): '${kbCmpKg} kg (${kbCmpLbs} lbs)'. Core/twists: '${Math.max(4, Math.round(kbCmpKg * 0.6))} kg (${Math.max(10, Math.round(kbCmpKg * 0.6 * 2.2))} lbs)'.
+      - Resistance Band Movements: Output 'Light Band', 'Medium Band', or 'Heavy Band'.
+      - Bodyweight Movements (e.g. Push-Ups, Squats, Calf Raises, Planks, Crunches, Burpees, Jumping Jacks, High Knees): Output 'Bodyweight'.
       CRITICAL: NEVER output 'Bodyweight' or null for a Dumbbell, Barbell, or Kettlebell exercise!
       
       ${injuries.toLowerCase().includes('knee') ? "CRITICAL INJURY RULE: The user has a Knee injury. You MUST absolutely AVOID recommending ANY Squats, Lunges, or high-impact cardio. Furthermore, AVOID Leg Raises and Bicycle Crunches. Stick strictly to Planks, Crunches, Russian Twists, Glute Bridges, and Upper Body." : ""}
@@ -154,7 +256,7 @@ export class AiGeneratorService {
       ${injuries.toLowerCase().includes('oblique') || injuries.toLowerCase().includes('abs') ? "CRITICAL INJURY RULE: The user has an Abdominal/Oblique injury. You MUST absolutely AVOID Bicycle Crunches, Hanging Leg Raises, Russian Twists, Heavy Squats, and Heavy Deadlifts." : ""}
       ${injuries.toLowerCase().includes('hip') ? "CRITICAL INJURY RULE: The user has a Hip injury. You MUST absolutely AVOID Squats (all variants), Lunges (all variants), Deadlifts (all variants), Kettlebell Swings, and Mountain Climbers." : ""}
 
-      Create a separate routine for EACH of their Available Days using ONLY the allowed AI-Engine exercises above. 
+      Create a separate routine for EACH of their Available Days using ONLY the allowed Database exercises above. 
       Ensure the exercises respect their equipment limitations and injuries!
       
       EQUIPMENT UTILIZATION RULE: You MUST actively utilize the specific equipment the user has. If their profile says they have Dumbbells, Barbells, or Kettlebells, you MUST prioritize those exercises over basic bodyweight exercises.

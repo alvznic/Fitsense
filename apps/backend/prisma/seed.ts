@@ -1,5 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import * as fs from 'fs';
+import * as path from 'path';
 
 const prisma = new PrismaClient();
 
@@ -51,6 +53,21 @@ async function main() {
       }
     });
     console.log('Admin user created successfully with ID:', user.id);
+  }
+
+  // ── Seed Exercise Catalog ────────────────────────────────────────────────
+  console.log('Seeding Exercise catalog into database...');
+  const seedDataPath = path.join(__dirname, 'exercises-seed-data.json');
+  if (fs.existsSync(seedDataPath)) {
+    const exercises = JSON.parse(fs.readFileSync(seedDataPath, 'utf-8'));
+    for (const ex of exercises) {
+      await prisma.exercise.upsert({
+        where: { name: ex.name },
+        update: ex,
+        create: ex,
+      });
+    }
+    console.log(`Successfully seeded ${exercises.length} exercises.`);
   }
 }
 

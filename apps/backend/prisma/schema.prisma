@@ -135,3 +135,23 @@ model ExerciseSession {
   workoutSession    WorkoutSession    @relation(fields: [workoutSessionId], references: [id], onDelete: Cascade)
   workoutExercise   WorkoutExercise?  @relation(fields: [workoutExerciseId], references: [id], onDelete: SetNull)
 }
+
+model Exercise {
+  id                Int      @id @default(autoincrement())
+  name              String   @unique
+  category          String   @default("Strength")
+  primaryMuscles    String?
+  secondaryMuscles  String?
+  equipment         String   @default("Bodyweight")
+  difficulty        String   @default("Beginner")
+  movementType      String   @default("Compound")
+  aiStatus          String   @default("Active")
+  description       String?
+  instructions      String?
+  imageUrl          String?
+  referenceVideoUrl String?
+  formCues          String[] @default([])
+  hasAiTracking     Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
