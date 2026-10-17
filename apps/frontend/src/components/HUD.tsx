@@ -85,16 +85,13 @@ export const HUD: React.FC<HUDProps> = ({
     
     // Announce completed reps
     React.useEffect(() => {
-        if (data && data.reps > lastReps.current) {
+        if (data && data.reps > lastReps.current && !isSetCompleted) {
             const currentReps = data.reps;
             lastReps.current = currentReps;
             
-            // Check if target reps reached
-            if (targetReps && currentReps >= targetReps && !targetAnnounced.current) {
+            // If target reps reached, defer to tracker.tsx for authoritative set completion & rest announcement
+            if (targetReps && currentReps >= targetReps) {
                 targetAnnounced.current = true;
-                Speech.stop();
-                Speech.speak(`Target reached! ${targetReps} reps completed. Great job!`, { rate: 1.1 });
-                lastSpoken.current = "Target reached!";
                 return;
             }
 
@@ -104,11 +101,11 @@ export const HUD: React.FC<HUDProps> = ({
             Speech.speak(repAnnouncement, { rate: 1.15 });
             lastSpoken.current = repAnnouncement;
         }
-    }, [data?.reps, targetReps]);
+    }, [data?.reps, targetReps, isSetCompleted]);
 
     // Announce form corrections
     React.useEffect(() => {
-        if (data) {
+        if (data && !isSetCompleted) {
             let textToSpeak = "";
             
             if (data.feedbacks && data.feedbacks.length > 0) {
@@ -132,7 +129,7 @@ export const HUD: React.FC<HUDProps> = ({
                 Speech.speak(textToSpeak, { rate: 1.05 });
             }
         }
-    }, [data?.feedback, data?.feedbacks, data?.raw_label, data?.raw_labels]);
+    }, [data?.feedback, data?.feedbacks, data?.raw_label, data?.raw_labels, isSetCompleted]);
 
     if (!data) return null;
     
@@ -147,67 +144,9 @@ export const HUD: React.FC<HUDProps> = ({
         );
     }
 
-    const feedbackColor = getFeedbackColor(data.raw_label);
-    const progressPercent = targetReps 
-        ? Math.min(100, Math.round((data.reps / targetReps) * 100)) 
-        : 0;
-
-    return (
-        <View style={styles.overlay} pointerEvents="none">
-            {/* Dashboard UI */}
-            <View style={styles.dashboard}>
-                {/* Rep Counter with Dedicated Target */}
-                <View style={[styles.repContainer, isSetCompleted ? styles.repContainerCompleted : null]}>
-                    <Text style={styles.repLabel}>
-                        {totalSets ? `SET ${currentSet || 1}/${totalSets}` : 'REPS'}
-                    </Text>
-                    
-                    <View style={styles.repCountRow}>
-                        <Text style={[styles.repCount, isSetCompleted ? { color: '#00F0FF' } : null]}>
-                            {data.reps}
-                        </Text>
-                        {targetReps ? (
-                            <Text style={styles.targetRepsText}>/{targetReps}</Text>
-                        ) : null}
-                    </View>
-
-                    {isSetCompleted ? (
-                        <View style={styles.targetCompletedBadge}>
-                            <Text style={styles.targetCompletedBadgeText}>✓ TARGET REACHED</Text>
-                        </View>
-                    ) : targetReps ? (
-                        <View style={styles.progressBarTrack}>
-                            <View 
-                                style={[
-                                    styles.progressBarFill, 
-                                    { width: `${progressPercent}%` }
-                                ]} 
-                            />
-                        </View>
-                    ) : null}
-                </View>
-
-                {/* State & Feedback */}
-                <View style={styles.infoContainer}>
-                    <View style={styles.statePill}>
-                        <Text style={styles.stateText}>{data.state.toUpperCase()}</Text>
-                    </View>
-                    
-                    {data.feedbacks && data.raw_labels && data.feedbacks.length > 0 ? (
-                        data.feedbacks.map((fb, idx) => (
-                            <View key={idx} style={[styles.feedbackPill, { backgroundColor: getFeedbackColor(data.raw_labels![idx]), marginBottom: 5 }]}>
-                                <Text style={styles.feedbackText}>{fb}</Text>
-                            </View>
-                        ))
-                    ) : (
-                        <View style={[styles.feedbackPill, { backgroundColor: feedbackColor }]}>
-                            <Text style={styles.feedbackText}>{data.feedback}</Text>
-                        </View>
-                    )}
-                </View>
-            </View>
-        </View>
-    );
+    // Visual telemetry is now rendered cleanly in tracker.tsx matching the design mockup.
+    // HUD continues running voice feedback and audio coaching invisibly.
+    return null;
 };
 
 const styles = StyleSheet.create({
@@ -215,7 +154,7 @@ const styles = StyleSheet.create({
         ...(StyleSheet.absoluteFill as any),
         justifyContent: 'flex-end',
         alignItems: 'center',
-        paddingBottom: 40,
+        paddingBottom: 115,
         paddingHorizontal: 20,
     },
     pill: {

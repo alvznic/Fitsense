@@ -256,7 +256,7 @@ export default function WorkoutsTabScreen() {
         setIndex: String(activeIdx),
         planId: currentPlan?.id ? String(currentPlan.id) : undefined,
         planName: currentPlan?.name || 'Workout Routine',
-        restSecs: String(match?.restSecs || match?.restTime || 45),
+        restSecs: String(match?.restSecs || match?.restTime || 60),
       }
     });
   };
@@ -287,6 +287,7 @@ export default function WorkoutsTabScreen() {
           name: ex.name,
           sets: ex.sets || 4,
           reps: ex.reps || 15,
+          restSecs: ex.restSecs || ex.restTime || 60,
           weight: resolvedWeight,
           modelId: detail.modelId || getModelId(ex.name),
           detail,
@@ -705,7 +706,7 @@ export default function WorkoutsTabScreen() {
                                     setIndex: String(sIdx),
                                     planId: currentPlan?.id ? String(currentPlan.id) : undefined,
                                     planName: currentPlan?.name || 'Workout Routine',
-                                    restSecs: String(exercise.restSecs || exercise.restTime || 45),
+                                    restSecs: String(exercise.restSecs || exercise.restTime || 60),
                                   }
                                 })}
                               >
@@ -754,7 +755,7 @@ export default function WorkoutsTabScreen() {
                               setIndex: String(isExerciseFinished ? 0 : activeSetIndex),
                               planId: currentPlan?.id ? String(currentPlan.id) : undefined,
                               planName: currentPlan?.name || 'Workout Routine',
-                              restSecs: String(exercise.restSecs || exercise.restTime || 45),
+                              restSecs: String(exercise.restSecs || exercise.restTime || 60),
                             }
                           })}
                           className={`mt-4 py-3.5 px-5 rounded-2xl flex-row items-center justify-center border shadow-xs ${

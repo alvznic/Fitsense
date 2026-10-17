@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import { Camera, useCameraDevice, useCameraPermission, usePhotoOutput } from 'react-native-vision-camera';
+import Svg, { Circle } from 'react-native-svg';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as Haptics from 'expo-haptics';
@@ -76,16 +77,30 @@ export default function WorkoutTrackingScreen() {
     const exercise = getExerciseMeta(id);
     const displayName = exerciseName || exercise.title;
 
+    const handleSafeBack = () => {
+        if (router.canGoBack()) {
+            router.back();
+        } else {
+            router.replace('/(customers)/(tabs)/workouts');
+        }
+    };
+
     // Target Reps and Sets
     const targetReps = paramTargetReps ? parseInt(paramTargetReps, 10) : (defaultRepsMap[id] || 12);
     const totalSets = paramTargetSets ? parseInt(paramTargetSets, 10) : 4;
     const initialSetIndex = paramSetIndex ? parseInt(paramSetIndex, 10) : 0;
 
     // Rest Time Configuration
-    const defaultRestSecs = paramRestSecs ? Math.max(10, parseInt(paramRestSecs, 10)) : 45;
+    const defaultRestSecs = paramRestSecs ? Math.max(10, parseInt(String(paramRestSecs), 10)) : 60;
     const [restRemaining, setRestRemaining] = useState<number | null>(null);
     const [activeRestDuration, setActiveRestDuration] = useState<number>(defaultRestSecs);
     const [isResting, setIsResting] = useState<boolean>(false);
+
+    useEffect(() => {
+        if (!isResting && restRemaining === null) {
+            setActiveRestDuration(defaultRestSecs);
+        }
+    }, [defaultRestSecs]);
 
     const [currentSetIndex, setCurrentSetIndex] = useState(initialSetIndex);
     const [setBaseReps, setSetBaseReps] = useState(0);
@@ -353,6 +368,28 @@ export default function WorkoutTrackingScreen() {
             </View>
         );
     }
+    // Phase & Direction calculation for UI
+    const rawState = feedbackData?.state?.toLowerCase() || '';
+    const isDown = rawState.includes('down');
+    const isUp = rawState.includes('up');
+    const phaseArrow = isDown ? '↓' : isUp ? '↑' : '•';
+    const phaseTitle = isDown ? 'Down' : isUp ? 'Up' : rawState ? (rawState.charAt(0).toUpperCase() + rawState.slice(1)) : 'Ready';
+
+    // Status Pill Text
+    let statusText = 'Tracking ready · tap to start';
+    if (countdown !== null) {
+        statusText = `Starting in ${countdown}...`;
+    } else if (isTracking) {
+        const rawFb = feedbackData?.feedback || '';
+        const isGood = feedbackData?.raw_label === 'good_form' || rawFb.toLowerCase().includes('good');
+        statusText = `Tracking on · ${isGood ? 'good form' : rawFb || 'good form'}`;
+    }
+
+    // Circular Progress Ring Math
+    const ringRadius = 44;
+    const ringCircumference = 2 * Math.PI * ringRadius; // 276.46
+    const ringProgress = targetReps > 0 ? Math.min(1, Math.max(0, repsInCurrentSet / targetReps)) : 0;
+    const strokeDashoffset = ringCircumference - (ringCircumference * ringProgress);
 
     return (
         <View className="flex-1 justify-center bg-black">
@@ -385,32 +422,48 @@ export default function WorkoutTrackingScreen() {
                 </View>
             )}
             
-            {/* Top Bar with Back Button and Target Badge */}
-            <View className="absolute top-[50px] left-5 right-5 z-20">
+            {/* Top Bar with Back Button, Exercise Info, and Options */}
+            <View className="absolute top-[48px] left-4 right-4 z-20">
                 <View className="flex-row items-center justify-between">
+                    {/* Circular Back Button */}
                     <TouchableOpacity 
-                        className="bg-black/60 px-4 py-2.5 rounded-full border border-white/20" 
+                        className="w-11 h-11 rounded-full bg-slate-900/80 border border-white/15 items-center justify-center shadow-lg" 
+                        activeOpacity={0.8}
                         onPress={async () => {
                             if (isTracking) await handleStopTracking();
-                            router.back();
+                            handleSafeBack();
                         }}
                     >
-                        <Text className="text-white text-sm font-bold tracking-[1px]">← BACK</Text>
+                        <Ionicons name="chevron-back" size={20} color="#FFFFFF" />
                     </TouchableOpacity>
 
-                    {/* Dedicated Reps & Set Badge */}
-                    <View className="bg-black/80 px-4 py-2 rounded-full border border-cyan-400/40 flex-row items-center shadow-lg">
-                        <View className="w-2 h-2 rounded-full bg-cyan-400 mr-2" />
-                        <Text className="text-white text-xs font-black">
-                            SET {currentSetIndex + 1}/{totalSets} • <Text className="text-cyan-400">{targetReps} REPS</Text>
+                    {/* Exercise Title and Set / Reps Subtitle */}
+                    <View className="items-center flex-1 mx-2">
+                        <Text className="text-white text-base font-black uppercase tracking-wide text-center" numberOfLines={1}>
+                            {displayName}
+                        </Text>
+                        <Text className="text-slate-400 text-xs font-semibold text-center mt-0.5">
+                            Set {currentSetIndex + 1} of {totalSets} · {targetReps} reps
                         </Text>
                     </View>
+
+                    {/* Options / Settings Circular Button */}
+                    <TouchableOpacity 
+                        className="w-11 h-11 rounded-full bg-slate-900/80 border border-white/15 items-center justify-center shadow-lg"
+                        activeOpacity={0.8}
+                        onPress={() => {
+                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                        }}
+                    >
+                        <Ionicons name="options-outline" size={18} color="#FFFFFF" />
+                    </TouchableOpacity>
                 </View>
 
-                {/* Exercise Title Pill */}
-                <View className="mt-2 self-start bg-slate-950/80 px-3.5 py-1.5 rounded-xl border border-white/10">
-                    <Text className="text-slate-300 text-[11px] font-extrabold uppercase tracking-wider">
-                        {displayName}
+                {/* Tracking & Form Status Pill */}
+                <View className="self-center mt-3 bg-slate-950/85 px-4 py-1.5 rounded-full border border-emerald-500/30 flex-row items-center shadow-md">
+                    <View className="w-2 h-2 rounded-full bg-[#10B981] mr-2" />
+                    <Text className="text-emerald-400 text-xs font-bold tracking-wide">
+                        {statusText}
                     </Text>
                 </View>
             </View>
@@ -499,7 +552,7 @@ export default function WorkoutTrackingScreen() {
                                 activeOpacity={0.7}
                                 onPress={async () => {
                                     await handleStopTracking();
-                                    router.back();
+                                    handleSafeBack();
                                 }}
                                 className="mt-3 py-1.5 px-3"
                             >
@@ -515,7 +568,7 @@ export default function WorkoutTrackingScreen() {
                                 activeOpacity={0.85}
                                 onPress={async () => {
                                     await handleStopTracking();
-                                    router.back();
+                                    handleSafeBack();
                                 }}
                                 className="w-full bg-emerald-400 py-3.5 rounded-full items-center shadow-lg shadow-emerald-500/30"
                             >
@@ -528,28 +581,135 @@ export default function WorkoutTrackingScreen() {
                 </View>
             )}
             
-            {/* Start / Stop Tracker Button */}
+            {/* Bottom Controls & Telemetry Dashboard */}
             {!isSetCompleted && (
-                <View className="absolute bottom-[60px] self-center z-20">
-                    <TouchableOpacity 
-                        className={`px-8 py-4 rounded-[30px] shadow-md shadow-black/50 ${isTracking ? 'bg-[#F44336]' : ''}`}
-                        style={[!isTracking ? { backgroundColor: exercise.shadowColor } : {}, { elevation: 5 }]}
+                <View className="absolute bottom-6 left-4 right-4 z-20">
+                    {/* Floating Telemetry Card */}
+                    <View className="bg-[#0B111A]/95 rounded-[30px] p-4 border border-white/10 flex-row items-center justify-between mb-3 shadow-2xl">
+                        {/* Left Column: SET */}
+                        <View className="w-20 pl-2">
+                            <Text className="text-slate-400 text-[10px] font-extrabold tracking-widest uppercase mb-1">
+                                SET
+                            </Text>
+                            <View className="flex-row items-baseline">
+                                <Text className="text-white text-3xl font-black">
+                                    {currentSetIndex + 1}
+                                </Text>
+                                <Text className="text-slate-500 text-xl font-bold ml-0.5">
+                                    /{totalSets}
+                                </Text>
+                            </View>
+                            {/* Dash indicators */}
+                            <View className="flex-row items-center gap-1 mt-2.5">
+                                {Array.from({ length: totalSets }).map((_, idx) => (
+                                    <View 
+                                        key={idx}
+                                        className={`h-1.5 rounded-full ${
+                                            idx <= currentSetIndex 
+                                                ? 'w-5 bg-[#10B981]' 
+                                                : 'w-3.5 bg-slate-700'
+                                        }`}
+                                    />
+                                ))}
+                            </View>
+                        </View>
+
+                        {/* Center Column: Circular Reps Ring */}
+                        <View className="items-center justify-center" style={{ width: 104, height: 104 }}>
+                            <Svg width={104} height={104} viewBox="0 0 104 104">
+                                <Circle
+                                    cx="52"
+                                    cy="52"
+                                    r={ringRadius}
+                                    stroke="#1E293B"
+                                    strokeWidth={7}
+                                    fill="transparent"
+                                />
+                                <Circle
+                                    cx="52"
+                                    cy="52"
+                                    r={ringRadius}
+                                    stroke="#10B981"
+                                    strokeWidth={7}
+                                    strokeDasharray={ringCircumference}
+                                    strokeDashoffset={strokeDashoffset}
+                                    strokeLinecap="round"
+                                    fill="transparent"
+                                    rotation="-90"
+                                    origin="52, 52"
+                                />
+                            </Svg>
+                            <View className="absolute items-center justify-center">
+                                <Text className="text-white text-4xl font-black leading-none">
+                                    {repsInCurrentSet}
+                                </Text>
+                                <Text className="text-slate-400 text-[10px] font-bold mt-0.5">
+                                    of {targetReps} reps
+                                </Text>
+                            </View>
+                        </View>
+
+                        {/* Right Column: PHASE */}
+                        <View className="w-24 pr-2 items-end">
+                            <Text className="text-slate-400 text-[10px] font-extrabold tracking-widest uppercase mb-1">
+                                PHASE
+                            </Text>
+                            <View className="flex-row items-center">
+                                <Text className="text-[#10B981] text-2xl font-black mr-1">
+                                    {phaseArrow}
+                                </Text>
+                                <Text className="text-[#10B981] text-2xl font-black">
+                                    {phaseTitle}
+                                </Text>
+                            </View>
+                            <Text 
+                                className="text-slate-400 text-[10px] font-semibold mt-1 text-right leading-tight max-w-[95px]"
+                                numberOfLines={2}
+                            >
+                                {feedbackData?.feedback || (isUp ? "Raise to shoulder height" : isDown ? "Lower with control" : "Get in position")}
+                            </Text>
+                        </View>
+                    </View>
+
+                    {/* Bottom Action Button: Tap to start / Hold to end */}
+                    <TouchableOpacity
+                        activeOpacity={0.8}
+                        className="w-full py-4 rounded-full bg-[#0B111A]/95 border border-white/10 items-center justify-center flex-row shadow-xl"
                         onPress={() => {
-                            if (isTracking) {
-                                handleStopTracking();
-                            } else {
+                            if (!isTracking && countdown === null) {
                                 setCountdown(3);
+                            } else if (isTracking) {
+                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
                             }
                         }}
+                        onLongPress={() => {
+                            if (isTracking) {
+                                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+                                handleStopTracking();
+                            }
+                        }}
+                        delayLongPress={700}
                         disabled={countdown !== null}
                     >
-                        <Text className="text-white text-base font-bold">
-                            {countdown !== null 
-                                ? `STARTING IN ${countdown}...` 
-                                : isTracking 
-                                    ? "END TRACKING" 
-                                    : `START SET ${currentSetIndex + 1} (${targetReps} REPS)`}
-                        </Text>
+                        {countdown !== null ? (
+                            <Text className="text-cyan-400 text-sm font-black uppercase tracking-wider">
+                                STARTING IN {countdown}...
+                            </Text>
+                        ) : isTracking ? (
+                            <>
+                                <View className="w-3.5 h-3.5 border-2 border-white/80 rounded-xs mr-2 items-center justify-center" />
+                                <Text className="text-white text-sm font-bold tracking-wide">
+                                    Hold to end session
+                                </Text>
+                            </>
+                        ) : (
+                            <>
+                                <Ionicons name="play" size={15} color="#10B981" style={{ marginRight: 6 }} />
+                                <Text className="text-white text-sm font-bold tracking-wide">
+                                    Tap to start
+                                </Text>
+                            </>
+                        )}
                     </TouchableOpacity>
                 </View>
             )}

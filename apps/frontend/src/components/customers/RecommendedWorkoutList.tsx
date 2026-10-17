@@ -118,6 +118,7 @@ export const RecommendedWorkoutList: React.FC<Props> = ({ workouts }) => {
                     targetReps: '12',
                     targetSets: '3',
                     setIndex: '0',
+                    restSecs: '60',
                   }
                 });
               }}

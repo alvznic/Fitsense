@@ -306,6 +306,7 @@ export default function ScanScreen() {
                   targetReps: '12',
                   targetSets: '3',
                   setIndex: '0',
+                  restSecs: '60',
                 },
               })
             }
