@@ -39,17 +39,19 @@ def load_exercise_model(exercise_name: str):
         return loaded_models[exercise_name], loaded_exercises[exercise_name]
     
     # Internal module/model aliases
-    internal_name = exercise_name
-    if exercise_name in ["dumbbell_bicep_curls", "bicep_curls", "bicep_curl"]:
+    clean_exercise = str(exercise_name or '').lower().strip().replace(" ", "_").replace("-", "_")
+    if "bicep" in clean_exercise and "curl" in clean_exercise:
         internal_name = "bicep_curl"
-    elif exercise_name in ["dumbbell_lateral_raises", "lateral_raises", "lateral_raise"]:
+    elif "lateral" in clean_exercise and "raise" in clean_exercise:
         internal_name = "lateral_raise"
-    elif exercise_name in ["dumbbell_shoulder_press", "shoulder_press"]:
+    elif "shoulder" in clean_exercise and "press" in clean_exercise:
         internal_name = "shoulder_press"
-    elif exercise_name in ["bodyweight_squats", "bodyweight_squat", "squat", "squats"]:
+    elif "squat" in clean_exercise:
         internal_name = "bodyweight_squats"
-    elif exercise_name in ["bodyweight_push_ups", "push_ups", "pushup", "pushups", "push_up"]:
+    elif "push" in clean_exercise and "up" in clean_exercise:
         internal_name = "bodyweight_push_ups"
+    else:
+        internal_name = clean_exercise
 
     # Load module
     try:
@@ -150,39 +152,42 @@ async def exercise_websocket(websocket: WebSocket):
                 "raw_label": "idling"
             }
             
-            if result.pose_landmarks:
-                pose_landmarks = result.pose_landmarks[0]
+            if not result.pose_landmarks:
+                await websocket.send_json(response_data)
+                continue
                 
-                # Extract skeleton for frontend drawing
-                response_data["skeleton"] = [{"x": lm.x, "y": lm.y, "z": lm.z, "v": lm.visibility} for lm in pose_landmarks]
-                
-                # Extract features for ML
-                features = extract_features(pose_landmarks)
-                features = model_data["scaler"].transform(features)
-                
-                model = model_data["model"]
-                idx_to_label = model_data["idx_to_label"]
-                
-                pred_idx = model.predict(features)[0]
-                pred_proba = model.predict_proba(features)[0]
-                confidence = pred_proba[pred_idx]
-                
-                if confidence >= 0.75:
-                    raw_label = idx_to_label.get(str(pred_idx), idx_to_label.get(pred_idx, "unknown"))
-                    last_known_label = raw_label
-                    low_confidence_frames = 0
+            pose_landmarks = result.pose_landmarks[0]
+            
+            # Extract skeleton for frontend drawing
+            response_data["skeleton"] = [{"x": lm.x, "y": lm.y, "z": lm.z, "v": lm.visibility} for lm in pose_landmarks]
+            
+            # Extract features for ML
+            features = extract_features(pose_landmarks)
+            features = model_data["scaler"].transform(features)
+            
+            model = model_data["model"]
+            idx_to_label = model_data["idx_to_label"]
+            
+            pred_idx = model.predict(features)[0]
+            pred_proba = model.predict_proba(features)[0]
+            confidence = pred_proba[pred_idx]
+            
+            if confidence >= 0.75:
+                raw_label = idx_to_label.get(str(pred_idx), idx_to_label.get(pred_idx, "unknown"))
+                last_known_label = raw_label
+                low_confidence_frames = 0
+            else:
+                low_confidence_frames += 1
+                if low_confidence_frames > 30:
+                    raw_label = "idling"
+                    last_known_label = "idling"
                 else:
-                    low_confidence_frames += 1
-                    if low_confidence_frames > 30:
-                        raw_label = "idling"
-                        last_known_label = "idling"
-                    else:
-                        raw_label = last_known_label
-                        
-                prediction_history.append(raw_label)
-                if len(prediction_history) > HISTORY_SIZE:
-                    prediction_history.pop(0)
-                current_prediction = Counter(prediction_history).most_common(1)[0][0]
+                    raw_label = last_known_label
+                    
+            prediction_history.append(raw_label)
+            if len(prediction_history) > HISTORY_SIZE:
+                prediction_history.pop(0)
+            current_prediction = Counter(prediction_history).most_common(1)[0][0]
                 
             try:
                 if hasattr(exercise_module, "analyze_form"):
