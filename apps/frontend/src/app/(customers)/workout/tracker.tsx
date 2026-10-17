@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import { Camera, useCameraDevice, useCameraPermission, usePhotoOutput } from 'react-native-vision-camera';
-import Svg, { Circle } from 'react-native-svg';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as ImageManipulator from 'expo-image-manipulator';
 import * as Haptics from 'expo-haptics';
@@ -375,21 +374,39 @@ export default function WorkoutTrackingScreen() {
     const phaseArrow = isDown ? '↓' : isUp ? '↑' : '•';
     const phaseTitle = isDown ? 'Down' : isUp ? 'Up' : rawState ? (rawState.charAt(0).toUpperCase() + rawState.slice(1)) : 'Ready';
 
+    // Form evaluation: good form vs wrong form (mistakes) vs idling
+    const rawLabel = (feedbackData?.raw_label || '').toLowerCase();
+    const rawFb = (feedbackData?.feedback || '').toLowerCase();
+    const rawLabels = feedbackData?.raw_labels || [];
+
+    const hasMistakeInLabels = rawLabels.some(l => {
+        const s = l.toLowerCase();
+        return s !== 'good_form' && s !== 'idling' && s !== '';
+    });
+
+    const isIdle = !isTracking || rawLabel === 'idling' || rawFb.includes('ready') || rawFb.includes('position') || rawFb.includes('idling') || rawFb.includes('no pose');
+    const isExplicitGood = rawLabel === 'good_form' || rawFb.includes('good') || rawFb.includes('great');
+    
+    // Form is wrong if actively tracking, not idling, and either explicit mistake label or not good
+    const isWrongForm = isTracking && !isIdle && (hasMistakeInLabels || (!isExplicitGood && (rawLabel !== '' || rawFb !== '')));
+    const isGoodForm = isTracking && !isIdle && isExplicitGood && !hasMistakeInLabels;
+
     // Status Pill Text
     let statusText = 'Tracking ready · tap to start';
     if (countdown !== null) {
         statusText = `Starting in ${countdown}...`;
     } else if (isTracking) {
-        const rawFb = feedbackData?.feedback || '';
-        const isGood = feedbackData?.raw_label === 'good_form' || rawFb.toLowerCase().includes('good');
-        statusText = `Tracking on · ${isGood ? 'good form' : rawFb || 'good form'}`;
+        if (isWrongForm) {
+            statusText = feedbackData?.feedback ? `Form alert · ${feedbackData.feedback}` : 'Form alert · Adjust posture';
+        } else if (isGoodForm) {
+            statusText = 'Tracking on · Good form';
+        } else {
+            statusText = feedbackData?.feedback ? `Tracking on · ${feedbackData.feedback}` : 'Tracking on · Get in position';
+        }
     }
 
-    // Circular Progress Ring Math
-    const ringRadius = 44;
-    const ringCircumference = 2 * Math.PI * ringRadius; // 276.46
-    const ringProgress = targetReps > 0 ? Math.min(1, Math.max(0, repsInCurrentSet / targetReps)) : 0;
-    const strokeDashoffset = ringCircumference - (ringCircumference * ringProgress);
+    // Horizontal Reps Progress Math
+    const repProgress = targetReps > 0 ? Math.min(100, Math.max(0, (repsInCurrentSet / targetReps) * 100)) : 0;
 
     return (
         <View className="flex-1 justify-center bg-black">
@@ -427,7 +444,8 @@ export default function WorkoutTrackingScreen() {
                 <View className="flex-row items-center justify-between">
                     {/* Circular Back Button */}
                     <TouchableOpacity 
-                        className="w-11 h-11 rounded-full bg-slate-900/80 border border-white/15 items-center justify-center shadow-lg" 
+                        className="w-11 h-11 rounded-full items-center justify-center shadow-lg" 
+                        style={{ backgroundColor: 'rgba(0, 0, 0, 0.40)', borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.15)' }}
                         activeOpacity={0.8}
                         onPress={async () => {
                             if (isTracking) await handleStopTracking();
@@ -449,7 +467,8 @@ export default function WorkoutTrackingScreen() {
 
                     {/* Options / Settings Circular Button */}
                     <TouchableOpacity 
-                        className="w-11 h-11 rounded-full bg-slate-900/80 border border-white/15 items-center justify-center shadow-lg"
+                        className="w-11 h-11 rounded-full items-center justify-center shadow-lg"
+                        style={{ backgroundColor: 'rgba(0, 0, 0, 0.40)', borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.15)' }}
                         activeOpacity={0.8}
                         onPress={() => {
                             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -460,9 +479,42 @@ export default function WorkoutTrackingScreen() {
                 </View>
 
                 {/* Tracking & Form Status Pill */}
-                <View className="self-center mt-3 bg-slate-950/85 px-4 py-1.5 rounded-full border border-emerald-500/30 flex-row items-center shadow-md">
-                    <View className="w-2 h-2 rounded-full bg-[#10B981] mr-2" />
-                    <Text className="text-emerald-400 text-xs font-bold tracking-wide">
+                <View 
+                    className="self-center mt-3 px-4 py-1.5 rounded-full flex-row items-center shadow-md"
+                    style={{
+                        backgroundColor: 'rgba(0, 0, 0, 0.50)',
+                        borderWidth: 1,
+                        borderColor: isWrongForm 
+                            ? 'rgba(239, 68, 68, 0.6)' 
+                            : isGoodForm 
+                                ? 'rgba(16, 185, 129, 0.6)' 
+                                : 'rgba(255, 255, 255, 0.15)'
+                    }}
+                >
+                    <View 
+                        className="w-2 h-2 rounded-full mr-2" 
+                        style={{
+                            backgroundColor: isWrongForm 
+                                ? '#EF4444' 
+                                : isGoodForm 
+                                    ? '#10B981' 
+                                    : countdown !== null 
+                                        ? '#00F0FF' 
+                                        : '#10B981'
+                        }}
+                    />
+                    <Text 
+                        className="text-xs font-bold tracking-wide"
+                        style={{
+                            color: isWrongForm 
+                                ? '#EF4444' 
+                                : isGoodForm 
+                                    ? '#10B981' 
+                                    : countdown !== null 
+                                        ? '#67E8F9' 
+                                        : '#E2E8F0'
+                        }}
+                    >
                         {statusText}
                     </Text>
                 </View>
@@ -584,97 +636,122 @@ export default function WorkoutTrackingScreen() {
             {/* Bottom Controls & Telemetry Dashboard */}
             {!isSetCompleted && (
                 <View className="absolute bottom-6 left-4 right-4 z-20">
-                    {/* Floating Telemetry Card */}
-                    <View className="bg-[#0B111A]/95 rounded-[30px] p-4 border border-white/10 flex-row items-center justify-between mb-3 shadow-2xl">
+                    {/* Floating Telemetry Card (Transparent Glassmorphic & Slim) */}
+                    <View 
+                        className="rounded-[24px] py-3 px-4 flex-row items-center justify-between mb-3 shadow-2xl"
+                        style={{
+                            backgroundColor: 'rgba(0, 0, 0, 0.40)',
+                            borderWidth: 1,
+                            borderColor: 'rgba(255, 255, 255, 0.15)',
+                        }}
+                    >
                         {/* Left Column: SET */}
-                        <View className="w-20 pl-2">
-                            <Text className="text-slate-400 text-[10px] font-extrabold tracking-widest uppercase mb-1">
+                        <View className="w-16 pl-1 justify-center">
+                            <Text className="text-slate-400 text-[10px] font-extrabold tracking-widest uppercase mb-0.5">
                                 SET
                             </Text>
                             <View className="flex-row items-baseline">
-                                <Text className="text-white text-3xl font-black">
+                                <Text className="text-white text-2xl font-black">
                                     {currentSetIndex + 1}
                                 </Text>
-                                <Text className="text-slate-500 text-xl font-bold ml-0.5">
+                                <Text className="text-slate-400 text-sm font-bold ml-0.5">
                                     /{totalSets}
                                 </Text>
                             </View>
                             {/* Dash indicators */}
-                            <View className="flex-row items-center gap-1 mt-2.5">
+                            <View className="flex-row items-center gap-1 mt-1.5">
                                 {Array.from({ length: totalSets }).map((_, idx) => (
                                     <View 
                                         key={idx}
                                         className={`h-1.5 rounded-full ${
                                             idx <= currentSetIndex 
-                                                ? 'w-5 bg-[#10B981]' 
-                                                : 'w-3.5 bg-slate-700'
+                                                ? 'w-4 bg-[#10B981]' 
+                                                : 'w-2.5 bg-white/20'
                                         }`}
                                     />
                                 ))}
                             </View>
                         </View>
 
-                        {/* Center Column: Circular Reps Ring */}
-                        <View className="items-center justify-center" style={{ width: 104, height: 104 }}>
-                            <Svg width={104} height={104} viewBox="0 0 104 104">
-                                <Circle
-                                    cx="52"
-                                    cy="52"
-                                    r={ringRadius}
-                                    stroke="#1E293B"
-                                    strokeWidth={7}
-                                    fill="transparent"
-                                />
-                                <Circle
-                                    cx="52"
-                                    cy="52"
-                                    r={ringRadius}
-                                    stroke="#10B981"
-                                    strokeWidth={7}
-                                    strokeDasharray={ringCircumference}
-                                    strokeDashoffset={strokeDashoffset}
-                                    strokeLinecap="round"
-                                    fill="transparent"
-                                    rotation="-90"
-                                    origin="52, 52"
-                                />
-                            </Svg>
-                            <View className="absolute items-center justify-center">
-                                <Text className="text-white text-4xl font-black leading-none">
-                                    {repsInCurrentSet}
+                        {/* Center Column: Slim Horizontal Reps Progress Bar */}
+                        <View className="flex-1 px-3 justify-center">
+                            <View className="flex-row items-baseline justify-between mb-1.5">
+                                <Text className="text-slate-400 text-[10px] font-extrabold tracking-widest uppercase">
+                                    REPS
                                 </Text>
-                                <Text className="text-slate-400 text-[10px] font-bold mt-0.5">
-                                    of {targetReps} reps
-                                </Text>
+                                <View className="flex-row items-baseline">
+                                    <Text className="text-white text-2xl font-black">
+                                        {repsInCurrentSet}
+                                    </Text>
+                                    <Text className="text-slate-400 text-xs font-bold ml-0.5">
+                                        /{targetReps}
+                                    </Text>
+                                </View>
+                            </View>
+                            {/* Slim Horizontal Progress Bar */}
+                            <View className="w-full h-1.5 bg-white/15 rounded-full overflow-hidden">
+                                <View 
+                                    className="h-full rounded-full"
+                                    style={{
+                                        width: `${repProgress}%`,
+                                        backgroundColor: isWrongForm ? '#EF4444' : '#10B981',
+                                    }}
+                                />
                             </View>
                         </View>
 
-                        {/* Right Column: PHASE */}
-                        <View className="w-24 pr-2 items-end">
-                            <Text className="text-slate-400 text-[10px] font-extrabold tracking-widest uppercase mb-1">
+                        {/* Right Column: PHASE & DYNAMIC FORM FEEDBACK */}
+                        <View className="w-28 pr-1 items-end justify-center">
+                            <Text className="text-slate-400 text-[10px] font-extrabold tracking-widest uppercase mb-0.5">
                                 PHASE
                             </Text>
                             <View className="flex-row items-center">
-                                <Text className="text-[#10B981] text-2xl font-black mr-1">
+                                <Text 
+                                    className="text-xl font-black mr-1"
+                                    style={{ color: isWrongForm ? '#EF4444' : '#10B981' }}
+                                >
                                     {phaseArrow}
                                 </Text>
-                                <Text className="text-[#10B981] text-2xl font-black">
+                                <Text 
+                                    className="text-xl font-black"
+                                    style={{ color: isWrongForm ? '#EF4444' : '#10B981' }}
+                                >
                                     {phaseTitle}
                                 </Text>
                             </View>
-                            <Text 
-                                className="text-slate-400 text-[10px] font-semibold mt-1 text-right leading-tight max-w-[95px]"
-                                numberOfLines={2}
-                            >
-                                {feedbackData?.feedback || (isUp ? "Raise to shoulder height" : isDown ? "Lower with control" : "Get in position")}
-                            </Text>
+                            <View className="flex-row items-center justify-end mt-1 max-w-[110px]">
+                                {isWrongForm && (
+                                    <Ionicons name="warning" size={11} color="#EF4444" style={{ marginRight: 2 }} />
+                                )}
+                                {isGoodForm && (
+                                    <Ionicons name="checkmark-circle" size={11} color="#10B981" style={{ marginRight: 2 }} />
+                                )}
+                                <Text 
+                                    className="text-[10px] font-extrabold text-right leading-tight"
+                                    style={{ 
+                                        color: isWrongForm 
+                                            ? '#EF4444' 
+                                            : isGoodForm 
+                                                ? '#10B981' 
+                                                : '#CBD5E1' 
+                                    }}
+                                    numberOfLines={2}
+                                >
+                                    {feedbackData?.feedback || (isUp ? "Raise to shoulder height" : isDown ? "Lower with control" : "Get in position")}
+                                </Text>
+                            </View>
                         </View>
                     </View>
 
-                    {/* Bottom Action Button: Tap to start / Hold to end */}
+                    {/* Bottom Action Button: Tap to start / Hold to end (Transparent Glassmorphic & Slim) */}
                     <TouchableOpacity
                         activeOpacity={0.8}
-                        className="w-full py-4 rounded-full bg-[#0B111A]/95 border border-white/10 items-center justify-center flex-row shadow-xl"
+                        className="w-full py-3.5 rounded-full items-center justify-center flex-row shadow-xl overflow-hidden"
+                        style={{
+                            backgroundColor: 'rgba(0, 0, 0, 0.40)',
+                            borderWidth: 1,
+                            borderColor: 'rgba(255, 255, 255, 0.15)',
+                        }}
                         onPress={() => {
                             if (!isTracking && countdown === null) {
                                 setCountdown(3);
