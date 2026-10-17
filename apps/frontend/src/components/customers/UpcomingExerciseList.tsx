@@ -76,26 +76,51 @@ export const UpcomingExerciseList: React.FC<Props> = ({ exercises }) => {
   const router = useRouter();
   const [imageErrors, setImageErrors] = useState<Record<string, boolean>>({});
 
-  const defaultExercises: UpcomingExercise[] = [
-    {
-      id: 1,
-      title: 'Push-ups',
-      category: 'Chest & Arms',
-      sets: 3,
-      reps: 12,
-      imageUrl: 'https://images.unsplash.com/photo-1598971639058-fab3c3109a00?q=80&w=600&auto=format&fit=crop',
-    },
-    {
-      id: 2,
-      title: 'Pike Push-ups',
-      category: 'Shoulders',
-      sets: 3,
-      reps: 10,
-      imageUrl: 'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?q=80&w=600&auto=format&fit=crop',
-    }
-  ];
+  if (!exercises || exercises.length === 0) {
+    return (
+      <View className="mb-6">
+        <View className="flex-row justify-between items-center mb-3.5 px-1">
+          <View className="flex-row items-center">
+            <View className="w-2.5 h-2.5 rounded-full bg-[#E61E4D] mr-2" />
+            <Text className="text-slate-900 text-base font-extrabold tracking-tight">
+              Today's Exercises
+            </Text>
+          </View>
 
-  const list = exercises && exercises.length > 0 ? exercises : defaultExercises;
+          <TouchableOpacity 
+            activeOpacity={0.7}
+            onPress={() => router.push('/(customers)/(tabs)/workouts')}
+          >
+            <Text className="text-[#E61E4D] text-xs font-black tracking-wider uppercase">
+              Schedule →
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        <View className="bg-white rounded-2xl p-4 border border-slate-100 flex-row items-center justify-between shadow-xs">
+          <View className="flex-row items-center flex-1 pr-3">
+            <View className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-100 items-center justify-center mr-3">
+              <Text className="text-lg">🧘</Text>
+            </View>
+            <View className="flex-1">
+              <Text className="text-slate-900 font-extrabold text-sm">Active Recovery</Text>
+              <Text className="text-slate-400 text-xs">No training scheduled for today</Text>
+            </View>
+          </View>
+
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => router.push('/(customers)/(tabs)/workouts')}
+            className="bg-slate-900 px-3.5 py-2 rounded-full"
+          >
+            <Text className="text-white text-xs font-bold">View Routine</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
+  const list = exercises;
 
   return (
     <View className="mb-6">
@@ -161,11 +186,20 @@ export const UpcomingExerciseList: React.FC<Props> = ({ exercises }) => {
                 {details.description}
               </Text>
               
-              {/* Category Pill matching Sets/Reps Crimson Tint */}
-              <View className="bg-[#FFF1F2] border border-[#FECDD3] self-start px-2.5 py-0.5 rounded-lg">
-                <Text className="text-[#E61E4D] text-[10px] font-extrabold tracking-wide uppercase">
-                  {details.category}
-                </Text>
+              {/* Category & Target Weight Pills */}
+              <View className="flex-row items-center flex-wrap gap-1.5 mt-0.5">
+                <View className="bg-[#FFF1F2] border border-[#FECDD3] px-2.5 py-0.5 rounded-lg">
+                  <Text className="text-[#E61E4D] text-[10px] font-extrabold tracking-wide uppercase">
+                    {details.category}
+                  </Text>
+                </View>
+                {!!exercise.weight && (
+                  <View className="bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-lg">
+                    <Text className="text-slate-600 text-[10px] font-black tracking-wide">
+                      {exercise.weight}
+                    </Text>
+                  </View>
+                )}
               </View>
             </View>
 

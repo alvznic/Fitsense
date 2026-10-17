@@ -9,6 +9,7 @@ import { api } from '../../../services/api';
 import { getCompletedSets, toggleSetCompleted, clearCompletedSets } from '../../../services/workoutChecklist';
 import { getExerciseDetails, fetchReferenceVideos, subscribeReferenceVideos, ExerciseDetail } from '../../../services/exerciseCatalog';
 import { ExerciseDetailModal } from '../../../components/workout/ExerciseDetailModal';
+import { resolveExerciseWeight } from '../../../services/exerciseWeight';
 
 export default function WorkoutsTabScreen() {
   const router = useRouter();
@@ -88,6 +89,19 @@ export default function WorkoutsTabScreen() {
 
       if (plansRes.data && plansRes.data.length > 0) {
         setWeeklyPlans(plansRes.data);
+      } else {
+        // Automatically generate AI workout plan if user has no routines yet
+        try {
+          setIsGenerating(true);
+          const genRes = await api.post('/workouts/generate');
+          if (genRes.data?.data && genRes.data.data.length > 0) {
+            setWeeklyPlans(genRes.data.data);
+          }
+        } catch (e) {
+          console.error('Auto plan generation failed:', e);
+        } finally {
+          setIsGenerating(false);
+        }
       }
 
       // Use the profile's availableDays as the source of truth
@@ -252,40 +266,6 @@ export default function WorkoutsTabScreen() {
     return detail.modelId || 'bodyweight_push_ups';
   };
 
-  // Default exercises for routine
-  const defaultExercises = [
-    {
-      id: 1,
-      name: 'Push-ups',
-      sets: 4,
-      reps: 15,
-      weight: 'Bodyweight',
-      modelId: 'bodyweight_push_ups',
-      detail: safeGetExerciseDetail('Push-ups'),
-      setList: [
-        { setNumber: '01', target: '15 reps', weight: 'Bodyweight' },
-        { setNumber: '02', target: '15 reps', weight: 'Bodyweight' },
-        { setNumber: '03', target: '15 reps', weight: 'Bodyweight' },
-        { setNumber: '04', target: '15 reps', weight: 'Bodyweight' },
-      ]
-    },
-    {
-      id: 2,
-      name: 'Pike Push-ups',
-      sets: 4,
-      reps: 12,
-      weight: 'Bodyweight',
-      modelId: 'dumbbell_shoulder_press',
-      detail: safeGetExerciseDetail('Pike Push-ups'),
-      setList: [
-        { setNumber: '01', target: '12 reps', weight: 'Bodyweight' },
-        { setNumber: '02', target: '12 reps', weight: 'Bodyweight' },
-        { setNumber: '03', target: '12 reps', weight: 'Bodyweight' },
-        { setNumber: '04', target: '12 reps', weight: 'Bodyweight' },
-      ]
-    }
-  ];
-
   const currentPlan = weeklyPlans.find(p => p.day?.toLowerCase() === selectedDay.toLowerCase());
   const hasPlanForDay = Boolean(currentPlan && currentPlan.exercises && currentPlan.exercises.length > 0);
 
@@ -301,22 +281,23 @@ export default function WorkoutsTabScreen() {
   const exercises = hasPlanForDay 
     ? currentPlan.exercises.map((ex: any, idx: number) => {
         const detail = safeGetExerciseDetail(ex.name);
+        const resolvedWeight = resolveExerciseWeight(ex.name, ex.targetWeight || ex.weight);
         return {
           id: ex.id || idx + 1,
           name: ex.name,
           sets: ex.sets || 4,
           reps: ex.reps || 15,
-          weight: ex.weight || 'Bodyweight',
+          weight: resolvedWeight,
           modelId: detail.modelId || getModelId(ex.name),
           detail,
           setList: Array.from({ length: ex.sets || 4 }).map((_, i) => ({
             setNumber: String(i + 1).padStart(2, '0'),
             target: `${ex.reps || 15} reps`,
-            weight: ex.weight || 'Bodyweight'
+            weight: resolvedWeight
           }))
         };
       })
-    : defaultExercises;
+    : [];
 
   return (
     <SafeAreaView className="flex-1 bg-[#F8FAFC]" edges={['top']}>
@@ -508,6 +489,26 @@ export default function WorkoutsTabScreen() {
                   </TouchableOpacity>
                 </View>
               )}
+            </View>
+          ) : exercises.length === 0 ? (
+            <View className="bg-white rounded-[26px] p-6 my-2 shadow-xs border border-slate-100 items-center">
+              <View className="w-14 h-14 rounded-2xl bg-cyan-50 items-center justify-center mb-3 border border-cyan-100">
+                <Ionicons name="sparkles" size={26} color="#00F0FF" />
+              </View>
+              <Text className="text-slate-900 font-extrabold text-lg mb-1 text-center">No AI Routine for {selectedDay}</Text>
+              <Text className="text-slate-400 text-xs text-center font-medium px-2 mb-5">
+                FitSense AI hasn't generated a routine for this training day yet. Tap below to generate your personalized AI workout!
+              </Text>
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={handleRegenerate}
+                className="bg-[#00F0FF] px-6 py-3 rounded-full flex-row items-center shadow-xs"
+              >
+                <Ionicons name="flash" size={15} color="#020617" />
+                <Text className="text-slate-950 font-black text-xs uppercase tracking-wider ml-1.5">
+                  Generate AI Routine
+                </Text>
+              </TouchableOpacity>
             </View>
           ) : (
             <>

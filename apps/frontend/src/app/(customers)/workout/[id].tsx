@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { getWorkoutPlanById } from '../../../services/customers.service';
+import { resolveExerciseWeight } from '../../../services/exerciseWeight';
 
 // Enable layout animation for Android
 if (Platform.OS === 'android') {
@@ -156,32 +157,35 @@ export default function WorkoutDetailsScreen() {
                     <View className="flex-row mb-4 px-2">
                       <Text className="flex-1 text-gray-500 text-[10px] font-bold tracking-wider">SET</Text>
                       <Text className="flex-1 text-gray-500 text-[10px] font-bold tracking-wider text-center">REPS</Text>
-                      <Text className="flex-1 text-gray-500 text-[10px] font-bold tracking-wider text-center">KG</Text>
+                      <Text className="flex-1 text-gray-500 text-[10px] font-bold tracking-wider text-center">WEIGHT</Text>
                       <Text className="w-10 text-gray-500 text-[10px] font-bold tracking-wider text-right">DONE</Text>
                     </View>
 
                     {/* Table Rows (Sets) */}
-                    {Array.from({ length: exercise.sets }).map((_, setIndex) => (
-                      <View 
-                        key={setIndex} 
-                        className={`flex-row items-center px-2 py-3 ${setIndex !== exercise.sets - 1 ? 'border-b border-[#2a2a2a]' : ''}`}
-                      >
-                        <Text className="flex-1 text-gray-400 text-sm font-medium">
-                          {(setIndex + 1).toString().padStart(2, '0')}
-                        </Text>
-                        <Text className="flex-1 text-white text-base font-black text-center">
-                          {exercise.reps || '-'}
-                        </Text>
-                        <Text className="flex-1 text-[#00c3ff] text-base font-black text-center">
-                          100
-                        </Text>
-                        <View className="w-10 items-end justify-center">
-                          <View className="w-6 h-6 rounded-full border-2 border-[#333] items-center justify-center">
-                            {/* Checkmark goes here when done */}
+                    {Array.from({ length: exercise.sets }).map((_, setIndex) => {
+                      const resolvedWeight = resolveExerciseWeight(exercise.name, exercise.targetWeight || exercise.weight);
+                      return (
+                        <View 
+                          key={setIndex} 
+                          className={`flex-row items-center px-2 py-3 ${setIndex !== exercise.sets - 1 ? 'border-b border-[#2a2a2a]' : ''}`}
+                        >
+                          <Text className="flex-1 text-gray-400 text-sm font-medium">
+                            {(setIndex + 1).toString().padStart(2, '0')}
+                          </Text>
+                          <Text className="flex-1 text-white text-base font-black text-center">
+                            {exercise.reps || '-'}
+                          </Text>
+                          <Text className="flex-1 text-[#00c3ff] text-xs font-black text-center" numberOfLines={1}>
+                            {resolvedWeight}
+                          </Text>
+                          <View className="w-10 items-end justify-center">
+                            <View className="w-6 h-6 rounded-full border-2 border-[#333] items-center justify-center">
+                              {/* Checkmark goes here when done */}
+                            </View>
                           </View>
                         </View>
-                      </View>
-                    ))}
+                      );
+                    })}
                   </View>
                 )}
               </View>

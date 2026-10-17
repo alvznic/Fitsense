@@ -1,5 +1,6 @@
 import { api } from './api';
 import { DashboardData } from '../types/dashboard';
+import { resolveExerciseWeight } from './exerciseWeight';
 
 const EXERCISE_IMAGES: Record<string, string> = {
   // Bodyweight
@@ -69,7 +70,7 @@ const getExerciseImage = (title: string): string => {
   return 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?q=80&w=600&auto=format&fit=crop';
 };
 
-const getWorkoutImage = (title: string): string => {
+const getWorkoutImage = (title: string, _index?: number): string => {
   const t = title?.toLowerCase() || '';
   if (t.includes('hiit') || t.includes('burn') || t.includes('cardio')) return 'https://images.unsplash.com/photo-1601422407692-ec4eeec1d9b3?q=80&w=600&auto=format&fit=crop';
   if (t.includes('strength') || t.includes('power') || t.includes('muscle')) return 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=600&auto=format&fit=crop';
@@ -79,12 +80,26 @@ const getWorkoutImage = (title: string): string => {
 
 export const getDashboardData = async (): Promise<DashboardData> => {
   try {
-    // 1. Fetch the real AI-generated workout plans from our new backend endpoint!
+    // 1. Fetch the real AI-generated workout plans from backend
     const response = await api.get('/workouts');
-    const plans = response.data; // Array of WorkoutPlan with exercises
+    let plans = response.data || [];
 
-    // 2. We map the first generated plan as the "Next Session"
-    const nextPlan = plans.length > 0 ? plans[0] : null;
+    // If no plans exist yet, auto-trigger AI plan generation
+    if (plans.length === 0) {
+      try {
+        const genRes = await api.post('/workouts/generate');
+        if (genRes.data?.data && genRes.data.data.length > 0) {
+          plans = genRes.data.data;
+        }
+      } catch (e) {
+        console.warn('Auto-generating AI workout plans for dashboard:', e);
+      }
+    }
+
+    // 2. Select today's plan if available, otherwise the first scheduled plan
+    const todayName = new Date().toLocaleDateString('en-US', { weekday: 'long' });
+    const todayPlan = plans.find((p: any) => p.day?.toLowerCase() === todayName.toLowerCase());
+    const nextPlan = todayPlan || (plans.length > 0 ? plans[0] : null);
 
     return {
       totalWeeklyBurn: 18500,
@@ -101,26 +116,27 @@ export const getDashboardData = async (): Promise<DashboardData> => {
       nextSession: nextPlan ? {
         id: nextPlan.id.toString(),
         title: nextPlan.name,
-        durationMins: 45, // Could calculate this based on exercises duration
-        focus: nextPlan.description || 'Custom AI Plan',
+        durationMins: 45,
+        focus: nextPlan.description || 'AI Personalized Plan',
         intensity: 'Medium',
       } : {
         id: 'no-session',
-        title: 'No Workouts Generated',
+        title: 'Rest & Recovery Day',
         durationMins: 0,
-        focus: 'Finish onboarding to generate plans',
+        focus: 'No workout scheduled for today',
         intensity: 'Low'
       },
-      // 3. Render the specific AI exercises for the upcoming session
+      // 3. Render the specific AI exercises with realistic weights for the upcoming session
       upcomingExercises: nextPlan ? nextPlan.exercises.map((ex: any) => ({
         id: ex.id.toString(),
         title: ex.name,
         sets: ex.sets,
         reps: ex.reps || 0,
+        weight: resolveExerciseWeight(ex.name, ex.targetWeight || ex.weight),
         category: ex.notes || 'AI Recommendation',
         imageUrl: getExerciseImage(ex.name),
       })) : [],
-      // 4. Render the rest of the week's AI plans as recommended workouts
+      // 4. Render the week's AI plans as recommended workouts
       recommendedWorkouts: plans.map((p: any, idx: number) => ({
         id: p.id.toString(),
         title: p.name,
