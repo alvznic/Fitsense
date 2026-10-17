@@ -77,8 +77,13 @@ export default function WorkoutTrackingScreen() {
     const displayName = exerciseName || exercise.title;
 
     const handleSafeBack = () => {
-        if (router.canGoBack()) {
-            router.back();
+        Speech.stop();
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+        if (planId) {
+            router.replace({
+                pathname: '/(customers)/workout/[id]',
+                params: { id: planId }
+            } as any);
         } else {
             router.replace('/(customers)/(tabs)/workouts');
         }
@@ -208,24 +213,22 @@ export default function WorkoutTrackingScreen() {
     }, [isResting, restRemaining, currentSetIndex]);
 
     // Save session to backend
-    const handleStopTracking = async () => {
+    const handleStopTracking = () => {
         setIsTracking(false);
         setCountdown(null);
+        setIsResting(false);
+        setRestRemaining(null);
+        Speech.stop();
         
         if (sessionStartTime) {
             const durationSecs = Math.floor((Date.now() - sessionStartTime) / 1000);
-            const reps = Math.max(feedbackData?.reps || 0, totalSessionReps + repsInCurrentSet);
+            const reps = Math.max(feedbackData?.reps || 0, repsInCurrentSet);
             
-            if (durationSecs < 5 || reps === 0) {
-                setSessionStartTime(null);
-                return;
-            }
-
-            const energyKcal = Math.floor(durationSecs * 0.15);
-            const accuracy = Math.floor((feedbackData?.confidence || 0) * 100);
-            
-            try {
-                await api.post('/workouts/sessions', {
+            if (durationSecs >= 3 && reps > 0) {
+                const energyKcal = Math.floor(durationSecs * 0.15);
+                const accuracy = Math.floor((feedbackData?.confidence || 0) * 100);
+                
+                api.post('/workouts/sessions', {
                     name: planName ? planName : `Quick Start: ${displayName}`,
                     workoutPlanId: planId ? parseInt(planId) : undefined,
                     durationSecs,
@@ -238,13 +241,20 @@ export default function WorkoutTrackingScreen() {
                             accuracyScore: accuracy,
                         }
                     ]
+                }).then(() => {
+                    console.log("Workout session saved to history!");
+                }).catch(e => {
+                    console.error("Failed to save session:", e);
                 });
-                console.log("Workout session saved to history!");
-            } catch (e) {
-                console.error("Failed to save session:", e);
             }
         }
         setSessionStartTime(null);
+    };
+
+    // Safely end workout and return to routine or workouts screen immediately
+    const handleEndWorkoutEarly = () => {
+        handleStopTracking();
+        handleSafeBack();
     };
 
     // Countdown Timer Logic
@@ -447,10 +457,7 @@ export default function WorkoutTrackingScreen() {
                         className="w-11 h-11 rounded-full items-center justify-center shadow-lg" 
                         style={{ backgroundColor: 'rgba(0, 0, 0, 0.40)', borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.15)' }}
                         activeOpacity={0.8}
-                        onPress={async () => {
-                            if (isTracking) await handleStopTracking();
-                            handleSafeBack();
-                        }}
+                        onPress={handleEndWorkoutEarly}
                     >
                         <Ionicons name="chevron-back" size={20} color="#FFFFFF" />
                     </TouchableOpacity>
@@ -602,13 +609,12 @@ export default function WorkoutTrackingScreen() {
                             {/* End Workout Early */}
                             <TouchableOpacity
                                 activeOpacity={0.7}
-                                onPress={async () => {
-                                    await handleStopTracking();
-                                    handleSafeBack();
-                                }}
-                                className="mt-3 py-1.5 px-3"
+                                onPress={handleEndWorkoutEarly}
+                                className="mt-4 py-3 px-6 rounded-full border border-red-500/40 bg-red-500/15 items-center justify-center flex-row"
+                                hitSlop={{ top: 12, bottom: 12, left: 16, right: 16 }}
                             >
-                                <Text className="text-slate-400 text-[11px] font-bold uppercase tracking-wider">
+                                <Ionicons name="stop-circle-outline" size={16} color="#F87171" style={{ marginRight: 6 }} />
+                                <Text className="text-red-400 text-xs font-black uppercase tracking-wider">
                                     End Workout Early
                                 </Text>
                             </TouchableOpacity>
@@ -618,10 +624,7 @@ export default function WorkoutTrackingScreen() {
                         <View className="mt-5 w-full">
                             <TouchableOpacity
                                 activeOpacity={0.85}
-                                onPress={async () => {
-                                    await handleStopTracking();
-                                    handleSafeBack();
-                                }}
+                                onPress={handleEndWorkoutEarly}
                                 className="w-full bg-emerald-400 py-3.5 rounded-full items-center shadow-lg shadow-emerald-500/30"
                             >
                                 <Text className="text-slate-950 font-black text-xs uppercase tracking-wider">
@@ -762,7 +765,7 @@ export default function WorkoutTrackingScreen() {
                         onLongPress={() => {
                             if (isTracking) {
                                 Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-                                handleStopTracking();
+                                handleEndWorkoutEarly();
                             }
                         }}
                         delayLongPress={700}

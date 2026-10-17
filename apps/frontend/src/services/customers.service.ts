@@ -80,9 +80,20 @@ const getWorkoutImage = (title: string, _index?: number): string => {
 
 export const getDashboardData = async (): Promise<DashboardData> => {
   try {
-    // 1. Fetch the real AI-generated workout plans from backend
-    const response = await api.get('/workouts');
-    let plans = response.data || [];
+    // 1. Fetch AI workout plans and customer profile in parallel
+    const [workoutsRes, profileRes] = await Promise.all([
+      api.get('/workouts').catch((err) => {
+        console.warn('Failed to fetch /workouts:', err?.message);
+        return { data: [] };
+      }),
+      api.get('/auth/profile').catch((err) => {
+        console.warn('Failed to fetch /auth/profile:', err?.message);
+        return { data: {} };
+      }),
+    ]);
+
+    let plans = workoutsRes.data || [];
+    const availableDays: string[] = profileRes.data?.availableDays || [];
 
     // If no plans exist yet, auto-trigger AI plan generation
     if (plans.length === 0) {
@@ -96,10 +107,33 @@ export const getDashboardData = async (): Promise<DashboardData> => {
       }
     }
 
-    // 2. Select today's plan if available, otherwise the first scheduled plan
+    // 2. Select today's plan based on current day and user's scheduled training days
     const todayName = new Date().toLocaleDateString('en-US', { weekday: 'long' });
-    const todayPlan = plans.find((p: any) => p.day?.toLowerCase() === todayName.toLowerCase());
-    const nextPlan = todayPlan || (plans.length > 0 ? plans[0] : null);
+
+    // A day is considered a scheduled training day if it's in the profile availableDays
+    // OR if an AI plan explicitly exists for it
+    const isTodayTrainingDay =
+      availableDays.some((d: string) => d.toLowerCase() === todayName.toLowerCase()) ||
+      plans.some((p: any) => p.day?.toLowerCase() === todayName.toLowerCase());
+
+    // Step A: Check exact day match
+    let todayPlan = plans.find((p: any) => p.day?.toLowerCase() === todayName.toLowerCase());
+
+    // Step B: If today is a training day in profile but plan label differs (e.g. "Full Body" or index-based)
+    if (!todayPlan && isTodayTrainingDay && plans.length > 0) {
+      const dayIndex = availableDays.findIndex((d: string) => d.toLowerCase() === todayName.toLowerCase());
+      if (dayIndex !== -1 && plans[dayIndex]) {
+        todayPlan = plans[dayIndex];
+      } else {
+        todayPlan = plans.find((p: any) => !availableDays.some((d: string) => d.toLowerCase() === p.day?.toLowerCase())) || plans[0];
+      }
+    }
+
+    // Next scheduled workout day if today is a rest day
+    const nextWorkoutDay = availableDays.find((d: string) => d.toLowerCase() !== todayName.toLowerCase());
+    const nextWorkoutPlan = plans.find((p: any) => p.day?.toLowerCase() === nextWorkoutDay?.toLowerCase()) || plans[0];
+
+    const isRestDay = !isTodayTrainingDay || !todayPlan;
 
     return {
       totalWeeklyBurn: 18500,
@@ -113,21 +147,23 @@ export const getDashboardData = async (): Promise<DashboardData> => {
         { day: 'F', kcal: 2300 },
         { day: 'S', kcal: 2300 },
       ],
-      nextSession: nextPlan ? {
-        id: nextPlan.id.toString(),
-        title: nextPlan.name,
+      nextSession: !isRestDay && todayPlan ? {
+        id: todayPlan.id.toString(),
+        title: todayPlan.name,
         durationMins: 45,
-        focus: nextPlan.description || 'AI Personalized Plan',
+        focus: todayPlan.description || 'AI Personalized Plan',
         intensity: 'Medium',
       } : {
         id: 'no-session',
         title: 'Rest & Recovery Day',
         durationMins: 0,
-        focus: 'No workout scheduled for today',
+        focus: nextWorkoutDay 
+          ? `Active recovery today. Next session: ${nextWorkoutDay} (${nextWorkoutPlan?.name || 'Workout Routine'})`
+          : 'Muscles adapt and strengthen during rest. Stay hydrated today.',
         intensity: 'Low'
       },
-      // 3. Render the specific AI exercises with realistic weights for the upcoming session
-      upcomingExercises: nextPlan ? nextPlan.exercises.map((ex: any) => ({
+      // 3. Render specific AI exercises for today's workout
+      upcomingExercises: !isRestDay && todayPlan ? (todayPlan.exercises || []).map((ex: any) => ({
         id: ex.id.toString(),
         title: ex.name,
         sets: ex.sets,

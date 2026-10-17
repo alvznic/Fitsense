@@ -100,10 +100,10 @@ export default function DashboardScreen() {
         />
 
         {/* 2. Today's Target Card */}
-        <NextSessionCard session={data?.nextSession} />
+        <NextSessionCard session={data?.nextSession} isLoading={isLoading} />
 
         {/* 3. Today's Exercises */}
-        <UpcomingExerciseList exercises={data?.upcomingExercises} />
+        <UpcomingExerciseList exercises={data?.upcomingExercises} isLoading={isLoading} />
 
         {/* 4. Recommended Workouts / Exercises */}
         <RecommendedWorkoutList workouts={data?.recommendedWorkouts} />

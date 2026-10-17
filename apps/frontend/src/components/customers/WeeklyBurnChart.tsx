@@ -10,13 +10,15 @@ interface Props {
 }
 
 export const WeeklyBurnChart: React.FC<Props> = ({ totalBurn, percentage, chartData }) => {
+  const currentDayOfWeek = new Date().getDay(); // 0: Sunday ... 6: Saturday
+
   // Default fallback data if empty
   const defaultDays = [
     { day: 'S', kcal: 45, fullDay: 'Sunday' },
     { day: 'M', kcal: 60, fullDay: 'Monday' },
     { day: 'T', kcal: 85, fullDay: 'Tuesday' },
     { day: 'W', kcal: 40, fullDay: 'Wednesday' },
-    { day: 'Th', kcal: 70, fullDay: 'Thursday', isCurrent: true },
+    { day: 'Th', kcal: 70, fullDay: 'Thursday' },
     { day: 'F', kcal: 55, fullDay: 'Friday' },
     { day: 'S', kcal: 50, fullDay: 'Saturday' },
   ];
@@ -24,8 +26,11 @@ export const WeeklyBurnChart: React.FC<Props> = ({ totalBurn, percentage, chartD
   const displayData = chartData && chartData.length === 7 ? chartData.map((d, i) => ({
     day: d.day === 'Thursday' || d.day === 'THU' ? 'Th' : (d.day?.[0] || defaultDays[i].day),
     kcal: d.kcal || defaultDays[i].kcal,
-    isCurrent: i === 4 || d.day?.toLowerCase().includes('thu') || d.day === 'Th',
-  })) : defaultDays;
+    isCurrent: i === currentDayOfWeek,
+  })) : defaultDays.map((d, i) => ({
+    ...d,
+    isCurrent: i === currentDayOfWeek,
+  }));
 
   const maxKcal = Math.max(...displayData.map((d) => d.kcal), 100);
 

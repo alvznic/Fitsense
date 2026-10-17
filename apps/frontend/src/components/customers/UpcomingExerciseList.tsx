@@ -6,6 +6,7 @@ import { getExerciseImage } from '../../utils/exerciseImages';
 
 interface Props {
   exercises?: UpcomingExercise[];
+  isLoading?: boolean;
 }
 
 // Short, concise categories and clean 1-line descriptions
@@ -72,9 +73,38 @@ const getExerciseDetails = (title: string, rawCategory?: string) => {
   };
 };
 
-export const UpcomingExerciseList: React.FC<Props> = ({ exercises }) => {
+export const UpcomingExerciseList: React.FC<Props> = ({ exercises, isLoading }) => {
   const router = useRouter();
   const [imageErrors, setImageErrors] = useState<Record<string, boolean>>({});
+
+  if (isLoading) {
+    return (
+      <View className="mb-6">
+        <View className="flex-row justify-between items-center mb-3.5 px-1">
+          <View className="flex-row items-center">
+            <View className="w-2.5 h-2.5 rounded-full bg-[#E61E4D] mr-2" />
+            <Text className="text-slate-900 text-base font-extrabold tracking-tight">
+              Today's Exercises
+            </Text>
+          </View>
+        </View>
+
+        {[1, 2].map((k) => (
+          <View 
+            key={k} 
+            className="bg-white rounded-[24px] p-4 mb-3 flex-row items-center shadow-xs border border-slate-100"
+          >
+            <View className="w-16 h-16 rounded-2xl mr-3.5 bg-slate-100" />
+            <View className="flex-1 pr-2">
+              <View className="w-32 h-4 bg-slate-100 rounded-md mb-2" />
+              <View className="w-48 h-3 bg-slate-100 rounded-md mb-2" />
+              <View className="w-16 h-4 bg-slate-100 rounded-md" />
+            </View>
+          </View>
+        ))}
+      </View>
+    );
+  }
 
   if (!exercises || exercises.length === 0) {
     return (

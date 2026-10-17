@@ -266,7 +266,15 @@ export default function WorkoutsTabScreen() {
     return detail.modelId || 'bodyweight_push_ups';
   };
 
-  const currentPlan = weeklyPlans.find(p => p.day?.toLowerCase() === selectedDay.toLowerCase());
+  let currentPlan = weeklyPlans.find(p => p.day?.toLowerCase() === selectedDay.toLowerCase());
+  if (!currentPlan && availableDays.some(d => d.toLowerCase() === selectedDay.toLowerCase()) && weeklyPlans.length > 0) {
+    const selIdx = availableDays.findIndex(d => d.toLowerCase() === selectedDay.toLowerCase());
+    if (selIdx !== -1 && weeklyPlans[selIdx]) {
+      currentPlan = weeklyPlans[selIdx];
+    } else {
+      currentPlan = weeklyPlans.find(p => !availableDays.some(d => d.toLowerCase() === p.day?.toLowerCase()));
+    }
+  }
   const hasPlanForDay = Boolean(currentPlan && currentPlan.exercises && currentPlan.exercises.length > 0);
 
   // A day is a rest day if the user did NOT mark it as available in their profile
