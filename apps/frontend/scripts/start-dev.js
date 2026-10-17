@@ -103,19 +103,10 @@ async function start() {
   }
   console.log(`==================================================\n`);
 
-  // 4. Launch Expo
-  const isWin = process.platform === 'win32';
-  const npxCmd = isWin ? 'npx.cmd' : 'npx';
-
-  const child = spawn(npxCmd, ['expo', 'start', ...args], {
-    stdio: 'inherit',
-    shell: true,
-    env: process.env,
-  });
-
-  child.on('exit', (code) => {
-    process.exit(code ?? 0);
-  });
+  // 4. Launch Expo directly in-process so it stays alive permanently
+  const expoCli = require.resolve('expo/bin/cli');
+  process.argv = [process.argv[0], expoCli, 'start', ...args];
+  require(expoCli);
 }
 
 start();
