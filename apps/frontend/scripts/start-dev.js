@@ -64,8 +64,11 @@ function freePort(port) {
 }
 
 async function start() {
+  // Allocate up to 8GB of memory to prevent Node.js heap exhaustion during bundling
+  process.env.NODE_OPTIONS = `${process.env.NODE_OPTIONS || ''} --max-old-space-size=8192`.trim();
+
   const userArgs = process.argv.slice(2);
-  const args = userArgs.length > 0 ? userArgs : ['--dev-client', '-c'];
+  const args = userArgs.length > 0 ? userArgs : ['--dev-client'];
 
   // Detect custom port if passed, otherwise default to 8081
   const portArgIndex = args.indexOf('--port') !== -1 ? args.indexOf('--port') : args.indexOf('-p');
