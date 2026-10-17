@@ -86,10 +86,11 @@ export const HUD: React.FC<HUDProps> = ({
     // Announce completed reps
     React.useEffect(() => {
         if (data && data.reps > lastReps.current) {
-            lastReps.current = data.reps;
+            const currentReps = data.reps;
+            lastReps.current = currentReps;
             
             // Check if target reps reached
-            if (targetReps && data.reps >= targetReps && !targetAnnounced.current) {
+            if (targetReps && currentReps >= targetReps && !targetAnnounced.current) {
                 targetAnnounced.current = true;
                 Speech.stop();
                 Speech.speak(`Target reached! ${targetReps} reps completed. Great job!`, { rate: 1.1 });
@@ -97,12 +98,11 @@ export const HUD: React.FC<HUDProps> = ({
                 return;
             }
 
-            // If they completed a rep and their form is good
-            if (data.raw_labels?.includes("good_form") || data.raw_label === "good_form") {
-                Speech.stop();
-                Speech.speak("Good form!", { rate: 1.1 });
-                lastSpoken.current = "Good form!";
-            }
+            // Speak the completed rep number (e.g. 1, 2, 3...)
+            Speech.stop();
+            const repAnnouncement = currentReps.toString();
+            Speech.speak(repAnnouncement, { rate: 1.15 });
+            lastSpoken.current = repAnnouncement;
         }
     }, [data?.reps, targetReps]);
 
@@ -117,7 +117,16 @@ export const HUD: React.FC<HUDProps> = ({
                 textToSpeak = data.feedback;
             }
             
-            if (textToSpeak && textToSpeak !== lastSpoken.current) {
+            if (
+                textToSpeak && 
+                textToSpeak !== lastSpoken.current && 
+                data.raw_label !== "idling" &&
+                textToSpeak.toLowerCase() !== "idling"
+            ) {
+                // Do not override a freshly announced rep count with a generic "Good form!"
+                if (textToSpeak.toLowerCase().includes("good form") && !isNaN(Number(lastSpoken.current))) {
+                    return;
+                }
                 lastSpoken.current = textToSpeak;
                 Speech.stop(); // Stop any currently playing speech to avoid overlap
                 Speech.speak(textToSpeak, { rate: 1.05 });
