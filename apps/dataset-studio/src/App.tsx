@@ -6,7 +6,7 @@ import { Users } from './pages/Users';
 import { Workouts } from './pages/Workouts';
 import { Exercises } from './pages/Exercises';
 import { Datasets } from './pages/Datasets';
-import { Activity } from './pages/Activity';
+import { Performance } from './pages/Performance';
 import type { PageKey } from './components/Sidebar';
 
 const VALID_PAGES: PageKey[] = ['dashboard', 'users', 'workouts', 'exercises', 'datasets', 'activity', 'performance'];
@@ -182,7 +182,7 @@ function App() {
         );
       case 'activity':
       case 'performance':
-        return <Activity />;
+        return <Performance />;
       default:
         return <Dashboard onNavigate={handleNavigate} />;
     }
