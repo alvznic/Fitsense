@@ -149,6 +149,99 @@ function getWeekRange(dates: string[]): string {
   return `${formatShortMonthDay(startMonday)} – ${formatShortMonthDay(endSunday)}`;
 }
 
+interface MovementFeedback {
+  mastered: string;
+  proficient: string;
+  needsFocus: string;
+}
+
+const MOVEMENT_BIOMECHANICS_MAP: Record<string, MovementFeedback> = {
+  'dumbbell lateral raises': {
+    mastered: 'Form locked. Advance to Lean-Away Lateral Raises or 2s pause-rep peak holds.',
+    proficient: 'Solid form. Avoid shoulder shrugging; lead with elbows and control the 3s descent.',
+    needsFocus: 'Camera flagged torso swing; keep torso upright and limit abduction to shoulder level.',
+  },
+  'lateral raises': {
+    mastered: 'Form locked. Advance to Lean-Away Lateral Raises or 2s pause-rep peak holds.',
+    proficient: 'Solid form. Avoid shoulder shrugging; lead with elbows and control the 3s descent.',
+    needsFocus: 'Camera flagged torso swing; keep torso upright and limit abduction to shoulder level.',
+  },
+  'dumbbell bicep curls': {
+    mastered: 'Strict form mastered. Progress to Incline Dumbbell Curls to target long-head stretch.',
+    proficient: 'Good elbow stability. Keep wrists neutral and pause 1s at peak concentric squeeze.',
+    needsFocus: 'Elbow flare / forward drift detected. Pin elbows to ribcage and control the negative descent.',
+  },
+  'bicep curls': {
+    mastered: 'Strict form mastered. Progress to Incline Dumbbell Curls to target long-head stretch.',
+    proficient: 'Good elbow stability. Keep wrists neutral and pause 1s at peak concentric squeeze.',
+    needsFocus: 'Elbow flare / forward drift detected. Pin elbows to ribcage and control the negative descent.',
+  },
+  'bodyweight squats': {
+    mastered: 'Depth and hip hinge mastered. Progress to Bulgarian Split Squats or 3s Tempo Squats.',
+    proficient: 'Consistent depth. Keep knees tracking outward over toes and avoid valgus collapse.',
+    needsFocus: 'Incomplete depth or heel lift detected. Keep heels planted, chest proud, and hit 90° parallel.',
+  },
+  'bulgarian split squats': {
+    mastered: 'Single-leg balance locked. Progress to 1.5-rep bottom pulses for enhanced stability.',
+    proficient: 'Stable knee tracking. Maintain upright torso and drive through mid-foot of front leg.',
+    needsFocus: 'Excessive forward torso lean. Brace core, fix eyes forward, and drop back knee vertically.',
+  },
+  'bodyweight push-ups': {
+    mastered: 'Full range of motion locked. Progress to Diamond Push-Ups or Deficit Push-Ups.',
+    proficient: 'Solid cadence. Keep core tight and avoid lower-back sagging at lockout.',
+    needsFocus: 'Elbows flaring too wide (>75°). Tuck elbows to a 45° angle to protect anterior shoulders.',
+  },
+  'dumbbell bench press': {
+    mastered: 'Optimal pressing path. Advance to Incline Dumbbell Press or 1-second pause reps.',
+    proficient: 'Good shoulder retraction. Drive feet into floor and press in a smooth, symmetrical arc.',
+    needsFocus: 'Uneven lockout detected. Squeeze shoulder blades together and press simultaneously.',
+  },
+  'dumbbell shoulder press': {
+    mastered: 'Shoulder stability mastered. Progress to Arnold Press for complete deltoid rotation.',
+    proficient: 'Good vertical path. Avoid hyperextending lumbar spine; brace abdominal wall.',
+    needsFocus: 'Excessive lower-back arching. Tuck pelvis under, squeeze glutes, and press overhead.',
+  },
+  'plank': {
+    mastered: 'Core endurance solid. Advance to RKC Active Tension Plank or Extended Lever Planks.',
+    proficient: 'Good alignment. Avoid hip drop; actively squeeze glutes and push away from floor.',
+    needsFocus: 'Pelvis sagging detected by camera. Lift hips to create straight line from shoulders to ankles.',
+  },
+  'mountain climbers': {
+    mastered: 'High-speed hip stability achieved. Progress to Cross-Body Mountain Climbers.',
+    proficient: 'Clean rhythm. Keep hips low and shoulders stacked directly above wrists.',
+    needsFocus: 'Hips bouncing excessively high. Lower hips parallel to floor and drive knees forward smoothly.',
+  },
+  'bicycle crunches': {
+    mastered: 'Rotational core control mastered. Advance to Hanging Knee Twists or Russian Twists.',
+    proficient: 'Good cadence. Lead with the shoulder rather than pulling on neck with hands.',
+    needsFocus: 'Incomplete rotation detected. Focus on touching shoulder blade to opposite knee without pulling head.',
+  },
+  'dumbbell pullover': {
+    mastered: 'Lat stretch and ribcage control mastered. Progress to Dumbbell Straight-Arm Pullover.',
+    proficient: 'Good elbow angle. Maintain slight elbow bend and feel the stretch across the lats.',
+    needsFocus: 'Bending elbows excessively into tricep extension. Keep elbows softly locked in place.',
+  },
+};
+
+function getMovementProgressionCue(exerciseName: string, status: 'Mastered' | 'Proficient' | 'Needs Focus'): string {
+  const key = exerciseName.toLowerCase().trim();
+  const found = MOVEMENT_BIOMECHANICS_MAP[key];
+
+  if (found) {
+    if (status === 'Mastered') return found.mastered;
+    if (status === 'Proficient') return found.proficient;
+    return found.needsFocus;
+  }
+
+  if (status === 'Mastered') {
+    return 'Form fully mastered. Ready for next advanced exercise progression or tempo pause reps.';
+  }
+  if (status === 'Proficient') {
+    return 'Solid biomechanical execution. Focus on a controlled 3s eccentric cadence and full lockout.';
+  }
+  return 'Camera detected form breakdown under fatigue. Reset posture, stabilize core, and focus on strict range of motion.';
+}
+
 export interface ActivityRow {
   id: number;
   customerId?: number;
@@ -209,13 +302,6 @@ export interface AthleteProgressSummary {
     avgAccuracy: number;
     status: 'Mastered' | 'Proficient' | 'Needs Focus';
     suggestedProgression: string;
-  }>;
-  aiSuggestions: Array<{
-    type: 'overload' | 'form' | 'progression' | 'adherence';
-    title: string;
-    description: string;
-    badge: string;
-    badgeColor: string;
   }>;
 }
 
@@ -478,14 +564,7 @@ export const Performance: React.FC = () => {
         const status: 'Mastered' | 'Proficient' | 'Needs Focus' =
           exAvgAcc >= 90 ? 'Mastered' : exAvgAcc >= 75 ? 'Proficient' : 'Needs Focus';
 
-        let suggestedProgression = '+2 kg Target Weight';
-        if (status === 'Mastered') {
-          suggestedProgression = 'Advance weight by +2kg (+5 lbs) or +2 reps';
-        } else if (status === 'Proficient') {
-          suggestedProgression = 'Maintain load; add 1 set to consolidate form';
-        } else {
-          suggestedProgression = 'Review AI posture cues; extend rest interval by +15s';
-        }
+        const suggestedProgression = getMovementProgressionCue(name, status);
 
         return {
           name,
@@ -496,69 +575,6 @@ export const Performance: React.FC = () => {
           suggestedProgression,
         };
       });
-
-      // Compute intelligent AI Suggestions ("Suggest More")
-      const aiSuggestions: AthleteProgressSummary['aiSuggestions'] = [];
-
-      // 1. High Accuracy Overload Suggestion
-      const masteredEx = exerciseMastery.find((e) => e.status === 'Mastered');
-      if (masteredEx) {
-        aiSuggestions.push({
-          type: 'overload',
-          title: `Progressive Overload: ${masteredEx.name}`,
-          description: `Athlete maintained ${masteredEx.avgAccuracy}% form precision across ${masteredEx.totalSets} sets (${masteredEx.totalReps} total reps). Recommend increasing target resistance by +2 kg to stimulate hypertrophy.`,
-          badge: 'Weight Advancement',
-          badgeColor: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-        });
-      }
-
-      // 2. Form Correction Suggestion
-      const needsFocusEx = exerciseMastery.find((e) => e.status === 'Needs Focus');
-      if (needsFocusEx) {
-        aiSuggestions.push({
-          type: 'form',
-          title: `Biomechanical Stability Alert: ${needsFocusEx.name}`,
-          description: `Camera tracking recorded ${needsFocusEx.avgAccuracy}% form accuracy. AI vision highlights fatigue during concentric phases; recommend adding 20s to rest interval and cueing core bracing.`,
-          badge: 'Form Correction',
-          badgeColor: 'bg-rose-50 text-rose-700 border-rose-200',
-        });
-      }
-
-      // 3. Exercise Progression / "Suggest More"
-      const pushExercises = exerciseMastery.filter((e) =>
-        e.name.toLowerCase().includes('push') || e.name.toLowerCase().includes('bench') || e.name.toLowerCase().includes('lateral')
-      );
-      if (pushExercises.length > 0) {
-        aiSuggestions.push({
-          type: 'progression',
-          title: 'Exercise Advancement: Upper Body Push',
-          description: `Athlete has successfully demonstrated consistency across ${pushExercises.length} push movements. Suggest incorporating Incline Dumbbell Press or Pike Push Ups to activate anterior deltoids and clavicular head.`,
-          badge: 'Suggested Progression',
-          badgeColor: 'bg-blue-50 text-blue-700 border-blue-200',
-        });
-      }
-
-      // 4. Volume / Routine Consistency
-      if (plansGoneThrough.length >= 2) {
-        aiSuggestions.push({
-          type: 'adherence',
-          title: `Weekly Plan Lifecycle: ${plansGoneThrough.length} Prescribed Routines Executed`,
-          description: `Athlete has completed ${totalSessions} lifetime sessions across ${plansGoneThrough.length} split routines with an average accuracy of ${avgAccuracy}%. Adherence is optimal for activating next phase weekly periodization.`,
-          badge: 'High Adherence',
-          badgeColor: 'bg-purple-50 text-purple-700 border-purple-200',
-        });
-      }
-
-      // Fallback suggestion if list is small
-      if (aiSuggestions.length === 0) {
-        aiSuggestions.push({
-          type: 'progression',
-          title: 'Routine Progression: Build Movement Baseline',
-          description: `Log additional sessions with AI camera tracking to calibrate individual baseline accuracy and unlock personalized progressive overload suggestions.`,
-          badge: 'Initial Calibration',
-          badgeColor: 'bg-zinc-100 text-zinc-700 border-zinc-200',
-        });
-      }
 
       summaries.push({
         athleteName,
@@ -572,7 +588,6 @@ export const Performance: React.FC = () => {
         totalEnergyKcal,
         plansGoneThrough,
         exerciseMastery,
-        aiSuggestions,
       });
     }
 
@@ -961,7 +976,7 @@ export const Performance: React.FC = () => {
                         <th className="px-4 py-3.5">Reps Done</th>
                         <th className="px-4 py-3.5">Camera Form Precision</th>
                         <th className="px-4 py-3.5">Mastery Status</th>
-                        <th className="pr-6 py-3.5">Suggested Progression ("Suggest More")</th>
+                        <th className="pr-6 py-3.5">AI Biomechanical Feedback & Movement Progression ("Suggest More")</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-100">
