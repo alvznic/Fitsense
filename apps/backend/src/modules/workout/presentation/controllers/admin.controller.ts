@@ -497,38 +497,105 @@ export class AdminController {
     await this.assertAdmin(req);
 
     const sessions = await this.prisma.workoutSession.findMany({
-      take: 100,
+      take: 200,
       orderBy: { completedAt: 'desc' },
       include: {
         customer: {
           select: {
+            id: true,
             firstName: true,
             lastName: true,
+            gender: true,
+            age: true,
+            fitnessLevel: true,
+            goal: true,
             User: { select: { email: true } },
           },
         },
-        workoutPlan: { select: { name: true } },
+        workoutPlan: {
+          select: {
+            id: true,
+            name: true,
+            day: true,
+            description: true,
+            exercises: {
+              select: {
+                id: true,
+                name: true,
+                sets: true,
+                reps: true,
+                targetWeight: true,
+              },
+            },
+          },
+        },
+        exercises: {
+          orderBy: { createdAt: 'asc' },
+          select: {
+            id: true,
+            workoutExerciseId: true,
+            exerciseName: true,
+            repsCompleted: true,
+            accuracyScore: true,
+            createdAt: true,
+          },
+        },
       },
     });
 
-    return sessions.map((s) => ({
-      id: s.id,
-      user: `${s.customer.firstName} ${s.customer.lastName}`.trim(),
-      email: s.customer.User.email,
-      workout: s.name,
-      plan: s.workoutPlan?.name ?? s.name,
-      status: 'Completed' as const,
-      accuracy: s.averageAccuracy,
-      durationMins: Math.round(s.durationSecs / 60),
-      energyKcal: s.energyKcal,
-      date: s.completedAt.toISOString().split('T')[0],
-      time: s.completedAt.toLocaleTimeString('en-US', {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
-      }),
-      completedAt: s.completedAt.toISOString(),
-    }));
+    const levelMap: Record<number, string> = { 1: 'Beginner', 2: 'Intermediate', 3: 'Advanced', 4: 'Advanced', 5: 'Elite' };
+
+    return sessions.map((s) => {
+      const prescribedExercises = s.workoutPlan?.exercises ?? [];
+      const prescribedCount = prescribedExercises.length;
+      const completedCount = s.exercises.length;
+      const complianceRate = prescribedCount > 0
+        ? Math.min(100, Math.round((completedCount / prescribedCount) * 100))
+        : 100;
+
+      const rawDay = s.workoutPlan?.day?.trim() || null;
+      const formattedDay = rawDay
+        ? rawDay.charAt(0).toUpperCase() + rawDay.slice(1).toLowerCase()
+        : null;
+
+      return {
+        id: s.id,
+        customerId: s.customer.id,
+        user: `${s.customer.firstName} ${s.customer.lastName}`.trim(),
+        email: s.customer.User.email,
+        fitnessLevel: s.customer.fitnessLevel ? levelMap[s.customer.fitnessLevel] ?? 'Intermediate' : 'Intermediate',
+        goal: s.customer.goal || 'Strength & Conditioning',
+        workout: s.name,
+        plan: s.workoutPlan?.name ?? s.name,
+        workoutPlanId: s.workoutPlan?.id ?? null,
+        scheduledDay: formattedDay,
+        programName: `${s.customer.firstName}'s Weekly Program`,
+        status: 'Completed' as const,
+        accuracy: s.averageAccuracy,
+        durationMins: Math.round(s.durationSecs / 60),
+        durationSecs: s.durationSecs,
+        energyKcal: s.energyKcal,
+        date: s.completedAt.toISOString().split('T')[0],
+        time: s.completedAt.toLocaleTimeString('en-US', {
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: true,
+        }),
+        completedAt: s.completedAt.toISOString(),
+        prescribedCount,
+        completedCount,
+        complianceRate,
+        prescribedExercises,
+        exercises: s.exercises.map((e) => ({
+          id: e.id,
+          workoutExerciseId: e.workoutExerciseId,
+          exerciseName: e.exerciseName,
+          repsCompleted: e.repsCompleted,
+          accuracyScore: e.accuracyScore,
+          createdAt: e.createdAt.toISOString(),
+        })),
+      };
+    });
   }
 
   // ── GET /admin/analytics ─────────────────────────────────────────────────────
