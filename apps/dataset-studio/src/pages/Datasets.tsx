@@ -804,74 +804,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
         }
       } catch { /* cloud fetch skipped */ }
 
-      // 6. Backend local synced videos
-      const cloudCoveredExercises = new Set<string>(
-        cloudDatasets.map((d) => String(d.exerciseId).toLowerCase())
-      );
-
-      const unpackedSynced: DatasetItem[] = [];
-      backendDatasets
-        .filter((d) => {
-          let exSlug = String(d.exerciseId || d.id.replace('synced-', '')).toLowerCase();
-          if (exSlug === 'bicep_curl' || exSlug === 'bicep_curls') exSlug = 'dumbbell_bicep_curls';
-          if (exSlug === 'lateral_raise' || exSlug === 'lateral_raises') exSlug = 'dumbbell_lateral_raises';
-          if (exSlug === 'shoulder_press') exSlug = 'dumbbell_shoulder_press';
-          if (exSlug === 'deadlift') exSlug = 'barbell_deadlift';
-          if (exSlug === 'squat' || exSlug === 'squats') exSlug = 'bodyweight_squats';
-          if (exSlug === 'push_ups' || exSlug === 'pushup') exSlug = 'bodyweight_push_ups';
-          if (exSlug === 'calf_raises' || exSlug === 'calfraise') exSlug = 'bodyweight_calf_raises';
-          if (exSlug === 'leg_raises' || exSlug === 'legraise') exSlug = 'hanging_leg_raises';
-          // Avoid duplicate display if cloud videos already provide all coverage
-          return !cloudCoveredExercises.has(exSlug);
-        })
-        .forEach((item: any) => {
-          let exId = String(item.exerciseId || item.id.replace('synced-', '')).toLowerCase();
-          let exName = item.exerciseName;
-          if (exId === 'bicep_curl' || exId === 'bicep_curls') {
-            exId = 'dumbbell_bicep_curls';
-            exName = 'Dumbbell Bicep Curls';
-          } else if (exId === 'lateral_raise' || exId === 'lateral_raises') {
-            exId = 'dumbbell_lateral_raises';
-            exName = 'Dumbbell Lateral Raises';
-          } else if (exId === 'shoulder_press') {
-            exId = 'dumbbell_shoulder_press';
-            exName = 'Dumbbell Shoulder Press';
-          } else if (exId === 'deadlift') {
-            exId = 'barbell_deadlift';
-            exName = 'Barbell Deadlift';
-          } else if (exId === 'squat' || exId === 'squats') {
-            exId = 'bodyweight_squats';
-            exName = 'Bodyweight Squats';
-          } else if (exId === 'push_ups' || exId === 'pushup') {
-            exId = 'bodyweight_push_ups';
-            exName = 'Bodyweight Push-Ups';
-          } else if (exId === 'calf_raises' || exId === 'calfraise') {
-            exId = 'bodyweight_calf_raises';
-            exName = 'Bodyweight Calf Raises';
-          } else if (exId === 'leg_raises' || exId === 'legraise') {
-            exId = 'hanging_leg_raises';
-            exName = 'Hanging Leg Raises';
-          }
-          if (item.samples && item.samples.length > 0) {
-            item.samples.forEach((sample: any, sIdx: number) => {
-              unpackedSynced.push({
-                id: `${item.id}-${sIdx}`,
-                exerciseId: exId,
-                exerciseName: exName,
-                name: `${exName} - Clip #${sIdx + 1}`,
-                category: item.category || 'Strength',
-                videoCount: 1,
-                uploadDate: sample.createdAt ? new Date(sample.createdAt).toISOString() : item.uploadDate || new Date().toISOString(),
-                status: 'Ready',
-                aiModelStatus: 'Active',
-                description: `${sample.label || 'Good Form'} execution video for ${exName}.`,
-                samples: [sample],
-              });
-            });
-          }
-        });
-
-      // 7. Combine all items 1-by-1 with STRICT video fingerprint deduplication
+      // 6. Combine all cloud items 1-by-1 with STRICT video fingerprint deduplication
       // Every unique video file execution is included EXACTLY ONCE.
       const seenFingerprints = new Set<string>();
       const combined1by1: DatasetItem[] = [];
@@ -949,26 +882,6 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
       userUploadsPool.forEach(addSingle);
       // Priority 2: Verified Cloudinary streaming videos
       cloudDatasets.forEach(addSingle);
-
-      // Track exercises that already have verified cloud or uploaded videos
-      const exercisesWithCloudVideos = new Set<string>();
-      userUploadsPool.forEach((item) => {
-        exercisesWithCloudVideos.add(String(item.exerciseId).toLowerCase());
-        exercisesWithCloudVideos.add(normalizeExerciseKey(String(item.exerciseId)));
-      });
-      cloudDatasets.forEach((item) => {
-        exercisesWithCloudVideos.add(String(item.exerciseId).toLowerCase());
-        exercisesWithCloudVideos.add(normalizeExerciseKey(String(item.exerciseId)));
-      });
-
-      // Priority 3: Local backend fallback ONLY if the exercise has 0 videos in cloud
-      unpackedSynced
-        .filter((item) => {
-          const exKey = normalizeExerciseKey(String(item.exerciseId));
-          const exId = String(item.exerciseId).toLowerCase();
-          return !exercisesWithCloudVideos.has(exKey) && !exercisesWithCloudVideos.has(exId);
-        })
-        .forEach(addSingle);
 
       setDatasets(() => combined1by1);
     } finally {

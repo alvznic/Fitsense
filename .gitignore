@@ -37,6 +37,7 @@ yarn-error.log*
 *.mov
 *.mkv
 *.webm
+apps/ai-engine/data/training_videos/
 
 # Extracted datasets (These are generated locally)
 *.csv
