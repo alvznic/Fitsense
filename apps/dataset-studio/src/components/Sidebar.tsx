@@ -3,16 +3,16 @@ import {
   LayoutDashboard,
   Users,
   Dumbbell,
-  Activity,
   Database,
   Zap,
   LogOut,
   X,
+  TrendingUp,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import logoImage from '../assets/logo-fitsense-light.png';
 
-export type PageKey = 'dashboard' | 'users' | 'workouts' | 'exercises' | 'datasets' | 'activity';
+export type PageKey = 'dashboard' | 'users' | 'workouts' | 'exercises' | 'datasets' | 'activity' | 'performance';
 
 interface NavItem {
   key: PageKey;
@@ -49,7 +49,7 @@ const navSections: NavSection[] = [
   {
     title: 'Analytics',
     items: [
-      { key: 'activity', label: 'Activity', icon: <Activity className="w-4 h-4" /> },
+      { key: 'performance', label: 'Athlete Performance', icon: <TrendingUp className="w-4 h-4" /> },
     ],
   },
 ];
@@ -125,7 +125,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             {/* Section Items */}
             <div className="space-y-0.5">
               {section.items.map((item) => {
-                const isActive = activePage === item.key;
+                const isActive = activePage === item.key || (item.key === 'performance' && activePage === 'activity');
                 return (
                   <button
                     key={item.key}

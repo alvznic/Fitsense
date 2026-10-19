@@ -745,7 +745,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
             <p className="text-xs text-zinc-500 mt-0.5">Live sessions, completed workouts, and form accuracy scores</p>
           </div>
           <button
-            onClick={() => onNavigate('activity')}
+            onClick={() => onNavigate('performance')}
             className="text-xs font-semibold text-[#8B0000] hover:text-[#700000] flex items-center gap-1 transition-colors cursor-pointer"
           >
             View All <ChevronRight className="w-3.5 h-3.5" />

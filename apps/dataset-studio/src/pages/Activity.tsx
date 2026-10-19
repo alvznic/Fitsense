@@ -549,7 +549,7 @@ export const Activity: React.FC = () => {
         <div>
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-bold tracking-tight text-zinc-900">
-              Athlete Lifecycle & Activity Progress
+              Athlete Performance
             </h1>
             <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded-full bg-[#8B0000]/10 text-[#8B0000] border border-[#8B0000]/20 shadow-xs">
               {rows.length} Sessions Logged Across {athleteSummaries.length} Athletes

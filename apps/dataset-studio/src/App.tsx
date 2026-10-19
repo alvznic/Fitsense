@@ -9,7 +9,7 @@ import { Datasets } from './pages/Datasets';
 import { Activity } from './pages/Activity';
 import type { PageKey } from './components/Sidebar';
 
-const VALID_PAGES: PageKey[] = ['dashboard', 'users', 'workouts', 'exercises', 'datasets', 'activity'];
+const VALID_PAGES: PageKey[] = ['dashboard', 'users', 'workouts', 'exercises', 'datasets', 'activity', 'performance'];
 
 function getInitialPage(): PageKey {
   try {
@@ -181,6 +181,7 @@ function App() {
           />
         );
       case 'activity':
+      case 'performance':
         return <Activity />;
       default:
         return <Dashboard onNavigate={handleNavigate} />;

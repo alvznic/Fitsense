@@ -38,7 +38,8 @@ export const Layout: React.FC<LayoutProps> = ({ activePage, onNavigate, currentU
     workouts: 'Workouts',
     exercises: 'Exercises',
     datasets: 'Datasets',
-    activity: 'Activity',
+    activity: 'Athlete Performance',
+    performance: 'Athlete Performance',
   };
 
   return (
