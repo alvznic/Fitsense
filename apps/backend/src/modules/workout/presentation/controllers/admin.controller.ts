@@ -672,7 +672,7 @@ export class AdminController {
     };
   }
 
-  // ── GET /admin/workouts (Workout Templates Management) ───────────────────────
+  // ── GET /admin/workouts (Athlete Weekly Programs) ─────────────────────────────
   @Get('workouts')
   async getWorkouts(@Request() req: any) {
     await this.assertAdmin(req);
@@ -685,7 +685,15 @@ export class AdminController {
               id: true,
               firstName: true,
               lastName: true,
+              gender: true,
+              age: true,
+              weight: true,
+              weightUnit: true,
               fitnessLevel: true,
+              goal: true,
+              equipment: true,
+              availableDays: true,
+              injuries: true,
               User: { select: { email: true, createdAt: true } },
             },
           },
@@ -705,142 +713,98 @@ export class AdminController {
           customerId: true,
           averageAccuracy: true,
           completedAt: true,
-          customer: {
-            select: {
-              id: true,
-              firstName: true,
-              lastName: true,
-              User: { select: { email: true, createdAt: true } },
-            },
-          },
         },
         orderBy: { completedAt: 'desc' },
       }),
     ]);
 
-    const levelMap: Record<number, string> = { 1: 'Beginner', 2: 'Intermediate', 3: 'Advanced' };
+    const levelMap: Record<number, string> = { 1: 'Beginner', 2: 'Intermediate', 3: 'Advanced', 4: 'Advanced', 5: 'Elite' };
 
-    // Group plans by normalized template name
-    const templateMap = new Map<string, any>();
+    const DAY_ORDER: Record<string, number> = {
+      monday: 1,
+      tuesday: 2,
+      wednesday: 3,
+      thursday: 4,
+      friday: 5,
+      saturday: 6,
+      sunday: 7,
+    };
+
+    const athleteMap = new Map<number, any>();
 
     for (const p of plans) {
-      const templateName = p.name.trim();
-      const exerciseNames = p.exercises.map((e) => e.name).join(', ');
-      const rawCategory = p.day || 'Full Body';
-      
-      const category =
-        rawCategory.toLowerCase().includes('leg') || rawCategory.toLowerCase().includes('lower')
-          ? 'Lower Body'
-          : rawCategory.toLowerCase().includes('push') ||
-            rawCategory.toLowerCase().includes('pull') ||
-            rawCategory.toLowerCase().includes('chest') ||
-            rawCategory.toLowerCase().includes('arm') ||
-            rawCategory.toLowerCase().includes('upper')
-          ? 'Upper Body'
-          : rawCategory.toLowerCase().includes('core') || rawCategory.toLowerCase().includes('abs')
-          ? 'Core & Abs'
-          : rawCategory.toLowerCase().includes('hiit') || rawCategory.toLowerCase().includes('cardio')
-          ? 'HIIT / Cardio'
-          : rawCategory.toLowerCase().includes('strength')
-          ? 'Strength'
-          : 'Full Body';
+      if (!p.customer) continue;
+      const cId = p.customer.id;
 
-      const difficulty = p.customer?.fitnessLevel
-        ? levelMap[p.customer.fitnessLevel] ?? 'Intermediate'
-        : 'Intermediate';
-
-      const targetMuscle =
-        exerciseNames.length > 50 ? exerciseNames.substring(0, 48) + '...' : exerciseNames || 'Full Body';
-
-      const templateStatus = AdminController.workoutStatusMap.get(p.id) ||
-        AdminController.workoutStatusMap.get(templateName) ||
-        'Active';
-
-      if (!templateMap.has(templateName)) {
-        const estDuration = Math.max(20, Math.min(90, p.exercises.length * 8 + 10));
-        templateMap.set(templateName, {
-          id: p.id,
-          name: templateName,
-          category,
-          day: p.day || 'Anytime',
-          difficulty,
-          duration: `${estDuration} mins`,
-          targetMuscle,
-          exerciseCount: p.exercises.length,
-          status: templateStatus,
-          description: p.description || `Comprehensive ${category.toLowerCase()} workout routine designed for strength, endurance, and form precision.`,
-          exercises: p.exercises,
-          createdAt: p.createdAt.toISOString().split('T')[0],
-          usersMap: new Map<number, any>(),
-        });
-      }
-
-      const template = templateMap.get(templateName);
-      if (p.customer && !template.usersMap.has(p.customer.id)) {
-        const completedCount = p.workoutSessions.length;
-        template.usersMap.set(p.customer.id, {
-          id: p.customer.id,
-          name: `${p.customer.firstName} ${p.customer.lastName}`.trim(),
+      if (!athleteMap.has(cId)) {
+        athleteMap.set(cId, {
+          id: cId,
+          athleteId: cId,
+          name: `${p.customer.firstName} ${p.customer.lastName}'s Weekly Program`,
+          athleteName: `${p.customer.firstName} ${p.customer.lastName}`.trim(),
           email: p.customer.User?.email ?? '-',
-          status: completedCount > 0 ? 'Active' : 'Assigned',
-          dateStarted: p.createdAt.toISOString().split('T')[0],
-          completedSessions: completedCount,
-          completionProgress: completedCount > 0 ? `${Math.min(100, completedCount * 25)}% (${completedCount} logged)` : '0%',
+          gender: p.customer.gender || 'Not specified',
+          age: p.customer.age,
+          weight: p.customer.weight ? `${p.customer.weight} ${p.customer.weightUnit || 'kg'}` : undefined,
+          fitnessLevel: p.customer.fitnessLevel ? levelMap[p.customer.fitnessLevel] ?? 'Intermediate' : 'Intermediate',
+          goal: p.customer.goal || 'Strength & Conditioning',
+          equipment: p.customer.equipment || [],
+          availableDays: p.customer.availableDays || [],
+          injuries: p.customer.injuries || [],
+          status: AdminController.workoutStatusMap.get(cId) || 'Active',
+          days: [],
+          totalCompletedSessions: 0,
+          averageAccuracy: 0,
+          accTotal: 0,
+          accCount: 0,
+          createdAt: p.createdAt.toISOString().split('T')[0],
         });
       }
+
+      const athlete = athleteMap.get(cId);
+      const rawDay = (p.day || 'Monday').trim();
+      const normDay = rawDay.toLowerCase();
+      const dayIndex = DAY_ORDER[normDay] ?? 8;
+
+      athlete.days.push({
+        id: p.id,
+        day: rawDay.charAt(0).toUpperCase() + rawDay.slice(1).toLowerCase(),
+        dayIndex,
+        name: p.name,
+        description: p.description || `${p.name} customized for athlete goals and bio-metrics.`,
+        exerciseCount: p.exercises.length,
+        exercises: p.exercises,
+        createdAt: p.createdAt.toISOString().split('T')[0],
+        status: AdminController.workoutStatusMap.get(p.id) || 'Active',
+      });
     }
 
-    // Also associate any workout sessions matching this routine name
+    // Attach sessions
     for (const s of sessions) {
-      const cleanSessionName = s.name.replace(/^Quick Start:\s*/i, '').trim();
-      for (const [tplName, tpl] of templateMap.entries()) {
-        if (
-          tplName.toLowerCase() === cleanSessionName.toLowerCase() ||
-          cleanSessionName.toLowerCase().includes(tplName.toLowerCase()) ||
-          tplName.toLowerCase().includes(cleanSessionName.toLowerCase())
-        ) {
-          if (s.customer && !tpl.usersMap.has(s.customer.id)) {
-            tpl.usersMap.set(s.customer.id, {
-              id: s.customer.id,
-              name: `${s.customer.firstName} ${s.customer.lastName}`.trim(),
-              email: s.customer.User?.email ?? '-',
-              status: 'Completed',
-              dateStarted: s.completedAt.toISOString().split('T')[0],
-              completedSessions: 1,
-              completionProgress: '100% (Completed)',
-            });
-          }
+      const athlete = athleteMap.get(s.customerId);
+      if (athlete) {
+        athlete.totalCompletedSessions = (athlete.totalCompletedSessions || 0) + 1;
+        if (s.averageAccuracy) {
+          athlete.accTotal += s.averageAccuracy;
+          athlete.accCount += 1;
         }
       }
     }
 
-    // Convert map to array with clean users list & userCount
-    const templates = Array.from(templateMap.values()).map((t) => {
-      const usersList = Array.from(t.usersMap.values());
-      const customStatus = AdminController.workoutStatusMap.get(t.id) ||
-        AdminController.workoutStatusMap.get(t.name) ||
-        t.status ||
-        'Active';
+    // Finalize metrics & sort days by Monday -> Sunday
+    for (const athlete of athleteMap.values()) {
+      athlete.days.sort((a: any, b: any) => a.dayIndex - b.dayIndex);
+      athlete.weeklyDayCount = athlete.days.length;
+      athlete.totalExercises = athlete.days.reduce((acc: number, d: any) => acc + (d.exerciseCount || 0), 0);
+      athlete.averageAccuracy = athlete.accCount ? Math.round(athlete.accTotal / athlete.accCount) : 0;
+      athlete.category = athlete.days.length > 0 ? `${athlete.days.length}-Day Split` : 'Full Body';
+      athlete.duration = `${athlete.days.length} Days / Week`;
+      athlete.exerciseCount = athlete.totalExercises;
+      athlete.userCount = 1;
+      athlete.exercises = athlete.days[0]?.exercises || [];
+    }
 
-      return {
-        id: t.id,
-        name: t.name,
-        category: t.category,
-        day: t.day,
-        difficulty: t.difficulty,
-        duration: t.duration || '45 mins',
-        targetMuscle: t.targetMuscle,
-        exerciseCount: t.exerciseCount,
-        status: customStatus,
-        description: t.description,
-        exercises: t.exercises,
-        createdAt: t.createdAt,
-        userCount: usersList.length,
-        users: usersList,
-      };
-    });
-
-    return templates;
+    return Array.from(athleteMap.values());
   }
 
   // ── POST /admin/workouts ──────────────────────────────────────────────────────
