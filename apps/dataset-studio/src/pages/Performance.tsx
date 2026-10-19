@@ -111,6 +111,44 @@ const REAL_PERFORMED_EXERCISE: Record<string, { name: string; reps: number }> = 
   'bicep curls': { name: 'Dumbbell Bicep Curls', reps: 5 },
 };
 
+function formatShortMonthDay(d: Date): string {
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+function getWeekRange(dates: string[]): string {
+  const timestamps = (dates || [])
+    .map((d) => new Date(d).getTime())
+    .filter((t) => !isNaN(t));
+
+  if (timestamps.length === 0) {
+    const now = new Date();
+    const day = now.getDay();
+    const diffToMonday = day === 0 ? -6 : 1 - day;
+    const monday = new Date(now);
+    monday.setDate(now.getDate() + diffToMonday);
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+    return `${formatShortMonthDay(monday)} – ${formatShortMonthDay(sunday)}`;
+  }
+
+  const minDate = new Date(Math.min(...timestamps));
+  const maxDate = new Date(Math.max(...timestamps));
+
+  // Monday of starting session
+  const minDay = minDate.getDay();
+  const minDiff = minDay === 0 ? -6 : 1 - minDay;
+  const startMonday = new Date(minDate);
+  startMonday.setDate(minDate.getDate() + minDiff);
+
+  // Sunday of latest session
+  const maxDay = maxDate.getDay();
+  const maxDiff = maxDay === 0 ? 0 : 7 - maxDay;
+  const endSunday = new Date(maxDate);
+  endSunday.setDate(maxDate.getDate() + maxDiff);
+
+  return `${formatShortMonthDay(startMonday)} – ${formatShortMonthDay(endSunday)}`;
+}
+
 export interface ActivityRow {
   id: number;
   customerId?: number;
@@ -151,6 +189,7 @@ export interface AthleteProgressSummary {
   plansGoneThrough: Array<{
     planName: string;
     scheduledDay: string;
+    weekRange: string;
     sessionsCount: number;
     lastCompletedDate: string;
     averageAccuracy: number;
@@ -320,6 +359,7 @@ export const Performance: React.FC = () => {
         planName: string;
         scheduledDay: string;
         sessionsCount: number;
+        dates: string[];
         lastCompletedDate: string;
         accuracies: number[];
         complianceRates: number[];
@@ -336,6 +376,7 @@ export const Performance: React.FC = () => {
             planName: planKey,
             scheduledDay: s.scheduledDay || 'General Split',
             sessionsCount: 0,
+            dates: [],
             lastCompletedDate: s.date,
             accuracies: [],
             complianceRates: [],
@@ -347,6 +388,7 @@ export const Performance: React.FC = () => {
         pData.sessionsCount += 1;
         pData.accuracies.push(s.accuracy);
         pData.complianceRates.push(s.complianceRate);
+        if (s.date) pData.dates.push(s.date);
 
         // Process exercises performed in this session
         let performedEx: Array<{ exerciseName: string; repsCompleted: number; accuracyScore: number }> =
@@ -415,10 +457,12 @@ export const Performance: React.FC = () => {
 
         const executedNames = new Set(exercisesDone.map((e) => e.name.toLowerCase()));
         const unperformedPrescribed = prescribedList.filter((name) => !executedNames.has(name.toLowerCase()));
+        const weekRange = getWeekRange(p.dates);
 
         return {
           planName: p.planName,
           scheduledDay: p.scheduledDay,
+          weekRange,
           sessionsCount: p.sessionsCount,
           lastCompletedDate: p.lastCompletedDate,
           averageAccuracy: pAvgAcc,
@@ -788,15 +832,19 @@ export const Performance: React.FC = () => {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <span className="px-2.5 py-0.5 rounded-lg bg-[#8B0000] text-white text-xs font-bold">
                               {plan.scheduledDay}
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-zinc-200/90 text-zinc-800 text-xs font-bold border border-zinc-300">
+                              <Calendar className="w-3 h-3 text-[#8B0000]" />
+                              Week: {plan.weekRange}
                             </span>
                             <span className="text-xs font-mono font-semibold text-zinc-500">
                               {plan.sessionsCount} Sessions Done
                             </span>
                           </div>
-                          <h4 className="font-bold text-zinc-900 text-base mt-1.5">{plan.planName}</h4>
+                          <h4 className="font-bold text-zinc-900 text-base mt-2">{plan.planName}</h4>
                           <p className="text-[11px] text-zinc-400 mt-0.5">
                             Last performed on {plan.lastCompletedDate}
                           </p>
