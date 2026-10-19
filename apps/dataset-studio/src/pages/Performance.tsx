@@ -14,8 +14,6 @@ import {
   Dumbbell,
   CheckCircle2,
   TrendingUp,
-  Sparkles,
-  Zap,
   Layers,
   ArrowUpRight,
 } from 'lucide-react';
@@ -763,53 +761,6 @@ export const Performance: React.FC = () => {
                   <p className="text-xs text-zinc-500 font-medium">
                     {selectedAthlete.totalDurationMins} minutes trained
                   </p>
-                </div>
-              </div>
-
-              {/* ── AI Coach Recommendations ("Suggest More") ── */}
-              <div className="bg-gradient-to-br from-zinc-900 via-zinc-900 to-zinc-950 rounded-3xl p-6 text-white shadow-xl space-y-5 border border-zinc-800">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-zinc-800 pb-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-[#8B0000] text-white flex items-center justify-center flex-shrink-0 shadow-sm">
-                      <Sparkles className="w-5 h-5 text-amber-300" />
-                    </div>
-                    <div>
-                      <h3 className="text-base font-bold text-white flex items-center gap-2">
-                        AI Coach Telemetry & Progression Engine
-                        <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[10px] font-mono font-bold">
-                          Live Insights
-                        </span>
-                      </h3>
-                      <p className="text-xs text-zinc-400 mt-0.5">
-                        Biomechanical suggestions, target weight progressions, and exercise advancement tailored for {selectedAthlete.athleteName}.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {selectedAthlete.aiSuggestions.map((sug, idx) => (
-                    <div
-                      key={idx}
-                      className="bg-zinc-800/80 rounded-2xl p-4 border border-zinc-700/80 space-y-2 hover:border-zinc-500 transition-all group"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className={cn(
-                            'text-[10px] font-extrabold px-2.5 py-0.5 rounded-lg border uppercase tracking-wider',
-                            sug.badgeColor
-                          )}
-                        >
-                          {sug.badge}
-                        </span>
-                        <Zap className="w-3.5 h-3.5 text-amber-400 opacity-60 group-hover:opacity-100 transition-opacity" />
-                      </div>
-                      <h4 className="font-bold text-white text-sm group-hover:text-amber-300 transition-colors">
-                        {sug.title}
-                      </h4>
-                      <p className="text-xs text-zinc-300 leading-relaxed">{sug.description}</p>
-                    </div>
-                  ))}
                 </div>
               </div>
 
