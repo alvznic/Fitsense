@@ -1793,6 +1793,22 @@ export class AdminController {
     AdminController.referenceVideos[String(idStr)] = videoData;
     AdminController.savePersistence();
 
+    // Sync referenceVideoUrl to PostgreSQL Exercise table
+    try {
+      const canonicalName = getCanonicalExerciseName(body.name || idStr);
+      await this.prisma.exercise.updateMany({
+        where: {
+          OR: [
+            { name: { equals: canonicalName, mode: 'insensitive' } },
+            { name: { equals: body.name || idStr, mode: 'insensitive' } },
+          ],
+        },
+        data: { referenceVideoUrl: body.videoUrl },
+      });
+    } catch (e) {
+      console.warn('Could not update referenceVideoUrl in database:', e);
+    }
+
     return { success: true, referenceVideo: videoData };
   }
 
@@ -1809,6 +1825,22 @@ export class AdminController {
     delete AdminController.referenceVideos[key];
     delete AdminController.referenceVideos[String(idStr)];
     AdminController.savePersistence();
+
+    // Clear referenceVideoUrl in PostgreSQL Exercise table
+    try {
+      const canonicalName = getCanonicalExerciseName(name || idStr);
+      await this.prisma.exercise.updateMany({
+        where: {
+          OR: [
+            { name: { equals: canonicalName, mode: 'insensitive' } },
+            { name: { equals: name || idStr, mode: 'insensitive' } },
+          ],
+        },
+        data: { referenceVideoUrl: null },
+      });
+    } catch (e) {
+      console.warn('Could not clear referenceVideoUrl in database:', e);
+    }
 
     return { success: true, message: 'Reference video removed' };
   }
