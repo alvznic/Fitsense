@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 
 import { useOnboarding } from '../../context/OnboardingContext';
+import { OnboardingProgressBar } from '../../components/OnboardingProgressBar';
 
 const ITEM_HEIGHT = 60;
 const heights = Array.from({ length: 151 }, (_, i) => i + 100); // 100 cm to 250 cm
@@ -36,9 +37,7 @@ export default function HeightScreen() {
         
         {/* Progress Bar */}
         <View className="flex-row items-center mb-12">
-          <View className="flex-1 h-1.5 bg-gray-300 rounded-full relative">
-            <View className="absolute left-0 top-0 bottom-0 w-5/6 bg-[#990F02] rounded-full" />
-          </View>
+          <OnboardingProgressBar step={4} />
         </View>
 
         {/* Title */}

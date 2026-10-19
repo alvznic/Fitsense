@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 
 import { useOnboarding } from '../../context/OnboardingContext';
+import { OnboardingProgressBar } from '../../components/OnboardingProgressBar';
 
 type GoalOption = {
   label: string;
@@ -36,9 +37,7 @@ export default function GoalScreen() {
 
         {/* Progress Bar */}
         <View className="flex-row items-center mb-10">
-          <View className="flex-1 h-1.5 bg-gray-300 rounded-full relative">
-            <View className="absolute left-0 top-0 bottom-0 w-[80%] bg-[#990F02] rounded-full" />
-          </View>
+          <OnboardingProgressBar step={5} />
         </View>
 
         {/* Title */}

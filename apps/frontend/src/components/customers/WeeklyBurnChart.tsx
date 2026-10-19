@@ -66,7 +66,7 @@ export const WeeklyBurnChart: React.FC<Props> = ({ totalBurn, percentage, chartD
       <View className="flex-row justify-between items-end h-28 pt-2 px-1">
         {displayData.map((item, index) => {
           const heightPercent = Math.max(15, (item.kcal / maxKcal) * 100);
-          const isToday = item.isCurrent || item.day === 'Th';
+          const isToday = !!item.isCurrent;
 
           return (
             <View key={index} className="items-center flex-1 mx-1">

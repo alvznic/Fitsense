@@ -14,5 +14,35 @@
     width: 0 !important;
     height: 0 !important;
   }
+
+  /* Sleek modern rounded scrollbars - completely eliminates blocky Windows scrollbar corner arrows */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(139, 0, 0, 0.25) transparent;
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: rgba(139, 0, 0, 0.25);
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(139, 0, 0, 0.5);
+  }
+
+  ::-webkit-scrollbar-button {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
 }
 

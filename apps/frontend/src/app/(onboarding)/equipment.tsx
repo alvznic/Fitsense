@@ -5,8 +5,9 @@ import React, { useState } from 'react';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { useOnboarding } from '../../context/OnboardingContext';
+import { OnboardingProgressBar } from '../../components/OnboardingProgressBar';
 
-type EquipmentType = 'Bodyweight only' | 'Dumbbells' | 'Barbells' | 'Resistance Bands';
+type EquipmentType = 'Bodyweight only' | 'Dumbbells' | 'Barbells' | 'Resistance Bands' | 'Kettlebells' | 'Pull-up Bar' | 'Bench';
 
 export default function EquipmentScreen() {
   const { data, updateData } = useOnboarding();
@@ -108,10 +109,7 @@ export default function EquipmentScreen() {
 
         {/* Progress Bar */}
         <View className="flex-row items-center mb-10">
-          <View className="flex-1 h-1.5 bg-gray-300 rounded-full relative">
-            {/* 100% full since it's the last step */}
-            <View className="absolute left-0 top-0 bottom-0 w-full bg-[#990F02] rounded-full" />
-          </View>
+          <OnboardingProgressBar step={9} />
         </View>
 
         {/* Title & Unit Toggle */}

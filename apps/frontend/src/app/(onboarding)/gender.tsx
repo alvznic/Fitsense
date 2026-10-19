@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { useOnboarding } from '../../context/OnboardingContext';
 import { removeAuthToken, removeUser } from '../../services/auth';
+import { OnboardingProgressBar } from '../../components/OnboardingProgressBar';
 
 export default function GenderScreen() {
   const router = useRouter();
@@ -31,8 +32,8 @@ export default function GenderScreen() {
         
         {/* Progress Bar & Log Out */}
         <View className="flex-row items-center mb-12">
-          <View className="flex-1 h-1.5 bg-gray-300 rounded-full relative mr-4">
-            <View className="absolute left-0 top-0 bottom-0 w-1/8 bg-[#990F02] rounded-full" />
+          <View className="flex-1 mr-4">
+            <OnboardingProgressBar step={1} />
           </View>
           <TouchableOpacity onPress={handleLogout}>
             <Text className="text-[#990F02] font-bold text-sm">Log Out</Text>

@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 
 import { useOnboarding } from '../../context/OnboardingContext';
+import { OnboardingProgressBar } from '../../components/OnboardingProgressBar';
 
 export default function CommitmentScreen() {
   const router = useRouter();
@@ -25,9 +26,7 @@ export default function CommitmentScreen() {
         
         {/* Progress Bar */}
         <View className="flex-row items-center mb-12">
-          <View className="flex-1 h-1.5 bg-gray-300 rounded-full relative">
-            <View className="absolute left-0 top-0 bottom-0 w-full bg-[#990F02] rounded-full" />
-          </View>
+          <OnboardingProgressBar step={7} />
         </View>
 
         {/* Title */}

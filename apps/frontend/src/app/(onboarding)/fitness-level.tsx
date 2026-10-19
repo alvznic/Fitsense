@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 
 import { useOnboarding } from '../../context/OnboardingContext';
+import { OnboardingProgressBar } from '../../components/OnboardingProgressBar';
 
 export default function FitnessLevelScreen() {
   const router = useRouter();
@@ -33,9 +34,7 @@ export default function FitnessLevelScreen() {
 
         {/* Progress Bar */}
         <View className="flex-row items-center mb-12">
-          <View className="flex-1 h-1.5 bg-gray-300 rounded-full relative">
-            <View className="absolute left-0 top-0 bottom-0 w-[90%] bg-[#990F02] rounded-full" />
-          </View>
+          <OnboardingProgressBar step={6} />
         </View>
 
         {/* Title */}
@@ -49,8 +48,14 @@ export default function FitnessLevelScreen() {
           <Text className="text-gray-500 font-medium text-lg mt-2">{getLevelText()}</Text>
         </View>
 
+        {/* Guide Text */}
+        <View className="w-full flex-row justify-between px-2 mb-2">
+          <Text className="text-[10px] text-gray-400 font-bold">BEGINNER</Text>
+          <Text className="text-[10px] text-gray-400 font-bold">ELITE</Text>
+        </View>
+
         {/* Custom Segmented Rating Bar */}
-        <View className="flex-row items-center justify-between w-full h-16 bg-[#EAEAEA] rounded-2xl overflow-hidden shadow-sm relative px-2">
+        <View className="flex-row items-center justify-between w-full h-16 bg-[#EAEAEA] rounded-2xl shadow-sm relative px-2">
           {/* We will map 5 touchable areas */}
           {[1, 2, 3, 4, 5].map((item) => {
             const isActive = level >= item;
@@ -59,22 +64,22 @@ export default function FitnessLevelScreen() {
                 key={item}
                 onPress={() => setLevel(item)}
                 activeOpacity={0.8}
+                style={{ borderRadius: 12, overflow: 'hidden' }}
                 className="flex-1 h-12 justify-center items-center mx-1 z-10"
               >
                 <View
-                  style={{ backgroundColor: isActive ? '#990F02' : 'transparent' }}
-                  className="w-full h-full rounded-xl items-center justify-center"
+                  style={{
+                    backgroundColor: isActive ? '#990F02' : 'transparent',
+                    borderRadius: 12,
+                    overflow: 'hidden',
+                  }}
+                  className="w-full h-full items-center justify-center"
                 >
                   {isActive && <View className="w-2 h-2 bg-white rounded-full opacity-50" />}
                 </View>
               </TouchableOpacity>
             );
           })}
-          {/* Guide Text */}
-          <View className="absolute -top-6 left-0 w-full flex-row justify-between px-4 z-0">
-            <Text className="text-[10px] text-gray-400 font-bold">BEGINNER</Text>
-            <Text className="text-[10px] text-gray-400 font-bold">ELITE</Text>
-          </View>
         </View>
 
         <Text className="text-center text-gray-400 text-xs mt-4">

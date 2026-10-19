@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 
 import { useOnboarding } from '../../context/OnboardingContext';
+import { OnboardingProgressBar } from '../../components/OnboardingProgressBar';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 const TICK_SPACING = 15; // Space between each tick on the ruler
@@ -43,9 +44,7 @@ export default function WeightScreen() {
         
         {/* Progress Bar */}
         <View className="flex-row items-center mb-12">
-          <View className="flex-1 h-1.5 bg-gray-300 rounded-full relative">
-            <View className="absolute left-0 top-0 bottom-0 w-4/6 bg-[#990F02] rounded-full" />
-          </View>
+          <OnboardingProgressBar step={3} />
         </View>
 
         {/* Title */}

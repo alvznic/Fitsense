@@ -13,6 +13,9 @@ interface OnboardingData {
   injuries?: string[];
   workoutDuration?: string;
   targetAreas?: string[];
+  environment?: string;
+  dislikes?: string[];
+  pacing?: string;
   weightUnit?: 'kg' | 'lbs';
 }
 

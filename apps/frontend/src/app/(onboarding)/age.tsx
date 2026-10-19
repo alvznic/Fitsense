@@ -5,6 +5,7 @@ import React, { useState, useRef } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 
 import { useOnboarding } from '../../context/OnboardingContext';
+import { OnboardingProgressBar } from '../../components/OnboardingProgressBar';
 
 const ITEM_HEIGHT = 60;
 const ages = Array.from({ length: 100 }, (_, i) => i + 14); // Ages 14 to 113
@@ -36,9 +37,7 @@ export default function AgeScreen() {
         
         {/* Progress Bar */}
         <View className="flex-row items-center mb-12">
-          <View className="flex-1 h-1.5 bg-gray-300 rounded-full relative">
-            <View className="absolute left-0 top-0 bottom-0 w-3/6 bg-[#990F02] rounded-full" />
-          </View>
+          <OnboardingProgressBar step={2} />
         </View>
 
         {/* Title */}

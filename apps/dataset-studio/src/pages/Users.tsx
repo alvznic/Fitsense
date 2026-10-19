@@ -640,9 +640,9 @@ export const Users: React.FC = () => {
               if (e.target === e.currentTarget) setSelectedUser(null);
             }}
           >
-            <div className="bg-white rounded-2xl shadow-2xl xl:shadow-sm border border-zinc-100 overflow-hidden xl:sticky xl:top-6 w-full max-w-lg xl:max-w-none max-h-[92vh] xl:max-h-[calc(100vh-3rem)] overflow-y-auto">
+            <div className="bg-white rounded-2xl shadow-2xl xl:shadow-sm border border-zinc-100 overflow-hidden xl:sticky xl:top-6 w-full max-w-lg xl:max-w-none max-h-[92vh] xl:max-h-[calc(100vh-3rem)] flex flex-col">
               {/* Profile Header */}
-              <div className="bg-gradient-to-br from-[#8B0000] via-[#750000] to-[#500000] px-6 py-6 relative text-white">
+              <div className="bg-gradient-to-br from-[#8B0000] via-[#750000] to-[#500000] px-6 py-6 relative text-white flex-shrink-0">
                 <button
                   onClick={() => setSelectedUser(null)}
                   className="absolute top-4 right-4 p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white/80 hover:text-white transition-colors cursor-pointer"
@@ -677,12 +677,14 @@ export const Users: React.FC = () => {
                 </div>
               </div>
 
-              {/* Quick Biometrics Grid */}
-              <div className="p-4 grid grid-cols-3 gap-2.5 bg-zinc-50 border-b border-zinc-100 text-center">
-                <div className="bg-white p-2.5 rounded-xl border border-zinc-200/60 shadow-2xs">
-                  <p className="text-[10px] uppercase font-bold text-zinc-400">Height</p>
-                  <p className="text-sm font-bold text-zinc-800 mt-0.5">
-                    {selectedUser.height ? `${selectedUser.height} cm` : '-'}
+              {/* Scrollable Content Body */}
+              <div className="overflow-y-auto flex-1">
+                {/* Quick Biometrics Grid */}
+                <div className="p-4 grid grid-cols-3 gap-2.5 bg-zinc-50 border-b border-zinc-100 text-center">
+                  <div className="bg-white p-2.5 rounded-xl border border-zinc-200/60 shadow-2xs">
+                    <p className="text-[10px] uppercase font-bold text-zinc-400">Height</p>
+                    <p className="text-sm font-bold text-zinc-800 mt-0.5">
+                      {selectedUser.height ? `${selectedUser.height} cm` : '-'}
                   </p>
                 </div>
                 <div className="bg-white p-2.5 rounded-xl border border-zinc-200/60 shadow-2xs">
@@ -851,7 +853,7 @@ export const Users: React.FC = () => {
                           {selectedUser.injuries.map((inj, i) => (
                             <span
                               key={i}
-                              className="px-2 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-medium"
+                              className="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-medium"
                             >
                               {inj}
                             </span>
@@ -872,7 +874,7 @@ export const Users: React.FC = () => {
                           {selectedUser.dislikes.map((dis, i) => (
                             <span
                               key={i}
-                              className="px-2 py-0.5 rounded bg-zinc-200 text-zinc-700 text-[11px]"
+                              className="px-2.5 py-1 rounded-lg bg-zinc-200 text-zinc-700 text-[11px] font-medium"
                             >
                               {dis}
                             </span>
@@ -901,9 +903,11 @@ export const Users: React.FC = () => {
                   </div>
                 </div>
               </div>
+              {/* End Scrollable Content Body */}
+              </div>
 
               {/* Action Buttons in Panel */}
-              <div className="p-5 border-t border-zinc-100 bg-zinc-50 flex flex-col gap-2">
+              <div className="p-5 border-t border-zinc-100 bg-zinc-50 flex flex-col gap-2 flex-shrink-0">
                 <button
                   onClick={() => openEditModal(selectedUser)}
                   className="w-full py-2.5 px-4 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-xs tracking-wide flex items-center justify-center gap-2 transition-all cursor-pointer shadow-sm"
@@ -932,9 +936,9 @@ export const Users: React.FC = () => {
             if (e.target === e.currentTarget && !actionLoading) setEditingUser(null);
           }}
         >
-          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-6 border border-zinc-200 animate-in zoom-in-95 duration-150 my-8 max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full border border-zinc-200 animate-in zoom-in-95 duration-150 my-8 max-h-[90vh] flex flex-col overflow-hidden">
             {/* Modal Header */}
-            <div className="flex items-center justify-between pb-4 border-b border-zinc-100">
+            <div className="flex items-center justify-between p-6 pb-4 border-b border-zinc-100 flex-shrink-0 bg-white">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-[#8B0000]/10 text-[#8B0000] flex items-center justify-center font-bold">
                   <Edit2 className="w-5 h-5" />
@@ -955,16 +959,18 @@ export const Users: React.FC = () => {
               </button>
             </div>
 
-            {/* Error Banner inside Modal */}
-            {actionError && (
-              <div className="mt-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
-                <span>{actionError}</span>
-              </div>
-            )}
+            {/* Scrollable Form Body */}
+            <div className="p-6 pt-4 overflow-y-auto flex-1">
+              {/* Error Banner inside Modal */}
+              {actionError && (
+                <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+                  <span>{actionError}</span>
+                </div>
+              )}
 
-            {/* Form */}
-            <form onSubmit={handleSaveEdit} className="mt-5 space-y-4">
+              {/* Form */}
+              <form onSubmit={handleSaveEdit} className="space-y-4">
               {/* Personal Info */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -1262,6 +1268,8 @@ export const Users: React.FC = () => {
                 </button>
               </div>
             </form>
+            {/* End Scrollable Form Body */}
+            </div>
           </div>
         </div>
       )}
