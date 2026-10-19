@@ -1900,18 +1900,37 @@ export class AdminController {
 
   // ── DELETE /admin/datasets/:id ────────────────────────────────────────────────
   @Delete('datasets/:id')
-  async deleteDataset(@Request() req: any, @Param('id') idStr: string) {
+  async deleteDataset(
+    @Request() req: any,
+    @Param('id') idStr: string,
+    @Query('sampleId') sampleId?: string,
+    @Query('url') sampleUrl?: string,
+  ) {
     await this.assertAdmin(req);
     AdminController.loadPersistence();
 
     AdminController.deletedDatasetIds.add(String(idStr));
-    const cleanSlug = idStr.replace(/^synced-/, '').replace(/^cloud-/, '');
-    AdminController.deletedDatasetIds.add(cleanSlug);
-    AdminController.deletedDatasetIds.add(normalizeExerciseKey(cleanSlug));
+    if (sampleId) AdminController.deletedDatasetIds.add(String(sampleId));
+    if (sampleUrl) {
+      const clean = sampleUrl.split('?')[0].split('#')[0];
+      const fname = clean.split('/').pop() || '';
+      if (fname) {
+        AdminController.deletedDatasetIds.add(fname);
+        AdminController.deletedDatasetIds.add(fname.replace(/\.[^/.]+$/, ''));
+        AdminController.deletedDatasetIds.add(`s-${fname.replace(/\.[^/.]+$/, '')}`);
+      }
+    }
+
+    // Only mark whole exercise deleted if deleting the full exercise slug dataset (not a sample or suffixed index)
+    if (!idStr.startsWith('s-') && !/-\d+$/.test(idStr)) {
+      const cleanSlug = idStr.replace(/^synced-/, '').replace(/^cloud-/, '');
+      AdminController.deletedDatasetIds.add(cleanSlug);
+      AdminController.deletedDatasetIds.add(normalizeExerciseKey(cleanSlug));
+    }
     AdminController.savePersistence();
 
     AdminController.inMemoryDatasets = AdminController.inMemoryDatasets.filter(
-      (d) => d.id !== idStr && String(d.exerciseId) !== cleanSlug
+      (d) => d.id !== idStr
     );
     return { success: true, message: `Dataset ${idStr} removed.` };
   }
@@ -2015,8 +2034,19 @@ export class AdminController {
               .replace(/_/g, ' ')
               .replace(/\b\w/g, (c) => c.toUpperCase());
 
+            const sampleId = `s-${file.replace(/\.[^/.]+$/, '')}`;
+            const fileBase = file.replace(/\.[^/.]+$/, '');
+            if (
+              AdminController.deletedDatasetIds.has(sampleId) ||
+              AdminController.deletedDatasetIds.has(fileBase) ||
+              AdminController.deletedDatasetIds.has(file) ||
+              AdminController.deletedDatasetIds.has(`${exSlug}_${fileBase}`)
+            ) {
+              continue;
+            }
+
             samples.push({
-              id: `s-${file.replace(/\.[^/.]+$/, '')}`,
+              id: sampleId,
               url: `${process.env.BACKEND_URL || 'https://fit-sense-mobile-app-vsvn.onrender.com'}/datasets/stream/${exSlug}/${labelSlug}/${file}`,
               label: formattedLabel,
               duration: '0:30',

@@ -69,3 +69,5 @@ Thumbs.db
 *.apk
 hs_err_pid*.log
 replay_pid*.log
+
+scratch/

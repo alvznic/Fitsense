@@ -652,6 +652,25 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
         });
         if (bRes.data && Array.isArray(bRes.data)) {
           backendDatasets = bRes.data;
+
+          // Reconcile client localStorage: If a dataset has a server ID (ds-*),
+          // but the backend no longer has it, it was deleted on the server.
+          // Prune it from storedDatasets so it never persists in teammate browser caches.
+          const serverIds = new Set(backendDatasets.map((d) => String(d.id)));
+          const serverFps = new Set(backendDatasets.map((d) => getVideoFingerprint(d)));
+          const pruned = storedDatasets.filter((d) => {
+            const sId = String(d.id || '');
+            if (sId.startsWith('ds-')) {
+              return serverIds.has(sId) || serverFps.has(getVideoFingerprint(d));
+            }
+            return true;
+          });
+          if (pruned.length !== storedDatasets.length) {
+            storedDatasets = pruned;
+            try {
+              localStorage.setItem('fitsense_uploaded_datasets', JSON.stringify(storedDatasets));
+            } catch {}
+          }
         }
       } catch { /* backend offline or in fallback */ }
 
@@ -930,8 +949,26 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
       userUploadsPool.forEach(addSingle);
       // Priority 2: Verified Cloudinary streaming videos
       cloudDatasets.forEach(addSingle);
-      // Priority 3: Local backend fallback (only if exercise has 0 videos in cloud)
-      unpackedSynced.forEach(addSingle);
+
+      // Track exercises that already have verified cloud or uploaded videos
+      const exercisesWithCloudVideos = new Set<string>();
+      userUploadsPool.forEach((item) => {
+        exercisesWithCloudVideos.add(String(item.exerciseId).toLowerCase());
+        exercisesWithCloudVideos.add(normalizeExerciseKey(String(item.exerciseId)));
+      });
+      cloudDatasets.forEach((item) => {
+        exercisesWithCloudVideos.add(String(item.exerciseId).toLowerCase());
+        exercisesWithCloudVideos.add(normalizeExerciseKey(String(item.exerciseId)));
+      });
+
+      // Priority 3: Local backend fallback ONLY if the exercise has 0 videos in cloud
+      unpackedSynced
+        .filter((item) => {
+          const exKey = normalizeExerciseKey(String(item.exerciseId));
+          const exId = String(item.exerciseId).toLowerCase();
+          return !exercisesWithCloudVideos.has(exKey) && !exercisesWithCloudVideos.has(exId);
+        })
+        .forEach(addSingle);
 
       setDatasets(() => combined1by1);
     } finally {
@@ -1408,8 +1445,12 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
     // 2. Delete from Backend
     try {
       const token = localStorage.getItem('fitsense_admin_token');
+      const sample = deletingDataset.samples?.[0];
+      const sampleId = sample?.id || '';
+      const sampleUrl = sample?.url || '';
       await axios.delete(`${BACKEND_URL}/admin/datasets/${targetId}`, {
         headers: { Authorization: `Bearer ${token}` },
+        params: { sampleId, url: sampleUrl },
         timeout: 45000,
       });
     } catch { /* continue */ }
