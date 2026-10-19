@@ -1587,6 +1587,40 @@ export class AdminController {
     }
     AdminController.savePersistence();
 
+    // Sync to PostgreSQL Exercise catalog so the AI Workout Planner recognizes it immediately
+    try {
+      await this.prisma.exercise.upsert({
+        where: { name: canonicalName },
+        update: {
+          category: newExercise.category,
+          primaryMuscles: newExercise.primaryMuscles,
+          secondaryMuscles: newExercise.secondaryMuscles,
+          equipment: newExercise.equipment,
+          difficulty: newExercise.difficulty,
+          aiStatus: newExercise.aiStatus,
+          description: newExercise.description,
+          instructions: newExercise.instructions,
+          imageUrl: newExercise.imageUrl,
+          hasAiTracking: true,
+        },
+        create: {
+          name: canonicalName,
+          category: newExercise.category,
+          primaryMuscles: newExercise.primaryMuscles,
+          secondaryMuscles: newExercise.secondaryMuscles,
+          equipment: newExercise.equipment,
+          difficulty: newExercise.difficulty,
+          aiStatus: newExercise.aiStatus,
+          description: newExercise.description,
+          instructions: newExercise.instructions,
+          imageUrl: newExercise.imageUrl,
+          hasAiTracking: true,
+        },
+      });
+    } catch (e) {
+      console.warn('Could not upsert exercise to database:', e);
+    }
+
     return newExercise;
   }
 
@@ -1653,6 +1687,41 @@ export class AdminController {
       };
     }
     AdminController.savePersistence();
+
+    // Sync updated fields to PostgreSQL Exercise catalog
+    try {
+      const canonicalName = getCanonicalExerciseName(body.name || (existingIdx >= 0 ? AdminController.customExercises[existingIdx].name : idStr));
+      await this.prisma.exercise.upsert({
+        where: { name: canonicalName },
+        update: {
+          category: updated.category || 'Strength',
+          primaryMuscles: updated.primaryMuscles,
+          secondaryMuscles: updated.secondaryMuscles,
+          equipment: updated.equipment || 'Bodyweight',
+          difficulty: updated.difficulty || 'Beginner',
+          aiStatus: updated.aiStatus || 'Active',
+          description: updated.description,
+          instructions: updated.instructions,
+          imageUrl: updated.imageUrl,
+          hasAiTracking: true,
+        },
+        create: {
+          name: canonicalName,
+          category: updated.category || 'Strength',
+          primaryMuscles: updated.primaryMuscles,
+          secondaryMuscles: updated.secondaryMuscles,
+          equipment: updated.equipment || 'Bodyweight',
+          difficulty: updated.difficulty || 'Beginner',
+          aiStatus: updated.aiStatus || 'Active',
+          description: updated.description,
+          instructions: updated.instructions,
+          imageUrl: updated.imageUrl,
+          hasAiTracking: true,
+        },
+      });
+    } catch (e) {
+      console.warn('Could not sync updated exercise to database:', e);
+    }
 
     return updated;
   }
@@ -1804,6 +1873,14 @@ export class AdminController {
               { exerciseName: { equals: canonicalName, mode: 'insensitive' } },
               { exerciseName: { equals: targetName, mode: 'insensitive' } },
               { exerciseName: { contains: key, mode: 'insensitive' } },
+            ],
+          },
+        }),
+        this.prisma.exercise.deleteMany({
+          where: {
+            OR: [
+              { name: { equals: canonicalName, mode: 'insensitive' } },
+              { name: { equals: targetName, mode: 'insensitive' } },
             ],
           },
         }),
