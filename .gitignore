@@ -36,6 +36,7 @@ yarn-error.log*
 *.avi
 *.mov
 *.mkv
+*.webm
 
 # Extracted datasets (These are generated locally)
 *.csv

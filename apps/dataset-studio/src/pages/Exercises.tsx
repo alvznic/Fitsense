@@ -68,6 +68,96 @@ export const getExerciseSlug = (name: string | number = ''): string => {
     .replace(/^_+|_+$/g, '');
 };
 
+export const getCanonicalExerciseAliases = (raw: string | number = ''): string[] => {
+  const norm = normalizeExerciseKey(raw);
+  const slug = getExerciseSlug(raw);
+  const rawStr = String(raw).trim().toLowerCase();
+
+  const aliases = new Set<string>();
+  if (norm) aliases.add(norm);
+  if (slug) aliases.add(slug);
+  if (rawStr) aliases.add(rawStr);
+
+  if (norm.includes('bandedlateralwalk') || slug.includes('banded_lateral_walk')) {
+    aliases.add('banded_lateral_walks');
+    aliases.add('bandedlateralwalks');
+  } else if (norm.includes('resistancebandlateralraise') || slug.includes('resistance_band_lateral_raise')) {
+    aliases.add('resistance_band_lateral_raises');
+    aliases.add('resistancebandlateralraises');
+  } else if (
+    norm.includes('lateralraise') ||
+    slug.includes('lateral_raise') ||
+    slug === 'lateral_raises' ||
+    slug === 'lateral_raise'
+  ) {
+    aliases.add('dumbbell_lateral_raises');
+    aliases.add('dumbbelllateralraises');
+    aliases.add('dumbbelllateralraise');
+    aliases.add('lateral_raise');
+    aliases.add('lateral_raises');
+    aliases.add('lateralraise');
+    aliases.add('lateralraises');
+    aliases.add('dumbbell_lateral_raise');
+  } else if (norm.includes('barbellbicepcurl') || slug.includes('barbell_bicep_curl')) {
+    aliases.add('barbell_bicep_curls');
+    aliases.add('barbellbicepcurls');
+  } else if (norm.includes('resistancebandbicepcurl') || slug.includes('resistance_band_bicep_curl')) {
+    aliases.add('resistance_band_bicep_curls');
+    aliases.add('resistancebandbicepcurls');
+  } else if (norm.includes('bicepcurl') || slug.includes('bicep_curl') || slug === 'bicep_curl' || slug === 'bicep_curls') {
+    aliases.add('dumbbell_bicep_curls');
+    aliases.add('dumbbellbicepcurls');
+    aliases.add('dumbbellbicepcurl');
+    aliases.add('bicep_curl');
+    aliases.add('bicep_curls');
+    aliases.add('bicepcurl');
+    aliases.add('bicepcurls');
+  } else if (norm.includes('shoulderpress') || slug.includes('shoulder_press')) {
+    aliases.add('dumbbell_shoulder_press');
+    aliases.add('dumbbellshoulderpress');
+    aliases.add('shoulder_press');
+    aliases.add('shoulderpress');
+  } else if (norm.includes('deadlift') || slug.includes('deadlift')) {
+    aliases.add('barbell_deadlift');
+    aliases.add('barbelldeadlift');
+    aliases.add('deadlift');
+    aliases.add('deadlifts');
+  } else if (norm.includes('squat') || slug.includes('squat')) {
+    aliases.add('bodyweight_squats');
+    aliases.add('bodyweightsquats');
+    aliases.add('squat');
+    aliases.add('squats');
+  } else if (norm.includes('pushup') || slug.includes('push_up') || norm.includes('pushups')) {
+    aliases.add('bodyweight_push_ups');
+    aliases.add('bodyweightpushups');
+    aliases.add('push_ups');
+    aliases.add('pushup');
+    aliases.add('pushups');
+  } else if (norm.includes('calfraise') || slug.includes('calf_raise') || norm.includes('calfraises')) {
+    aliases.add('bodyweight_calf_raises');
+    aliases.add('bodyweightcalfraises');
+    aliases.add('calf_raises');
+    aliases.add('calfraise');
+  } else if (norm.includes('legraise') || slug.includes('leg_raise') || norm.includes('legraises')) {
+    aliases.add('hanging_leg_raises');
+    aliases.add('hanginglegraises');
+    aliases.add('leg_raises');
+    aliases.add('legraise');
+  } else if (norm.includes('russiantwist') || slug.includes('russian_twist')) {
+    aliases.add('kettlebell_russian_twists');
+    aliases.add('kettlebellrussiantwists');
+    aliases.add('russian_twist');
+    aliases.add('russian_twists');
+  } else if (norm.includes('glutebridge') || slug.includes('glute_bridge')) {
+    aliases.add('banded_glute_bridges');
+    aliases.add('bandedglutebridges');
+    aliases.add('glute_bridge');
+    aliases.add('glute_bridges');
+  }
+
+  return Array.from(aliases);
+};
+
 export interface AiViolationTrigger {
   name: string;
   description: string;
@@ -170,6 +260,7 @@ const emptyExerciseForm = {
 };
 
 const EXERCISES_PER_PAGE = 8;
+let memoryCachedBackendDatasets: any[] = [];
 
 export interface ExercisesProps {
   onNavigate?: (page: PageKey, exerciseId?: string | number) => void;
@@ -268,13 +359,15 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
   };
 
   const getExerciseRefVideo = (e: { id: string | number; name: string; referenceVideo?: any }) => {
-    const keys = [
+    const keys = Array.from(new Set([
+      ...getCanonicalExerciseAliases(e.name),
+      ...getCanonicalExerciseAliases(e.id),
       normalizeExerciseKey(e.name),
       getExerciseSlug(e.name),
       String(e.id),
       normalizeExerciseKey(String(e.id)),
       e.name,
-    ].filter(Boolean);
+    ])).filter(Boolean);
 
     for (const k of keys) {
       const found = referenceVideos[k];
@@ -305,29 +398,176 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
 
   const openSelectRefVideo = async (exercise: Exercise) => {
     setSelectingRefEx(exercise);
-    setLoadingRefVideos(true);
-    try {
-      const res = await axios.get(`${AI_ENGINE_URL}/dataset/list`, { timeout: 30000 });
-      if (res.data?.status === 'success' && Array.isArray(res.data?.videos)) {
-        const exSlug = getExerciseSlug(exercise.name);
-        const normKey = normalizeExerciseKey(exercise.name);
-        const filtered = res.data.videos.filter((v: any) => {
-          const vSlug = String(v.exercise_id || '').toLowerCase();
-          const vNorm = normalizeExerciseKey(vSlug);
-          return vSlug === exSlug || vNorm === normKey || normalizeExerciseKey(exercise.id) === vNorm;
-        }).map((v: any, idx: number) => ({
-          id: v.id || `video-${idx}`,
-          url: v.url?.startsWith('http://') ? v.url.replace('http://', 'https://') : v.url,
-          label: v.label === 'form_violation' ? 'Form Violation' : 'Good Form',
-          createdAt: v.created_at ? v.created_at.split('T')[0] : undefined,
-        }));
-        setAvailableRefVideos(filtered);
+
+    const targetAliases = new Set([
+      ...getCanonicalExerciseAliases(exercise.name),
+      ...getCanonicalExerciseAliases(exercise.id),
+      String(exercise.id).toLowerCase(),
+      normalizeExerciseKey(exercise.name),
+      getExerciseSlug(exercise.name),
+      exercise.name.toLowerCase().trim(),
+    ]);
+
+    const collectedVideos: Array<{ id: string; url: string; label: string; createdAt?: string }> = [];
+    const seenUrls = new Set<string>();
+
+    const addVideo = (vItem: { id: string; url: string; label: string; createdAt?: string }) => {
+      if (!vItem.url) return;
+      const cleanUrl = cleanVideoUrl(vItem.url);
+      if (!seenUrls.has(cleanUrl)) {
+        seenUrls.add(cleanUrl);
+        collectedVideos.push(vItem);
       }
-    } catch {
-      setAvailableRefVideos([]);
-    } finally {
-      setLoadingRefVideos(false);
+    };
+
+    const isMatch = (itemFields: any[]): boolean => {
+      return itemFields.some((f) => {
+        if (!f) return false;
+        const aliases = getCanonicalExerciseAliases(f);
+        return aliases.some((a) => targetAliases.has(a)) || targetAliases.has(String(f).toLowerCase().trim());
+      });
+    };
+
+    const unpackDatasets = (datasetList: any[]) => {
+      if (!Array.isArray(datasetList)) return;
+      datasetList.forEach((item: any, idx: number) => {
+        const matches = isMatch([
+          item.exerciseId,
+          item.exercise_id,
+          item.exerciseName,
+          item.exercise_name,
+          item.name,
+        ]);
+        if (!matches) return;
+
+        if (Array.isArray(item.samples) && item.samples.length > 0) {
+          item.samples.forEach((sample: any, sIdx: number) => {
+            const sampleUrl = sample.url?.startsWith('http://')
+              ? sample.url.replace('http://', 'https://')
+              : sample.url;
+            if (sampleUrl && !sampleUrl.startsWith('blob:') && !sampleUrl.includes('localhost')) {
+              addVideo({
+                id: sample.id || `${item.id || 'dataset'}-${sIdx}`,
+                url: sampleUrl,
+                label:
+                  sample.label === 'form_violation' || sample.label === 'Form Violation'
+                    ? 'Form Violation'
+                    : 'Good Form',
+                createdAt: sample.createdAt
+                  ? String(sample.createdAt).split('T')[0]
+                  : item.uploadDate
+                    ? String(item.uploadDate).split('T')[0]
+                    : undefined,
+              });
+            }
+          });
+        } else if (item.videoUrl || item.url) {
+          const directUrl = (item.videoUrl || item.url)?.startsWith('http://')
+            ? (item.videoUrl || item.url).replace('http://', 'https://')
+            : item.videoUrl || item.url;
+          if (directUrl && !directUrl.startsWith('blob:') && !directUrl.includes('localhost')) {
+            addVideo({
+              id: String(item.id || `dataset-${idx}`),
+              url: directUrl,
+              label:
+                item.label === 'form_violation' || item.label === 'Form Violation'
+                  ? 'Form Violation'
+                  : 'Good Form',
+              createdAt: item.uploadDate ? String(item.uploadDate).split('T')[0] : undefined,
+            });
+          }
+        }
+      });
+    };
+
+    // 1. Instantly unpack from localStorage user uploads/recordings
+    try {
+      const localRaw = localStorage.getItem('fitsense_uploaded_datasets');
+      if (localRaw) {
+        const parsed = JSON.parse(localRaw);
+        unpackDatasets(parsed);
+      }
+    } catch (err) {
+      console.warn('Error reading local datasets:', err);
     }
+
+    // 2. Instantly unpack from memory and session-cached backend datasets
+    if (memoryCachedBackendDatasets.length === 0) {
+      try {
+        const sessRaw = sessionStorage.getItem('fitsense_cached_backend_datasets');
+        if (sessRaw) memoryCachedBackendDatasets = JSON.parse(sessRaw);
+      } catch {}
+    }
+    if (memoryCachedBackendDatasets.length > 0) {
+      unpackDatasets(memoryCachedBackendDatasets);
+    }
+
+    // Set whatever we have immediately (0ms latency)
+    setAvailableRefVideos([...collectedVideos]);
+    setLoadingRefVideos(collectedVideos.length === 0);
+
+    // 3. Asynchronously refresh from Backend and AI Engine
+    const token = localStorage.getItem('fitsense_admin_token');
+
+    // Fetch Backend Datasets (fast 15s timeout)
+    axios
+      .get(`${BACKEND_URL}/admin/datasets`, {
+        headers: { Authorization: `Bearer ${token}`, 'Bypass-Tunnel-Reminder': 'true' },
+        timeout: 15000,
+      })
+      .then((res) => {
+        if (Array.isArray(res.data)) {
+          memoryCachedBackendDatasets = res.data;
+          try {
+            sessionStorage.setItem('fitsense_cached_backend_datasets', JSON.stringify(res.data));
+          } catch {}
+          unpackDatasets(res.data);
+          setAvailableRefVideos([...collectedVideos]);
+          setLoadingRefVideos(false);
+        }
+      })
+      .catch((err) => {
+        console.warn('Backend datasets refresh error:', err);
+      });
+
+    // Fetch AI Engine Cloudinary Videos (fast 15s timeout)
+    axios
+      .get(`${AI_ENGINE_URL}/dataset/list`, { timeout: 15000 })
+      .then((aiRes) => {
+        if (aiRes.data?.status === 'success' && Array.isArray(aiRes.data.videos)) {
+          aiRes.data.videos.forEach((v: any, idx: number) => {
+            const matches = isMatch([
+              v.exercise_id,
+              v.exercise_name,
+              v.exerciseId,
+              v.exerciseName,
+              v.filename,
+              v.public_id,
+            ]);
+            if (!matches) return;
+
+            const vUrl = v.url?.startsWith('http://') ? v.url.replace('http://', 'https://') : v.url;
+            if (vUrl && !vUrl.startsWith('blob:')) {
+              addVideo({
+                id: v.public_id || v.id || `ai-${idx}`,
+                url: vUrl,
+                label:
+                  v.label === 'form_violation' || v.label === 'Form Violation'
+                    ? 'Form Violation'
+                    : 'Good Form',
+                createdAt: v.created_at ? String(v.created_at).split('T')[0] : undefined,
+              });
+            }
+          });
+          setAvailableRefVideos([...collectedVideos]);
+        }
+      })
+      .catch((err) => {
+        console.warn('AI engine list fetch error:', err);
+      })
+      .finally(() => {
+        setLoadingRefVideos(false);
+      });
   };
 
   const handleSetRefVideoFromList = (videoUrl: string, label: string, publicId?: string) => {
@@ -335,13 +575,15 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
     const targetEx = selectingRefEx;
     const cleanUrlStr = videoUrl.startsWith('http://') ? videoUrl.replace('http://', 'https://') : videoUrl;
 
-    const keys = [
+    const keys = Array.from(new Set([
+      ...getCanonicalExerciseAliases(targetEx.name),
+      ...getCanonicalExerciseAliases(targetEx.id),
       normalizeExerciseKey(targetEx.name),
       getExerciseSlug(targetEx.name),
       String(targetEx.id),
       normalizeExerciseKey(String(targetEx.id)),
       targetEx.name,
-    ].filter(Boolean);
+    ])).filter(Boolean);
 
     const videoEntry = {
       url: cleanUrlStr,
@@ -420,14 +662,16 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
     const targetEx = selectingRefEx;
     const slug = getExerciseSlug(targetEx.name || targetEx.id);
 
-    const keys = [
+    const keys = Array.from(new Set([
+      ...getCanonicalExerciseAliases(targetEx.name),
+      ...getCanonicalExerciseAliases(targetEx.id),
       normalizeExerciseKey(targetEx.name),
       slug,
       getExerciseSlug(targetEx.name),
       String(targetEx.id),
       normalizeExerciseKey(String(targetEx.id)),
       targetEx.name,
-    ].filter(Boolean);
+    ])).filter(Boolean);
 
     // 1. Instant optimistic removal
     setReferenceVideos((prev) => {
@@ -543,6 +787,10 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
       ]);
 
       if (bRes.status === 'fulfilled' && Array.isArray(bRes.value.data)) {
+        memoryCachedBackendDatasets = bRes.value.data;
+        try {
+          sessionStorage.setItem('fitsense_cached_backend_datasets', JSON.stringify(bRes.value.data));
+        } catch {}
         bRes.value.data.forEach((item: any) => {
           const ex = item.exerciseName || item.exerciseId || '';
           if (item.samples && item.samples.length > 0) {
