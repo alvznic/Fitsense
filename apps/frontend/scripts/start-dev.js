@@ -104,9 +104,13 @@ async function start() {
     const adbOut = execSync('adb devices', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
     const lines = adbOut.trim().split('\n').slice(1);
     const hasDevice = lines.some(l => l.includes('\tdevice'));
-    if (hasDevice) {
+    const isTunnel = args.includes('--tunnel');
+    if (hasDevice && !isTunnel) {
       execSync(`adb reverse tcp:${targetPort} tcp:${targetPort}`, { stdio: 'ignore' });
-      console.log(`📱 [FitSense] USB Android device connected. Port ${targetPort} reversed!`);
+      process.env.REACT_NATIVE_PACKAGER_HOSTNAME = 'localhost';
+      console.log(`📱 [FitSense] USB Android device connected. Port ${targetPort} reversed to localhost!`);
+    } else if (isTunnel) {
+      console.log(`🚇 [FitSense] Running in Tunnel mode`);
     } else {
       console.log(`📡 [FitSense] Running in Wi-Fi mode (${localIp}:${targetPort})`);
     }
