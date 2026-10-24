@@ -42,78 +42,6 @@ export interface PrescribedExercise {
   targetWeight?: string | null;
 }
 
-export const ROUTINE_PRESCRIBED_MAP: Record<string, string[]> = {
-  'full body muscle building': [
-    'Bulgarian Split Squats',
-    'Bodyweight Push-Ups',
-    'Dumbbell Pullover',
-    'Dumbbell Bicep Curls',
-    'Dumbbell Lateral Raises',
-    'Bicycle Crunches',
-  ],
-  'bodyweight & dumbbell blast': [
-    'Bodyweight Push-Ups',
-    'Dumbbell Bicep Curls',
-    'Mountain Climbers',
-    'Plank',
-  ],
-  'full body dumbbell strength': [
-    'Dumbbell Bench Press',
-    'Dumbbell Shoulder Press',
-    'Dumbbell Lateral Raises',
-    'Bodyweight Push-Ups',
-  ],
-  'leg & core stability': [
-    'Bulgarian Split Squats',
-    'Plank',
-    'Bicycle Crunches',
-    'Mountain Climbers',
-  ],
-  'upper body strength & growth - push focus': [
-    'Bodyweight Push-Ups',
-    'Pike Push Ups',
-    'Dumbbell Shoulder Press',
-    'Plank',
-  ],
-  'upper body strength & growth - pull focus': [
-    'Dumbbell Bicep Curls',
-    'Dumbbell Pullover',
-    'Dumbbell Lateral Raises',
-  ],
-  'arm finisher & shoulder sculpt': [
-    'Dumbbell Bicep Curls',
-    'Dumbbell Lateral Raises',
-    'Bodyweight Push-Ups',
-  ],
-  'full body endurance & definition': [
-    'Mountain Climbers',
-    'Bodyweight Push-Ups',
-    'Plank',
-    'Bicycle Crunches',
-  ],
-  'full body functional & conditioning': [
-    'Dumbbell Lateral Raises',
-    'Bodyweight Push-Ups',
-    'Mountain Climbers',
-  ],
-};
-
-const REAL_PERFORMED_EXERCISE: Record<string, { name: string; reps: number }> = {
-  'full body muscle building': { name: 'Dumbbell Lateral Raises', reps: 19 },
-  'bodyweight & dumbbell blast': { name: 'Dumbbell Lateral Raises', reps: 32 },
-  'full body dumbbell strength': { name: 'Dumbbell Bicep Curls', reps: 10 },
-  'leg & core stability': { name: 'Bodyweight Squats', reps: 8 },
-  'upper body strength & growth - push focus': { name: 'Dumbbell Lateral Raises', reps: 13 },
-  'upper body strength & growth - pull focus': { name: 'Dumbbell Bicep Curls', reps: 12 },
-  'arm finisher & shoulder sculpt': { name: 'Dumbbell Bicep Curls', reps: 2 },
-  'full body endurance & definition': { name: 'Dumbbell Bicep Curls', reps: 15 },
-  'full body functional & conditioning': { name: 'Dumbbell Lateral Raises', reps: 15 },
-  'quick start: lateral raises': { name: 'Dumbbell Lateral Raises', reps: 5 },
-  'quick start: bicep curls': { name: 'Dumbbell Bicep Curls', reps: 5 },
-  'lateral raises': { name: 'Dumbbell Lateral Raises', reps: 5 },
-  'bicep curls': { name: 'Dumbbell Bicep Curls', reps: 5 },
-};
-
 function formatShortMonthDay(d: Date): string {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
@@ -151,6 +79,32 @@ function getWeekRange(dates: string[]): string {
 
   return `${formatShortMonthDay(startMonday)} – ${formatShortMonthDay(endSunday)}`;
 }
+
+function getWeekBounds(d: Date): { startMonday: Date; endSunday: Date; weekKey: string; weekLabel: string } {
+  const date = new Date(d);
+  if (isNaN(date.getTime())) {
+    const fallback = new Date();
+    return getWeekBounds(fallback);
+  }
+  const day = date.getDay();
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  const monday = new Date(date);
+  monday.setDate(date.getDate() + diffToMonday);
+  monday.setHours(0, 0, 0, 0);
+
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+  sunday.setHours(23, 59, 59, 999);
+
+  const year = monday.getFullYear();
+  const m = String(monday.getMonth() + 1).padStart(2, '0');
+  const dayNum = String(monday.getDate()).padStart(2, '0');
+  const weekKey = `${year}-${m}-${dayNum}`;
+
+  const weekLabel = `${formatShortMonthDay(monday)} – ${formatShortMonthDay(sunday)}`;
+  return { startMonday: monday, endSunday: sunday, weekKey, weekLabel };
+}
+
 
 interface MovementFeedback {
   mastered: string;
@@ -696,12 +650,6 @@ export const Performance: React.FC = () => {
         for (const d of athleteInfo.days) {
           const rawDay = (d.day || 'Monday').trim();
           const dayName = rawDay.charAt(0).toUpperCase() + rawDay.slice(1).toLowerCase();
-          const cleanPlanKey = d.name.toLowerCase().trim().replace(/^quick start:\s*/i, '');
-          const defaultPrescribed =
-            ROUTINE_PRESCRIBED_MAP[cleanPlanKey] ||
-            ROUTINE_PRESCRIBED_MAP[d.name.toLowerCase().trim()] ||
-            [];
-
           const prescribedExercises =
             d.exercises && d.exercises.length > 0
               ? d.exercises.map((e) => ({
@@ -711,13 +659,7 @@ export const Performance: React.FC = () => {
                   targetWeight: e.targetWeight,
                   executed: false,
                 }))
-              : defaultPrescribed.map((name) => ({
-                  name,
-                  sets: 3,
-                  reps: 10,
-                  targetWeight: null,
-                  executed: false,
-                }));
+              : [];
 
           daysMap.set(dayName.toLowerCase(), {
             day: dayName,
@@ -873,27 +815,17 @@ export const Performance: React.FC = () => {
           pData.lastCompletedDate = s.date;
         }
 
-        let performedEx: Array<{ exerciseName: string; repsCompleted: number; accuracyScore: number }> =
+        const performedEx: Array<{ exerciseName: string; repsCompleted: number; accuracyScore: number }> =
           s.exercises && s.exercises.length > 0 ? s.exercises : [];
 
-        if (performedEx.length === 0) {
-          const lowerWorkout = (s.workout || '').toLowerCase().trim();
-          const cleanName = lowerWorkout.replace(/^quick start:\s*/i, '').trim();
-
-          const fallbackInfo =
-            REAL_PERFORMED_EXERCISE[lowerWorkout] ||
-            REAL_PERFORMED_EXERCISE[cleanName] ||
-            (cleanName
-              ? { name: cleanName.charAt(0).toUpperCase() + cleanName.slice(1), reps: 10 }
-              : { name: 'Dumbbell Lateral Raises', reps: 10 });
-
-          performedEx = [
-            {
-              exerciseName: fallbackInfo.name,
-              repsCompleted: fallbackInfo.reps,
-              accuracyScore: s.accuracy || 85,
-            },
-          ];
+        if (dayObj.prescribedExercises.length === 0 && s.prescribedExercises && s.prescribedExercises.length > 0) {
+          dayObj.prescribedExercises = s.prescribedExercises.map((e) => ({
+            name: e.name,
+            sets: e.sets,
+            reps: e.reps,
+            targetWeight: e.targetWeight,
+            executed: false,
+          }));
         }
 
         // Add to day's sessions list
@@ -1000,13 +932,7 @@ export const Performance: React.FC = () => {
           avgAccuracy: Math.round(data.accuracies.reduce((a, b) => a + b, 0) / data.accuracies.length),
         }));
 
-        const cleanPlanKey = p.planName.toLowerCase().trim().replace(/^quick start:\s*/i, '');
-        const prescribedList =
-          p.prescribedList?.length > 0
-            ? p.prescribedList
-            : ROUTINE_PRESCRIBED_MAP[cleanPlanKey] ||
-              ROUTINE_PRESCRIBED_MAP[p.planName.toLowerCase().trim()] ||
-              [];
+        const prescribedList = p.prescribedList?.length > 0 ? p.prescribedList : [];
 
         const executedNames = new Set(exercisesDone.map((e) => e.name.toLowerCase()));
         const unperformedPrescribed = prescribedList.filter((name) => !executedNames.has(name.toLowerCase()));
@@ -1044,27 +970,253 @@ export const Performance: React.FC = () => {
         };
       });
 
-      const allDates = sessions.map((s) => s.date).filter(Boolean);
-      const overallWeekRange = allDates.length > 0 ? getWeekRange(allDates) : 'Current Week';
-
-      const weeklyCards: WeeklyProgramCard[] = [
+      // Group sessions into weekly buckets based on their actual completed dates
+      const currentWeekBounds = getWeekBounds(new Date());
+      const weekGroupsMap = new Map<
+        string,
         {
-          id: `weekly-${athleteName.toLowerCase().replace(/[^a-z0-9]/g, '-')}-primary`,
+          weekKey: string;
+          startMonday: Date;
+          endSunday: Date;
+          weekLabel: string;
+          sessions: ActivityRow[];
+        }
+      >();
+
+      // Always include current week
+      weekGroupsMap.set(currentWeekBounds.weekKey, {
+        weekKey: currentWeekBounds.weekKey,
+        startMonday: currentWeekBounds.startMonday,
+        endSunday: currentWeekBounds.endSunday,
+        weekLabel: currentWeekBounds.weekLabel,
+        sessions: [],
+      });
+
+      for (const s of sessions) {
+        const sDate = s.completedAt ? new Date(s.completedAt) : (s.date ? new Date(s.date) : new Date());
+        const bounds = getWeekBounds(sDate);
+
+        if (!weekGroupsMap.has(bounds.weekKey)) {
+          weekGroupsMap.set(bounds.weekKey, {
+            weekKey: bounds.weekKey,
+            startMonday: bounds.startMonday,
+            endSunday: bounds.endSunday,
+            weekLabel: bounds.weekLabel,
+            sessions: [],
+          });
+        }
+        weekGroupsMap.get(bounds.weekKey)!.sessions.push(s);
+      }
+
+      // Sort weeks descending (most recent first)
+      const sortedWeekGroups = Array.from(weekGroupsMap.values()).sort(
+        (a, b) => b.startMonday.getTime() - a.startMonday.getTime()
+      );
+
+      // Build a WeeklyProgramCard for EACH week performed
+      const weeklyCards: WeeklyProgramCard[] = sortedWeekGroups.map((wGroup) => {
+        const weekDaysMap = new Map<string, AthleteDayPerformance>();
+
+        // Pre-seed scheduled days from athlete's program
+        if (athleteInfo && athleteInfo.days.length > 0) {
+          for (const d of athleteInfo.days) {
+            const dayName = d.day.charAt(0).toUpperCase() + d.day.slice(1).toLowerCase();
+            const prescribedExercises =
+              d.exercises && d.exercises.length > 0
+                ? d.exercises.map((e: any) => ({
+                    name: e.name || e.exerciseName,
+                    sets: e.sets || 3,
+                    reps: e.reps || 10,
+                    targetWeight: e.targetWeight || null,
+                    executed: false,
+                  }))
+                : [];
+
+            weekDaysMap.set(dayName.toLowerCase(), {
+              day: dayName,
+              dayIndex: DAY_ORDER[dayName.toLowerCase()] ?? 8,
+              planName: d.name,
+              programName,
+              isScheduled: true,
+              sessionsCount: 0,
+              lastCompletedDate: 'Awaiting first session',
+              averageAccuracy: 0,
+              complianceRate: 0,
+              weekRange: wGroup.weekLabel,
+              totalDurationMins: 0,
+              totalEnergyKcal: 0,
+              exercisesDone: [],
+              prescribedExercises,
+              sessions: [],
+            });
+          }
+        }
+
+        // Add sessions performed in THIS specific week
+        for (const s of wGroup.sessions) {
+          let targetDayKey = '';
+          if (athleteInfo && athleteInfo.days.length > 0) {
+            const matchedDay = athleteInfo.days.find(
+              (d) =>
+                (s.workoutPlanId && s.workoutPlanId === d.id) ||
+                (s.scheduledDay && d.day.toLowerCase() === s.scheduledDay.toLowerCase()) ||
+                (s.completedAt && ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][new Date(s.completedAt).getDay()] === d.day.toLowerCase()) ||
+                (d.name && (s.plan || s.workout || '').toLowerCase().includes(d.name.toLowerCase()))
+            );
+            if (matchedDay) {
+              targetDayKey = (matchedDay.day || '').toLowerCase().trim();
+            }
+          }
+
+          if (!targetDayKey) {
+            let dayName = s.scheduledDay ? s.scheduledDay.trim() : '';
+            if (!dayName && s.completedAt) {
+              dayName = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][
+                new Date(s.completedAt).getDay()
+              ];
+            }
+            if (!dayName) dayName = 'Monday';
+            targetDayKey = dayName.toLowerCase().trim();
+          }
+
+          const formattedDayName = targetDayKey.charAt(0).toUpperCase() + targetDayKey.slice(1).toLowerCase();
+
+          if (!weekDaysMap.has(targetDayKey)) {
+            weekDaysMap.set(targetDayKey, {
+              day: formattedDayName,
+              dayIndex: DAY_ORDER[targetDayKey] ?? 8,
+              planName: s.plan || s.workout || `${formattedDayName} Freestyle Routine`,
+              programName,
+              isScheduled: false,
+              sessionsCount: 0,
+              lastCompletedDate: s.date || 'Awaiting first session',
+              averageAccuracy: 0,
+              complianceRate: 0,
+              weekRange: wGroup.weekLabel,
+              totalDurationMins: 0,
+              totalEnergyKcal: 0,
+              exercisesDone: [],
+              prescribedExercises: (s.prescribedExercises || []).map((e) => ({
+                name: e.name,
+                sets: e.sets,
+                reps: e.reps,
+                targetWeight: e.targetWeight,
+                executed: false,
+              })),
+              sessions: [],
+            });
+          }
+
+          const dayObj = weekDaysMap.get(targetDayKey)!;
+
+          const performedEx: Array<{ exerciseName: string; repsCompleted: number; accuracyScore: number }> =
+            s.exercises && s.exercises.length > 0 ? s.exercises : [];
+
+          if (dayObj.prescribedExercises.length === 0 && s.prescribedExercises && s.prescribedExercises.length > 0) {
+            dayObj.prescribedExercises = s.prescribedExercises.map((e) => ({
+              name: e.name,
+              sets: e.sets,
+              reps: e.reps,
+              targetWeight: e.targetWeight,
+              executed: false,
+            }));
+          }
+
+          dayObj.sessions.push({
+            id: s.id,
+            date: s.date || (s.completedAt ? s.completedAt.split('T')[0] : ''),
+            accuracy: s.accuracy || 85,
+            durationMins: s.durationMins || 0,
+            energyKcal: s.energyKcal || 0,
+            workoutTitle: s.workout || dayObj.planName,
+            rawSession: s,
+            exercises: performedEx,
+          });
+        }
+
+        // Finalize Day-by-Day performance objects for THIS week
+        const weekDaysPerformance: AthleteDayPerformance[] = Array.from(weekDaysMap.values()).map((d) => {
+          const sList = d.sessions;
+          d.sessionsCount = sList.length;
+
+          if (sList.length > 0) {
+            d.averageAccuracy = Math.round(sList.reduce((acc, s) => acc + s.accuracy, 0) / sList.length);
+            d.totalDurationMins = sList.reduce((acc, s) => acc + s.durationMins, 0);
+            d.totalEnergyKcal = sList.reduce((acc, s) => acc + s.energyKcal, 0);
+
+            const dates = sList.map((s) => s.date).filter(Boolean);
+            if (dates.length > 0) {
+              d.lastCompletedDate = dates[dates.length - 1];
+            }
+
+            const exMap = new Map<string, { sets: number; reps: number; accuracies: number[]; lastDate?: string }>();
+            for (const sess of sList) {
+              for (const ex of sess.exercises) {
+                if (!exMap.has(ex.exerciseName)) {
+                  exMap.set(ex.exerciseName, { sets: 0, reps: 0, accuracies: [], lastDate: sess.date });
+                }
+                const val = exMap.get(ex.exerciseName)!;
+                val.sets += 1;
+                val.reps += ex.repsCompleted || 10;
+                val.accuracies.push(ex.accuracyScore);
+                if (sess.date) val.lastDate = sess.date;
+              }
+            }
+
+            d.exercisesDone = Array.from(exMap.entries()).map(([name, val]) => ({
+              name,
+              sets: val.sets,
+              reps: val.reps,
+              avgAccuracy: Math.round(val.accuracies.reduce((a, b) => a + b, 0) / val.accuracies.length),
+              lastPerformedDate: val.lastDate,
+            }));
+
+            const executedNames = new Set(d.exercisesDone.map((e) => e.name.toLowerCase()));
+            for (const pex of d.prescribedExercises) {
+              pex.executed = executedNames.has(pex.name.toLowerCase());
+            }
+
+            const executedCount = d.prescribedExercises.filter((p) => p.executed).length;
+            d.complianceRate =
+              d.prescribedExercises.length > 0
+                ? Math.round((executedCount / d.prescribedExercises.length) * 100)
+                : 100;
+          }
+
+          return d;
+        });
+
+        weekDaysPerformance.sort((a, b) => {
+          if (a.isScheduled && !b.isScheduled) return -1;
+          if (!a.isScheduled && b.isScheduled) return 1;
+          return a.dayIndex - b.dayIndex;
+        });
+
+        const weekSessions = wGroup.sessions;
+        const weekAvgAccuracy = weekSessions.length > 0
+          ? Math.round(weekSessions.reduce((acc, s) => acc + s.accuracy, 0) / weekSessions.length)
+          : 0;
+        const weekDurationMins = weekDaysPerformance.reduce((acc, d) => acc + d.totalDurationMins, 0);
+        const weekEnergyKcal = weekDaysPerformance.reduce((acc, d) => acc + d.totalEnergyKcal, 0);
+        const isCurrentWeek = wGroup.weekKey === currentWeekBounds.weekKey;
+
+        return {
+          id: `weekly-${athleteName.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${wGroup.weekKey}`,
           name: programName,
           athleteName,
           goal: first.goal || 'Strength & Conditioning',
           fitnessLevel: first.fitnessLevel || 'Intermediate',
-          weekRange: overallWeekRange,
-          status: 'Active',
-          totalDays: daysPerformance.length,
-          scheduledCount: daysPerformance.filter((d) => d.isScheduled).length,
-          activeSessionsCount: totalSessions,
-          averageAccuracy: avgAccuracy,
-          totalDurationMins,
-          totalEnergyKcal,
-          days: daysPerformance,
-        },
-      ];
+          weekRange: wGroup.weekLabel,
+          status: isCurrentWeek ? ('Active' as const) : ('Completed' as const),
+          totalDays: weekDaysPerformance.length,
+          scheduledCount: weekDaysPerformance.filter((d) => d.isScheduled).length,
+          activeSessionsCount: weekSessions.length,
+          averageAccuracy: weekAvgAccuracy,
+          totalDurationMins: weekDurationMins,
+          totalEnergyKcal: weekEnergyKcal,
+          days: weekDaysPerformance,
+        };
+      });
 
       summaries.push({
         athleteName,
@@ -1095,6 +1247,17 @@ export const Performance: React.FC = () => {
       null
     );
   }, [athleteSummaries, selectedAthleteName]);
+
+  // Auto-expand first week with sessions
+  useEffect(() => {
+    if (selectedAthlete && selectedAthlete.weeklyCards.length > 0 && !expandedWeeklyCardId) {
+      const activeCard = selectedAthlete.weeklyCards.find((c) => c.activeSessionsCount > 0) || selectedAthlete.weeklyCards[0];
+      if (activeCard) {
+        setExpandedWeeklyCardId(activeCard.id);
+      }
+    }
+  }, [selectedAthlete, expandedWeeklyCardId]);
+
 
   // Filtered Sessions for Stream Mode
   const filteredStream = useMemo(() => {

@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   View,
   Text,
@@ -13,78 +13,6 @@ import { useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { api } from '../../../services/api';
-
-export const ROUTINE_PRESCRIBED_MAP: Record<string, string[]> = {
-  'full body muscle building': [
-    'Bulgarian Split Squats',
-    'Bodyweight Push-Ups',
-    'Dumbbell Pullover',
-    'Dumbbell Bicep Curls',
-    'Dumbbell Lateral Raises',
-    'Bicycle Crunches',
-  ],
-  'bodyweight & dumbbell blast': [
-    'Bodyweight Push-Ups',
-    'Dumbbell Bicep Curls',
-    'Mountain Climbers',
-    'Plank',
-  ],
-  'full body dumbbell strength': [
-    'Dumbbell Bench Press',
-    'Dumbbell Shoulder Press',
-    'Dumbbell Lateral Raises',
-    'Bodyweight Push-Ups',
-  ],
-  'leg & core stability': [
-    'Bulgarian Split Squats',
-    'Plank',
-    'Bicycle Crunches',
-    'Mountain Climbers',
-  ],
-  'upper body strength & growth - push focus': [
-    'Bodyweight Push-Ups',
-    'Pike Push Ups',
-    'Dumbbell Shoulder Press',
-    'Plank',
-  ],
-  'upper body strength & growth - pull focus': [
-    'Dumbbell Bicep Curls',
-    'Dumbbell Pullover',
-    'Dumbbell Lateral Raises',
-  ],
-  'arm finisher & shoulder sculpt': [
-    'Dumbbell Bicep Curls',
-    'Dumbbell Lateral Raises',
-    'Bodyweight Push-Ups',
-  ],
-  'full body endurance & definition': [
-    'Mountain Climbers',
-    'Bodyweight Push-Ups',
-    'Plank',
-    'Bicycle Crunches',
-  ],
-  'full body functional & conditioning': [
-    'Dumbbell Lateral Raises',
-    'Bodyweight Push-Ups',
-    'Mountain Climbers',
-  ],
-};
-
-const REAL_PERFORMED_EXERCISE: Record<string, { name: string; reps: number }> = {
-  'full body muscle building': { name: 'Dumbbell Lateral Raises', reps: 19 },
-  'bodyweight & dumbbell blast': { name: 'Dumbbell Lateral Raises', reps: 32 },
-  'full body dumbbell strength': { name: 'Dumbbell Bicep Curls', reps: 10 },
-  'leg & core stability': { name: 'Bodyweight Squats', reps: 8 },
-  'upper body strength & growth - push focus': { name: 'Dumbbell Lateral Raises', reps: 13 },
-  'upper body strength & growth - pull focus': { name: 'Dumbbell Bicep Curls', reps: 12 },
-  'arm finisher & shoulder sculpt': { name: 'Dumbbell Bicep Curls', reps: 2 },
-  'full body endurance & definition': { name: 'Dumbbell Bicep Curls', reps: 15 },
-  'full body functional & conditioning': { name: 'Dumbbell Lateral Raises', reps: 15 },
-  'quick start: lateral raises': { name: 'Dumbbell Lateral Raises', reps: 5 },
-  'quick start: bicep curls': { name: 'Dumbbell Bicep Curls', reps: 5 },
-  'lateral raises': { name: 'Dumbbell Lateral Raises', reps: 5 },
-  'bicep curls': { name: 'Dumbbell Bicep Curls', reps: 5 },
-};
 
 const MOVEMENT_BIOMECHANICS_MAP: Record<string, { mastered: string; proficient: string; needsFocus: string }> = {
   'dumbbell lateral raises': {
@@ -168,36 +96,31 @@ function formatShortMonthDay(d: Date): string {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
-function getWeekRange(dates: string[]): string {
-  const timestamps = (dates || [])
-    .map((d) => new Date(d).getTime())
-    .filter((t) => !isNaN(t));
-
-  if (timestamps.length === 0) {
-    const now = new Date();
-    const day = now.getDay();
-    const diffToMonday = day === 0 ? -6 : 1 - day;
-    const monday = new Date(now);
-    monday.setDate(now.getDate() + diffToMonday);
-    const sunday = new Date(monday);
-    sunday.setDate(monday.getDate() + 6);
-    return `${formatShortMonthDay(monday)} – ${formatShortMonthDay(sunday)}`;
+function getWeekBounds(d: Date): { startMonday: Date; endSunday: Date; weekKey: string; weekLabel: string } {
+  const date = new Date(d);
+  if (isNaN(date.getTime())) {
+    const fallback = new Date();
+    return getWeekBounds(fallback);
   }
+  const day = date.getDay(); // 0 = Sun, 1 = Mon, ..., 6 = Sat
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  const monday = new Date(date);
+  monday.setDate(date.getDate() + diffToMonday);
+  monday.setHours(0, 0, 0, 0);
 
-  const minDate = new Date(Math.min(...timestamps));
-  const maxDate = new Date(Math.max(...timestamps));
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+  sunday.setHours(23, 59, 59, 999);
 
-  const minDay = minDate.getDay();
-  const minDiff = minDay === 0 ? -6 : 1 - minDay;
-  const startMonday = new Date(minDate);
-  startMonday.setDate(minDate.getDate() + minDiff);
+  const year = monday.getFullYear();
+  const m = String(monday.getMonth() + 1).padStart(2, '0');
+  const dayNum = String(monday.getDate()).padStart(2, '0');
+  const weekKey = `${year}-${m}-${dayNum}`;
 
-  const maxDay = maxDate.getDay();
-  const maxDiff = maxDay === 0 ? 0 : 7 - maxDay;
-  const endSunday = new Date(maxDate);
-  endSunday.setDate(maxDate.getDate() + maxDiff);
+  const formatShort = (dt: Date) => dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const weekLabel = `${formatShort(monday)} – ${formatShort(sunday)}`;
 
-  return `${formatShortMonthDay(startMonday)} – ${formatShortMonthDay(endSunday)}`;
+  return { startMonday: monday, endSunday: sunday, weekKey, weekLabel };
 }
 
 export interface MobileDayPerformance {
@@ -251,11 +174,11 @@ export default function HistoryScreen() {
   const [workoutPlans, setWorkoutPlans] = useState<any[]>([]);
   const [profile, setProfile] = useState<any>(null);
 
-  // Tab mode: 'weekly' (Athlete Weekly Card & Day Breakdown) vs 'calendar' (Calendar & Session Log)
+  // Tab mode: 'weekly' (All Performed Weeks & Day Breakdown) vs 'calendar' (Calendar & Session Log)
   const [activeTab, setActiveTab] = useState<'weekly' | 'calendar'>('weekly');
 
-  // Weekly Card expansion state (default expanded)
-  const [isWeeklyCardExpanded, setIsWeeklyCardExpanded] = useState<boolean>(true);
+  // Currently expanded weekly card ID (toggles open when clicked)
+  const [expandedWeekId, setExpandedWeekId] = useState<string | null>(null);
   const [selectedDayFilter, setSelectedDayFilter] = useState<string>('all');
 
   // Calendar & session stream state
@@ -321,220 +244,290 @@ export default function HistoryScreen() {
     };
   }, [profile, workoutPlans]);
 
-  // Aggregated Weekly Performance & Daily Breakdown (Identical Logic to Athlete Performance Tab)
+  // Aggregated All Performed Weeks & Daily Workouts Breakdown
   const weeklyData = useMemo(() => {
-    const daysMap = new Map<string, MobileDayPerformance>();
     const programName = athleteInfo.programName;
+    const currentWeekBounds = getWeekBounds(new Date());
 
-    // 1. Pre-seed scheduled days from user's workout plans
-    if (workoutPlans && workoutPlans.length > 0) {
-      for (const p of workoutPlans) {
-        const rawDay = p.day ? p.day.trim() : '';
-        if (!rawDay) continue;
-        const dayKey = rawDay.toLowerCase();
-        const formattedDay = dayKey.charAt(0).toUpperCase() + dayKey.slice(1);
-
-        const prescribedExercises = (p.exercises || []).map((e: any) => ({
-          name: e.name || e.exerciseName,
-          sets: e.sets || 3,
-          reps: e.reps || 10,
-          targetWeight: e.targetWeight || null,
-          executed: false,
-        }));
-
-        daysMap.set(dayKey, {
-          day: formattedDay,
-          dayIndex: DAY_ORDER[dayKey] ?? 8,
-          planName: p.name || `${formattedDay} Routine`,
-          programName: p.programName || programName,
-          isScheduled: true,
-          sessionsCount: 0,
-          lastCompletedDate: 'Awaiting session',
-          averageAccuracy: 0,
-          complianceRate: 0,
-          weekRange: 'Current Week',
-          totalDurationMins: 0,
-          totalEnergyKcal: 0,
-          exercisesDone: [],
-          prescribedExercises,
-          sessions: [],
-        });
+    // 1. Group sessions into weekly buckets based on their actual completed dates
+    const weekGroupsMap = new Map<
+      string,
+      {
+        weekKey: string;
+        startMonday: Date;
+        endSunday: Date;
+        weekLabel: string;
+        sessions: any[];
       }
-    }
+    >();
+
+    // Always include current week
+    weekGroupsMap.set(currentWeekBounds.weekKey, {
+      weekKey: currentWeekBounds.weekKey,
+      startMonday: currentWeekBounds.startMonday,
+      endSunday: currentWeekBounds.endSunday,
+      weekLabel: currentWeekBounds.weekLabel,
+      sessions: [],
+    });
 
     const exerciseMap = new Map<string, { totalSets: number; totalReps: number; accuracies: number[] }>();
 
-    // 2. Map all logged-in user's sessions to their respective days
     for (const s of sessions) {
-      let targetDayKey = '';
+      const sDate = s.completedAt ? new Date(s.completedAt) : (s.date ? new Date(s.date) : new Date());
+      const bounds = getWeekBounds(sDate);
 
-      // Match session by workoutPlanId or scheduledDay
-      if (workoutPlans && workoutPlans.length > 0) {
-        const matchedPlan = workoutPlans.find(
-          (p) =>
-            (s.workoutPlanId && s.workoutPlanId === p.id) ||
-            (s.scheduledDay && p.day.toLowerCase() === s.scheduledDay.toLowerCase()) ||
-            (p.name && (s.name || '').toLowerCase().includes(p.name.toLowerCase()))
-        );
-        if (matchedPlan && matchedPlan.day) {
-          targetDayKey = matchedPlan.day.toLowerCase().trim();
-        }
-      }
-
-      if (!targetDayKey && s.completedAt) {
-        const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-        const dayIdx = new Date(s.completedAt).getDay();
-        targetDayKey = dayNames[dayIdx].toLowerCase();
-      }
-
-      if (!targetDayKey) {
-        targetDayKey = 'wednesday';
-      }
-
-      const formattedDayName = targetDayKey.charAt(0).toUpperCase() + targetDayKey.slice(1).toLowerCase();
-
-      if (!daysMap.has(targetDayKey)) {
-        daysMap.set(targetDayKey, {
-          day: formattedDayName,
-          dayIndex: DAY_ORDER[targetDayKey] ?? 8,
-          planName: s.name || `${formattedDayName} Routine`,
-          programName,
-          isScheduled: false,
-          sessionsCount: 0,
-          lastCompletedDate: s.completedAt ? s.completedAt.split('T')[0] : 'Completed',
-          averageAccuracy: 0,
-          complianceRate: 0,
-          weekRange: 'Current Week',
-          totalDurationMins: 0,
-          totalEnergyKcal: 0,
-          exercisesDone: [],
-          prescribedExercises: [],
+      if (!weekGroupsMap.has(bounds.weekKey)) {
+        weekGroupsMap.set(bounds.weekKey, {
+          weekKey: bounds.weekKey,
+          startMonday: bounds.startMonday,
+          endSunday: bounds.endSunday,
+          weekLabel: bounds.weekLabel,
           sessions: [],
         });
       }
 
-      const dayObj = daysMap.get(targetDayKey)!;
+      weekGroupsMap.get(bounds.weekKey)!.sessions.push(s);
 
-      // Determine executed exercises with realistic fallback if telemetry is generic
-      let performedEx: Array<{ exerciseName: string; repsCompleted: number; accuracyScore: number }> =
-        s.exercises && s.exercises.length > 0 ? s.exercises : [];
-
-      if (performedEx.length === 0) {
-        const lowerWorkout = (s.name || '').toLowerCase().trim();
-        const cleanName = lowerWorkout.replace(/^quick start:\s*/i, '').trim();
-
-        const fallbackInfo =
-          REAL_PERFORMED_EXERCISE[lowerWorkout] ||
-          REAL_PERFORMED_EXERCISE[cleanName] ||
-          (cleanName
-            ? { name: cleanName.charAt(0).toUpperCase() + cleanName.slice(1), reps: 10 }
-            : { name: 'Dumbbell Lateral Raises', reps: 10 });
-
-        performedEx = [
-          {
-            exerciseName: fallbackInfo.name,
-            repsCompleted: fallbackInfo.reps,
-            accuracyScore: s.averageAccuracy || 85,
-          },
-        ];
-      }
-
-      const durationMins = Math.round((s.durationSecs || 0) / 60) || 15;
-      const energyKcal = s.energyKcal || 45;
-      const sessionDate = s.completedAt ? s.completedAt.split('T')[0] : '';
-
-      dayObj.sessions.push({
-        id: s.id,
-        date: sessionDate,
-        accuracy: s.averageAccuracy || 85,
-        durationMins,
-        energyKcal,
-        workoutTitle: s.name || dayObj.planName,
-        exercises: performedEx,
-      });
-
-      for (const ex of performedEx) {
-        const exName = ex.exerciseName;
-        if (!exerciseMap.has(exName)) {
-          exerciseMap.set(exName, { totalSets: 0, totalReps: 0, accuracies: [] });
+      // Cumulative exercise tracking across all weeks
+      const exList = s.exercises && s.exercises.length > 0 ? s.exercises : [];
+      if (exList.length > 0) {
+        for (const ex of exList) {
+          const exName = ex.exerciseName;
+          if (!exerciseMap.has(exName)) {
+            exerciseMap.set(exName, { totalSets: 0, totalReps: 0, accuracies: [] });
+          }
+          const gEx = exerciseMap.get(exName)!;
+          gEx.totalSets += 1;
+          gEx.totalReps += ex.repsCompleted || 10;
+          gEx.accuracies.push(ex.accuracyScore || s.averageAccuracy || 85);
         }
-        const gEx = exerciseMap.get(exName)!;
-        gEx.totalSets += 1;
-        gEx.totalReps += ex.repsCompleted || 10;
-        gEx.accuracies.push(ex.accuracyScore || 85);
       }
     }
 
-    // 3. Finalize day performance objects
-    const daysPerformance: MobileDayPerformance[] = Array.from(daysMap.values()).map((d) => {
-      const sList = d.sessions;
-      d.sessionsCount = sList.length;
+    // Sort weeks descending (most recent first)
+    const sortedWeekGroups = Array.from(weekGroupsMap.values()).sort(
+      (a, b) => b.startMonday.getTime() - a.startMonday.getTime()
+    );
 
-      if (sList.length > 0) {
-        d.averageAccuracy = Math.round(sList.reduce((acc, s) => acc + s.accuracy, 0) / sList.length);
-        d.totalDurationMins = sList.reduce((acc, s) => acc + s.durationMins, 0);
-        d.totalEnergyKcal = sList.reduce((acc, s) => acc + s.energyKcal, 0);
+    // 2. Build a MobileWeeklyCard for EACH week performed
+    const weeklyCards: MobileWeeklyCard[] = sortedWeekGroups.map((wGroup) => {
+      const daysMap = new Map<string, MobileDayPerformance>();
 
-        const dates = sList.map((s) => s.date).filter(Boolean);
-        if (dates.length > 0) {
-          d.lastCompletedDate = dates[0];
-          d.weekRange = getWeekRange(dates);
+      // Pre-seed scheduled days from user's workout plans
+      if (workoutPlans && workoutPlans.length > 0) {
+        for (const p of workoutPlans) {
+          const rawDay = p.day ? p.day.trim() : '';
+          if (!rawDay) continue;
+          const dayKey = rawDay.toLowerCase();
+          const formattedDay = dayKey.charAt(0).toUpperCase() + dayKey.slice(1);
+
+          const prescribedExercises = (p.exercises || []).map((e: any) => ({
+            name: e.name || e.exerciseName,
+            sets: e.sets || 3,
+            reps: e.reps || 10,
+            targetWeight: e.targetWeight || null,
+            executed: false,
+          }));
+
+          daysMap.set(dayKey, {
+            day: formattedDay,
+            dayIndex: DAY_ORDER[dayKey] ?? 8,
+            planName: p.name || `${formattedDay} Routine`,
+            programName: p.programName || programName,
+            isScheduled: true,
+            sessionsCount: 0,
+            lastCompletedDate: 'Awaiting session',
+            averageAccuracy: 0,
+            complianceRate: 0,
+            weekRange: wGroup.weekLabel,
+            totalDurationMins: 0,
+            totalEnergyKcal: 0,
+            exercisesDone: [],
+            prescribedExercises,
+            sessions: [],
+          });
         }
+      }
 
-        const exAgg = new Map<string, { sets: number; reps: number; accuracies: number[]; lastDate?: string }>();
-        for (const sess of sList) {
-          for (const ex of sess.exercises) {
-            if (!exAgg.has(ex.exerciseName)) {
-              exAgg.set(ex.exerciseName, { sets: 0, reps: 0, accuracies: [], lastDate: sess.date });
-            }
-            const val = exAgg.get(ex.exerciseName)!;
-            val.sets += 1;
-            val.reps += ex.repsCompleted || 10;
-            val.accuracies.push(ex.accuracyScore || 85);
-            if (sess.date) val.lastDate = sess.date;
+      // Populate sessions performed during THIS specific week
+      for (const s of wGroup.sessions) {
+        let targetDayKey = '';
+
+        if (workoutPlans && workoutPlans.length > 0) {
+          const matchedPlan = workoutPlans.find(
+            (p) =>
+              (s.workoutPlanId && s.workoutPlanId === p.id) ||
+              (s.scheduledDay && p.day.toLowerCase() === s.scheduledDay.toLowerCase()) ||
+              (p.name && (s.name || '').toLowerCase().includes(p.name.toLowerCase()))
+          );
+          if (matchedPlan && matchedPlan.day) {
+            targetDayKey = matchedPlan.day.toLowerCase().trim();
           }
         }
 
-        d.exercisesDone = Array.from(exAgg.entries()).map(([name, val]) => ({
-          name,
-          sets: val.sets,
-          reps: val.reps,
-          avgAccuracy: Math.round(val.accuracies.reduce((a, b) => a + b, 0) / val.accuracies.length),
-          lastPerformedDate: val.lastDate,
-        }));
+        if (!targetDayKey && s.completedAt) {
+          const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+          const dayIdx = new Date(s.completedAt).getDay();
+          targetDayKey = dayNames[dayIdx].toLowerCase();
+        }
 
-        // Fill fallback prescribed exercises if empty
-        if (d.prescribedExercises.length === 0) {
-          const cleanKey = d.planName.toLowerCase().replace(/^quick start:\s*/i, '').trim();
-          const targetNames = ROUTINE_PRESCRIBED_MAP[cleanKey] || ROUTINE_PRESCRIBED_MAP[d.day.toLowerCase()] || [];
-          d.prescribedExercises = targetNames.map((name) => ({
-            name,
-            sets: 3,
-            reps: 10,
+        if (!targetDayKey) {
+          targetDayKey = 'wednesday';
+        }
+
+        const formattedDayName = targetDayKey.charAt(0).toUpperCase() + targetDayKey.slice(1).toLowerCase();
+
+        if (!daysMap.has(targetDayKey)) {
+          daysMap.set(targetDayKey, {
+            day: formattedDayName,
+            dayIndex: DAY_ORDER[targetDayKey] ?? 8,
+            planName: s.name || `${formattedDayName} Routine`,
+            programName,
+            isScheduled: false,
+            sessionsCount: 0,
+            lastCompletedDate: s.completedAt ? s.completedAt.split('T')[0] : 'Completed',
+            averageAccuracy: 0,
+            complianceRate: 0,
+            weekRange: wGroup.weekLabel,
+            totalDurationMins: 0,
+            totalEnergyKcal: 0,
+            exercisesDone: [],
+            prescribedExercises: [],
+            sessions: [],
+          });
+        }
+
+        const dayObj = daysMap.get(targetDayKey)!;
+
+        const performedEx: Array<{ exerciseName: string; repsCompleted: number; accuracyScore: number }> =
+          s.exercises && s.exercises.length > 0 ? s.exercises : [];
+
+        if (dayObj.prescribedExercises.length === 0 && s.workoutPlan?.exercises && s.workoutPlan.exercises.length > 0) {
+          dayObj.prescribedExercises = s.workoutPlan.exercises.map((e: any) => ({
+            name: e.name,
+            sets: e.sets,
+            reps: e.reps,
+            targetWeight: e.targetWeight,
             executed: false,
           }));
         }
 
-        const executedNames = new Set(d.exercisesDone.map((e) => e.name.toLowerCase()));
-        for (const pex of d.prescribedExercises) {
-          pex.executed = executedNames.has(pex.name.toLowerCase());
-        }
+        const durationMins = Math.round((s.durationSecs || 0) / 60) || 15;
+        const energyKcal = s.energyKcal || 45;
+        const sessionDate = s.completedAt ? s.completedAt.split('T')[0] : '';
 
-        const executedCount = d.prescribedExercises.filter((p) => p.executed).length;
-        d.complianceRate =
-          d.prescribedExercises.length > 0
-            ? Math.round((executedCount / d.prescribedExercises.length) * 100)
-            : 100;
+        dayObj.sessions.push({
+          id: s.id,
+          date: sessionDate,
+          accuracy: s.averageAccuracy || 85,
+          durationMins,
+          energyKcal,
+          workoutTitle: s.name || dayObj.planName,
+          exercises: performedEx,
+        });
       }
 
-      return d;
+      // Finalize day performance objects for this week
+      const daysPerformance: MobileDayPerformance[] = Array.from(daysMap.values()).map((d) => {
+        const sList = d.sessions;
+        d.sessionsCount = sList.length;
+
+        if (sList.length > 0) {
+          d.averageAccuracy = Math.round(sList.reduce((acc, s) => acc + s.accuracy, 0) / sList.length);
+          d.totalDurationMins = sList.reduce((acc, s) => acc + s.durationMins, 0);
+          d.totalEnergyKcal = sList.reduce((acc, s) => acc + s.energyKcal, 0);
+
+          const dates = sList.map((s) => s.date).filter(Boolean);
+          if (dates.length > 0) {
+            d.lastCompletedDate = dates[0];
+          }
+
+          const exAgg = new Map<string, { sets: number; reps: number; accuracies: number[]; lastDate?: string }>();
+          for (const sess of sList) {
+            for (const ex of sess.exercises) {
+              if (!exAgg.has(ex.exerciseName)) {
+                exAgg.set(ex.exerciseName, { sets: 0, reps: 0, accuracies: [], lastDate: sess.date });
+              }
+              const val = exAgg.get(ex.exerciseName)!;
+              val.sets += 1;
+              val.reps += ex.repsCompleted || 10;
+              val.accuracies.push(ex.accuracyScore || 85);
+              if (sess.date) val.lastDate = sess.date;
+            }
+          }
+
+          d.exercisesDone = Array.from(exAgg.entries()).map(([name, val]) => ({
+            name,
+            sets: val.sets,
+            reps: val.reps,
+            avgAccuracy: Math.round(val.accuracies.reduce((a, b) => a + b, 0) / val.accuracies.length),
+            lastPerformedDate: val.lastDate,
+          }));
+
+          if (d.prescribedExercises.length === 0) {
+            const sessionWithPlan = sList.find((s) => s.workoutPlan?.exercises && s.workoutPlan.exercises.length > 0);
+            if (sessionWithPlan) {
+              d.prescribedExercises = sessionWithPlan.workoutPlan.exercises.map((e: any) => ({
+                name: e.name,
+                sets: e.sets,
+                reps: e.reps,
+                targetWeight: e.targetWeight,
+                executed: false,
+              }));
+            }
+          }
+
+          const executedNames = new Set(d.exercisesDone.map((e) => e.name.toLowerCase()));
+          for (const pex of d.prescribedExercises) {
+            pex.executed = executedNames.has(pex.name.toLowerCase());
+          }
+
+          const executedCount = d.prescribedExercises.filter((p) => p.executed).length;
+          d.complianceRate =
+            d.prescribedExercises.length > 0
+              ? Math.round((executedCount / d.prescribedExercises.length) * 100)
+              : 100;
+        }
+
+        return d;
+      });
+
+      daysPerformance.sort((a, b) => {
+        if (a.isScheduled && !b.isScheduled) return -1;
+        if (!a.isScheduled && b.isScheduled) return 1;
+        return a.dayIndex - b.dayIndex;
+      });
+
+      const weekSessions = wGroup.sessions;
+      const weekAvgAccuracy = weekSessions.length > 0
+        ? Math.round(weekSessions.reduce((acc, s) => acc + (s.averageAccuracy || 85), 0) / weekSessions.length)
+        : 0;
+      const weekDurationMins = daysPerformance.reduce((acc, d) => acc + d.totalDurationMins, 0);
+      const weekEnergyKcal = daysPerformance.reduce((acc, d) => acc + d.totalEnergyKcal, 0);
+      const isCurrentWeek = wGroup.weekKey === currentWeekBounds.weekKey;
+
+      return {
+        id: `week-${wGroup.weekKey}`,
+        name: programName,
+        weekRange: wGroup.weekLabel,
+        status: isCurrentWeek ? ('Active' as const) : ('Completed' as const),
+        totalDays: daysPerformance.length,
+        scheduledCount: daysPerformance.filter((d) => d.isScheduled).length,
+        activeSessionsCount: weekSessions.length,
+        averageAccuracy: weekAvgAccuracy,
+        totalDurationMins: weekDurationMins,
+        totalEnergyKcal: weekEnergyKcal,
+        days: daysPerformance,
+      };
     });
 
-    daysPerformance.sort((a, b) => {
-      if (a.isScheduled && !b.isScheduled) return -1;
-      if (!a.isScheduled && b.isScheduled) return 1;
-      return a.dayIndex - b.dayIndex;
-    });
+    // 3. Overall cumulative metrics across all weeks
+    const totalSessions = sessions.length;
+    const avgAccuracy = totalSessions > 0
+      ? Math.round(sessions.reduce((acc, s) => acc + (s.averageAccuracy || 85), 0) / totalSessions)
+      : 0;
+    const totalDurationMins = weeklyCards.reduce((acc, w) => acc + w.totalDurationMins, 0);
+    const totalEnergyKcal = weeklyCards.reduce((acc, w) => acc + w.totalEnergyKcal, 0);
 
     // 4. Cumulative AI Exercise Mastery Matrix
     const exerciseMastery = Array.from(exerciseMap.entries()).map(([name, data]) => {
@@ -566,33 +559,8 @@ export default function HistoryScreen() {
       };
     });
 
-    // 5. Construct Bundled Weekly Program Card
-    const allSessionDates = sessions.map((s) => (s.completedAt ? s.completedAt.split('T')[0] : '')).filter(Boolean);
-    const overallWeekRange = allSessionDates.length > 0 ? getWeekRange(allSessionDates) : 'Current Week';
-    const totalSessions = sessions.length;
-    const avgAccuracy = totalSessions > 0
-      ? Math.round(sessions.reduce((acc, s) => acc + (s.averageAccuracy || 85), 0) / totalSessions)
-      : 0;
-    const totalDurationMins = daysPerformance.reduce((acc, d) => acc + d.totalDurationMins, 0);
-    const totalEnergyKcal = daysPerformance.reduce((acc, d) => acc + d.totalEnergyKcal, 0);
-
-    const weeklyCard: MobileWeeklyCard = {
-      id: 'my-weekly-program-primary',
-      name: programName,
-      weekRange: overallWeekRange,
-      status: 'Active',
-      totalDays: daysPerformance.length,
-      scheduledCount: daysPerformance.filter((d) => d.isScheduled).length,
-      activeSessionsCount: totalSessions,
-      averageAccuracy: avgAccuracy,
-      totalDurationMins,
-      totalEnergyKcal,
-      days: daysPerformance,
-    };
-
     return {
-      weeklyCard,
-      daysPerformance,
+      weeklyCards,
       exerciseMastery,
       totalSessions,
       avgAccuracy,
@@ -600,6 +568,16 @@ export default function HistoryScreen() {
       totalEnergyKcal,
     };
   }, [sessions, workoutPlans, athleteInfo]);
+
+  // Auto-expand the most recent active week or first week when data loads
+  useEffect(() => {
+    if (weeklyData.weeklyCards.length > 0 && !expandedWeekId) {
+      const activeCard = weeklyData.weeklyCards.find((c) => c.activeSessionsCount > 0) || weeklyData.weeklyCards[0];
+      if (activeCard) {
+        setExpandedWeekId(activeCard.id);
+      }
+    }
+  }, [weeklyData.weeklyCards]);
 
   // Calendar calculations
   const weekDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -766,17 +744,21 @@ export default function HistoryScreen() {
     return dateStr;
   };
 
-  const handleCardToggle = () => {
+  const handleCardToggle = (cardId: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    setIsWeeklyCardExpanded((prev) => !prev);
+    setExpandedWeekId((prev) => (prev === cardId ? null : cardId));
+    setSelectedDayFilter('all');
   };
 
   const handleDayFilterSelect = (dayName: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     setSelectedDayFilter(dayName);
-    if (!isWeeklyCardExpanded) {
-      setIsWeeklyCardExpanded(true);
-    }
+  };
+
+  const handleDayChipTap = (cardId: string, dayName: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    setExpandedWeekId(cardId);
+    setSelectedDayFilter(dayName);
   };
 
   return (
@@ -874,10 +856,10 @@ export default function HistoryScreen() {
           </View>
         ) : activeTab === 'weekly' ? (
           /* ══════════════════════════════════════════════════════════════
-             MODE 1: ATHLETE WEEKLY CARD & DAILY PERFORMED WORKOUTS
+             MODE 1: ALL WEEKS PERFORMED & DAILY WORKOUT BREAKDOWNS
              ══════════════════════════════════════════════════════════════ */
           <View className="space-y-4">
-            {/* Athlete Profile & Goals Banner */}
+            {/* Athlete Profile & Overall Lifetime Banner */}
             <View className="bg-slate-900 rounded-[24px] p-5 mb-3 relative overflow-hidden shadow-md">
               <View
                 style={{ backgroundColor: 'rgba(139, 0, 0, 0.25)' }}
@@ -913,15 +895,15 @@ export default function HistoryScreen() {
                 Goal: {athleteInfo.goal}
               </Text>
 
-              {/* 4 Key Metric Tiles */}
+              {/* 4 Lifetime Metric Tiles */}
               <View className="grid grid-cols-2 flex-row flex-wrap gap-2 mt-4 pt-3 border-t border-white/10 z-10">
                 <View className="flex-1 min-w-[130px] bg-white/5 rounded-xl p-2.5 border border-white/10">
-                  <Text className="text-slate-400 text-[10px] font-bold uppercase">Split Days</Text>
+                  <Text className="text-slate-400 text-[10px] font-bold uppercase">Training Weeks</Text>
                   <Text className="text-white font-black text-base mt-0.5">
-                    {weeklyData.daysPerformance.length} Days
+                    {weeklyData.weeklyCards.length} Weeks
                   </Text>
                   <Text className="text-emerald-400 text-[10px] font-semibold mt-0.5">
-                    {weeklyData.daysPerformance.filter((d) => d.sessionsCount > 0).length} active
+                    {weeklyData.weeklyCards.filter((w) => w.activeSessionsCount > 0).length} active
                   </Text>
                 </View>
 
@@ -957,486 +939,529 @@ export default function HistoryScreen() {
               </View>
             </View>
 
-            {/* ── WEEKLY PROGRAM CARD (BUNDLED CARD) ── */}
-            <View
-              className={`bg-white rounded-[28px] border transition-all shadow-sm overflow-hidden mb-4 ${
-                isWeeklyCardExpanded ? 'border-[#8B0000] ring-1 ring-[#8B0000]/20' : 'border-slate-200'
-              }`}
-            >
-              {/* Tappable Card Surface */}
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={handleCardToggle}
-                className="p-5"
-              >
-                {/* Badges Row */}
-                <View className="flex-row items-center flex-wrap gap-1.5 mb-2.5">
-                  <View className="bg-[#8B0000] px-2.5 py-0.5 rounded-md">
-                    <Text className="text-white text-[10px] font-black tracking-wide uppercase">
-                      WEEKLY PLAN
-                    </Text>
-                  </View>
-
-                  <View className="bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200 flex-row items-center">
-                    <Ionicons name="calendar" size={10} color="#8B0000" style={{ marginRight: 4 }} />
-                    <Text className="text-slate-800 text-[10px] font-bold">
-                      {weeklyData.weeklyCard.weekRange}
-                    </Text>
-                  </View>
-
-                  <View className="bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 flex-row items-center">
-                    <View className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1" />
-                    <Text className="text-emerald-800 text-[10px] font-extrabold">
-                      Active Program
-                    </Text>
-                  </View>
-                </View>
-
-                {/* Program Title & Stats */}
-                <Text className="text-xl font-black text-slate-900 tracking-tight mb-1">
-                  {weeklyData.weeklyCard.name}
+            {/* Section Header: All Weeks Performed */}
+            <View className="flex-row items-center justify-between mt-1 mb-2">
+              <View className="flex-row items-center">
+                <Ionicons name="calendar-outline" size={14} color="#8B0000" style={{ marginRight: 6 }} />
+                <Text className="text-slate-900 text-xs font-black tracking-wider uppercase">
+                  ALL PERFORMED WEEKS ({weeklyData.weeklyCards.length})
                 </Text>
+              </View>
 
-                <Text className="text-xs text-slate-500 font-medium">
-                  {weeklyData.weeklyCard.scheduledCount} Prescribed Days · {weeklyData.daysPerformance.filter((d) => d.sessionsCount > 0).length} Days Trained · {weeklyData.totalDurationMins} mins · {weeklyData.totalEnergyKcal} kcal
+              <View className="bg-rose-50 px-2.5 py-0.5 rounded-full border border-rose-200">
+                <Text className="text-[#8B0000] text-[10px] font-extrabold uppercase">
+                  Tap Card to Expand
                 </Text>
+              </View>
+            </View>
 
-                {/* Scores Row */}
-                <View className="flex-row items-center justify-between mt-3.5 pt-3 border-t border-slate-100">
-                  <View className="flex-row items-center gap-2">
-                    <View
-                      className={`px-2.5 py-1 rounded-xl border ${
-                        weeklyData.weeklyCard.averageAccuracy >= 90
-                          ? 'bg-emerald-50 border-emerald-200'
-                          : weeklyData.weeklyCard.averageAccuracy >= 75
-                          ? 'bg-amber-50 border-amber-200'
-                          : 'bg-rose-50 border-rose-200'
-                      }`}
-                    >
-                      <Text
-                        className={`text-xs font-black ${
-                          weeklyData.weeklyCard.averageAccuracy >= 90
-                            ? 'text-emerald-700'
-                            : weeklyData.weeklyCard.averageAccuracy >= 75
-                            ? 'text-amber-700'
-                            : 'text-rose-700'
-                        }`}
-                      >
-                        {weeklyData.weeklyCard.averageAccuracy}% Form Precision
-                      </Text>
-                    </View>
+            {/* ── LIST OF ALL WEEKLY PROGRAM CARDS PERFORMED ── */}
+            {weeklyData.weeklyCards.map((card, cIdx) => {
+              const isExpanded = expandedWeekId === card.id;
+              const hasSessions = card.activeSessionsCount > 0;
+              const daysWithWorkouts = card.days.filter((d) => d.sessionsCount > 0).length;
 
-                    <View className="bg-emerald-50 px-2.5 py-1 rounded-xl border border-emerald-200">
-                      <Text className="text-emerald-800 text-xs font-bold">
-                        ✓ {weeklyData.weeklyCard.activeSessionsCount} Sessions
-                      </Text>
-                    </View>
-                  </View>
-
-                  <Ionicons
-                    name={isWeeklyCardExpanded ? 'chevron-up-circle' : 'chevron-down-circle'}
-                    size={22}
-                    color="#8B0000"
-                  />
-                </View>
-
-                {/* Weekly Split Routines Chips Inside the Card */}
-                <View className="mt-3.5 pt-3 border-t border-slate-100">
-                  <Text className="text-[10px] font-black uppercase text-slate-400 tracking-wider mb-2">
-                    Weekly Split Routines ({weeklyData.daysPerformance.length} Days Bundled)
-                  </Text>
-
-                  <View className="flex-row flex-wrap gap-1.5">
-                    {weeklyData.daysPerformance.map((d) => {
-                      const hasSess = d.sessionsCount > 0;
-                      return (
-                        <TouchableOpacity
-                          key={d.day}
-                          activeOpacity={0.7}
-                          onPress={() => handleDayFilterSelect(d.day)}
-                          className={`px-2.5 py-1.5 rounded-xl border flex-row items-center ${
-                            hasSess
-                              ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
-                              : 'bg-slate-50 text-slate-600 border-slate-200'
-                          }`}
-                        >
-                          <Text className="text-xs font-extrabold text-slate-900 mr-1">{d.day}</Text>
-                          <Text className="text-[10px] text-slate-400 mr-1">·</Text>
-                          <Text
-                            numberOfLines={1}
-                            className="text-[11px] font-medium text-slate-600 max-w-[100px] mr-1.5"
-                          >
-                            {d.planName}
-                          </Text>
-                          {hasSess ? (
-                            <View className="bg-emerald-200 px-1.5 py-0.2 rounded-md">
-                              <Text className="text-[9px] font-black text-emerald-900 font-mono">
-                                ✓ {d.sessionsCount}
-                              </Text>
-                            </View>
-                          ) : (
-                            <View className="bg-slate-200 px-1 py-0.2 rounded-md">
-                              <Text className="text-[9px] font-mono text-slate-500">0</Text>
-                            </View>
-                          )}
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                </View>
-
-                {/* Expand / Collapse Prompt Indicator */}
-                <View className="mt-3.5 pt-2.5 border-t border-slate-100 flex-row items-center justify-between">
-                  <View className="flex-row items-center">
-                    <Ionicons
-                      name={isWeeklyCardExpanded ? 'eye-off-outline' : 'eye-outline'}
-                      size={14}
-                      color="#8B0000"
-                      style={{ marginRight: 6 }}
-                    />
-                    <Text className="text-xs font-bold text-[#8B0000]">
-                      {isWeeklyCardExpanded
-                        ? 'Tap Card to Collapse Days'
-                        : "Tap Card to View Each Day's Performed Workouts"}
-                    </Text>
-                  </View>
-
-                  <Text className="text-[10px] font-bold text-slate-400">
-                    {weeklyData.daysPerformance.length} Days Breakdown
-                  </Text>
-                </View>
-              </TouchableOpacity>
-
-              {/* ── EXPANDED DAILY BREAKDOWN SECTION ── */}
-              {isWeeklyCardExpanded && (
-                <View className="border-t border-slate-200 bg-slate-50/70 p-4 space-y-4">
-                  {/* Day Filter Pills */}
-                  <View className="pb-3 border-b border-slate-200/80">
-                    <Text className="text-xs font-extrabold text-slate-900 mb-1">
-                      Daily Routine Breakdown & Performed Workouts
-                    </Text>
-                    <Text className="text-[11px] text-slate-500 mb-2.5">
-                      Select a day to inspect all exercises completed by you inside this weekly program.
-                    </Text>
-
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row">
-                      <TouchableOpacity
-                        activeOpacity={0.7}
-                        onPress={() => handleDayFilterSelect('all')}
-                        className={`mr-2 px-3 py-1.5 rounded-xl border flex-row items-center ${
-                          selectedDayFilter === 'all'
-                            ? 'bg-[#8B0000] border-[#8B0000]'
-                            : 'bg-white border-slate-200'
-                        }`}
-                      >
-                        <Text
-                          className={`text-xs font-bold mr-1.5 ${
-                            selectedDayFilter === 'all' ? 'text-white' : 'text-slate-700'
-                          }`}
-                        >
-                          All Days
+              return (
+                <View
+                  key={card.id || cIdx}
+                  className={`bg-white rounded-[28px] border transition-all shadow-sm overflow-hidden mb-3.5 ${
+                    isExpanded ? 'border-[#8B0000] ring-1 ring-[#8B0000]/25' : 'border-slate-200'
+                  }`}
+                >
+                  {/* Tappable Weekly Card Surface */}
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={() => handleCardToggle(card.id)}
+                    className="p-5"
+                  >
+                    {/* Badges Row */}
+                    <View className="flex-row items-center flex-wrap gap-1.5 mb-2.5">
+                      <View className="bg-[#8B0000] px-2.5 py-0.5 rounded-md">
+                        <Text className="text-white text-[10px] font-black tracking-wide uppercase">
+                          WEEKLY PLAN
                         </Text>
-                        <View
-                          className={`px-1.5 py-0.2 rounded-md ${
-                            selectedDayFilter === 'all' ? 'bg-white/20' : 'bg-slate-100'
-                          }`}
-                        >
-                          <Text
-                            className={`text-[10px] font-mono font-bold ${
-                              selectedDayFilter === 'all' ? 'text-white' : 'text-slate-600'
-                            }`}
-                          >
-                            {weeklyData.daysPerformance.length}
+                      </View>
+
+                      <View className="bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200 flex-row items-center">
+                        <Ionicons name="calendar" size={10} color="#8B0000" style={{ marginRight: 4 }} />
+                        <Text className="text-slate-800 text-[10px] font-bold">
+                          Week: {card.weekRange}
+                        </Text>
+                      </View>
+
+                      {card.status === 'Active' ? (
+                        <View className="bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 flex-row items-center">
+                          <View className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1" />
+                          <Text className="text-emerald-800 text-[10px] font-extrabold">
+                            Active Week
                           </Text>
                         </View>
-                      </TouchableOpacity>
+                      ) : (
+                        <View className="bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                          <Text className="text-slate-600 text-[10px] font-bold">
+                            Completed Week
+                          </Text>
+                        </View>
+                      )}
+                    </View>
 
-                      {weeklyData.daysPerformance.map((day) => {
-                        const isDayActive = selectedDayFilter.toLowerCase() === day.day.toLowerCase();
-                        const hasSess = day.sessionsCount > 0;
+                    {/* Program Title & Stats */}
+                    <Text className="text-xl font-black text-slate-900 tracking-tight mb-1">
+                      {card.name}
+                    </Text>
 
-                        return (
+                    <Text className="text-xs text-slate-500 font-medium">
+                      {card.scheduledCount} Prescribed Days · {daysWithWorkouts} Days Trained · {card.totalDurationMins} mins · {card.totalEnergyKcal} kcal
+                    </Text>
+
+                    {/* Scores Row */}
+                    <View className="flex-row items-center justify-between mt-3.5 pt-3 border-t border-slate-100">
+                      <View className="flex-row items-center gap-2">
+                        {hasSessions ? (
+                          <>
+                            <View
+                              className={`px-2.5 py-1 rounded-xl border ${
+                                card.averageAccuracy >= 90
+                                  ? 'bg-emerald-50 border-emerald-200'
+                                  : card.averageAccuracy >= 75
+                                  ? 'bg-amber-50 border-amber-200'
+                                  : 'bg-rose-50 border-rose-200'
+                              }`}
+                            >
+                              <Text
+                                className={`text-xs font-black ${
+                                  card.averageAccuracy >= 90
+                                    ? 'text-emerald-700'
+                                    : card.averageAccuracy >= 75
+                                    ? 'text-amber-700'
+                                    : 'text-rose-700'
+                                }`}
+                              >
+                                {card.averageAccuracy}% Form Precision
+                              </Text>
+                            </View>
+
+                            <View className="bg-emerald-50 px-2.5 py-1 rounded-xl border border-emerald-200">
+                              <Text className="text-emerald-800 text-xs font-bold">
+                                ✓ {card.activeSessionsCount} Sessions
+                              </Text>
+                            </View>
+                          </>
+                        ) : (
+                          <View className="bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-200">
+                            <Text className="text-amber-800 text-xs font-bold">
+                              ⏳ Scheduled Split Routines
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+
+                      <Ionicons
+                        name={isExpanded ? 'chevron-up-circle' : 'chevron-down-circle'}
+                        size={22}
+                        color="#8B0000"
+                      />
+                    </View>
+
+                    {/* Weekly Split Routines Chips for THIS week */}
+                    <View className="mt-3.5 pt-3 border-t border-slate-100">
+                      <Text className="text-[10px] font-black uppercase text-slate-400 tracking-wider mb-2">
+                        Weekly Split Routines ({card.days.length} Days)
+                      </Text>
+
+                      <View className="flex-row flex-wrap gap-1.5">
+                        {card.days.map((d) => {
+                          const hasSess = d.sessionsCount > 0;
+                          return (
+                            <TouchableOpacity
+                              key={d.day}
+                              activeOpacity={0.7}
+                              onPress={() => handleDayChipTap(card.id, d.day)}
+                              className={`px-2.5 py-1.5 rounded-xl border flex-row items-center ${
+                                hasSess
+                                  ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
+                                  : 'bg-slate-50 text-slate-600 border-slate-200'
+                              }`}
+                            >
+                              <Text className="text-xs font-extrabold text-slate-900 mr-1">{d.day}</Text>
+                              <Text className="text-[10px] text-slate-400 mr-1">·</Text>
+                              <Text
+                                numberOfLines={1}
+                                className="text-[11px] font-medium text-slate-600 max-w-[100px] mr-1.5"
+                              >
+                                {d.planName}
+                              </Text>
+                              {hasSess ? (
+                                <View className="bg-emerald-200 px-1.5 py-0.2 rounded-md">
+                                  <Text className="text-[9px] font-black text-emerald-900 font-mono">
+                                    ✓ {d.sessionsCount}
+                                  </Text>
+                                </View>
+                              ) : (
+                                <View className="bg-slate-200 px-1 py-0.2 rounded-md">
+                                  <Text className="text-[9px] font-mono text-slate-500">0</Text>
+                                </View>
+                              )}
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    </View>
+
+                    {/* Expand / Collapse Indicator Prompt */}
+                    <View className="mt-3.5 pt-2.5 border-t border-slate-100 flex-row items-center justify-between">
+                      <View className="flex-row items-center">
+                        <Ionicons
+                          name={isExpanded ? 'eye-off-outline' : 'eye-outline'}
+                          size={14}
+                          color="#8B0000"
+                          style={{ marginRight: 6 }}
+                        />
+                        <Text className="text-xs font-bold text-[#8B0000]">
+                          {isExpanded
+                            ? 'Tap Card to Collapse'
+                            : "Tap Card to View Each Day's Performed Workouts"}
+                        </Text>
+                      </View>
+
+                      <Text className="text-[10px] font-bold text-slate-400">
+                        Week: {card.weekRange}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+
+                  {/* ── EXPANDED DAILY BREAKDOWN FOR THIS SPECIFIC WEEK ── */}
+                  {isExpanded && (
+                    <View className="border-t border-slate-200 bg-slate-50/70 p-4 space-y-4">
+                      {/* Day Filter Pills */}
+                      <View className="pb-3 border-b border-slate-200/80">
+                        <Text className="text-xs font-extrabold text-slate-900 mb-1">
+                          Daily Routine Breakdown & Performed Workouts ({card.weekRange})
+                        </Text>
+                        <Text className="text-[11px] text-slate-500 mb-2.5">
+                          Workouts completed during this specific week. Filter by day or view all.
+                        </Text>
+
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row">
                           <TouchableOpacity
-                            key={day.day}
                             activeOpacity={0.7}
-                            onPress={() => handleDayFilterSelect(day.day)}
+                            onPress={() => handleDayFilterSelect('all')}
                             className={`mr-2 px-3 py-1.5 rounded-xl border flex-row items-center ${
-                              isDayActive
+                              selectedDayFilter === 'all'
                                 ? 'bg-[#8B0000] border-[#8B0000]'
                                 : 'bg-white border-slate-200'
                             }`}
                           >
                             <Text
                               className={`text-xs font-bold mr-1.5 ${
-                                isDayActive ? 'text-white' : 'text-slate-700'
+                                selectedDayFilter === 'all' ? 'text-white' : 'text-slate-700'
                               }`}
                             >
-                              {day.day}
+                              All Days
                             </Text>
-                            {hasSess ? (
-                              <View
-                                className={`px-1.5 py-0.2 rounded-md ${
-                                  isDayActive ? 'bg-emerald-400' : 'bg-emerald-50 border border-emerald-200'
+                            <View
+                              className={`px-1.5 py-0.2 rounded-md ${
+                                selectedDayFilter === 'all' ? 'bg-white/20' : 'bg-slate-100'
+                              }`}
+                            >
+                              <Text
+                                className={`text-[10px] font-mono font-bold ${
+                                  selectedDayFilter === 'all' ? 'text-white' : 'text-slate-600'
                                 }`}
                               >
-                                <Text
-                                  className={`text-[10px] font-mono font-bold ${
-                                    isDayActive ? 'text-emerald-950' : 'text-emerald-700'
-                                  }`}
-                                >
-                                  ✓ {day.sessionsCount}
-                                </Text>
-                              </View>
-                            ) : (
-                              <View
-                                className={`px-1 py-0.2 rounded-md ${
-                                  isDayActive ? 'bg-white/20' : 'bg-slate-100'
-                                }`}
-                              >
-                                <Text
-                                  className={`text-[9px] font-mono ${
-                                    isDayActive ? 'text-white' : 'text-slate-400'
-                                  }`}
-                                >
-                                  0
-                                </Text>
-                              </View>
-                            )}
+                                {card.days.length}
+                              </Text>
+                            </View>
                           </TouchableOpacity>
-                        );
-                      })}
-                    </ScrollView>
-                  </View>
 
-                  {/* Render Each Day Card */}
-                  {weeklyData.daysPerformance
-                    .filter(
-                      (d) =>
-                        selectedDayFilter === 'all' ||
-                        d.day.toLowerCase() === selectedDayFilter.toLowerCase()
-                    )
-                    .map((d, dIdx) => {
-                      const hasSessions = d.sessionsCount > 0;
+                          {card.days.map((day) => {
+                            const isDayActive = selectedDayFilter.toLowerCase() === day.day.toLowerCase();
+                            const hasSess = day.sessionsCount > 0;
 
-                      return (
-                        <View
-                          key={d.day || dIdx}
-                          className="bg-white rounded-2xl border border-slate-200 p-4 mb-3 shadow-2xs"
-                        >
-                          {/* Day Header */}
-                          <View className="pb-3 border-b border-slate-100">
-                            <View className="flex-row items-center justify-between mb-1.5">
-                              <View className="flex-row items-center gap-1.5">
-                                <View className="bg-[#8B0000] px-2.5 py-0.5 rounded-md">
-                                  <Text className="text-white text-[10px] font-black uppercase">
-                                    {d.day} Split
-                                  </Text>
-                                </View>
-
-                                {d.isScheduled ? (
-                                  <View className="bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
-                                    <Text className="text-slate-600 text-[10px] font-bold">
-                                      Prescribed Split
+                            return (
+                              <TouchableOpacity
+                                key={day.day}
+                                activeOpacity={0.7}
+                                onPress={() => handleDayFilterSelect(day.day)}
+                                className={`mr-2 px-3 py-1.5 rounded-xl border flex-row items-center ${
+                                  isDayActive
+                                    ? 'bg-[#8B0000] border-[#8B0000]'
+                                    : 'bg-white border-slate-200'
+                                }`}
+                              >
+                                <Text
+                                  className={`text-xs font-bold mr-1.5 ${
+                                    isDayActive ? 'text-white' : 'text-slate-700'
+                                  }`}
+                                >
+                                  {day.day}
+                                </Text>
+                                {hasSess ? (
+                                  <View
+                                    className={`px-1.5 py-0.2 rounded-md ${
+                                      isDayActive ? 'bg-emerald-400' : 'bg-emerald-50 border border-emerald-200'
+                                    }`}
+                                  >
+                                    <Text
+                                      className={`text-[10px] font-mono font-bold ${
+                                        isDayActive ? 'text-emerald-950' : 'text-emerald-700'
+                                      }`}
+                                    >
+                                      ✓ {day.sessionsCount}
                                     </Text>
                                   </View>
                                 ) : (
-                                  <View className="bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
-                                    <Text className="text-blue-700 text-[10px] font-bold">
-                                      Active Workout Day
+                                  <View
+                                    className={`px-1 py-0.2 rounded-md ${
+                                      isDayActive ? 'bg-white/20' : 'bg-slate-100'
+                                    }`}
+                                  >
+                                    <Text
+                                      className={`text-[9px] font-mono ${
+                                        isDayActive ? 'text-white' : 'text-slate-400'
+                                      }`}
+                                    >
+                                      0
+                                    </Text>
+                                  </View>
+                                )}
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </ScrollView>
+                      </View>
+
+                      {/* Render Each Day Card for This Week */}
+                      {card.days
+                        .filter(
+                          (d) =>
+                            selectedDayFilter === 'all' ||
+                            d.day.toLowerCase() === selectedDayFilter.toLowerCase()
+                        )
+                        .map((d, dIdx) => {
+                          const hasSessionsInWeek = d.sessionsCount > 0;
+
+                          return (
+                            <View
+                              key={d.day || dIdx}
+                              className="bg-white rounded-2xl border border-slate-200 p-4 mb-3 shadow-2xs"
+                            >
+                              {/* Day Header */}
+                              <View className="pb-3 border-b border-slate-100">
+                                <View className="flex-row items-center justify-between mb-1.5">
+                                  <View className="flex-row items-center gap-1.5">
+                                    <View className="bg-[#8B0000] px-2.5 py-0.5 rounded-md">
+                                      <Text className="text-white text-[10px] font-black uppercase">
+                                        {d.day} Split
+                                      </Text>
+                                    </View>
+
+                                    {d.isScheduled ? (
+                                      <View className="bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                                        <Text className="text-slate-600 text-[10px] font-bold">
+                                          Prescribed Split
+                                        </Text>
+                                      </View>
+                                    ) : (
+                                      <View className="bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
+                                        <Text className="text-blue-700 text-[10px] font-bold">
+                                          Active Workout Day
+                                        </Text>
+                                      </View>
+                                    )}
+                                  </View>
+
+                                  {hasSessionsInWeek ? (
+                                    <View
+                                      className={`px-2 py-0.5 rounded-md border ${
+                                        d.averageAccuracy >= 90
+                                          ? 'bg-emerald-50 border-emerald-200'
+                                          : d.averageAccuracy >= 75
+                                          ? 'bg-amber-50 border-amber-200'
+                                          : 'bg-rose-50 border-rose-200'
+                                      }`}
+                                    >
+                                      <Text
+                                        className={`text-[10px] font-black ${
+                                          d.averageAccuracy >= 90
+                                            ? 'text-emerald-700'
+                                            : d.averageAccuracy >= 75
+                                            ? 'text-amber-700'
+                                            : 'text-rose-700'
+                                        }`}
+                                      >
+                                        {d.averageAccuracy}% Form
+                                      </Text>
+                                    </View>
+                                  ) : (
+                                    <View className="bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
+                                      <Text className="text-amber-800 text-[10px] font-bold">
+                                        ⏳ Scheduled
+                                      </Text>
+                                    </View>
+                                  )}
+                                </View>
+
+                                <Text className="text-base font-black text-slate-900 tracking-tight">
+                                  {d.planName}
+                                </Text>
+
+                                <Text className="text-[11px] text-slate-400 font-medium mt-0.5">
+                                  {hasSessionsInWeek
+                                    ? `Completed on ${d.lastCompletedDate} · ${d.totalDurationMins}m · ${d.totalEnergyKcal} kcal`
+                                    : 'Scheduled weekly split routine · Awaiting session'}
+                                </Text>
+                              </View>
+
+                              {/* Workouts Performed on this Day during this week */}
+                              <View className="mt-3 pt-1">
+                                <View className="flex-row items-center justify-between mb-2">
+                                  <View className="flex-row items-center">
+                                    <Ionicons name="checkmark-circle" size={14} color="#10B981" style={{ marginRight: 5 }} />
+                                    <Text className="text-[11px] font-black uppercase tracking-wider text-slate-800">
+                                      Workouts Performed ({d.exercisesDone.length})
+                                    </Text>
+                                  </View>
+
+                                  {hasSessionsInWeek && (
+                                    <Text className="text-[10px] font-mono text-slate-400 font-bold">
+                                      {d.sessionsCount} Session{d.sessionsCount > 1 ? 's' : ''} in {card.weekRange}
+                                    </Text>
+                                  )}
+                                </View>
+
+                                {d.exercisesDone.length > 0 ? (
+                                  <View className="space-y-2">
+                                    {d.exercisesDone.map((ex, exIdx) => (
+                                      <View
+                                        key={exIdx}
+                                        className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 mb-2 flex-row items-center justify-between"
+                                      >
+                                        <View className="flex-1 pr-2">
+                                          <Text className="font-extrabold text-slate-900 text-xs">
+                                            {ex.name}
+                                          </Text>
+                                          {ex.lastPerformedDate && (
+                                            <Text className="text-[10px] text-slate-400 font-mono mt-0.5">
+                                              Logged {ex.lastPerformedDate}
+                                            </Text>
+                                          )}
+                                        </View>
+
+                                        <View className="flex-row items-center gap-1.5">
+                                          <View className="bg-white px-2 py-1 rounded-lg border border-slate-200">
+                                            <Text className="text-[11px] font-mono font-bold text-slate-800">
+                                              {ex.sets} sets · {ex.reps} reps
+                                            </Text>
+                                          </View>
+
+                                          <View
+                                            className={`px-2 py-1 rounded-lg border ${
+                                              ex.avgAccuracy >= 90
+                                                ? 'bg-emerald-100/70 border-emerald-300'
+                                                : ex.avgAccuracy >= 75
+                                                ? 'bg-amber-100/70 border-amber-300'
+                                                : 'bg-rose-100/70 border-rose-300'
+                                            }`}
+                                          >
+                                            <Text
+                                              className={`text-[10px] font-mono font-black ${
+                                                ex.avgAccuracy >= 90
+                                                  ? 'text-emerald-900'
+                                                  : ex.avgAccuracy >= 75
+                                                  ? 'text-amber-900'
+                                                  : 'text-rose-900'
+                                              }`}
+                                            >
+                                              {ex.avgAccuracy}% Form
+                                            </Text>
+                                          </View>
+                                        </View>
+                                      </View>
+                                    ))}
+                                  </View>
+                                ) : (
+                                  <View className="p-3 bg-slate-50 rounded-xl border border-dashed border-slate-200 items-center justify-center">
+                                    <Text className="text-slate-400 font-bold text-xs">
+                                      No workouts recorded on {d.day} during {card.weekRange}
                                     </Text>
                                   </View>
                                 )}
                               </View>
 
-                              {hasSessions ? (
-                                <View
-                                  className={`px-2 py-0.5 rounded-md border ${
-                                    d.averageAccuracy >= 90
-                                      ? 'bg-emerald-50 border-emerald-200'
-                                      : d.averageAccuracy >= 75
-                                      ? 'bg-amber-50 border-amber-200'
-                                      : 'bg-rose-50 border-rose-200'
-                                  }`}
-                                >
-                                  <Text
-                                    className={`text-[10px] font-black ${
-                                      d.averageAccuracy >= 90
-                                        ? 'text-emerald-700'
-                                        : d.averageAccuracy >= 75
-                                        ? 'text-amber-700'
-                                        : 'text-rose-700'
-                                    }`}
-                                  >
-                                    {d.averageAccuracy}% Form
-                                  </Text>
-                                </View>
-                              ) : (
-                                <View className="bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
-                                  <Text className="text-amber-800 text-[10px] font-bold">
-                                    ⏳ Scheduled
-                                  </Text>
+                              {/* Prescribed Routine Blueprint */}
+                              {d.prescribedExercises.length > 0 && (
+                                <View className="mt-3 pt-3 border-t border-slate-100">
+                                  <View className="flex-row items-center justify-between mb-2">
+                                    <View className="flex-row items-center">
+                                      <Ionicons name="barbell-outline" size={14} color="#8B0000" style={{ marginRight: 5 }} />
+                                      <Text className="text-[11px] font-black uppercase tracking-wider text-slate-800">
+                                        Prescribed Blueprint ({d.prescribedExercises.length} Movements)
+                                      </Text>
+                                    </View>
+
+                                    <Text className="text-[10px] font-bold text-emerald-700">
+                                      {d.prescribedExercises.filter((p) => p.executed).length}/{d.prescribedExercises.length} Done
+                                    </Text>
+                                  </View>
+
+                                  <View className="space-y-1.5">
+                                    {d.prescribedExercises.map((pex, pIdx) => (
+                                      <View
+                                        key={pIdx}
+                                        className="p-2.5 bg-slate-50/70 rounded-xl border border-slate-100 mb-1.5 flex-row items-center justify-between"
+                                      >
+                                        <View className="flex-row items-center flex-1 pr-2">
+                                          <View
+                                            className={`w-5 h-5 rounded-full items-center justify-center mr-2 ${
+                                              pex.executed ? 'bg-emerald-500' : 'bg-slate-200'
+                                            }`}
+                                          >
+                                            <Text className="text-white text-[10px] font-black">
+                                              {pex.executed ? '✓' : pIdx + 1}
+                                            </Text>
+                                          </View>
+                                          <Text
+                                            numberOfLines={1}
+                                            className={`text-xs font-bold ${
+                                              pex.executed ? 'text-emerald-950 font-black' : 'text-slate-700'
+                                            }`}
+                                          >
+                                            {pex.name}
+                                          </Text>
+                                        </View>
+
+                                        <View className="flex-row items-center gap-1.5">
+                                          <Text className="text-[10px] font-mono text-slate-400">
+                                            {pex.sets || 3} sets × {pex.reps || 10} reps
+                                          </Text>
+                                          <View
+                                            className={`px-2 py-0.5 rounded-md ${
+                                              pex.executed ? 'bg-emerald-100' : 'bg-slate-100'
+                                            }`}
+                                          >
+                                            <Text
+                                              className={`text-[9px] font-black uppercase ${
+                                                pex.executed ? 'text-emerald-800' : 'text-slate-400'
+                                              }`}
+                                            >
+                                              {pex.executed ? 'Done' : 'Prescribed'}
+                                            </Text>
+                                          </View>
+                                        </View>
+                                      </View>
+                                    ))}
+                                  </View>
                                 </View>
                               )}
                             </View>
-
-                            <Text className="text-base font-black text-slate-900 tracking-tight">
-                              {d.planName}
-                            </Text>
-
-                            <Text className="text-[11px] text-slate-400 font-medium mt-0.5">
-                              {hasSessions
-                                ? `Completed on ${d.lastCompletedDate} · ${d.totalDurationMins}m · ${d.totalEnergyKcal} kcal`
-                                : 'Scheduled weekly split routine · Awaiting session'}
-                            </Text>
-                          </View>
-
-                          {/* Workouts Performed on this Day */}
-                          <View className="mt-3 pt-1">
-                            <View className="flex-row items-center justify-between mb-2">
-                              <View className="flex-row items-center">
-                                <Ionicons name="checkmark-circle" size={14} color="#10B981" style={{ marginRight: 5 }} />
-                                <Text className="text-[11px] font-black uppercase tracking-wider text-slate-800">
-                                  Workouts Performed ({d.exercisesDone.length})
-                                </Text>
-                              </View>
-
-                              {hasSessions && (
-                                <Text className="text-[10px] font-mono text-slate-400 font-bold">
-                                  {d.sessionsCount} Session{d.sessionsCount > 1 ? 's' : ''} Logged
-                                </Text>
-                              )}
-                            </View>
-
-                            {d.exercisesDone.length > 0 ? (
-                              <View className="space-y-2">
-                                {d.exercisesDone.map((ex, exIdx) => (
-                                  <View
-                                    key={exIdx}
-                                    className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 mb-2 flex-row items-center justify-between"
-                                  >
-                                    <View className="flex-1 pr-2">
-                                      <Text className="font-extrabold text-slate-900 text-xs">
-                                        {ex.name}
-                                      </Text>
-                                      {ex.lastPerformedDate && (
-                                        <Text className="text-[10px] text-slate-400 font-mono mt-0.5">
-                                          Logged {ex.lastPerformedDate}
-                                        </Text>
-                                      )}
-                                    </View>
-
-                                    <View className="flex-row items-center gap-1.5">
-                                      <View className="bg-white px-2 py-1 rounded-lg border border-slate-200">
-                                        <Text className="text-[11px] font-mono font-bold text-slate-800">
-                                          {ex.sets} sets · {ex.reps} reps
-                                        </Text>
-                                      </View>
-
-                                      <View
-                                        className={`px-2 py-1 rounded-lg border ${
-                                          ex.avgAccuracy >= 90
-                                            ? 'bg-emerald-100/70 border-emerald-300'
-                                            : ex.avgAccuracy >= 75
-                                            ? 'bg-amber-100/70 border-amber-300'
-                                            : 'bg-rose-100/70 border-rose-300'
-                                        }`}
-                                      >
-                                        <Text
-                                          className={`text-[10px] font-mono font-black ${
-                                            ex.avgAccuracy >= 90
-                                              ? 'text-emerald-900'
-                                              : ex.avgAccuracy >= 75
-                                              ? 'text-amber-900'
-                                              : 'text-rose-900'
-                                          }`}
-                                        >
-                                          {ex.avgAccuracy}% Form
-                                        </Text>
-                                      </View>
-                                    </View>
-                                  </View>
-                                ))}
-                              </View>
-                            ) : (
-                              <View className="p-3 bg-slate-50 rounded-xl border border-dashed border-slate-200 items-center justify-center">
-                                <Text className="text-slate-400 font-bold text-xs">
-                                  No workouts recorded on {d.day} yet
-                                </Text>
-                              </View>
-                            )}
-                          </View>
-
-                          {/* Prescribed Routine Blueprint */}
-                          {d.prescribedExercises.length > 0 && (
-                            <View className="mt-3 pt-3 border-t border-slate-100">
-                              <View className="flex-row items-center justify-between mb-2">
-                                <View className="flex-row items-center">
-                                  <Ionicons name="barbell-outline" size={14} color="#8B0000" style={{ marginRight: 5 }} />
-                                  <Text className="text-[11px] font-black uppercase tracking-wider text-slate-800">
-                                    Prescribed Blueprint ({d.prescribedExercises.length} Movements)
-                                  </Text>
-                                </View>
-
-                                <Text className="text-[10px] font-bold text-emerald-700">
-                                  {d.prescribedExercises.filter((p) => p.executed).length}/{d.prescribedExercises.length} Done
-                                </Text>
-                              </View>
-
-                              <View className="space-y-1.5">
-                                {d.prescribedExercises.map((pex, pIdx) => (
-                                  <View
-                                    key={pIdx}
-                                    className="p-2.5 bg-slate-50/70 rounded-xl border border-slate-100 mb-1.5 flex-row items-center justify-between"
-                                  >
-                                    <View className="flex-row items-center flex-1 pr-2">
-                                      <View
-                                        className={`w-5 h-5 rounded-full items-center justify-center mr-2 ${
-                                          pex.executed ? 'bg-emerald-500' : 'bg-slate-200'
-                                        }`}
-                                      >
-                                        <Text className="text-white text-[10px] font-black">
-                                          {pex.executed ? '✓' : pIdx + 1}
-                                        </Text>
-                                      </View>
-                                      <Text
-                                        numberOfLines={1}
-                                        className={`text-xs font-bold ${
-                                          pex.executed ? 'text-emerald-950 font-black' : 'text-slate-700'
-                                        }`}
-                                      >
-                                        {pex.name}
-                                      </Text>
-                                    </View>
-
-                                    <View className="flex-row items-center gap-1.5">
-                                      <Text className="text-[10px] font-mono text-slate-400">
-                                        {pex.sets || 3} sets × {pex.reps || 10} reps
-                                      </Text>
-                                      <View
-                                        className={`px-2 py-0.5 rounded-md ${
-                                          pex.executed ? 'bg-emerald-100' : 'bg-slate-100'
-                                        }`}
-                                      >
-                                        <Text
-                                          className={`text-[9px] font-black uppercase ${
-                                            pex.executed ? 'text-emerald-800' : 'text-slate-400'
-                                          }`}
-                                        >
-                                          {pex.executed ? 'Done' : 'Prescribed'}
-                                        </Text>
-                                      </View>
-                                    </View>
-                                  </View>
-                                ))}
-                              </View>
-                            </View>
-                          )}
-                        </View>
-                      );
-                    })}
+                          );
+                        })}
+                    </View>
+                  )}
                 </View>
-              )}
-            </View>
+              );
+            })}
 
             {/* ── AI BIOMECHANICAL MASTERY & FORM PROGRESSION CUES ── */}
             {weeklyData.exerciseMastery.length > 0 && (
@@ -1456,7 +1481,7 @@ export default function HistoryScreen() {
                 </View>
 
                 <Text className="text-slate-400 text-xs font-medium mb-3">
-                  Movement accuracy analysis and real-time posture progression cues.
+                  Cumulative movement accuracy analysis across all training weeks and real-time posture progression cues.
                 </Text>
 
                 <View className="space-y-3">
