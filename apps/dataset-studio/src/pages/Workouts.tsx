@@ -38,14 +38,35 @@ export interface WorkoutExerciseItem {
   notes?: string | null;
 }
 
+export interface PerformedExerciseLog {
+  id?: number;
+  exerciseName: string;
+  repsCompleted: number;
+  accuracyScore: number;
+  completedAt?: string | null;
+}
+
+export interface CompletedSessionSummary {
+  id: number;
+  name: string;
+  averageAccuracy: number;
+  durationMins: number;
+  energyKcal: number;
+  completedAt: string;
+  exercises?: PerformedExerciseLog[];
+}
+
 export interface ScheduledDay {
   id: number;
   day: string;
   dayIndex: number;
   name: string;
+  programName?: string | null;
   description?: string;
   exerciseCount: number;
   exercises: WorkoutExerciseItem[];
+  performedExercises?: PerformedExerciseLog[];
+  completedSessions?: CompletedSessionSummary[];
   status?: string;
   createdAt?: string;
 }
@@ -71,6 +92,7 @@ export interface AthleteWeeklyProgram {
   totalCompletedSessions: number;
   averageAccuracy: number;
   createdAt?: string;
+  unassignedSessions?: CompletedSessionSummary[];
 }
 
 const difficultyBadgeStyle: Record<string, string> = {
@@ -162,30 +184,172 @@ export const Workouts: React.FC = () => {
   const [deletingDay, setDeletingDay] = useState<{ athlete: AthleteWeeklyProgram; day: ScheduledDay } | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Normalize athlete weekly programs from backend response (supports both grouped and legacy single-day formats)
-  const normalizeAthletePrograms = (data: any[]): AthleteWeeklyProgram[] => {
+  const resolveProgramName = (rawName?: string, athleteName = '', goal = '', dayCount = 3) => {
+    if (rawName && !rawName.toLowerCase().includes("'s weekly program") && !rawName.toLowerCase().includes('weekly program')) {
+      return rawName;
+    }
+    const g = (goal || '').toLowerCase();
+    if (g.includes('muscle') || g.includes('hypertrophy') || g.includes('build')) {
+      return dayCount >= 4 ? 'Hypertrophy Upper/Lower Split' : 'Full-Body Muscle Growth';
+    }
+    if (g.includes('strength')) {
+      return dayCount >= 4 ? 'Full-Body Strength & Conditioning Split' : 'Foundational Strength Split';
+    }
+    if (g.includes('fat') || g.includes('weight') || g.includes('lose')) {
+      return 'Metabolic Fat-Loss & Core Split';
+    }
+    if (g.includes('endurance') || g.includes('stamina')) {
+      return 'Functional Athletic Conditioning';
+    }
+    return 'Full-Body Functional Strength Split';
+  };
+
+  // Normalize athlete weekly programs from backend response and merge activity session telemetry
+  const normalizeAthletePrograms = (data: any[], activityData: any[] = []): AthleteWeeklyProgram[] => {
     if (!Array.isArray(data) || data.length === 0) return [];
+
+    // Index activity telemetry by athlete identifiers
+    const activityByAthlete = new Map<string, any[]>();
+    for (const session of activityData) {
+      const keys = [
+        session.customerId ? String(session.customerId) : null,
+        session.email ? session.email.toLowerCase().trim() : null,
+        session.user ? session.user.toLowerCase().trim() : null,
+      ].filter(Boolean) as string[];
+
+      for (const k of keys) {
+        if (!activityByAthlete.has(k)) activityByAthlete.set(k, []);
+        activityByAthlete.get(k)!.push(session);
+      }
+    }
+
+    const getAthleteSessions = (athlete: Partial<AthleteWeeklyProgram>): any[] => {
+      const candidateList: any[] = [];
+      const cId = athlete.customerId || athlete.id;
+      if (cId && activityByAthlete.has(String(cId))) {
+        candidateList.push(...activityByAthlete.get(String(cId))!);
+      }
+      if (athlete.email && activityByAthlete.has(athlete.email.toLowerCase().trim())) {
+        candidateList.push(...activityByAthlete.get(athlete.email.toLowerCase().trim())!);
+      }
+      if (athlete.athleteName && activityByAthlete.has(athlete.athleteName.toLowerCase().trim())) {
+        candidateList.push(...activityByAthlete.get(athlete.athleteName.toLowerCase().trim())!);
+      }
+      const unique = new Map<number, any>();
+      for (const s of candidateList) {
+        if (!unique.has(s.id)) unique.set(s.id, s);
+      }
+      return Array.from(unique.values());
+    };
+
+    const attachActivityToAthlete = (athlete: AthleteWeeklyProgram) => {
+      const athleteSessions = getAthleteSessions(athlete);
+      let accTotal = 0;
+      let accCount = 0;
+
+      athlete.name = resolveProgramName(athlete.name, athlete.athleteName, athlete.goal, athlete.days.length);
+
+      const matchedSessionIds = new Set<number>();
+
+      for (const day of athlete.days) {
+        const normDay = (day.day || '').toLowerCase().trim();
+
+        // Match sessions executed on or assigned to this routine day
+        const matchingSessions = athleteSessions.filter((s) => {
+          if (s.workoutPlanId && s.workoutPlanId === day.id) return true;
+          if (s.scheduledDay && s.scheduledDay.toLowerCase().trim() === normDay) return true;
+          if (s.completedAt) {
+            const dow = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][
+              new Date(s.completedAt).getDay()
+            ];
+            if (dow === normDay) return true;
+          }
+          const sName = (s.workout || s.plan || '').toLowerCase().trim();
+          const dName = (day.name || '').toLowerCase().trim();
+          if (sName && dName && (sName.includes(dName) || dName.includes(sName))) return true;
+          return false;
+        });
+
+        for (const s of matchingSessions) matchedSessionIds.add(s.id);
+
+        const performedMap = new Map<string, PerformedExerciseLog>();
+        for (const pEx of day.performedExercises || []) {
+          const key = `${pEx.id || pEx.exerciseName}_${pEx.completedAt || ''}`;
+          performedMap.set(key, pEx);
+        }
+
+        for (const s of matchingSessions) {
+          if (typeof s.accuracy === 'number' && s.accuracy > 0) {
+            accTotal += s.accuracy;
+            accCount++;
+          }
+          for (const ex of s.exercises || []) {
+            const key = `${ex.id || ex.exerciseName}_${s.completedAt || ex.createdAt || ''}`;
+            if (!performedMap.has(key)) {
+              performedMap.set(key, {
+                id: ex.id,
+                exerciseName: ex.exerciseName || ex.name || 'Exercise',
+                repsCompleted: ex.repsCompleted ?? 10,
+                accuracyScore: typeof ex.accuracyScore === 'number' ? ex.accuracyScore : (s.accuracy || 85),
+                completedAt: s.completedAt || ex.createdAt || s.date || null,
+              });
+            }
+          }
+        }
+
+        const performedList = Array.from(performedMap.values());
+        performedList.sort((a, b) => new Date(b.completedAt || 0).getTime() - new Date(a.completedAt || 0).getTime());
+        day.performedExercises = performedList;
+      }
+
+      // Collect unmatched sessions (e.g. freestyle or off-day workouts)
+      const unmatched = athleteSessions.filter((s) => !matchedSessionIds.has(s.id));
+      if (unmatched.length > 0) {
+        athlete.unassignedSessions = unmatched.map((s) => ({
+          id: s.id,
+          name: s.workout || s.plan || 'Freestyle Session',
+          averageAccuracy: s.accuracy || 85,
+          durationMins: s.durationMins || Math.round((s.durationSecs || 0) / 60),
+          energyKcal: s.energyKcal || 0,
+          completedAt: s.completedAt || s.date || '',
+          exercises: (s.exercises || []).map((ex: any) => ({
+            id: ex.id,
+            exerciseName: ex.exerciseName || ex.name || 'Exercise',
+            repsCompleted: ex.repsCompleted ?? 10,
+            accuracyScore: typeof ex.accuracyScore === 'number' ? ex.accuracyScore : (s.accuracy || 85),
+            completedAt: s.completedAt || ex.createdAt || s.date || null,
+          })),
+        }));
+      }
+
+      if (athleteSessions.length > 0) {
+        athlete.totalCompletedSessions = Math.max(athlete.totalCompletedSessions, athleteSessions.length);
+        if (accCount > 0) {
+          athlete.averageAccuracy = Math.round(accTotal / accCount);
+        }
+      }
+    };
 
     const isAlreadyNormalized = data.every((item) => item.athleteName && Array.isArray(item.days));
     if (isAlreadyNormalized) {
-      // Deduplicate any repeated days (e.g. from rapid AI regeneration or concurrent requests)
       return data.map((item) => {
         const uniqueDaysMap = new Map<string, ScheduledDay>();
         for (const d of item.days) {
           const key = (d.day || '').trim().toLowerCase();
-          // Keep newest (highest id)
           if (!uniqueDaysMap.has(key) || (d.id && d.id > (uniqueDaysMap.get(key)?.id || 0))) {
             uniqueDaysMap.set(key, d);
           }
         }
         const cleanDays = Array.from(uniqueDaysMap.values());
         cleanDays.sort((a, b) => (a.dayIndex ?? 8) - (b.dayIndex ?? 8));
-        return {
+        const normalized = {
           ...item,
           days: cleanDays,
           weeklyDayCount: cleanDays.length,
-          totalExercises: cleanDays.reduce((acc, d) => acc + (d.exerciseCount || d.exercises?.length || 0), 0),
+          totalExercises: cleanDays.reduce((acc: number, d: any) => acc + (d.exerciseCount || d.exercises?.length || 0), 0),
         };
+        attachActivityToAthlete(normalized);
+        return normalized;
       });
     }
 
@@ -219,7 +383,7 @@ export const Workouts: React.FC = () => {
           athleteMap.set(athleteKey, {
             id: u.id || item.id,
             customerId: u.id || item.id,
-            name: `${(u.name || 'Athlete').trim()}'s Weekly Program`,
+            name: resolveProgramName(item.programName, u.name, item.category),
             athleteName: (u.name || 'Athlete').trim(),
             email: u.email || 'No email',
             gender: 'Not specified',
@@ -248,9 +412,11 @@ export const Workouts: React.FC = () => {
           day: rawDay.charAt(0).toUpperCase() + rawDay.slice(1).toLowerCase(),
           dayIndex,
           name: item.name,
+          programName: item.programName || null,
           description: item.description || `${item.name} customized for athlete goals.`,
           exerciseCount: (item.exercises || []).length,
           exercises: item.exercises || [],
+          performedExercises: [],
           createdAt: item.createdAt || new Date().toISOString().split('T')[0],
           status: item.status || 'Active',
         });
@@ -266,6 +432,7 @@ export const Workouts: React.FC = () => {
       athlete.days.sort((a, b) => a.dayIndex - b.dayIndex);
       athlete.weeklyDayCount = athlete.days.length;
       athlete.totalExercises = athlete.days.reduce((acc, d) => acc + (d.exerciseCount || 0), 0);
+      attachActivityToAthlete(athlete);
       result.push(athlete);
     }
     return result;
@@ -276,11 +443,21 @@ export const Workouts: React.FC = () => {
     setError(null);
     try {
       const token = localStorage.getItem('fitsense_admin_token');
-      const res = await axios.get(`${BACKEND_URL}/admin/workouts`, {
-        headers: { Authorization: `Bearer ${token}`, 'Bypass-Tunnel-Reminder': 'true' },
-        timeout: 45000,
-      });
-      setPrograms(normalizeAthletePrograms(res.data || []));
+      const [workoutsRes, activityRes] = await Promise.allSettled([
+        axios.get(`${BACKEND_URL}/admin/workouts`, {
+          headers: { Authorization: `Bearer ${token}`, 'Bypass-Tunnel-Reminder': 'true' },
+          timeout: 45000,
+        }),
+        axios.get(`${BACKEND_URL}/admin/activity`, {
+          headers: { Authorization: `Bearer ${token}`, 'Bypass-Tunnel-Reminder': 'true' },
+          timeout: 45000,
+        }),
+      ]);
+
+      const workoutsData = workoutsRes.status === 'fulfilled' ? workoutsRes.value.data || [] : [];
+      const activityData = activityRes.status === 'fulfilled' ? activityRes.value.data || [] : [];
+
+      setPrograms(normalizeAthletePrograms(workoutsData, activityData));
     } catch (err: any) {
       if (err.response?.status === 401 || err.response?.status === 403) {
         setError('Authentication expired or unauthorized. Please log out and log in again.');
@@ -831,7 +1008,8 @@ export const Workouts: React.FC = () => {
               return (
                 <div
                   key={p.id}
-                  className="bg-white rounded-2xl border border-zinc-200/80 shadow-sm p-6 flex flex-col justify-between gap-5 hover:shadow-md hover:border-zinc-300 transition-all group relative overflow-hidden"
+                  onClick={() => openView(p, activeDayObj?.day)}
+                  className="bg-white rounded-2xl border border-zinc-200/80 shadow-sm p-6 flex flex-col justify-between gap-5 hover:shadow-lg hover:border-zinc-300 transition-all group relative overflow-hidden cursor-pointer"
                 >
                   <div className="space-y-4">
                     {/* Top: Athlete Avatar & Info */}
@@ -844,7 +1022,13 @@ export const Workouts: React.FC = () => {
                           <h3 className="font-bold text-zinc-900 text-base leading-tight group-hover:text-[#8B0000] transition-colors line-clamp-1">
                             {p.athleteName}
                           </h3>
-                          <p className="text-xs text-zinc-400 font-mono line-clamp-1 mt-0.5">{p.email}</p>
+                          <div className="flex items-center gap-1.5 mt-0.5">
+                            <span className="text-[9px] font-black uppercase tracking-wider text-rose-800 bg-rose-50 px-1.5 py-0.5 rounded border border-rose-200/60 flex-shrink-0">
+                              WEEKLY PLAN
+                            </span>
+                            <p className="text-xs font-bold text-[#8B0000] line-clamp-1">{p.name}</p>
+                          </div>
+                          <p className="text-[11px] text-zinc-400 font-mono line-clamp-1 mt-0.5">{p.email}</p>
                           <div className="flex items-center gap-1.5 mt-2 flex-wrap">
                             <span
                               className={cn(
@@ -868,7 +1052,10 @@ export const Workouts: React.FC = () => {
 
                       <button
                         type="button"
-                        onClick={(e) => handleToggleStatus(p, e)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleToggleStatus(p, e);
+                        }}
                         className={cn(
                           'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all cursor-pointer shadow-2xs hover:scale-105',
                           p.status === 'Active'
@@ -916,7 +1103,10 @@ export const Workouts: React.FC = () => {
                           return (
                             <button
                               key={d.id}
-                              onClick={() => setCardSelectedDay((prev) => ({ ...prev, [p.id]: d.day }))}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setCardSelectedDay((prev) => ({ ...prev, [p.id]: d.day }));
+                              }}
                               className={cn(
                                 'px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer border',
                                 isSelected
@@ -937,16 +1127,58 @@ export const Workouts: React.FC = () => {
                         <div className="flex items-center justify-between gap-2 border-b border-zinc-200/60 pb-2">
                           <div className="min-w-0">
                             <span className="text-[10px] font-bold uppercase tracking-wider text-[#8B0000]">
-                              {activeDayObj.day} Routine
+                              {activeDayObj.day} Daily Plan
                             </span>
                             <h4 className="text-xs font-bold text-zinc-900 truncate">
                               {activeDayObj.name}
                             </h4>
                           </div>
-                          <span className="text-[11px] font-mono text-zinc-500 bg-white px-2 py-0.5 rounded-md border border-zinc-200 flex-shrink-0 font-semibold">
-                            {activeDayObj.exerciseCount} Ex
-                          </span>
+                          <div className="flex items-center gap-1.5 flex-shrink-0">
+                            {activeDayObj.performedExercises && activeDayObj.performedExercises.length > 0 ? (
+                              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                                ✓ {activeDayObj.performedExercises.length} Performed
+                              </span>
+                            ) : null}
+                            <span className="text-[11px] font-mono text-zinc-500 bg-white px-2 py-0.5 rounded-md border border-zinc-200 font-semibold">
+                              {activeDayObj.exerciseCount} Prescribed
+                            </span>
+                          </div>
                         </div>
+
+                        {/* Performed Exercises in this Day's Plan */}
+                        {activeDayObj.performedExercises && activeDayObj.performedExercises.length > 0 && (
+                          <div className="bg-emerald-50/70 rounded-xl p-2.5 border border-emerald-200/80 space-y-1.5">
+                            <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-emerald-900">
+                              <span className="flex items-center gap-1">
+                                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Performed in this Plan
+                              </span>
+                              <span className="text-emerald-700 font-mono">
+                                {activeDayObj.performedExercises.length} logs
+                              </span>
+                            </div>
+                            <div className="space-y-1">
+                              {activeDayObj.performedExercises.slice(0, 2).map((pEx, pIdx) => (
+                                <div
+                                  key={pEx.id || pIdx}
+                                  className="flex items-center justify-between text-xs bg-white px-2 py-1 rounded-lg border border-emerald-100"
+                                >
+                                  <span className="font-semibold text-zinc-900 truncate">{pEx.exerciseName}</span>
+                                  <div className="flex items-center gap-1.5 text-[11px] font-mono flex-shrink-0">
+                                    <span className="font-bold text-zinc-700">{pEx.repsCompleted} reps</span>
+                                    <span className="text-emerald-700 font-bold bg-emerald-50 px-1.5 py-0.2 rounded border border-emerald-200">
+                                      {pEx.accuracyScore}% Form
+                                    </span>
+                                  </div>
+                                </div>
+                              ))}
+                              {activeDayObj.performedExercises.length > 2 && (
+                                <p className="text-[10px] text-emerald-700 font-semibold text-center pt-0.5">
+                                  +{activeDayObj.performedExercises.length - 2} more performed in {activeDayObj.day} plan
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        )}
 
                         {/* Exercise Items List (Compact) */}
                         <div className="space-y-1.5">
@@ -993,33 +1225,51 @@ export const Workouts: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Card Action Buttons */}
-                  <div className="flex items-center gap-2 pt-3 border-t border-zinc-100">
-                    <button
-                      onClick={() => openView(p, activeDayObj?.day)}
-                      className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-semibold text-zinc-700 hover:bg-zinc-100 transition-colors border border-zinc-200 cursor-pointer shadow-xs"
-                      title="Inspect full weekly schedule and exercises"
-                    >
-                      <Eye className="w-3.5 h-3.5" /> View Full Week
-                    </button>
-                    {activeDayObj && (
+                  {/* Card Action Buttons & Press Prompt */}
+                  <div className="space-y-2 pt-2 border-t border-zinc-100">
+                    <div className="flex items-center justify-between text-[11px] text-zinc-400 font-medium group-hover:text-[#8B0000] transition-colors">
+                      <span className="flex items-center gap-1">
+                        <Eye className="w-3.5 h-3.5" /> Tap card to view daily plans & performed exercises
+                      </span>
+                      <span>&rarr;</span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
                       <button
-                        onClick={() => openEdit(p, activeDayObj)}
-                        className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-semibold text-blue-700 bg-blue-50/60 hover:bg-blue-100/80 transition-colors border border-blue-200 cursor-pointer shadow-xs"
-                        title={`Edit ${activeDayObj.day} Routine`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openView(p, activeDayObj?.day);
+                        }}
+                        className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-semibold text-zinc-700 hover:bg-zinc-100 transition-colors border border-zinc-200 cursor-pointer shadow-xs"
+                        title="Inspect full weekly schedule and exercises"
                       >
-                        <Edit2 className="w-3.5 h-3.5" /> Edit {activeDayObj.day.substring(0, 3)}
+                        <Eye className="w-3.5 h-3.5" /> View Full Week
                       </button>
-                    )}
-                    {activeDayObj && (
-                      <button
-                        onClick={() => setDeletingDay({ athlete: p, day: activeDayObj })}
-                        className="p-2.5 rounded-xl text-red-600 bg-red-50 hover:bg-red-100 transition-colors border border-red-200 cursor-pointer shadow-xs"
-                        title={`Remove ${activeDayObj.day} Routine`}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
+                      {activeDayObj && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openEdit(p, activeDayObj);
+                          }}
+                          className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl text-xs font-semibold text-blue-700 bg-blue-50/60 hover:bg-blue-100/80 transition-colors border border-blue-200 cursor-pointer shadow-xs"
+                          title={`Edit ${activeDayObj.day} Routine`}
+                        >
+                          <Edit2 className="w-3.5 h-3.5" /> Edit {activeDayObj.day.substring(0, 3)}
+                        </button>
+                      )}
+                      {activeDayObj && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDeletingDay({ athlete: p, day: activeDayObj });
+                          }}
+                          className="p-2.5 rounded-xl text-red-600 bg-red-50 hover:bg-red-100 transition-colors border border-red-200 cursor-pointer shadow-xs"
+                          title={`Remove ${activeDayObj.day} Routine`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               );
@@ -1091,9 +1341,12 @@ export const Workouts: React.FC = () => {
                   {(viewProgram.athleteName || 'A').trim().charAt(0)}
                 </div>
                 <div>
-                  <div className="flex items-center gap-2.5">
-                    <h2 className="font-bold text-zinc-900 text-lg leading-tight">
-                      {viewProgram.athleteName}'s Weekly Program
+                  <div className="flex items-center gap-2.5 flex-wrap">
+                    <span className="px-2.5 py-0.5 rounded-full bg-[#8B0000] text-white text-[10px] font-black uppercase tracking-wider">
+                      WEEKLY PROGRAM
+                    </span>
+                    <h2 className="font-extrabold text-zinc-900 text-lg leading-tight">
+                      {viewProgram.name || `${viewProgram.athleteName}'s Weekly Program`}
                     </h2>
                     <span
                       className={cn(
@@ -1104,9 +1357,9 @@ export const Workouts: React.FC = () => {
                       {viewProgram.fitnessLevel}
                     </span>
                   </div>
-                  <p className="text-xs text-zinc-500 mt-0.5">
-                    {viewProgram.email} · Goal: {viewProgram.goal} · {viewProgram.weeklyDayCount} Days / Week ·{' '}
-                    {viewProgram.totalExercises} Total Exercises
+                  <p className="text-xs text-zinc-500 mt-1">
+                    Athlete: <strong className="text-zinc-800">{viewProgram.athleteName}</strong> ({viewProgram.email}) · Goal: {viewProgram.goal} · {viewProgram.weeklyDayCount} Days / Week ·{' '}
+                    {viewProgram.totalExercises} Prescribed Exercises · {viewProgram.totalCompletedSessions} Sessions Logged
                   </p>
                 </div>
               </div>
@@ -1145,9 +1398,29 @@ export const Workouts: React.FC = () => {
                   )}
                 >
                   <Dumbbell className="w-3.5 h-3.5" />
-                  {d.day}: {d.name} ({d.exerciseCount})
+                  <span>{d.day}: <strong className="text-zinc-900">{d.name}</strong></span>
+                  {d.performedExercises && d.performedExercises.length > 0 && (
+                    <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
+                      ✓ {d.performedExercises.length}
+                    </span>
+                  )}
                 </button>
               ))}
+
+              {viewProgram.unassignedSessions && viewProgram.unassignedSessions.length > 0 && (
+                <button
+                  onClick={() => setViewModalActiveDay('extra')}
+                  className={cn(
+                    'flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-t-xl transition-all cursor-pointer border-b-2 whitespace-nowrap',
+                    viewModalActiveDay === 'extra'
+                      ? 'border-blue-600 text-blue-700 bg-white shadow-xs'
+                      : 'border-transparent text-zinc-500 hover:text-zinc-800'
+                  )}
+                >
+                  <Activity className="w-3.5 h-3.5 text-blue-600" />
+                  Additional Activity ({viewProgram.unassignedSessions.length})
+                </button>
+              )}
             </div>
 
             {/* Modal Scrollable Content */}
@@ -1185,11 +1458,16 @@ export const Workouts: React.FC = () => {
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-zinc-100 pb-3">
                         <div>
-                          <div className="flex items-center gap-2">
-                            <span className="px-2.5 py-0.5 rounded-lg bg-[#8B0000] text-white text-xs font-bold">
-                              {day.day}
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="px-2.5 py-0.5 rounded-lg bg-[#8B0000] text-white text-xs font-black">
+                              {day.day} Split
                             </span>
-                            <h3 className="text-base font-bold text-zinc-900">{day.name}</h3>
+                            <h3 className="text-base font-extrabold text-zinc-900">{day.name}</h3>
+                            {viewProgram.name && (
+                              <span className="text-[11px] font-bold text-[#8B0000] bg-rose-50 px-2 py-0.5 rounded-md border border-rose-200/80">
+                                Part of {viewProgram.name}
+                              </span>
+                            )}
                           </div>
                           {day.description && (
                             <p className="text-xs text-zinc-500 mt-1">{day.description}</p>
@@ -1207,12 +1485,82 @@ export const Workouts: React.FC = () => {
                         </button>
                       </div>
 
-                      {/* Exercises List for this Day */}
-                      <div className="space-y-2.5">
+                      {/* Exercises He/She Performed Inside this Daily Plan */}
+                      {day.performedExercises && day.performedExercises.length > 0 ? (
+                        <div className="space-y-3 bg-emerald-50/50 rounded-2xl p-4 border border-emerald-200/80">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <div className="w-6 h-6 rounded-lg bg-emerald-600 text-white flex items-center justify-center text-xs font-bold shadow-2xs">
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                              </div>
+                              <h4 className="text-xs font-black uppercase tracking-wider text-emerald-950">
+                                Exercises Performed in this Daily Plan ({day.performedExercises.length})
+                              </h4>
+                            </div>
+                            <span className="text-[10px] font-mono font-bold text-emerald-800 bg-emerald-100 px-2.5 py-0.5 rounded-full border border-emerald-300">
+                              Completed Workout Telemetry
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            {day.performedExercises.map((pEx, pIdx) => (
+                              <div
+                                key={pEx.id || pIdx}
+                                className="p-3 bg-white rounded-xl border border-emerald-200/90 shadow-2xs flex items-center justify-between gap-3 hover:border-emerald-300 transition-colors"
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 flex-shrink-0" />
+                                    <p className="font-bold text-zinc-900 text-xs truncate">{pEx.exerciseName}</p>
+                                  </div>
+                                  {pEx.completedAt && (
+                                    <p className="text-[10px] text-zinc-400 font-mono mt-0.5 pl-3">
+                                      Performed on {pEx.completedAt.split('T')[0]}
+                                    </p>
+                                  )}
+                                </div>
+
+                                <div className="flex items-center gap-1.5 flex-shrink-0 text-xs font-mono">
+                                  <span className="bg-zinc-100 text-zinc-800 font-extrabold px-2 py-0.5 rounded-md border border-zinc-200">
+                                    {pEx.repsCompleted} reps
+                                  </span>
+                                  <span
+                                    className={cn(
+                                      'font-extrabold px-2 py-0.5 rounded-md border',
+                                      pEx.accuracyScore >= 90
+                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                        : pEx.accuracyScore >= 75
+                                        ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                        : 'bg-rose-50 text-rose-700 border-rose-200'
+                                    )}
+                                  >
+                                    {pEx.accuracyScore}% Form
+                                  </span>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex items-center gap-2.5 p-3.5 bg-zinc-50 rounded-xl border border-dashed border-zinc-200 text-xs text-zinc-500">
+                          <Info className="w-4 h-4 text-zinc-400 flex-shrink-0" />
+                          <span>No completed workouts logged yet for {day.day}'s routine. Prescribed exercises are listed below:</span>
+                        </div>
+                      )}
+
+                      {/* Prescribed Plan Exercises for this Day */}
+                      <div className="space-y-2.5 pt-1">
+                        <div className="flex items-center justify-between">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                            Prescribed Daily Routine Exercises ({day.exercises?.length || 0})
+                          </p>
+                          <span className="text-[10px] text-zinc-400 font-medium">Target sets, reps & load</span>
+                        </div>
+
                         {(day.exercises || []).map((ex, exIdx) => (
                           <div
                             key={ex.id || exIdx}
-                            className="p-3.5 bg-zinc-50 rounded-xl border border-zinc-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                            className="p-3 bg-zinc-50 rounded-xl border border-zinc-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                           >
                             <div className="flex items-start gap-3">
                               <span className="w-6 h-6 rounded-lg bg-zinc-200 text-zinc-700 font-bold text-xs flex items-center justify-center flex-shrink-0 mt-0.5">
@@ -1253,6 +1601,67 @@ export const Workouts: React.FC = () => {
                       </div>
                     </div>
                   ))}
+
+                {/* Additional Logged Athlete Activity (e.g. freestyle or off-schedule sessions) */}
+                {(viewModalActiveDay === 'all' || viewModalActiveDay === 'extra') &&
+                  viewProgram.unassignedSessions &&
+                  viewProgram.unassignedSessions.length > 0 && (
+                    <div className="bg-zinc-50 rounded-2xl border border-zinc-200/80 p-5 space-y-4">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-zinc-200/60 pb-3">
+                        <div className="flex items-center gap-2">
+                          <div className="w-6 h-6 rounded-lg bg-blue-600 text-white flex items-center justify-center text-xs font-bold shadow-2xs">
+                            <Activity className="w-3.5 h-3.5" />
+                          </div>
+                          <div>
+                            <h4 className="text-xs font-black uppercase tracking-wider text-zinc-900">
+                              Additional Recorded Sessions ({viewProgram.unassignedSessions.length} Off-Split Workouts)
+                            </h4>
+                            <p className="text-[11px] text-zinc-500">
+                              Workouts completed outside the athlete's scheduled days (e.g. freestyle logging or moved days).
+                            </p>
+                          </div>
+                        </div>
+                        <span className="text-[10px] font-mono font-semibold text-blue-700 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200 shrink-0">
+                          Completed Session Telemetry
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        {viewProgram.unassignedSessions.flatMap((s) => s.exercises || []).map((pEx, pIdx) => (
+                          <div
+                            key={pEx.id || pIdx}
+                            className="p-3 bg-white rounded-xl border border-zinc-200/90 shadow-2xs flex items-center justify-between gap-3 hover:border-zinc-300 transition-colors"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <p className="font-bold text-zinc-900 text-xs truncate">{pEx.exerciseName}</p>
+                              {pEx.completedAt && (
+                                <p className="text-[10px] text-zinc-400 font-mono mt-0.5">
+                                  Logged on {pEx.completedAt.split('T')[0]}
+                                </p>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1.5 flex-shrink-0 text-xs font-mono">
+                              <span className="bg-zinc-100 text-zinc-800 font-extrabold px-2 py-0.5 rounded-md border border-zinc-200">
+                                {pEx.repsCompleted} reps
+                              </span>
+                              <span
+                                className={cn(
+                                  'font-extrabold px-2 py-0.5 rounded-md border',
+                                  pEx.accuracyScore >= 90
+                                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    : pEx.accuracyScore >= 75
+                                    ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                    : 'bg-rose-50 text-rose-700 border-rose-200'
+                                )}
+                              >
+                                {pEx.accuracyScore}% Form
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
               </div>
             </div>
 

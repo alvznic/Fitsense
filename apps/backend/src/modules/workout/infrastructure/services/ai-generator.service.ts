@@ -256,6 +256,9 @@ ${formattedCatalog}
       ${injuries.toLowerCase().includes('oblique') || injuries.toLowerCase().includes('abs') ? "CRITICAL INJURY RULE: The user has an Abdominal/Oblique injury. You MUST absolutely AVOID Bicycle Crunches, Hanging Leg Raises, Russian Twists, Heavy Squats, and Heavy Deadlifts." : ""}
       ${injuries.toLowerCase().includes('hip') ? "CRITICAL INJURY RULE: The user has a Hip injury. You MUST absolutely AVOID Squats (all variants), Lunges (all variants), Deadlifts (all variants), Kettlebell Swings, and Mountain Climbers." : ""}
 
+      WEEKLY PROGRAM TITLE RULE:
+      You MUST provide an inspiring, sports-science title for the entire weekly training program ('programName') that reflects the user's primary goal and target areas (e.g., 'Full-Body Hypertrophy Split', 'Push/Pull/Legs Strength Phase', 'Metabolic Definition & Core').
+
       Create a separate routine for EACH of their Available Days using ONLY the allowed Database exercises above. 
       Ensure the exercises respect their equipment limitations and injuries!
       
@@ -275,33 +278,44 @@ ${formattedCatalog}
           config: {
             responseMimeType: 'application/json',
             responseSchema: {
-              type: Type.ARRAY,
-              description: "A list of workout routines for each available day",
-              items: {
-                type: Type.OBJECT,
-                properties: {
-                  day: { type: Type.STRING, description: "The day of the week, e.g., 'Monday'" },
-                  name: { type: Type.STRING, description: "Short name of the routine (MAX 5 WORDS), e.g., 'Upper Body Strength'" },
-                  description: { type: Type.STRING, description: "Very brief description of the goal for this session (MAX 1 SENTENCE)" },
-                  exercises: {
-                    type: Type.ARRAY,
-                    items: {
-                      type: Type.OBJECT,
-                      properties: {
-                        name: { type: Type.STRING, description: "Name of the exercise" },
-                        sets: { type: Type.INTEGER, description: "Number of sets" },
-                        reps: { type: Type.INTEGER, description: "Number of reps (nullable if duration based)", nullable: true },
-                        durationSecs: { type: Type.INTEGER, description: "Duration in seconds (nullable if rep based)", nullable: true },
-                        restSecs: { type: Type.INTEGER, description: "Rest time between sets in seconds" },
-                        targetWeight: { type: Type.STRING, description: "Suggested weight (e.g. '20kg') based strictly on user's available equipment. Null if bodyweight.", nullable: true },
-                        notes: { type: Type.STRING, description: "Form cues or advice", nullable: true }
-                      },
-                      required: ["name", "sets", "restSecs"]
-                    }
-                  }
+              type: Type.OBJECT,
+              description: "The complete weekly workout program with cohesive title and daily routines",
+              properties: {
+                programName: {
+                  type: Type.STRING,
+                  description: "Cohesive title for the entire weekly plan based on the user profile (MAX 5 WORDS), e.g., 'Full-Body Hypertrophy Split', 'Upper/Lower Strength Phase', 'Athletic Conditioning & Core'"
                 },
-                required: ["day", "name", "description", "exercises"]
-              }
+                routines: {
+                  type: Type.ARRAY,
+                  description: "A list of workout routines for each available day",
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      day: { type: Type.STRING, description: "The day of the week, e.g., 'Monday'" },
+                      name: { type: Type.STRING, description: "Short name of the routine (MAX 5 WORDS), e.g., 'Upper Body Strength'" },
+                      description: { type: Type.STRING, description: "Very brief description of the goal for this session (MAX 1 SENTENCE)" },
+                      exercises: {
+                        type: Type.ARRAY,
+                        items: {
+                          type: Type.OBJECT,
+                          properties: {
+                            name: { type: Type.STRING, description: "Name of the exercise" },
+                            sets: { type: Type.INTEGER, description: "Number of sets" },
+                            reps: { type: Type.INTEGER, description: "Number of reps (nullable if duration based)", nullable: true },
+                            durationSecs: { type: Type.INTEGER, description: "Duration in seconds (nullable if rep based)", nullable: true },
+                            restSecs: { type: Type.INTEGER, description: "Rest time between sets in seconds" },
+                            targetWeight: { type: Type.STRING, description: "Suggested weight (e.g. '20kg') based strictly on user's available equipment. Null if bodyweight.", nullable: true },
+                            notes: { type: Type.STRING, description: "Form cues or advice", nullable: true }
+                          },
+                          required: ["name", "sets", "restSecs"]
+                        }
+                      }
+                    },
+                    required: ["day", "name", "description", "exercises"]
+                  }
+                }
+              },
+              required: ["programName", "routines"]
             }
           }
         });
@@ -310,9 +324,21 @@ ${formattedCatalog}
           throw new Error("AI returned empty response");
         }
 
-        // Gemini returns pure JSON text due to responseSchema
-        const plan = JSON.parse(response.text);
-        return plan;
+        const parsed = JSON.parse(response.text);
+        let programName: string = parsed.programName || '';
+        let routines: any[] = [];
+        if (Array.isArray(parsed)) {
+          routines = parsed;
+        } else if (Array.isArray(parsed.routines)) {
+          routines = parsed.routines;
+        }
+
+        if (!programName) {
+          const userGoal = customerProfile.goal || 'Strength & Conditioning';
+          programName = `${userGoal} Program`;
+        }
+
+        return { programName, routines };
       } catch (error: any) {
         if (error?.status === 503 && retries > 1) {
           this.logger.warn(`Gemini API 503 Overloaded. Retrying in 2 seconds... (${retries - 1} attempts left)`);

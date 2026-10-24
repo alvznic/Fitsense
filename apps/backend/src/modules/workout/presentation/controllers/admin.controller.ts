@@ -509,6 +509,7 @@ export class AdminController {
             age: true,
             fitnessLevel: true,
             goal: true,
+            currentProgramName: true,
             User: { select: { email: true } },
           },
         },
@@ -518,6 +519,7 @@ export class AdminController {
             name: true,
             day: true,
             description: true,
+            programName: true,
             exercises: {
               select: {
                 id: true,
@@ -569,7 +571,7 @@ export class AdminController {
         plan: s.workoutPlan?.name ?? s.name,
         workoutPlanId: s.workoutPlan?.id ?? null,
         scheduledDay: formattedDay,
-        programName: `${s.customer.firstName}'s Weekly Program`,
+        programName: s.workoutPlan?.programName || s.customer.currentProgramName || `${s.customer.firstName}'s Weekly Program`,
         status: 'Completed' as const,
         accuracy: s.averageAccuracy,
         durationMins: Math.round(s.durationSecs / 60),
@@ -761,6 +763,7 @@ export class AdminController {
               equipment: true,
               availableDays: true,
               injuries: true,
+              currentProgramName: true,
               User: { select: { email: true, createdAt: true } },
             },
           },
@@ -768,20 +771,53 @@ export class AdminController {
             orderBy: { order: 'asc' },
           },
           workoutSessions: {
-            select: { id: true, averageAccuracy: true, completedAt: true },
+            orderBy: { completedAt: 'desc' },
+            select: {
+              id: true,
+              name: true,
+              averageAccuracy: true,
+              durationSecs: true,
+              energyKcal: true,
+              completedAt: true,
+              exercises: {
+                orderBy: { createdAt: 'asc' },
+                select: {
+                  id: true,
+                  workoutExerciseId: true,
+                  exerciseName: true,
+                  repsCompleted: true,
+                  accuracyScore: true,
+                  createdAt: true,
+                },
+              },
+            },
           },
         },
         orderBy: { updatedAt: 'desc' },
       }),
       this.prisma.workoutSession.findMany({
+        orderBy: { completedAt: 'desc' },
         select: {
           id: true,
+          workoutPlanId: true,
           name: true,
           customerId: true,
           averageAccuracy: true,
+          durationSecs: true,
+          energyKcal: true,
           completedAt: true,
+          exercises: {
+            orderBy: { createdAt: 'asc' },
+            select: {
+              id: true,
+              workoutExerciseId: true,
+              exerciseName: true,
+              repsCompleted: true,
+              accuracyScore: true,
+              createdAt: true,
+            },
+          },
         },
-        orderBy: { completedAt: 'desc' },
       }),
     ]);
 
@@ -807,7 +843,8 @@ export class AdminController {
         athleteMap.set(cId, {
           id: cId,
           athleteId: cId,
-          name: `${p.customer.firstName} ${p.customer.lastName}'s Weekly Program`,
+          name: p.programName || p.customer.currentProgramName || `${p.customer.firstName} ${p.customer.lastName}'s Weekly Program`,
+          programName: p.programName || p.customer.currentProgramName || `${p.customer.firstName} ${p.customer.lastName}'s Weekly Program`,
           athleteName: `${p.customer.firstName} ${p.customer.lastName}`.trim(),
           email: p.customer.User?.email ?? '-',
           gender: p.customer.gender || 'Not specified',
@@ -834,6 +871,43 @@ export class AdminController {
       const dayIndex = DAY_ORDER[normDay] ?? 8;
       const formattedDay = rawDay.charAt(0).toUpperCase() + rawDay.slice(1).toLowerCase();
 
+      // Collect sessions linked to this specific daily workout plan
+      const directSessions = p.workoutSessions || [];
+      const matchedExtraSessions = sessions.filter((s: any) => {
+        if (s.workoutPlanId === p.id) return true;
+        if (s.customerId !== cId) return false;
+        if (s.completedAt) {
+          const dow = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][
+            new Date(s.completedAt).getDay()
+          ];
+          if (dow === normDay) return true;
+        }
+        if (s.name && p.name && (s.name.toLowerCase().includes(p.name.toLowerCase()) || p.name.toLowerCase().includes(s.name.toLowerCase()))) {
+          return true;
+        }
+        return false;
+      });
+      const combinedSessions = [...directSessions, ...matchedExtraSessions];
+      const seenIds = new Set<number>();
+      const planSessions: any[] = [];
+      for (const s of combinedSessions) {
+        if (!seenIds.has(s.id)) {
+          seenIds.add(s.id);
+          planSessions.push(s);
+        }
+      }
+
+      // Collect all exercises performed in this daily plan
+      const performedExercises = planSessions.flatMap((s: any) =>
+        (s.exercises || []).map((ex: any) => ({
+          id: ex.id,
+          exerciseName: ex.exerciseName,
+          repsCompleted: ex.repsCompleted,
+          accuracyScore: ex.accuracyScore,
+          completedAt: s.completedAt ? (s.completedAt.toISOString ? s.completedAt.toISOString() : String(s.completedAt)) : null,
+        }))
+      );
+
       // Check if this weekday is already added for this athlete (prevent duplicate days)
       const existingIdx = athlete.days.findIndex((d: any) => d.day.toLowerCase() === normDay);
       const dayEntry = {
@@ -841,9 +915,20 @@ export class AdminController {
         day: formattedDay,
         dayIndex,
         name: p.name,
+        programName: p.programName || p.customer.currentProgramName || null,
         description: p.description || `${p.name} customized for athlete goals and bio-metrics.`,
         exerciseCount: p.exercises.length,
         exercises: p.exercises,
+        performedExercises,
+        completedSessions: planSessions.map((s: any) => ({
+          id: s.id,
+          name: s.name,
+          averageAccuracy: s.averageAccuracy,
+          durationMins: Math.round((s.durationSecs || 0) / 60),
+          energyKcal: s.energyKcal || 0,
+          completedAt: s.completedAt ? (s.completedAt.toISOString ? s.completedAt.toISOString().split('T')[0] : String(s.completedAt).split('T')[0]) : '',
+          exercises: s.exercises || [],
+        })),
         createdAt: p.createdAt.toISOString().split('T')[0],
         status: AdminController.workoutStatusMap.get(p.id) || 'Active',
       };

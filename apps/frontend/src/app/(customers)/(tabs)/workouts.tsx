@@ -320,6 +320,7 @@ export default function WorkoutsTabScreen() {
   // Strictly match the workout plan by the selected day
   const currentPlan = weeklyPlans.find(p => p.day?.trim().toLowerCase() === selectedDay.trim().toLowerCase());
   const hasPlanForDay = Boolean(currentPlan && currentPlan.exercises && currentPlan.exercises.length > 0);
+  const weeklyProgramName = weeklyPlans.find((p: any) => p.programName)?.programName || '';
 
   // A day is a rest day if the user did NOT mark it as available in their profile
   // AND the AI has no plan for it
@@ -358,14 +359,25 @@ export default function WorkoutsTabScreen() {
 
       {/* Top Header */}
       <View className="px-6 pt-3 pb-2 bg-[#F8FAFC]">
-        <Text className="text-slate-400 text-[11px] font-black tracking-widest uppercase mb-1">
-          AI WORKOUT ROUTINE
-        </Text>
+        <View className="flex-row items-center justify-between mb-1">
+          <Text className="text-slate-400 text-[11px] font-black tracking-widest uppercase">
+            AI WORKOUT ROUTINE
+          </Text>
+          {weeklyProgramName ? (
+            <View className="bg-rose-50 px-2.5 py-0.5 rounded-full border border-rose-200/70">
+              <Text className="text-[#E61E4D] text-[10px] font-black uppercase tracking-wider">
+                {weeklyProgramName}
+              </Text>
+            </View>
+          ) : null}
+        </View>
         
         <View className="flex-row justify-between items-center mb-1">
-          <Text className="text-3xl font-black text-slate-900 tracking-tight">
-            Weekly Schedule
-          </Text>
+          <View className="flex-1 mr-2">
+            <Text className="text-3xl font-black text-slate-900 tracking-tight" numberOfLines={1}>
+              {weeklyProgramName || 'Weekly Schedule'}
+            </Text>
+          </View>
 
           <View className="flex-row items-center">
             <TouchableOpacity 
@@ -604,8 +616,35 @@ export default function WorkoutsTabScreen() {
                 </View>
               )}
 
+              {/* Daily Routine Title & Meta Card */}
+              <View className="bg-white rounded-[24px] p-4.5 mb-3.5 border border-slate-100 flex-row items-center justify-between">
+                <View className="flex-1 mr-3">
+                  <View className="flex-row items-center gap-1.5 mb-1 flex-wrap">
+                    <Text className="text-[#E61E4D] text-[10px] font-black uppercase tracking-wider">
+                      {selectedDay}'s Routine
+                    </Text>
+                    {weeklyProgramName ? (
+                      <Text className="text-slate-400 text-[10px] font-bold">
+                        · {weeklyProgramName}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Text className="text-slate-900 font-black text-lg tracking-tight" numberOfLines={1}>
+                    {currentPlan?.name || `${selectedDay} Workout`}
+                  </Text>
+                  {currentPlan?.description ? (
+                    <Text className="text-slate-500 text-xs font-medium mt-0.5" numberOfLines={2}>
+                      {currentPlan.description}
+                    </Text>
+                  ) : null}
+                </View>
+                <View className="w-11 h-11 rounded-2xl bg-rose-50 items-center justify-center border border-rose-100/70">
+                  <Ionicons name="barbell" size={20} color="#E61E4D" />
+                </View>
+              </View>
+
               {/* Exercises Section Header */}
-              <View className="flex-row justify-between items-center mb-3 mt-2 px-1">
+              <View className="flex-row justify-between items-center mb-3 mt-1 px-1">
                 <Text className="text-slate-400 text-[11px] font-black tracking-widest uppercase">
                   EXERCISES ({exercises.length})
                 </Text>

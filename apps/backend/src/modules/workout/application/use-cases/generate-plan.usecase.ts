@@ -118,7 +118,10 @@ export class GeneratePlanUseCase {
 
     // If all available days for the week are already locked (past/completed), return existing locked plans
     if (targetDaysToGenerate.length === 0 && lockedPlans.length > 0) {
-      return lockedPlans.sort((a, b) => {
+      return lockedPlans.map((p) => ({
+        ...p,
+        programName: p.programName || customer.currentProgramName || 'Personalized AI Routine',
+      })).sort((a, b) => {
         const idxA = DAY_ORDER[(a.day || '').toLowerCase()] ?? 8;
         const idxB = DAY_ORDER[(b.day || '').toLowerCase()] ?? 8;
         return idxA - idxB;
@@ -130,7 +133,7 @@ export class GeneratePlanUseCase {
       ...customer,
       availableDays: targetDaysToGenerate,
     };
-    const routines = await this.aiService.generateWorkoutPlan(profileForAi);
+    const { programName, routines } = await this.aiService.generateWorkoutPlan(profileForAi);
 
     // 7. Atomic transaction: delete uncompleted / obsolete plans and insert new routines
     const lockedPlanIds = new Set(lockedPlans.map((p) => p.id));
@@ -140,6 +143,13 @@ export class GeneratePlanUseCase {
       if (plansToDelete.length > 0) {
         await tx.workoutPlan.deleteMany({
           where: { id: { in: plansToDelete } },
+        });
+      }
+
+      if (programName) {
+        await tx.customers.update({
+          where: { id: customer.id },
+          data: { currentProgramName: programName },
         });
       }
 
@@ -168,6 +178,7 @@ export class GeneratePlanUseCase {
           data: {
             customerId: customer.id,
             name: routine.name,
+            programName: programName || customer.currentProgramName || 'Personalized AI Routine',
             description: routine.description,
             day: assignedDay || 'Monday',
             exercises: {
@@ -197,7 +208,10 @@ export class GeneratePlanUseCase {
       const dayKey = (plan.day || '').trim().toLowerCase();
       if (!seenDays.has(dayKey)) {
         seenDays.add(dayKey);
-        deduplicatedPlans.push(plan);
+        deduplicatedPlans.push({
+          ...plan,
+          programName: plan.programName || programName || customer.currentProgramName || 'Personalized AI Routine',
+        });
       }
     }
 

@@ -39,6 +39,7 @@ export class WorkoutController {
       const dayKey = (plan.day || '').trim().toLowerCase();
       if (!seen.has(dayKey)) {
         seen.add(dayKey);
+        (plan as any).programName = plan.programName || customer.currentProgramName || null;
         uniquePlans.push(plan);
       }
     }
