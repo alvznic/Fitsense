@@ -197,11 +197,8 @@ export default function WorkoutTrackingScreen() {
     const handleSafeBack = () => {
         Speech.stop();
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-        if (planId) {
-            router.replace({
-                pathname: '/(customers)/workout/[id]',
-                params: { id: planId }
-            } as any);
+        if (router.canGoBack()) {
+            router.back();
         } else {
             router.replace('/(customers)/(tabs)/workouts');
         }
