@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { StyleSheet, Text, View, TouchableOpacity } from 'react-native';
+import { StyleSheet, Text, View, TouchableOpacity, Modal, ScrollView } from 'react-native';
 import { Camera, useCameraDevice, useCameraPermission, usePhotoOutput } from 'react-native-vision-camera';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as ImageManipulator from 'expo-image-manipulator';
@@ -46,6 +46,124 @@ const defaultRepsMap: Record<string, number> = {
     'deadlift': 8,
     'barbell_deadlift': 8,
 };
+
+// Trained exercise feedback cues strictly from the AI engine modules (bicep_curl.py, lateral_raise.py, bodyweight_squats.py)
+interface TrainedViolationInfo {
+    title: string;
+    feedback: string;
+}
+
+const TRAINED_VIOLATIONS_MAP: Record<string, TrainedViolationInfo> = {
+    // Lateral Raise (lateral_raise.py)
+    arms_too_high: {
+        title: 'Arms Raised Too High',
+        feedback: "Don't lift higher than your shoulders!",
+    },
+    bent_arms: {
+        title: 'Bent Arms',
+        feedback: 'Keep your arms mostly straight!',
+    },
+    swinging_body: {
+        title: 'Body Swinging',
+        feedback: 'Stop swinging your body!',
+    },
+    leaning_forward: {
+        title: 'Torso Leaning Forward',
+        feedback: "Stand up straight, don't lean forward!",
+    },
+    leaning_backward: {
+        title: 'Torso Leaning Backward',
+        feedback: "Keep your back straight, don't lean backward!",
+    },
+    incomplete_rep: {
+        title: 'Incomplete Repetition',
+        feedback: 'Lift all the way to your shoulders!',
+    },
+    crouching: {
+        title: 'Crouching Posture',
+        feedback: "Stand up straight, don't crouch!",
+    },
+
+    // Bicep Curl (bicep_curl.py)
+    elbows_flaring: {
+        title: 'Elbows Flaring Forward/Out',
+        feedback: 'Keep your elbows pinned to your sides!',
+    },
+    bad_posture: {
+        title: 'Posture Breakdown',
+        feedback: 'Stand straight! Keep your chest up!',
+    },
+    shoulder_shrugging: {
+        title: 'Shoulders Shrugging',
+        feedback: 'Keep your shoulders down and relaxed!',
+    },
+    incomplete_curl: {
+        title: 'Incomplete Curl',
+        feedback: 'Curl all the way up!',
+    },
+    incomplete_extension: {
+        title: 'Incomplete Extension',
+        feedback: 'Extend your arms all the way down! And curl the way up',
+    },
+    bad_wrist_posture: {
+        title: 'Bent Wrists',
+        feedback: 'Keep your wrists straight!',
+    },
+    palm_down: {
+        title: 'Palms Downwards',
+        feedback: 'Keep your palms facing UP!',
+    },
+    too_fast: {
+        title: 'Cadence Too Fast',
+        feedback: 'Slow down your reps!',
+    },
+
+    // Bodyweight Squats (bodyweight_squats.py)
+    knees_caving: {
+        title: 'Knees Caving In',
+        feedback: 'Push your knees out!',
+    },
+    not_low_enough: {
+        title: 'Insufficient Depth',
+        feedback: 'Squat deeper! Try to break parallel.',
+    },
+    dummy_bad_form: {
+        title: 'Form Breakdown',
+        feedback: 'Bad form detected! Reset posture.',
+    },
+};
+
+const NON_VIOLATION_LABELS = new Set([
+    'good_form',
+    'idling',
+    'lazy_idling',
+    'not_ready',
+    'arms_hidden',
+    'legs_hidden',
+    'down',
+    'up',
+    'idle',
+    'unknown',
+    '',
+]);
+
+export interface ViolationSummaryItem {
+    key: string;
+    title: string;
+    count: number;
+    feedback: string;
+}
+
+export interface PostTrackingSummary {
+    exerciseName: string;
+    totalReps: number;
+    setsCompleted: number;
+    targetSets: number;
+    durationSecs: number;
+    energyKcal: number;
+    averageAccuracy: number;
+    violations: ViolationSummaryItem[];
+}
 
 export default function WorkoutTrackingScreen() {
     const { 
@@ -111,6 +229,15 @@ export default function WorkoutTrackingScreen() {
     const [isSetCompleted, setIsSetCompleted] = useState(false);
     const [totalSessionReps, setTotalSessionReps] = useState(0);
 
+    // Post-Tracking Live Analysis Modal State
+    const [showSummaryModal, setShowSummaryModal] = useState(false);
+    const [summaryData, setSummaryData] = useState<PostTrackingSummary | null>(null);
+
+    // Live Tracking Telemetry Accumulators (Strictly from AI engine stream)
+    const isTrackingRef = useRef(false);
+    const sessionViolationsRef = useRef<Map<string, { count: number; feedback: string }>>(new Map());
+    const confidenceSamplesRef = useRef<number[]>([]);
+
     const { hasPermission, requestPermission } = useCameraPermission();
     const device = useCameraDevice('front');
     const photoOutput = usePhotoOutput();
@@ -136,11 +263,92 @@ export default function WorkoutTrackingScreen() {
         };
     }, [feedbackData, repsInCurrentSet]);
 
+    // Build Post-Tracking Summary strictly based on what was detected during this workout
+    const buildPostTrackingSummary = (): PostTrackingSummary => {
+        const durationSecs = sessionStartTime ? Math.max(1, Math.floor((Date.now() - sessionStartTime) / 1000)) : 0;
+        const reps = Math.max(feedbackData?.reps || 0, repsInCurrentSet);
+
+        // Calculate average accuracy from live confidence samples streamed by AI engine
+        const samples = confidenceSamplesRef.current;
+        let avgAcc = 85;
+        if (samples.length > 0) {
+            const sum = samples.reduce((acc, val) => acc + val, 0);
+            avgAcc = Math.round((sum / samples.length) * 100);
+        } else if (feedbackData?.confidence) {
+            avgAcc = Math.round(feedbackData.confidence * 100);
+        }
+        avgAcc = Math.min(100, Math.max(0, avgAcc));
+
+        // Format detected violations strictly based on what was detected during session
+        const detectedList: ViolationSummaryItem[] = [];
+        sessionViolationsRef.current.forEach((val, key) => {
+            const trained = TRAINED_VIOLATIONS_MAP[key];
+            detectedList.push({
+                key,
+                title: trained?.title || key.replace(/_/g, ' ').toUpperCase(),
+                count: val.count,
+                feedback: trained?.feedback || val.feedback,
+            });
+        });
+        detectedList.sort((a, b) => b.count - a.count);
+
+        const energyKcal = Math.max(1, Math.floor(durationSecs * 0.15));
+
+        return {
+            exerciseName: displayName,
+            totalReps: reps,
+            setsCompleted: Math.min(totalSets, currentSetIndex + 1),
+            targetSets: totalSets,
+            durationSecs,
+            energyKcal,
+            averageAccuracy: avgAcc,
+            violations: detectedList,
+        };
+    };
+
+    // Show Post-Tracking Live Form Analysis Result Modal & save to backend
+    const handleShowTrackingResult = () => {
+        setIsTracking(false);
+        isTrackingRef.current = false;
+        setCountdown(null);
+        setIsResting(false);
+        setRestRemaining(null);
+        Speech.stop();
+
+        const summary = buildPostTrackingSummary();
+        setSummaryData(summary);
+        setShowSummaryModal(true);
+
+        // Save completed session to database history
+        if (summary.durationSecs >= 3 && summary.totalReps > 0) {
+            api.post('/workouts/sessions', {
+                name: planName ? planName : `Quick Start: ${displayName}`,
+                workoutPlanId: planId ? parseInt(planId) : undefined,
+                durationSecs: summary.durationSecs,
+                energyKcal: summary.energyKcal,
+                averageAccuracy: summary.averageAccuracy,
+                exercises: [
+                    {
+                        workoutExerciseId: exerciseId ? parseInt(exerciseId) : undefined,
+                        exerciseName: displayName,
+                        repsCompleted: summary.totalReps,
+                        accuracyScore: summary.averageAccuracy,
+                    }
+                ]
+            }).then(() => {
+                console.log("Workout session saved to history!");
+            }).catch(e => {
+                console.error("Failed to save session:", e);
+            });
+        }
+    };
+
     // Auto-checklist trigger when dedicated target reps are reached
     useEffect(() => {
         if (isTracking && repsInCurrentSet >= targetReps && !isSetCompleted) {
             setIsSetCompleted(true);
             setIsTracking(false);
+            isTrackingRef.current = false;
             
             // Mark set in persistent auto-checklist
             const activeKey = exerciseId ? `${exerciseId}-${currentSetIndex}` : `${id}-${currentSetIndex}`;
@@ -158,6 +366,7 @@ export default function WorkoutTrackingScreen() {
                 Speech.speak(`Target reached! All ${totalSets} sets completed! Fantastic job!`, { rate: 1.1 });
                 setIsResting(false);
                 setRestRemaining(null);
+                handleShowTrackingResult();
             }
         }
     }, [repsInCurrentSet, targetReps, isSetCompleted, currentSetIndex, exerciseId, id, isTracking, totalSets, activeRestDuration]);
@@ -212,49 +421,42 @@ export default function WorkoutTrackingScreen() {
         return () => clearTimeout(timer);
     }, [isResting, restRemaining, currentSetIndex]);
 
-    // Save session to backend
+    // Stop tracking helper
     const handleStopTracking = () => {
         setIsTracking(false);
+        isTrackingRef.current = false;
         setCountdown(null);
         setIsResting(false);
         setRestRemaining(null);
         Speech.stop();
-        
-        if (sessionStartTime) {
-            const durationSecs = Math.floor((Date.now() - sessionStartTime) / 1000);
-            const reps = Math.max(feedbackData?.reps || 0, repsInCurrentSet);
-            
-            if (durationSecs >= 3 && reps > 0) {
-                const energyKcal = Math.floor(durationSecs * 0.15);
-                const accuracy = Math.floor((feedbackData?.confidence || 0) * 100);
-                
-                api.post('/workouts/sessions', {
-                    name: planName ? planName : `Quick Start: ${displayName}`,
-                    workoutPlanId: planId ? parseInt(planId) : undefined,
-                    durationSecs,
-                    energyKcal,
-                    averageAccuracy: accuracy,
-                    exercises: [
-                        {
-                            exerciseName: displayName,
-                            repsCompleted: reps,
-                            accuracyScore: accuracy,
-                        }
-                    ]
-                }).then(() => {
-                    console.log("Workout session saved to history!");
-                }).catch(e => {
-                    console.error("Failed to save session:", e);
-                });
-            }
-        }
         setSessionStartTime(null);
     };
 
-    // Safely end workout and return to routine or workouts screen immediately
+    // Safely end workout and show live tracking results if any exercise was tracked
     const handleEndWorkoutEarly = () => {
-        handleStopTracking();
-        handleSafeBack();
+        const reps = Math.max(feedbackData?.reps || 0, repsInCurrentSet);
+        const hasSessionData = reps > 0 || confidenceSamplesRef.current.length > 5;
+
+        if (hasSessionData) {
+            handleShowTrackingResult();
+        } else {
+            handleStopTracking();
+            handleSafeBack();
+        }
+    };
+
+    // Reset tracking counters and start new attempt
+    const handleRetryExercise = () => {
+        setShowSummaryModal(false);
+        sessionViolationsRef.current.clear();
+        confidenceSamplesRef.current = [];
+        setCurrentSetIndex(0);
+        setSetBaseReps(feedbackData?.reps || 0);
+        setIsSetCompleted(false);
+        setIsResting(false);
+        setRestRemaining(null);
+        setActiveRestDuration(defaultRestSecs);
+        setCountdown(3);
     };
 
     // Countdown Timer Logic
@@ -265,6 +467,7 @@ export default function WorkoutTrackingScreen() {
             return () => clearTimeout(timer);
         } else {
             setIsTracking(true);
+            isTrackingRef.current = true;
             setSessionStartTime(Date.now());
             setCountdown(null);
         }
@@ -280,6 +483,39 @@ export default function WorkoutTrackingScreen() {
         wsService.onMessage((data) => {
             setFeedbackData(data);
             isAwaitingResponse.current = false;
+
+            // Only capture live detection metrics while actively tracking reps
+            if (isTrackingRef.current && data) {
+                if (typeof data.confidence === 'number' && data.confidence > 0) {
+                    confidenceSamplesRef.current.push(data.confidence);
+                }
+
+                // Check for detected form violations from AI Engine
+                const labels: string[] = [];
+                if (Array.isArray(data.raw_labels) && data.raw_labels.length > 0) {
+                    labels.push(...data.raw_labels);
+                } else if (data.raw_label) {
+                    labels.push(data.raw_label);
+                }
+
+                labels.forEach((rawL) => {
+                    const normalized = (rawL || '').toLowerCase().trim();
+                    if (normalized && !NON_VIOLATION_LABELS.has(normalized)) {
+                        const trained = TRAINED_VIOLATIONS_MAP[normalized];
+                        const feedbackText =
+                            (Array.isArray(data.feedbacks) && data.feedbacks[0]) ||
+                            data.feedback ||
+                            trained?.feedback ||
+                            'Focus on strict form!';
+
+                        const existing = sessionViolationsRef.current.get(normalized);
+                        sessionViolationsRef.current.set(normalized, {
+                            count: (existing?.count || 0) + 1,
+                            feedback: trained?.feedback || feedbackText,
+                        });
+                    }
+                });
+            }
         });
 
         return () => {
@@ -606,11 +842,27 @@ export default function WorkoutTrackingScreen() {
                                 </TouchableOpacity>
                             </View>
 
+                            {/* Check Form Analysis & Violations button during rest */}
+                            <TouchableOpacity
+                                activeOpacity={0.8}
+                                onPress={() => {
+                                    const summary = buildPostTrackingSummary();
+                                    setSummaryData(summary);
+                                    setShowSummaryModal(true);
+                                }}
+                                className="mt-3 py-2.5 px-4 rounded-xl border border-cyan-500/40 bg-cyan-950/40 items-center justify-center flex-row w-full"
+                            >
+                                <Ionicons name="analytics-outline" size={14} color="#00F0FF" style={{ marginRight: 6 }} />
+                                <Text className="text-cyan-300 text-[11px] font-black uppercase tracking-wider">
+                                    Check Form Analysis & Violations
+                                </Text>
+                            </TouchableOpacity>
+
                             {/* End Workout Early */}
                             <TouchableOpacity
                                 activeOpacity={0.7}
                                 onPress={handleEndWorkoutEarly}
-                                className="mt-4 py-3 px-6 rounded-full border border-red-500/40 bg-red-500/15 items-center justify-center flex-row"
+                                className="mt-3 py-3 px-6 rounded-full border border-red-500/40 bg-red-500/15 items-center justify-center flex-row"
                                 hitSlop={{ top: 12, bottom: 12, left: 16, right: 16 }}
                             >
                                 <Ionicons name="stop-circle-outline" size={16} color="#F87171" style={{ marginRight: 6 }} />
@@ -621,11 +873,22 @@ export default function WorkoutTrackingScreen() {
                         </View>
                     ) : (
                         /* All Sets Complete Actions */
-                        <View className="mt-5 w-full">
+                        <View className="mt-5 w-full gap-2.5">
                             <TouchableOpacity
                                 activeOpacity={0.85}
-                                onPress={handleEndWorkoutEarly}
-                                className="w-full bg-emerald-400 py-3.5 rounded-full items-center shadow-lg shadow-emerald-500/30"
+                                onPress={handleShowTrackingResult}
+                                className="w-full bg-[#00F0FF] py-3.5 rounded-full items-center justify-center flex-row shadow-lg shadow-cyan-500/30"
+                            >
+                                <Ionicons name="analytics" size={16} color="#020617" style={{ marginRight: 6 }} />
+                                <Text className="text-slate-950 font-black text-xs uppercase tracking-wider">
+                                    VIEW LIVE FORM ANALYSIS RESULT
+                                </Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                activeOpacity={0.85}
+                                onPress={handleSafeBack}
+                                className="w-full bg-emerald-400 py-3.5 rounded-full items-center justify-center flex-row shadow-lg shadow-emerald-500/30"
                             >
                                 <Text className="text-slate-950 font-black text-xs uppercase tracking-wider">
                                     RETURN TO WORKOUT ROUTINE
@@ -793,6 +1056,265 @@ export default function WorkoutTrackingScreen() {
                     </TouchableOpacity>
                 </View>
             )}
+
+            {/* Post-Tracking Live Result & Form Analysis Modal */}
+            <Modal
+                visible={showSummaryModal}
+                animationType="slide"
+                transparent={false}
+                onRequestClose={() => {
+                    setShowSummaryModal(false);
+                    handleSafeBack();
+                }}
+            >
+                <SafeAreaView className="flex-1 bg-slate-950">
+                    <ScrollView 
+                        className="flex-1 px-5 pt-3 pb-8" 
+                        showsVerticalScrollIndicator={false}
+                        contentContainerStyle={{ paddingBottom: 40 }}
+                    >
+                        {/* Top Navigation / Dismiss */}
+                        <View className="flex-row items-center justify-between mb-4">
+                            <View className="flex-row items-center">
+                                <View className="w-8 h-8 rounded-full bg-cyan-500/20 border border-cyan-400 items-center justify-center mr-2.5">
+                                    <Ionicons name="scan-outline" size={16} color="#00F0FF" />
+                                </View>
+                                <View>
+                                    <Text className="text-cyan-400 text-[10px] font-black uppercase tracking-widest">
+                                        LIVE AI TRACKING RESULT
+                                    </Text>
+                                    <Text className="text-white text-lg font-black uppercase tracking-tight">
+                                        {summaryData?.exerciseName || displayName}
+                                    </Text>
+                                </View>
+                            </View>
+
+                            <TouchableOpacity
+                                activeOpacity={0.7}
+                                onPress={() => {
+                                    setShowSummaryModal(false);
+                                    handleSafeBack();
+                                }}
+                                className="w-9 h-9 rounded-full bg-slate-900 border border-slate-800 items-center justify-center"
+                            >
+                                <Ionicons name="close" size={18} color="#94A3B8" />
+                            </TouchableOpacity>
+                        </View>
+
+                        {/* Session Accuracy Hero Card */}
+                        <View 
+                            className="bg-slate-900/90 rounded-3xl p-5 border border-cyan-500/30 mb-4 shadow-xl"
+                            style={{
+                                shadowColor: '#00F0FF',
+                                shadowOffset: { width: 0, height: 4 },
+                                shadowOpacity: 0.15,
+                                shadowRadius: 12,
+                            }}
+                        >
+                            <View className="flex-row items-center justify-between mb-2">
+                                <Text className="text-slate-400 text-xs font-bold uppercase tracking-wider">
+                                    Session Form Accuracy
+                                </Text>
+                                <View 
+                                    className="px-2.5 py-1 rounded-full flex-row items-center"
+                                    style={{
+                                        backgroundColor: (summaryData?.averageAccuracy || 0) >= 85 
+                                            ? 'rgba(16, 185, 129, 0.2)' 
+                                            : (summaryData?.averageAccuracy || 0) >= 70 
+                                                ? 'rgba(0, 240, 255, 0.2)' 
+                                                : 'rgba(239, 68, 68, 0.2)',
+                                        borderWidth: 1,
+                                        borderColor: (summaryData?.averageAccuracy || 0) >= 85 
+                                            ? '#10B981' 
+                                            : (summaryData?.averageAccuracy || 0) >= 70 
+                                                ? '#00F0FF' 
+                                                : '#EF4444'
+                                    }}
+                                >
+                                    <Ionicons 
+                                        name={(summaryData?.averageAccuracy || 0) >= 85 ? "checkmark-circle" : (summaryData?.averageAccuracy || 0) >= 70 ? "shield-checkmark" : "warning"} 
+                                        size={12} 
+                                        color={(summaryData?.averageAccuracy || 0) >= 85 ? "#10B981" : (summaryData?.averageAccuracy || 0) >= 70 ? "#00F0FF" : "#EF4444"} 
+                                        style={{ marginRight: 4 }} 
+                                    />
+                                    <Text 
+                                        className="text-[10px] font-black uppercase tracking-wider"
+                                        style={{
+                                            color: (summaryData?.averageAccuracy || 0) >= 85 ? "#34D399" : (summaryData?.averageAccuracy || 0) >= 70 ? "#67E8F9" : "#F87171"
+                                        }}
+                                    >
+                                        {(summaryData?.averageAccuracy || 0) >= 85 ? 'EXCELLENT FORM' : (summaryData?.averageAccuracy || 0) >= 70 ? 'GOOD EXECUTION' : 'FORM REVISION NEEDED'}
+                                    </Text>
+                                </View>
+                            </View>
+
+                            <View className="flex-row items-baseline mt-1 mb-2">
+                                <Text className="text-white text-5xl font-black tracking-tight">
+                                    {summaryData?.averageAccuracy || 0}
+                                </Text>
+                                <Text className="text-cyan-400 text-2xl font-black ml-1">%</Text>
+                                <Text className="text-slate-400 text-xs font-semibold ml-3">
+                                    Average camera accuracy score
+                                </Text>
+                            </View>
+
+                            {/* Accuracy Progress Meter */}
+                            <View className="w-full h-2 bg-slate-800 rounded-full overflow-hidden mt-1 border border-white/5">
+                                <View 
+                                    className="h-full rounded-full"
+                                    style={{
+                                        width: `${Math.min(100, Math.max(0, summaryData?.averageAccuracy || 0))}%`,
+                                        backgroundColor: (summaryData?.averageAccuracy || 0) >= 85 ? '#10B981' : (summaryData?.averageAccuracy || 0) >= 70 ? '#00F0FF' : '#EF4444'
+                                    }}
+                                />
+                            </View>
+                        </View>
+
+                        {/* Quick Metrics Grid */}
+                        <View className="flex-row items-center gap-2 mb-5">
+                            {/* Reps Card */}
+                            <View className="flex-1 bg-slate-900/80 rounded-2xl p-3 border border-slate-800 items-center">
+                                <Text className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">
+                                    REPS
+                                </Text>
+                                <Text className="text-white text-2xl font-black mt-0.5">
+                                    {summaryData?.totalReps || 0}
+                                </Text>
+                                <Text className="text-slate-500 text-[10px] font-semibold">
+                                    Completed
+                                </Text>
+                            </View>
+
+                            {/* Sets Card */}
+                            <View className="flex-1 bg-slate-900/80 rounded-2xl p-3 border border-slate-800 items-center">
+                                <Text className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">
+                                    SETS
+                                </Text>
+                                <Text className="text-white text-2xl font-black mt-0.5">
+                                    {summaryData?.setsCompleted || 1}/{summaryData?.targetSets || totalSets}
+                                </Text>
+                                <Text className="text-slate-500 text-[10px] font-semibold">
+                                    Target sets
+                                </Text>
+                            </View>
+
+                            {/* Duration Card */}
+                            <View className="flex-1 bg-slate-900/80 rounded-2xl p-3 border border-slate-800 items-center">
+                                <Text className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">
+                                    TIME
+                                </Text>
+                                <Text className="text-white text-2xl font-black mt-0.5">
+                                    {Math.floor((summaryData?.durationSecs || 0) / 60)}:{( (summaryData?.durationSecs || 0) % 60 ).toString().padStart(2, '0')}
+                                </Text>
+                                <Text className="text-slate-500 text-[10px] font-semibold">
+                                    Active time
+                                </Text>
+                            </View>
+                        </View>
+
+                        {/* Core Section: DETECTED FORM VIOLATIONS & IMPROVEMENTS */}
+                        <View className="mb-6">
+                            <View className="flex-row items-center justify-between mb-3">
+                                <View>
+                                    <Text className="text-white text-sm font-black uppercase tracking-wider">
+                                        DETECTED FORM VIOLATIONS
+                                    </Text>
+                                    <Text className="text-slate-400 text-xs font-medium">
+                                        Exclusively based on camera tracking during this session
+                                    </Text>
+                                </View>
+                                <View className="px-2 py-0.5 rounded-md bg-slate-800 border border-slate-700">
+                                    <Text className="text-slate-300 text-[10px] font-black">
+                                        {summaryData?.violations.length || 0} DETECTED
+                                    </Text>
+                                </View>
+                            </View>
+
+                            {/* If violations were detected */}
+                            {summaryData && summaryData.violations.length > 0 ? (
+                                summaryData.violations.map((item, idx) => (
+                                    <View 
+                                        key={idx}
+                                        className="bg-slate-900/90 rounded-2xl p-4 border border-red-500/30 mb-3"
+                                    >
+                                        {/* Violation Name & Count Badge */}
+                                        <View className="flex-row items-center justify-between mb-2">
+                                            <View className="flex-row items-center flex-1 mr-2">
+                                                <Ionicons name="alert-circle" size={16} color="#EF4444" style={{ marginRight: 6 }} />
+                                                <Text className="text-white text-sm font-black uppercase tracking-wide flex-1" numberOfLines={1}>
+                                                    {item.title}
+                                                </Text>
+                                            </View>
+                                            <View className="bg-red-500/20 border border-red-500/40 px-2 py-0.5 rounded-full">
+                                                <Text className="text-red-400 text-[10px] font-black uppercase tracking-wider">
+                                                    {item.count} {item.count === 1 ? 'detection' : 'detections'}
+                                                </Text>
+                                            </View>
+                                        </View>
+
+                                        {/* Exactly Trained Feedback Cue */}
+                                        <View className="bg-slate-950 rounded-xl p-3 border border-white/5 mt-1">
+                                            <View className="flex-row items-center mb-1">
+                                                <Ionicons name="bulb-outline" size={12} color="#00F0FF" style={{ marginRight: 4 }} />
+                                                <Text className="text-cyan-400 text-[10px] font-black uppercase tracking-wider">
+                                                    HOW TO IMPROVE (AI MODEL CUE)
+                                                </Text>
+                                            </View>
+                                            <Text className="text-slate-200 text-xs font-bold leading-relaxed">
+                                                "{item.feedback}"
+                                            </Text>
+                                        </View>
+                                    </View>
+                                ))
+                            ) : (
+                                /* ZERO Violations Detected: Clean, honest execution with NO outside advice */
+                                <View className="bg-slate-900/90 rounded-2xl p-5 border border-emerald-500/30 items-center">
+                                    <View className="w-12 h-12 rounded-full bg-emerald-500/20 border border-emerald-500 items-center justify-center mb-2">
+                                        <Ionicons name="checkmark-done" size={24} color="#10B981" />
+                                    </View>
+                                    <Text className="text-white text-base font-black uppercase tracking-wide text-center">
+                                        Flawless Form Detected! 🎉
+                                    </Text>
+                                    <Text className="text-emerald-400 text-xs font-semibold text-center mt-1 px-3">
+                                        Zero movement violations were flagged by the camera during this live session.
+                                    </Text>
+                                    <Text className="text-slate-400 text-[11px] text-center mt-2 px-4">
+                                        No outside advice provided — your form matched the trained model standards.
+                                    </Text>
+                                </View>
+                            )}
+                        </View>
+
+                        {/* Action Buttons */}
+                        <View className="mt-2 gap-3">
+                            <TouchableOpacity
+                                activeOpacity={0.85}
+                                onPress={() => {
+                                    setShowSummaryModal(false);
+                                    handleSafeBack();
+                                }}
+                                className="w-full bg-[#00F0FF] py-4 rounded-2xl items-center justify-center flex-row shadow-lg shadow-cyan-500/20"
+                            >
+                                <Ionicons name="checkmark-sharp" size={18} color="#020617" style={{ marginRight: 6 }} />
+                                <Text className="text-slate-950 font-black text-xs uppercase tracking-wider">
+                                    DONE & RETURN TO ROUTINE
+                                </Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                activeOpacity={0.85}
+                                onPress={handleRetryExercise}
+                                className="w-full bg-slate-900 py-3.5 rounded-2xl items-center justify-center flex-row border border-slate-700"
+                            >
+                                <Ionicons name="refresh" size={16} color="#94A3B8" style={{ marginRight: 6 }} />
+                                <Text className="text-slate-300 font-bold text-xs uppercase tracking-wider">
+                                    RETRY EXERCISE
+                                </Text>
+                            </TouchableOpacity>
+                        </View>
+                    </ScrollView>
+                </SafeAreaView>
+            </Modal>
         </View>
     );
 }

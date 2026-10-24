@@ -14,7 +14,7 @@ export const WorkoutScreen = ({ exercise, onBack }: { exercise: ExerciseMetadata
     const device = useCameraDevice('front');
     const photoOutput = usePhotoOutput();
     const cameraOutputs = useMemo(() => [photoOutput], [photoOutput]);
-    const cameraRef = useRef<Camera>(null);
+    const cameraRef = useRef<any>(null);
     const [isTracking, setIsTracking] = useState(false);
     const [feedbackData, setFeedbackData] = useState<FeedbackData | null>(null);
     const [isConnected, setIsConnected] = useState(false);
@@ -51,7 +51,7 @@ export const WorkoutScreen = ({ exercise, onBack }: { exercise: ExerciseMetadata
                         qualityPrioritization: 'speed',
                         flashMode: 'off',
                         enableShutterSound: false
-                    }, {});
+                    } as any, {});
                     
                     if (photoFile && active) {
                         const base64 = await FileSystem.readAsStringAsync(`file://${photoFile.filePath}`, {

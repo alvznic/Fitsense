@@ -16,69 +16,44 @@ import { api } from '../../../services/api';
 
 const MOVEMENT_BIOMECHANICS_MAP: Record<string, { mastered: string; proficient: string; needsFocus: string }> = {
   'dumbbell lateral raises': {
-    mastered: 'Form locked. Advance to Lean-Away Lateral Raises or 2s pause-rep peak holds.',
-    proficient: 'Solid form. Avoid shoulder shrugging; lead with elbows and control the 3s descent.',
-    needsFocus: 'Camera flagged torso swing; keep torso upright and limit abduction to shoulder level.',
+    mastered: 'Good form! Keep it up! Zero movement violations detected by camera.',
+    proficient: 'Keep your arms mostly straight and do not lift higher than your shoulders.',
+    needsFocus: 'Stop swinging your body! Stand straight, keep arms mostly straight, and lift to shoulder level.',
   },
   'lateral raises': {
-    mastered: 'Form locked. Advance to Lean-Away Lateral Raises or 2s pause-rep peak holds.',
-    proficient: 'Solid form. Avoid shoulder shrugging; lead with elbows and control the 3s descent.',
-    needsFocus: 'Camera flagged torso swing; keep torso upright and limit abduction to shoulder level.',
+    mastered: 'Good form! Keep it up! Zero movement violations detected by camera.',
+    proficient: 'Keep your arms mostly straight and do not lift higher than your shoulders.',
+    needsFocus: 'Stop swinging your body! Stand straight, keep arms mostly straight, and lift to shoulder level.',
   },
   'dumbbell bicep curls': {
-    mastered: 'Strict form mastered. Progress to Incline Dumbbell Curls to target long-head stretch.',
-    proficient: 'Good elbow stability. Keep wrists neutral and pause 1s at peak concentric squeeze.',
-    needsFocus: 'Elbow flare / forward drift detected. Pin elbows to ribcage and control negative descent.',
+    mastered: 'Good form! Keep it up! Strict form and full extension maintained.',
+    proficient: 'Keep your elbows pinned to your sides and curl all the way up.',
+    needsFocus: 'Stop swinging your body! Keep elbows pinned to your sides and curl with strict form.',
   },
   'bicep curls': {
-    mastered: 'Strict form mastered. Progress to Incline Dumbbell Curls to target long-head stretch.',
-    proficient: 'Good elbow stability. Keep wrists neutral and pause 1s at peak concentric squeeze.',
-    needsFocus: 'Elbow flare / forward drift detected. Pin elbows to ribcage and control negative descent.',
+    mastered: 'Good form! Keep it up! Strict form and full extension maintained.',
+    proficient: 'Keep your elbows pinned to your sides and curl all the way up.',
+    needsFocus: 'Stop swinging your body! Keep elbows pinned to your sides and curl with strict form.',
   },
   'bodyweight squats': {
-    mastered: 'Depth and hip hinge mastered. Progress to Bulgarian Split Squats or 3s Tempo Squats.',
-    proficient: 'Consistent depth. Keep knees tracking outward over toes and avoid valgus collapse.',
-    needsFocus: 'Incomplete depth or heel lift detected. Keep heels planted, chest proud, and hit 90° parallel.',
+    mastered: 'Great form! Keep it up! Deep hip hinge and knee tracking maintained.',
+    proficient: 'Keep your chest up and push your knees out throughout each rep.',
+    needsFocus: 'Squat deeper to break parallel, push your knees out, and keep chest up.',
   },
-  'bulgarian split squats': {
-    mastered: 'Single-leg balance locked. Progress to 1.5-rep bottom pulses for enhanced stability.',
-    proficient: 'Stable knee tracking. Maintain upright torso and drive through mid-foot of front leg.',
-    needsFocus: 'Excessive forward torso lean. Brace core, fix eyes forward, and drop back knee vertically.',
-  },
-  'bodyweight push-ups': {
-    mastered: 'Full range of motion locked. Progress to Diamond Push-Ups or Deficit Push-Ups.',
-    proficient: 'Solid cadence. Keep core tight and avoid lower-back sagging at lockout.',
-    needsFocus: 'Elbows flaring too wide (>75°). Tuck elbows to a 45° angle to protect anterior shoulders.',
-  },
-  'dumbbell bench press': {
-    mastered: 'Optimal pressing path. Advance to Incline Dumbbell Press or 1-second pause reps.',
-    proficient: 'Good shoulder retraction. Drive feet into floor and press in a smooth, symmetrical arc.',
-    needsFocus: 'Uneven lockout detected. Squeeze shoulder blades together and press simultaneously.',
+  'squats': {
+    mastered: 'Great form! Keep it up! Deep hip hinge and knee tracking maintained.',
+    proficient: 'Keep your chest up and push your knees out throughout each rep.',
+    needsFocus: 'Squat deeper to break parallel, push your knees out, and keep chest up.',
   },
   'dumbbell shoulder press': {
-    mastered: 'Shoulder stability mastered. Progress to Arnold Press for complete deltoid rotation.',
-    proficient: 'Good vertical path. Avoid hyperextending lumbar spine; brace abdominal wall.',
-    needsFocus: 'Excessive lower-back arching. Tuck pelvis under, squeeze glutes, and press overhead.',
+    mastered: 'Good form! Keep it up! Clean vertical path and shoulder stability maintained.',
+    proficient: 'Good form. Press straight overhead and control the lowering phase.',
+    needsFocus: 'Form breakdown detected. Stand straight, keep core braced, and press with control.',
   },
-  'plank': {
-    mastered: 'Core endurance solid. Advance to RKC Active Tension Plank or Extended Lever Planks.',
-    proficient: 'Good alignment. Avoid hip drop; actively squeeze glutes and push away from floor.',
-    needsFocus: 'Pelvis sagging detected by camera. Lift hips to create straight line from shoulders to ankles.',
-  },
-  'mountain climbers': {
-    mastered: 'High-speed hip stability achieved. Progress to Cross-Body Mountain Climbers.',
-    proficient: 'Clean rhythm. Keep hips low and shoulders stacked directly above wrists.',
-    needsFocus: 'Hips bouncing excessively high. Lower hips parallel to floor and drive knees forward smoothly.',
-  },
-  'bicycle crunches': {
-    mastered: 'Rotational core control mastered. Advance to Hanging Knee Twists or Russian Twists.',
-    proficient: 'Good cadence. Lead with the shoulder rather than pulling on neck with hands.',
-    needsFocus: 'Incomplete rotation detected. Focus on touching shoulder blade to opposite knee without pulling head.',
-  },
-  'dumbbell pullover': {
-    mastered: 'Lat stretch and ribcage control mastered. Progress to Dumbbell Straight-Arm Pullover.',
-    proficient: 'Good elbow angle. Maintain slight elbow bend and feel the stretch across the lats.',
-    needsFocus: 'Bending elbows excessively into tricep extension. Keep elbows softly locked in place.',
+  'bodyweight push-ups': {
+    mastered: 'Good form! Keep it up! Full range of motion and neutral spine maintained.',
+    proficient: 'Good form. Keep core tight and avoid lower-back sagging at lockout.',
+    needsFocus: 'Form breakdown detected. Maintain strict plank alignment and control your descent.',
   },
 };
 
@@ -543,10 +518,10 @@ export default function HistoryScreen() {
       } else {
         suggestedProgression =
           status === 'Mastered'
-            ? 'Form fully mastered. Advance to tempo pause reps or higher load.'
+            ? 'Good form! Keep it up! Zero major violations detected.'
             : status === 'Proficient'
-            ? 'Solid biomechanical execution. Focus on a controlled 3s negative descent.'
-            : 'Form breakdown detected under fatigue. Pin elbows, brace core, and hit full range of motion.';
+            ? 'Consistent execution detected. Maintain strict control on every repetition.'
+            : 'Form breakdown detected under fatigue. Maintain strict posture and controlled repetitions.';
       }
 
       return {
