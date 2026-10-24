@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, Modal, ScrollView } from 'react-native';
+import { StyleSheet, Text, View, TouchableOpacity, Modal, ScrollView, StatusBar } from 'react-native';
 import { Camera, useCameraDevice, useCameraPermission, usePhotoOutput } from 'react-native-vision-camera';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as ImageManipulator from 'expo-image-manipulator';
@@ -652,13 +652,15 @@ export default function WorkoutTrackingScreen() {
     const repProgress = targetReps > 0 ? Math.min(100, Math.max(0, (repsInCurrentSet / targetReps) * 100)) : 0;
 
     return (
-        <View className="flex-1 justify-center bg-black">
+        <View className="flex-1 bg-black">
+            <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
             <Camera
                 ref={cameraRef}
-                style={StyleSheet.absoluteFill}
+                style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]}
                 device={device}
                 isActive={true}
                 outputs={cameraOutputs}
+                resizeMode="cover"
             />
             
             {/* Draw HUD on top of the camera */}

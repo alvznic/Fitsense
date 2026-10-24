@@ -149,8 +149,8 @@ export default function HistoryScreen() {
   const [workoutPlans, setWorkoutPlans] = useState<any[]>([]);
   const [profile, setProfile] = useState<any>(null);
 
-  // Tab mode: 'weekly' (All Performed Weeks & Day Breakdown) vs 'calendar' (Calendar & Session Log)
-  const [activeTab, setActiveTab] = useState<'weekly' | 'calendar'>('weekly');
+  // Tab mode: 'calendar' (Calendar & Session Logs) vs 'weekly' (All Performed Weeks & Day Breakdown)
+  const [activeTab, setActiveTab] = useState<'calendar' | 'weekly'>('calendar');
 
   // Currently expanded weekly card ID (toggles open when clicked)
   const [expandedWeekId, setExpandedWeekId] = useState<string | null>(null);
@@ -766,31 +766,6 @@ export default function HistoryScreen() {
             activeOpacity={0.8}
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-              setActiveTab('weekly');
-            }}
-            className={`flex-1 py-2 rounded-xl items-center flex-row justify-center ${
-              activeTab === 'weekly' ? 'bg-white shadow-xs' : ''
-            }`}
-          >
-            <Ionicons
-              name="layers-outline"
-              size={14}
-              color={activeTab === 'weekly' ? '#8B0000' : '#64748B'}
-              style={{ marginRight: 6 }}
-            />
-            <Text
-              className={`text-xs font-black ${
-                activeTab === 'weekly' ? 'text-[#8B0000]' : 'text-slate-500'
-              }`}
-            >
-              Weekly Performance
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
               setActiveTab('calendar');
             }}
             className={`flex-1 py-2 rounded-xl items-center flex-row justify-center ${
@@ -809,6 +784,31 @@ export default function HistoryScreen() {
               }`}
             >
               Calendar & Logs
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+              setActiveTab('weekly');
+            }}
+            className={`flex-1 py-2 rounded-xl items-center flex-row justify-center ${
+              activeTab === 'weekly' ? 'bg-white shadow-xs' : ''
+            }`}
+          >
+            <Ionicons
+              name="layers-outline"
+              size={14}
+              color={activeTab === 'weekly' ? '#8B0000' : '#64748B'}
+              style={{ marginRight: 6 }}
+            />
+            <Text
+              className={`text-xs font-black ${
+                activeTab === 'weekly' ? 'text-[#8B0000]' : 'text-slate-500'
+              }`}
+            >
+              Weekly Performance
             </Text>
           </TouchableOpacity>
         </View>
