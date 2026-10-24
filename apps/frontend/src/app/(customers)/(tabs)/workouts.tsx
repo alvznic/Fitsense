@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, Alert, StatusBar } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, Alert, StatusBar, DeviceEventEmitter } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -35,6 +35,7 @@ export default function WorkoutsTabScreen() {
   const [selectedDetailExercise, setSelectedDetailExercise] = useState<ExerciseDetail | null>(null);
   const [isDetailModalVisible, setIsDetailModalVisible] = useState(false);
   const [, setRefVideosTick] = useState<number>(0);
+  const [completedWeekDays, setCompletedWeekDays] = useState<string[]>([]);
 
   // Full 7-day schedule starting on Sunday - no hardcoded training flags
   const DAYS = [
@@ -46,6 +47,23 @@ export default function WorkoutsTabScreen() {
     { key: 'Friday', label: 'FRI' },
     { key: 'Saturday', label: 'SAT' },
   ];
+
+  // Immediate synchronization when workout routines or schedule are updated from profile
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener('WORKOUTS_UPDATED', (payload: any) => {
+      if (payload?.plans && Array.isArray(payload.plans) && payload.plans.length > 0) {
+        setWeeklyPlans(payload.plans);
+      }
+      if (payload?.availableDays && Array.isArray(payload.availableDays) && payload.availableDays.length > 0) {
+        setAvailableDays(payload.availableDays);
+      }
+      if (payload?.targetDay) {
+        setSelectedDay(payload.targetDay);
+      }
+      fetchPlans();
+    });
+    return () => sub.remove();
+  }, []);
 
   // Real-time synchronization of admin-assigned reference videos
   useEffect(() => {
@@ -82,9 +100,10 @@ export default function WorkoutsTabScreen() {
   const fetchPlans = async () => {
     try {
       setIsLoading(true);
-      const [plansRes, profileRes] = await Promise.all([
+      const [plansRes, profileRes, sessionsRes] = await Promise.all([
         api.get('/workouts'),
         api.get('/auth/profile'),
+        api.get('/workouts/sessions').catch(() => ({ data: [] })),
       ]);
 
       if (plansRes.data && plansRes.data.length > 0) {
@@ -94,7 +113,9 @@ export default function WorkoutsTabScreen() {
         try {
           setIsGenerating(true);
           const genRes = await api.post('/workouts/generate');
-          if (genRes.data?.data && genRes.data.data.length > 0) {
+          if (genRes.data && Array.isArray(genRes.data) && genRes.data.length > 0) {
+            setWeeklyPlans(genRes.data);
+          } else if (genRes.data?.data && genRes.data.data.length > 0) {
             setWeeklyPlans(genRes.data.data);
           }
         } catch (e) {
@@ -104,10 +125,40 @@ export default function WorkoutsTabScreen() {
         }
       }
 
+      // Track completed days in the current week to protect historical training records
+      const now = new Date();
+      const dayOfWeek = now.getDay();
+      const diffToMonday = (dayOfWeek === 0 ? -6 : 1) - dayOfWeek;
+      const startOfWeek = new Date(now);
+      startOfWeek.setDate(now.getDate() + diffToMonday);
+      startOfWeek.setHours(0, 0, 0, 0);
+
+      const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      const cDays = new Set<string>();
+      (sessionsRes.data || []).forEach((s: any) => {
+        if (s.completedAt && new Date(s.completedAt) >= startOfWeek) {
+          const sDate = new Date(s.completedAt);
+          cDays.add(WEEKDAY_NAMES[sDate.getDay()].toLowerCase());
+          if (s.workoutPlan?.day) {
+            cDays.add(s.workoutPlan.day.trim().toLowerCase());
+          }
+        }
+      });
+      setCompletedWeekDays(Array.from(cDays));
+
       // Use the profile's availableDays as the source of truth
       const profileDays: string[] = profileRes.data?.availableDays || [];
       if (profileDays.length > 0) {
         setAvailableDays(profileDays);
+        // If current selectedDay was removed from training days and has no plan, auto-switch to a valid training day with a routine
+        if (!profileDays.some(d => d.toLowerCase() === selectedDay.toLowerCase())) {
+          const matchPlan = plansRes.data?.find((p: any) => profileDays.some(d => d.toLowerCase() === p.day?.toLowerCase()));
+          if (matchPlan?.day) {
+            setSelectedDay(matchPlan.day);
+          } else if (profileDays[0]) {
+            setSelectedDay(profileDays[0]);
+          }
+        }
       }
     } catch (error) {
       console.error('Error fetching plans:', error);
@@ -131,7 +182,7 @@ export default function WorkoutsTabScreen() {
   const handleRegenerate = async () => {
     Alert.alert(
       "Regenerate AI Plan",
-      "Are you sure? This will create a fresh workout routine aligned with your fitness goals and equipment.",
+      "This will create fresh routines for today and remaining days this week based on your profile (injuries, equipment, available days). Completed days will be kept safe.",
       [
         { text: "Cancel", style: "cancel" },
         { 
@@ -266,15 +317,8 @@ export default function WorkoutsTabScreen() {
     return detail.modelId || 'bodyweight_push_ups';
   };
 
-  let currentPlan = weeklyPlans.find(p => p.day?.toLowerCase() === selectedDay.toLowerCase());
-  if (!currentPlan && availableDays.some(d => d.toLowerCase() === selectedDay.toLowerCase()) && weeklyPlans.length > 0) {
-    const selIdx = availableDays.findIndex(d => d.toLowerCase() === selectedDay.toLowerCase());
-    if (selIdx !== -1 && weeklyPlans[selIdx]) {
-      currentPlan = weeklyPlans[selIdx];
-    } else {
-      currentPlan = weeklyPlans.find(p => !availableDays.some(d => d.toLowerCase() === p.day?.toLowerCase()));
-    }
-  }
+  // Strictly match the workout plan by the selected day
+  const currentPlan = weeklyPlans.find(p => p.day?.trim().toLowerCase() === selectedDay.trim().toLowerCase());
   const hasPlanForDay = Boolean(currentPlan && currentPlan.exercises && currentPlan.exercises.length > 0);
 
   // A day is a rest day if the user did NOT mark it as available in their profile
@@ -327,7 +371,7 @@ export default function WorkoutsTabScreen() {
             <TouchableOpacity 
               activeOpacity={0.8}
               onPress={handleResetChecklist}
-              className="bg-white border border-slate-200 px-3 py-1.5 rounded-full flex-row items-center shadow-xs mr-2"
+              className="bg-white border border-slate-200 px-3 py-1.5 rounded-full flex-row items-center mr-2"
             >
               <Ionicons name="checkmark-circle-outline" size={14} color="#64748B" style={{ marginRight: 3 }} />
               <Text className="text-slate-600 font-extrabold text-xs">Clear</Text>
@@ -337,7 +381,7 @@ export default function WorkoutsTabScreen() {
               activeOpacity={0.8}
               onPress={handleRegenerate}
               disabled={isGenerating}
-              className="bg-white border border-slate-200 px-3.5 py-1.5 rounded-full flex-row items-center shadow-xs"
+              className="bg-white border border-slate-200 px-3.5 py-1.5 rounded-full flex-row items-center"
             >
               {isGenerating ? (
                 <ActivityIndicator size="small" color="#E61E4D" />
@@ -382,12 +426,23 @@ export default function WorkoutsTabScreen() {
               availableDays.some(d => d.toLowerCase() === item.key.toLowerCase()) ||
               weeklyPlans.some(p => p.day?.toLowerCase() === item.key.toLowerCase());
             
+            const DAY_ORDER: Record<string, number> = {
+              monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6, sunday: 7
+            };
+            const currentDayNum = new Date().getDay();
+            const todayIso = currentDayNum === 0 ? 7 : currentDayNum;
+            const itemIso = DAY_ORDER[item.key.toLowerCase()] ?? 8;
+            const isPastDay = itemIso < todayIso;
+            const isCompletedDay = completedWeekDays.includes(item.key.toLowerCase());
+
             // Determine label badge
             let statusText = '• REST';
-            if (isToday) {
+            if (isCompletedDay) {
+              statusText = '✓ DONE';
+            } else if (isToday) {
               statusText = 'TODAY';
             } else if (isTrainingDay) {
-              statusText = 'WORKOUT';
+              statusText = isPastDay ? 'LOCKED' : 'WORKOUT';
             }
 
             return (
@@ -438,7 +493,7 @@ export default function WorkoutsTabScreen() {
         <View className="px-6">
           {/* Rest Day Message Card if user tapped a rest day */}
           {isRestDay ? (
-            <View className="bg-white rounded-[28px] p-6 my-2 shadow-sm border border-slate-100">
+            <View className="bg-white rounded-[28px] p-6 my-2 border border-slate-100">
               {/* Header */}
               <View className="items-center mb-5">
                 <View className="w-16 h-16 rounded-3xl bg-amber-50 items-center justify-center mb-3 border border-amber-100">
@@ -500,7 +555,7 @@ export default function WorkoutsTabScreen() {
               )}
             </View>
           ) : exercises.length === 0 ? (
-            <View className="bg-white rounded-[26px] p-6 my-2 shadow-xs border border-slate-100 items-center">
+            <View className="bg-white rounded-[26px] p-6 my-2 border border-slate-100 items-center">
               <View className="w-14 h-14 rounded-2xl bg-cyan-50 items-center justify-center mb-3 border border-cyan-100">
                 <Ionicons name="sparkles" size={26} color="#00F0FF" />
               </View>
@@ -511,7 +566,7 @@ export default function WorkoutsTabScreen() {
               <TouchableOpacity
                 activeOpacity={0.85}
                 onPress={handleRegenerate}
-                className="bg-[#00F0FF] px-6 py-3 rounded-full flex-row items-center shadow-xs"
+                className="bg-[#00F0FF] px-6 py-3 rounded-full flex-row items-center"
               >
                 <Ionicons name="flash" size={15} color="#020617" />
                 <Text className="text-slate-950 font-black text-xs uppercase tracking-wider ml-1.5">
@@ -521,6 +576,34 @@ export default function WorkoutsTabScreen() {
             </View>
           ) : (
             <>
+              {/* Completed Routine Lock Banner */}
+              {completedWeekDays.includes((selectedDay || '').toLowerCase()) && (
+                <View className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 mb-2.5 flex-row items-center">
+                  <Ionicons name="checkmark-circle" size={18} color="#059669" style={{ marginRight: 8 }} />
+                  <View className="flex-1">
+                    <Text className="text-emerald-900 font-extrabold text-xs">Workout Completed</Text>
+                    <Text className="text-emerald-700 font-medium text-[11px] mt-0.5">
+                      This routine is locked to preserve your completed training history.
+                    </Text>
+                  </View>
+                </View>
+              )}
+
+              {/* Past Workout Archive Banner */}
+              {!completedWeekDays.includes((selectedDay || '').toLowerCase()) && 
+               ((['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].indexOf((selectedDay || '').toLowerCase()) + 1) < (new Date().getDay() === 0 ? 7 : new Date().getDay())) && 
+               hasPlanForDay && (
+                <View className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 mb-2.5 flex-row items-center">
+                  <Ionicons name="lock-closed" size={16} color="#64748B" style={{ marginRight: 8 }} />
+                  <View className="flex-1">
+                    <Text className="text-slate-900 font-extrabold text-xs">Past Routine (Locked)</Text>
+                    <Text className="text-slate-600 font-medium text-[11px] mt-0.5">
+                      This day has passed. The workout is preserved to protect your weekly history and prevent changes.
+                    </Text>
+                  </View>
+                </View>
+              )}
+
               {/* Exercises Section Header */}
               <View className="flex-row justify-between items-center mb-3 mt-2 px-1">
                 <Text className="text-slate-400 text-[11px] font-black tracking-widest uppercase">
@@ -543,7 +626,7 @@ export default function WorkoutsTabScreen() {
                 return (
                   <View 
                     key={exercise.id}
-                    className="bg-white rounded-[26px] p-5 mb-4 shadow-sm border border-slate-100/90 overflow-hidden"
+                    className="bg-white rounded-[26px] p-5 mb-4 border border-slate-100 overflow-hidden"
                   >
                     {/* Card Header Row */}
                     <View className="flex-row items-center justify-between">
@@ -559,7 +642,7 @@ export default function WorkoutsTabScreen() {
                           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                           className="relative mr-3.5"
                         >
-                          <View className="w-14 h-14 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 shadow-2xs">
+                          <View className="w-14 h-14 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200">
                             <Image
                               source={{ uri: details.imageUrl }}
                               style={{ width: 56, height: 56 }}
@@ -570,7 +653,7 @@ export default function WorkoutsTabScreen() {
 
                           {/* Completion or Step Order Badge */}
                           <View 
-                            className={`absolute -top-1.5 -left-1.5 w-5.5 h-5.5 rounded-full items-center justify-center border-2 border-white shadow-2xs ${
+                            className={`absolute -top-1.5 -left-1.5 w-5.5 h-5.5 rounded-full items-center justify-center border-2 border-white ${
                               isExerciseFinished 
                                 ? 'bg-emerald-500' 
                                 : index === 0 
@@ -627,7 +710,7 @@ export default function WorkoutsTabScreen() {
                           activeOpacity={0.8}
                           onPress={() => openExerciseDetails(exercise)}
                           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                          className="bg-slate-50 border border-slate-200/90 px-3 py-1.5 rounded-xl flex-row items-center shadow-2xs"
+                          className="bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl flex-row items-center"
                         >
                           <Ionicons name="book-outline" size={13} color="#E61E4D" style={{ marginRight: 3 }} />
                           <Text className="text-[#E61E4D] font-extrabold text-xs">Guide</Text>
@@ -655,10 +738,10 @@ export default function WorkoutsTabScreen() {
                         <TouchableOpacity
                           activeOpacity={0.85}
                           onPress={() => openExerciseDetails(exercise)}
-                          className="bg-slate-50/90 border border-slate-200/70 rounded-2xl p-3 mb-4 flex-row items-center justify-between"
+                          className="bg-slate-50 border border-slate-200 rounded-2xl p-3 mb-4 flex-row items-center justify-between"
                         >
                           <View className="flex-row items-center flex-1 mr-2">
-                            <View className="w-6 h-6 rounded-lg bg-[#E61E4D]/10 items-center justify-center mr-2">
+                            <View className="w-6 h-6 rounded-lg bg-rose-50 items-center justify-center mr-2">
                               <Ionicons name="sparkles" size={12} color="#E61E4D" />
                             </View>
                             <Text className="text-slate-700 font-medium text-xs flex-1" numberOfLines={1}>
@@ -666,7 +749,7 @@ export default function WorkoutsTabScreen() {
                             </Text>
                           </View>
 
-                          <View className="flex-row items-center bg-white border border-slate-200 px-2.5 py-1 rounded-full shadow-2xs">
+                          <View className="flex-row items-center bg-white border border-slate-200 px-2.5 py-1 rounded-full">
                             <Text className="text-[#E61E4D] font-extrabold text-[11px] mr-0.5">Full Guide</Text>
                             <Ionicons name="chevron-forward" size={12} color="#E61E4D" />
                           </View>
@@ -697,7 +780,7 @@ export default function WorkoutsTabScreen() {
                             <View
                               key={sIdx}
                               className={`flex-row justify-between items-center py-3 px-3 rounded-xl mb-1.5 ${
-                                isDone ? 'bg-emerald-50/40 border border-emerald-100/60' : 'bg-slate-50/70'
+                                isDone ? 'bg-emerald-50 border border-emerald-100' : 'bg-slate-50'
                               }`}
                             >
                               <TouchableOpacity
@@ -766,7 +849,7 @@ export default function WorkoutsTabScreen() {
                               restSecs: String(exercise.restSecs || exercise.restTime || 60),
                             }
                           })}
-                          className={`mt-4 py-3.5 px-5 rounded-2xl flex-row items-center justify-center border shadow-xs ${
+                          className={`mt-4 py-3.5 px-5 rounded-2xl flex-row items-center justify-center border ${
                             isExerciseFinished 
                               ? 'bg-emerald-50 border-emerald-200' 
                               : 'bg-slate-900 border-slate-900'

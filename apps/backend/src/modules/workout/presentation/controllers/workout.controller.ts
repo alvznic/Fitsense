@@ -29,9 +29,20 @@ export class WorkoutController {
     const plans = await this.prisma.workoutPlan.findMany({
       where: { customerId: customer.id },
       include: { exercises: { orderBy: { order: 'asc' } } },
-      orderBy: { id: 'asc' }
+      orderBy: { id: 'desc' }
     });
-    return plans;
+    
+    // Deduplicate by day name to guarantee zero duplicate days
+    const seen = new Set<string>();
+    const uniquePlans = [];
+    for (const plan of plans) {
+      const dayKey = (plan.day || '').trim().toLowerCase();
+      if (!seen.has(dayKey)) {
+        seen.add(dayKey);
+        uniquePlans.push(plan);
+      }
+    }
+    return uniquePlans.reverse();
   }
 
   @UseGuards(AuthGuard('jwt'))

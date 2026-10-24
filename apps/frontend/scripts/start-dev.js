@@ -77,7 +77,66 @@ async function ensurePortIsFree(port, maxAttempts = 5) {
   }
 }
 
+function patchExpoRouterNavigationContext() {
+  try {
+    const fs = require('fs');
+    const path = require('path');
+    const targetFile = path.resolve(__dirname, '../node_modules/expo-router/build/react-navigation/core/NavigationStateContext.js');
+    if (fs.existsSync(targetFile)) {
+      let content = fs.readFileSync(targetFile, 'utf8');
+      if (content.includes('get getKey()')) {
+        content = content.replace(
+          /exports\.NavigationStateContext = React\.createContext\(\{[\s\S]*?\}\);/,
+          `exports.NavigationStateContext = React.createContext({
+    isDefault: true,
+    getKey: () => undefined,
+    setKey: () => {},
+    getState: () => undefined,
+    setState: () => {},
+    getIsInitial: () => false,
+});`
+        );
+        fs.writeFileSync(targetFile, content, 'utf8');
+        console.log('✅ [FitSense] Auto-patched expo-router NavigationStateContext for crash-free navigation!');
+      }
+    }
+    const unhandledFile = path.resolve(__dirname, '../node_modules/expo-router/build/react-navigation/native/UnhandledLinkingContext.js');
+    if (fs.existsSync(unhandledFile)) {
+      let uContent = fs.readFileSync(unhandledFile, 'utf8');
+      if (uContent.includes('get lastUnhandledLink()')) {
+        uContent = uContent.replace(
+          /exports\.UnhandledLinkingContext = React\.createContext\(\{[\s\S]*?\}\);/,
+          `exports.UnhandledLinkingContext = React.createContext({
+    lastUnhandledLink: undefined,
+    setLastUnhandledLink: () => {},
+});`
+        );
+        fs.writeFileSync(unhandledFile, uContent, 'utf8');
+        console.log('✅ [FitSense] Auto-patched expo-router UnhandledLinkingContext for crash-free navigation!');
+      }
+    }
+  } catch (err) {}
+}
+
+function sanitizeExpoSettings() {
+  try {
+    const fs = require('fs');
+    const path = require('path');
+    const settingsPath = path.resolve(__dirname, '../.expo/settings.json');
+    if (fs.existsSync(settingsPath)) {
+      const data = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+      if (data.urlRandomness && data.urlRandomness.includes('_')) {
+        data.urlRandomness = data.urlRandomness.replace(/_/g, '-').toLowerCase();
+        fs.writeFileSync(settingsPath, JSON.stringify(data, null, 2), 'utf8');
+        console.log('✅ [FitSense] Sanitized .expo/settings.json urlRandomness (removed illegal underscores for Android)!');
+      }
+    }
+  } catch (e) {}
+}
+
 async function start() {
+  patchExpoRouterNavigationContext();
+  sanitizeExpoSettings();
   // Allocate up to 8GB of memory to prevent Node.js heap exhaustion during bundling
   process.env.NODE_OPTIONS = `${process.env.NODE_OPTIONS || ''} --max-old-space-size=8192`.trim();
 
@@ -86,8 +145,22 @@ async function start() {
   const portArgIndex = userArgs.indexOf('--port') !== -1 ? userArgs.indexOf('--port') : userArgs.indexOf('-p');
   const targetPort = portArgIndex !== -1 && userArgs[portArgIndex + 1] ? parseInt(userArgs[portArgIndex + 1], 10) : 8081;
 
-  // Build clean argument list, guaranteeing --port is always explicit so it never drifts to 8082
-  const args = userArgs.length > 0 ? userArgs : ['--dev-client', '--port', String(targetPort)];
+  // Build clean argument list, ensuring essential flags are preserved and custom flags are translated
+  const filteredArgs = userArgs.filter(a => a !== '--wifi');
+  if (userArgs.includes('--wifi') && !filteredArgs.includes('--lan')) {
+    filteredArgs.push('--lan');
+  }
+  // Default to LAN mode unless tunnel or localhost is explicitly requested
+  if (!filteredArgs.includes('--tunnel') && !filteredArgs.includes('--lan') && !filteredArgs.includes('--localhost')) {
+    filteredArgs.push('--lan');
+  }
+  if (!filteredArgs.includes('--port') && !filteredArgs.includes('-p')) {
+    filteredArgs.push('--port', String(targetPort));
+  }
+  if (!filteredArgs.includes('--dev-client') && !filteredArgs.includes('--go') && !filteredArgs.includes('--web')) {
+    filteredArgs.push('--dev-client');
+  }
+  const args = filteredArgs;
 
   console.log(`\n==================================================`);
 
@@ -96,30 +169,52 @@ async function start() {
 
   // 2. Auto-detect active Wi-Fi IP
   const localIp = getLocalIp();
+  const isTunnel = args.includes('--tunnel');
   process.env.REACT_NATIVE_PACKAGER_HOSTNAME = localIp;
   console.log(`🚀 [FitSense] Dynamic IP detected: ${localIp}`);
 
-  // 3. Auto reverse port if Android USB device is connected
+  // 3. Setup USB reverse if device connected, WITHOUT blocking Wi-Fi / Tunnel
   try {
     const adbOut = execSync('adb devices', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
     const lines = adbOut.trim().split('\n').slice(1);
     const hasDevice = lines.some(l => l.includes('\tdevice'));
-    const isTunnel = args.includes('--tunnel');
-    if (hasDevice && !isTunnel) {
+    if (hasDevice) {
       execSync(`adb reverse tcp:${targetPort} tcp:${targetPort}`, { stdio: 'ignore' });
-      process.env.REACT_NATIVE_PACKAGER_HOSTNAME = 'localhost';
-      console.log(`📱 [FitSense] USB Android device connected. Port ${targetPort} reversed to localhost!`);
-    } else if (isTunnel) {
-      console.log(`🚇 [FitSense] Running in Tunnel mode`);
+      console.log(`📱 [FitSense] USB Android device connected. Reverse port ${targetPort} active!`);
+    }
+    if (isTunnel) {
+      console.log(`🚇 [FitSense] Running in Tunnel mode (bypasses Piso Wi-Fi router isolation)`);
     } else {
       console.log(`📡 [FitSense] Running in Wi-Fi mode (${localIp}:${targetPort})`);
+      console.log(`📲 [FitSense] Dev Client URL: exp+frontend://expo-development-client/?url=http%3A%2F%2F${localIp}%3A${targetPort}`);
     }
   } catch (e) {
-    console.log(`📡 [FitSense] Running in Wi-Fi mode (${localIp}:${targetPort})`);
+    if (isTunnel) {
+      console.log(`🚇 [FitSense] Running in Tunnel mode (bypasses Piso Wi-Fi router isolation)`);
+    } else {
+      console.log(`📡 [FitSense] Running in Wi-Fi mode (${localIp}:${targetPort})`);
+      console.log(`📲 [FitSense] Dev Client URL: exp+frontend://expo-development-client/?url=http%3A%2F%2F${localIp}%3A${targetPort}`);
+    }
   }
   console.log(`==================================================\n`);
 
-  // 4. Launch Expo directly in-process so it stays alive permanently
+  // 4. Prevent pipe EOF (\u0004 / Ctrl+D) from terminating Metro in captured pipes
+  const origOn = process.stdin.on;
+  process.stdin.on = function (event, listener) {
+    if (event === 'data') {
+      const wrapped = (chunk) => {
+        if (chunk) {
+          const str = typeof chunk === 'string' ? chunk : chunk.toString('utf8');
+          if (str === '\u0004' || str === '\x04') return;
+        }
+        return listener(chunk);
+      };
+      return origOn.call(this, event, wrapped);
+    }
+    return origOn.apply(this, arguments);
+  };
+
+  // 5. Launch Expo directly in-process so it stays alive permanently
   const expoCli = require.resolve('expo/bin/cli');
   process.argv = [process.argv[0], expoCli, 'start', ...args];
   require(expoCli);

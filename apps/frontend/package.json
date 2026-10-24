@@ -66,6 +66,8 @@
   },
   "scripts": {
     "start": "node ./scripts/start-dev.js",
+    "start:wifi": "node ./scripts/start-dev.js --wifi",
+    "start:tunnel": "node ./scripts/start-dev.js --tunnel",
     "dev": "node ./scripts/start-dev.js",
     "start:raw": "expo start",
     "reset-project": "node ./scripts/reset-project.js",

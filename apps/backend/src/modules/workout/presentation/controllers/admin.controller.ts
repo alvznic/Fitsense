@@ -832,10 +832,13 @@ export class AdminController {
       const rawDay = (p.day || 'Monday').trim();
       const normDay = rawDay.toLowerCase();
       const dayIndex = DAY_ORDER[normDay] ?? 8;
+      const formattedDay = rawDay.charAt(0).toUpperCase() + rawDay.slice(1).toLowerCase();
 
-      athlete.days.push({
+      // Check if this weekday is already added for this athlete (prevent duplicate days)
+      const existingIdx = athlete.days.findIndex((d: any) => d.day.toLowerCase() === normDay);
+      const dayEntry = {
         id: p.id,
-        day: rawDay.charAt(0).toUpperCase() + rawDay.slice(1).toLowerCase(),
+        day: formattedDay,
         dayIndex,
         name: p.name,
         description: p.description || `${p.name} customized for athlete goals and bio-metrics.`,
@@ -843,7 +846,16 @@ export class AdminController {
         exercises: p.exercises,
         createdAt: p.createdAt.toISOString().split('T')[0],
         status: AdminController.workoutStatusMap.get(p.id) || 'Active',
-      });
+      };
+
+      if (existingIdx !== -1) {
+        // Keep the newer routine (higher ID or later createdAt)
+        if (p.id > athlete.days[existingIdx].id) {
+          athlete.days[existingIdx] = dayEntry;
+        }
+      } else {
+        athlete.days.push(dayEntry);
+      }
     }
 
     // Attach sessions

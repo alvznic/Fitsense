@@ -167,7 +167,27 @@ export const Workouts: React.FC = () => {
     if (!Array.isArray(data) || data.length === 0) return [];
 
     const isAlreadyNormalized = data.every((item) => item.athleteName && Array.isArray(item.days));
-    if (isAlreadyNormalized) return data;
+    if (isAlreadyNormalized) {
+      // Deduplicate any repeated days (e.g. from rapid AI regeneration or concurrent requests)
+      return data.map((item) => {
+        const uniqueDaysMap = new Map<string, ScheduledDay>();
+        for (const d of item.days) {
+          const key = (d.day || '').trim().toLowerCase();
+          // Keep newest (highest id)
+          if (!uniqueDaysMap.has(key) || (d.id && d.id > (uniqueDaysMap.get(key)?.id || 0))) {
+            uniqueDaysMap.set(key, d);
+          }
+        }
+        const cleanDays = Array.from(uniqueDaysMap.values());
+        cleanDays.sort((a, b) => (a.dayIndex ?? 8) - (b.dayIndex ?? 8));
+        return {
+          ...item,
+          days: cleanDays,
+          weeklyDayCount: cleanDays.length,
+          totalExercises: cleanDays.reduce((acc, d) => acc + (d.exerciseCount || d.exercises?.length || 0), 0),
+        };
+      });
+    }
 
     const DAY_ORDER: Record<string, number> = {
       monday: 1,
