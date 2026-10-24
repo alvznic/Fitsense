@@ -12,16 +12,22 @@ This is an [Expo](https://expo.dev) project created with [`create-expo-app`](htt
 
 2. Start the app
 
-   ```bash
-   npx expo start
-   ```
+   - **Option 1: Standard Start (USB cable or direct Wi-Fi)**
+     ```bash
+     npm start
+     ```
+     *Auto-detects Wi-Fi IP and sets up USB reverse `adb reverse tcp:8081 tcp:8081` automatically.*
 
-In the output, you'll find options to open the app in a
+   - **Option 2: Wireless Tunnel Start (Wi-Fi without USB cable / Bypasses router AP isolation)**
+     ```bash
+     npm run start:tunnel
+     ```
+     *Bypasses "Host Unreachable" router isolation and automatically removes invalid underscores from tunnel URLs to prevent Android internal errors.*
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+   - **Option 3: Pure LAN Wi-Fi (Direct IP)**
+     ```bash
+     npm run start:wifi
+     ```
 
 You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 

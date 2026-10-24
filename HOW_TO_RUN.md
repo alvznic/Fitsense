@@ -83,6 +83,26 @@ npm start
 
 ---
 
+### Option D: Wireless Tunnel Start (Bypasses Router Host Unreachable / AP Isolation)
+*Use this if your Wi-Fi router isolates devices (giving "Host Unreachable") and you want to run purely over Wi-Fi with no USB cable plugged in.*
+
+```bash
+cd apps/frontend
+npm run start:tunnel
+```
+
+**Why this works:**
+1. **Bypasses Router Isolation**: Routes Metro bundler traffic through an encrypted tunnel over the internet, completely bypassing router-level AP/Client Isolation and 2.4 GHz vs 5 GHz band separation.
+2. **Crash-Free Subdomain Sanitization**: Automatically cleans `.expo/settings.json` to eliminate any underscores (`_`), which prevents Android's native HTTP library (`okhttp`) from crashing with `"Android internal error"`.
+3. **Auto-Patched Navigation**: Automatically patches Expo Router's navigation contexts (`NavigationStateContext` and `UnhandledLinkingContext`) so switching screens and days never crashes.
+4. **Active USB Bridge**: If a phone is plugged in via USB, it also creates an `adb reverse` bridge simultaneously as a fallback.
+
+**How to open on phone:**
+1. Scan the QR code shown in the terminal, OR
+2. In the **FitSense Dev Client** on your phone, tap or enter the tunnel URL (`exp://...exp.direct`).
+
+---
+
 ## Technical Details
 
 ### 1. AI Engine
