@@ -763,16 +763,39 @@ export default function HistoryScreen() {
         </Text>
 
         {/* View Mode Segment Switcher */}
-        <View className="flex-row bg-slate-200/80 p-1 rounded-2xl mt-3">
+        <View
+          style={{
+            flexDirection: 'row',
+            backgroundColor: '#E2E8F0',
+            padding: 4,
+            borderRadius: 16,
+            marginTop: 12,
+          }}
+        >
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
               setActiveTab('activity');
             }}
-            className={`flex-1 py-2 rounded-xl items-center flex-row justify-center ${
-              activeTab === 'activity' ? 'bg-white shadow-sm' : ''
-            }`}
+            style={{
+              flex: 1,
+              paddingVertical: 8,
+              borderRadius: 12,
+              alignItems: 'center',
+              flexDirection: 'row',
+              justifyContent: 'center',
+              backgroundColor: activeTab === 'activity' ? '#FFFFFF' : 'transparent',
+              ...(activeTab === 'activity'
+                ? {
+                    elevation: 2,
+                    shadowColor: '#000',
+                    shadowOffset: { width: 0, height: 1 },
+                    shadowOpacity: 0.08,
+                    shadowRadius: 2,
+                  }
+                : {}),
+            }}
           >
             <Ionicons
               name="fitness-outline"
@@ -781,9 +804,11 @@ export default function HistoryScreen() {
               style={{ marginRight: 6 }}
             />
             <Text
-              className={`text-xs font-black ${
-                activeTab === 'activity' ? 'text-[#8B0000]' : 'text-slate-500'
-              }`}
+              style={{
+                fontSize: 12,
+                fontWeight: '900',
+                color: activeTab === 'activity' ? '#8B0000' : '#64748B',
+              }}
             >
               Workout Activity
             </Text>
@@ -795,9 +820,24 @@ export default function HistoryScreen() {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
               setActiveTab('weekly');
             }}
-            className={`flex-1 py-2 rounded-xl items-center flex-row justify-center ${
-              activeTab === 'weekly' ? 'bg-white shadow-sm' : ''
-            }`}
+            style={{
+              flex: 1,
+              paddingVertical: 8,
+              borderRadius: 12,
+              alignItems: 'center',
+              flexDirection: 'row',
+              justifyContent: 'center',
+              backgroundColor: activeTab === 'weekly' ? '#FFFFFF' : 'transparent',
+              ...(activeTab === 'weekly'
+                ? {
+                    elevation: 2,
+                    shadowColor: '#000',
+                    shadowOffset: { width: 0, height: 1 },
+                    shadowOpacity: 0.08,
+                    shadowRadius: 2,
+                  }
+                : {}),
+            }}
           >
             <Ionicons
               name="layers-outline"
@@ -806,9 +846,11 @@ export default function HistoryScreen() {
               style={{ marginRight: 6 }}
             />
             <Text
-              className={`text-xs font-black ${
-                activeTab === 'weekly' ? 'text-[#8B0000]' : 'text-slate-500'
-              }`}
+              style={{
+                fontSize: 12,
+                fontWeight: '900',
+                color: activeTab === 'weekly' ? '#8B0000' : '#64748B',
+              }}
             >
               Weekly Performance
             </Text>
@@ -837,7 +879,10 @@ export default function HistoryScreen() {
              ══════════════════════════════════════════════════════════════ */
           <View className="gap-4">
             {/* Athlete Profile & Overall Lifetime Banner */}
-            <View className="bg-slate-900 rounded-[24px] p-5 mb-3 relative overflow-hidden shadow-md">
+            <View
+              style={{ elevation: 3 }}
+              className="bg-slate-900 rounded-[24px] p-5 mb-3 relative overflow-hidden"
+            >
               <View
                 style={{ backgroundColor: 'rgba(139, 0, 0, 0.25)' }}
                 className="absolute top-0 right-0 w-36 h-36 rounded-full -mr-10 -mt-10"
@@ -845,19 +890,36 @@ export default function HistoryScreen() {
 
               <View className="flex-row items-center justify-between mb-3 z-10">
                 <View className="flex-row items-center gap-1.5">
-                  <View className="bg-rose-500/20 border border-rose-500/40 px-2 py-0.5 rounded-md">
+                  <View
+                    style={{
+                      backgroundColor: 'rgba(244, 63, 94, 0.2)',
+                      borderColor: 'rgba(244, 63, 94, 0.4)',
+                      borderWidth: 1,
+                    }}
+                    className="px-2 py-0.5 rounded-md"
+                  >
                     <Text className="text-rose-300 text-[10px] font-black uppercase tracking-wider">
                       ATHLETE PROFILE
                     </Text>
                   </View>
-                  <View className="bg-white/10 px-2 py-0.5 rounded-md">
+                  <View
+                    style={{ backgroundColor: 'rgba(255, 255, 255, 0.1)' }}
+                    className="px-2 py-0.5 rounded-md"
+                  >
                     <Text className="text-white text-[10px] font-bold">
                       {athleteInfo.fitnessLevel}
                     </Text>
                   </View>
                 </View>
 
-                <View className="flex-row items-center bg-emerald-500/15 border border-emerald-400/30 px-2.5 py-0.5 rounded-full">
+                <View
+                  style={{
+                    backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                    borderColor: 'rgba(52, 211, 153, 0.3)',
+                    borderWidth: 1,
+                  }}
+                  className="flex-row items-center px-2.5 py-0.5 rounded-full"
+                >
                   <View className="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-1.5" />
                   <Text className="text-emerald-300 text-[10px] font-black uppercase">
                     Personal Report
@@ -873,8 +935,21 @@ export default function HistoryScreen() {
               </Text>
 
               {/* 4 Lifetime Metric Tiles */}
-              <View className="flex-row flex-wrap gap-2 mt-4 pt-3 border-t border-white/10 z-10">
-                <View className="flex-1 min-w-[130px] bg-white/5 rounded-xl p-2.5 border border-white/10">
+              <View
+                style={{
+                  borderTopColor: 'rgba(255, 255, 255, 0.12)',
+                  borderTopWidth: 1,
+                }}
+                className="flex-row flex-wrap gap-2 mt-4 pt-3 z-10"
+              >
+                <View
+                  style={{
+                    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+                    borderColor: 'rgba(255, 255, 255, 0.12)',
+                    borderWidth: 1,
+                  }}
+                  className="flex-1 min-w-[130px] rounded-xl p-2.5"
+                >
                   <Text className="text-slate-400 text-[10px] font-bold uppercase">Training Weeks</Text>
                   <Text className="text-white font-black text-base mt-0.5">
                     {weeklyData.weeklyCards.length} Weeks
@@ -884,7 +959,14 @@ export default function HistoryScreen() {
                   </Text>
                 </View>
 
-                <View className="flex-1 min-w-[130px] bg-white/5 rounded-xl p-2.5 border border-white/10">
+                <View
+                  style={{
+                    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+                    borderColor: 'rgba(255, 255, 255, 0.12)',
+                    borderWidth: 1,
+                  }}
+                  className="flex-1 min-w-[130px] rounded-xl p-2.5"
+                >
                   <Text className="text-slate-400 text-[10px] font-bold uppercase">Total Sessions</Text>
                   <Text className="text-white font-black text-base mt-0.5">
                     {weeklyData.totalSessions} Done
@@ -894,7 +976,14 @@ export default function HistoryScreen() {
                   </Text>
                 </View>
 
-                <View className="flex-1 min-w-[130px] bg-white/5 rounded-xl p-2.5 border border-white/10">
+                <View
+                  style={{
+                    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+                    borderColor: 'rgba(255, 255, 255, 0.12)',
+                    borderWidth: 1,
+                  }}
+                  className="flex-1 min-w-[130px] rounded-xl p-2.5"
+                >
                   <Text className="text-slate-400 text-[10px] font-bold uppercase">Form Precision</Text>
                   <Text className="text-white font-black text-base mt-0.5">
                     {weeklyData.avgAccuracy}%
@@ -904,7 +993,14 @@ export default function HistoryScreen() {
                   </Text>
                 </View>
 
-                <View className="flex-1 min-w-[130px] bg-white/5 rounded-xl p-2.5 border border-white/10">
+                <View
+                  style={{
+                    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+                    borderColor: 'rgba(255, 255, 255, 0.12)',
+                    borderWidth: 1,
+                  }}
+                  className="flex-1 min-w-[130px] rounded-xl p-2.5"
+                >
                   <Text className="text-slate-400 text-[10px] font-bold uppercase">Total Volume</Text>
                   <Text className="text-white font-black text-base mt-0.5">
                     {weeklyData.totalEnergyKcal} kcal
@@ -953,100 +1049,101 @@ export default function HistoryScreen() {
                     isExpanded ? 'border-[#8B0000] border-2' : 'border-slate-200'
                   }`}
                 >
-                  {/* Tappable Weekly Card Surface */}
-                  <TouchableOpacity
-                    activeOpacity={0.85}
-                    onPress={() => handleCardToggle(card.id)}
-                    className="p-5"
-                  >
-                    {/* Badges Row */}
-                    <View className="flex-row items-center flex-wrap gap-1.5 mb-2.5">
-                      <View className="bg-[#8B0000] px-2.5 py-0.5 rounded-md">
-                        <Text className="text-white text-[10px] font-black tracking-wide uppercase">
-                          WEEKLY PLAN
-                        </Text>
-                      </View>
-
-                      <View className="bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200 flex-row items-center">
-                        <Ionicons name="calendar" size={10} color="#8B0000" style={{ marginRight: 4 }} />
-                        <Text className="text-slate-800 text-[10px] font-bold">
-                          Week: {card.weekRange}
-                        </Text>
-                      </View>
-
-                      {card.status === 'Active' ? (
-                        <View className="bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 flex-row items-center">
-                          <View className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1" />
-                          <Text className="text-emerald-800 text-[10px] font-extrabold">
-                            Active Week
+                  <View className="p-5">
+                    {/* Header: Badges, Title, Scores (Tappable to Toggle Card) */}
+                    <TouchableOpacity
+                      activeOpacity={0.85}
+                      onPress={() => handleCardToggle(card.id)}
+                    >
+                      {/* Badges Row */}
+                      <View className="flex-row items-center flex-wrap gap-1.5 mb-2.5">
+                        <View className="bg-[#8B0000] px-2.5 py-0.5 rounded-md">
+                          <Text className="text-white text-[10px] font-black tracking-wide uppercase">
+                            WEEKLY PLAN
                           </Text>
                         </View>
-                      ) : (
-                        <View className="bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
-                          <Text className="text-slate-600 text-[10px] font-bold">
-                            Completed Week
+
+                        <View className="bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200 flex-row items-center">
+                          <Ionicons name="calendar" size={10} color="#8B0000" style={{ marginRight: 4 }} />
+                          <Text className="text-slate-800 text-[10px] font-bold">
+                            Week: {card.weekRange}
                           </Text>
                         </View>
-                      )}
-                    </View>
 
-                    {/* Program Title & Stats */}
-                    <Text className="text-xl font-black text-slate-900 tracking-tight mb-1">
-                      {card.name}
-                    </Text>
-
-                    <Text className="text-xs text-slate-500 font-medium">
-                      {card.scheduledCount} Prescribed Days · {daysWithWorkouts} Days Trained · {card.totalDurationMins} mins · {card.totalEnergyKcal} kcal
-                    </Text>
-
-                    {/* Scores Row */}
-                    <View className="flex-row items-center justify-between mt-3.5 pt-3 border-t border-slate-100">
-                      <View className="flex-row items-center gap-2">
-                        {hasSessions ? (
-                          <>
-                            <View
-                              className={`px-2.5 py-1 rounded-xl border ${
-                                card.averageAccuracy >= 90
-                                  ? 'bg-emerald-50 border-emerald-200'
-                                  : card.averageAccuracy >= 75
-                                  ? 'bg-amber-50 border-amber-200'
-                                  : 'bg-rose-50 border-rose-200'
-                              }`}
-                            >
-                              <Text
-                                className={`text-xs font-black ${
-                                  card.averageAccuracy >= 90
-                                    ? 'text-emerald-700'
-                                    : card.averageAccuracy >= 75
-                                    ? 'text-amber-700'
-                                    : 'text-rose-700'
-                                }`}
-                              >
-                                {card.averageAccuracy}% Form Precision
-                              </Text>
-                            </View>
-
-                            <View className="bg-emerald-50 px-2.5 py-1 rounded-xl border border-emerald-200">
-                              <Text className="text-emerald-800 text-xs font-bold">
-                                ✓ {card.activeSessionsCount} Sessions
-                              </Text>
-                            </View>
-                          </>
+                        {card.status === 'Active' ? (
+                          <View className="bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 flex-row items-center">
+                            <View className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1" />
+                            <Text className="text-emerald-800 text-[10px] font-extrabold">
+                              Active Week
+                            </Text>
+                          </View>
                         ) : (
-                          <View className="bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-200">
-                            <Text className="text-amber-800 text-xs font-bold">
-                              ⏳ Scheduled Split Routines
+                          <View className="bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                            <Text className="text-slate-600 text-[10px] font-bold">
+                              Completed Week
                             </Text>
                           </View>
                         )}
                       </View>
 
-                      <Ionicons
-                        name={isExpanded ? 'chevron-up-circle' : 'chevron-down-circle'}
-                        size={22}
-                        color="#8B0000"
-                      />
-                    </View>
+                      {/* Program Title & Stats */}
+                      <Text className="text-xl font-black text-slate-900 tracking-tight mb-1">
+                        {card.name}
+                      </Text>
+
+                      <Text className="text-xs text-slate-500 font-medium">
+                        {card.scheduledCount} Prescribed Days · {daysWithWorkouts} Days Trained · {card.totalDurationMins} mins · {card.totalEnergyKcal} kcal
+                      </Text>
+
+                      {/* Scores Row */}
+                      <View className="flex-row items-center justify-between mt-3.5 pt-3 border-t border-slate-100">
+                        <View className="flex-row items-center gap-2">
+                          {hasSessions ? (
+                            <>
+                              <View
+                                className={`px-2.5 py-1 rounded-xl border ${
+                                  card.averageAccuracy >= 90
+                                    ? 'bg-emerald-50 border-emerald-200'
+                                    : card.averageAccuracy >= 75
+                                    ? 'bg-amber-50 border-amber-200'
+                                    : 'bg-rose-50 border-rose-200'
+                                }`}
+                              >
+                                <Text
+                                  className={`text-xs font-black ${
+                                    card.averageAccuracy >= 90
+                                      ? 'text-emerald-700'
+                                      : card.averageAccuracy >= 75
+                                      ? 'text-amber-700'
+                                      : 'text-rose-700'
+                                  }`}
+                                >
+                                  {card.averageAccuracy}% Form Precision
+                                </Text>
+                              </View>
+
+                              <View className="bg-emerald-50 px-2.5 py-1 rounded-xl border border-emerald-200">
+                                <Text className="text-emerald-800 text-xs font-bold">
+                                  ✓ {card.activeSessionsCount} Sessions
+                                </Text>
+                              </View>
+                            </>
+                          ) : (
+                            <View className="bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-200">
+                              <Text className="text-amber-800 text-xs font-bold">
+                                ⏳ Scheduled Split Routines
+                              </Text>
+                            </View>
+                          )}
+                        </View>
+
+                        <Ionicons
+                          name={isExpanded ? 'chevron-up-circle' : 'chevron-down-circle'}
+                          size={22}
+                          color="#8B0000"
+                        />
+                      </View>
+                    </TouchableOpacity>
 
                     {/* Weekly Split Routines Chips for THIS week */}
                     <View className="mt-3.5 pt-3 border-t border-slate-100">
@@ -1064,8 +1161,8 @@ export default function HistoryScreen() {
                               onPress={() => handleDayChipTap(card.id, d.day)}
                               className={`px-2.5 py-1.5 rounded-xl border flex-row items-center ${
                                 hasSess
-                                  ? 'bg-emerald-50 text-emerald-900 border-emerald-200'
-                                  : 'bg-slate-50 text-slate-600 border-slate-200'
+                                  ? 'bg-emerald-50 border-emerald-200'
+                                  : 'bg-slate-50 border-slate-200'
                               }`}
                             >
                               <Text className="text-xs font-extrabold text-slate-900 mr-1">{d.day}</Text>
@@ -1094,7 +1191,11 @@ export default function HistoryScreen() {
                     </View>
 
                     {/* Expand / Collapse Indicator Prompt */}
-                    <View className="mt-3.5 pt-2.5 border-t border-slate-100 flex-row items-center justify-between">
+                    <TouchableOpacity
+                      activeOpacity={0.85}
+                      onPress={() => handleCardToggle(card.id)}
+                      className="mt-3.5 pt-2.5 border-t border-slate-100 flex-row items-center justify-between"
+                    >
                       <View className="flex-row items-center">
                         <Ionicons
                           name={isExpanded ? 'eye-off-outline' : 'eye-outline'}
@@ -1112,14 +1213,23 @@ export default function HistoryScreen() {
                       <Text className="text-[10px] font-bold text-slate-400">
                         Week: {card.weekRange}
                       </Text>
-                    </View>
-                  </TouchableOpacity>
+                    </TouchableOpacity>
+                  </View>
 
                   {/* ── EXPANDED DAILY BREAKDOWN FOR THIS SPECIFIC WEEK ── */}
                   {isExpanded && (
-                    <View className="border-t border-slate-200 bg-slate-50/70 p-4 gap-4">
+                    <View
+                      style={{ backgroundColor: 'rgba(248, 250, 252, 0.7)' }}
+                      className="border-t border-slate-200 p-4 gap-4"
+                    >
                       {/* Day Filter Pills */}
-                      <View className="pb-3 border-b border-slate-200/80">
+                      <View
+                        style={{
+                          borderBottomColor: 'rgba(226, 232, 240, 0.8)',
+                          borderBottomWidth: 1,
+                        }}
+                        className="pb-3"
+                      >
                         <Text className="text-xs font-extrabold text-slate-900 mb-1">
                           Daily Routine Breakdown & Performed Workouts ({card.weekRange})
                         </Text>
@@ -1127,7 +1237,11 @@ export default function HistoryScreen() {
                           Workouts completed during this specific week. Filter by day or view all.
                         </Text>
 
-                        <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row">
+                        <ScrollView
+                          horizontal
+                          showsHorizontalScrollIndicator={false}
+                          contentContainerStyle={{ flexDirection: 'row' }}
+                        >
                           <TouchableOpacity
                             activeOpacity={0.7}
                             onPress={() => handleDayFilterSelect('all')}
@@ -1145,8 +1259,13 @@ export default function HistoryScreen() {
                               All Days
                             </Text>
                             <View
+                              style={
+                                selectedDayFilter === 'all'
+                                  ? { backgroundColor: 'rgba(255, 255, 255, 0.2)' }
+                                  : undefined
+                              }
                               className={`px-1.5 py-0.5 rounded-md ${
-                                selectedDayFilter === 'all' ? 'bg-white/20' : 'bg-slate-100'
+                                selectedDayFilter === 'all' ? '' : 'bg-slate-100'
                               }`}
                             >
                               <Text
@@ -1197,8 +1316,13 @@ export default function HistoryScreen() {
                                   </View>
                                 ) : (
                                   <View
+                                    style={
+                                      isDayActive
+                                        ? { backgroundColor: 'rgba(255, 255, 255, 0.2)' }
+                                        : undefined
+                                    }
                                     className={`px-1 py-0.5 rounded-md ${
-                                      isDayActive ? 'bg-white/20' : 'bg-slate-100'
+                                      isDayActive ? '' : 'bg-slate-100'
                                     }`}
                                   >
                                     <Text
@@ -1320,7 +1444,7 @@ export default function HistoryScreen() {
                                     {d.exercisesDone.map((ex, exIdx) => (
                                       <View
                                         key={exIdx}
-                                        className="p-3 bg-slate-50 rounded-xl border border-slate-200/80 mb-2 flex-row items-center justify-between"
+                                        className="p-3 bg-slate-50 rounded-xl border border-slate-200 mb-2 flex-row items-center justify-between"
                                       >
                                         <View className="flex-1 pr-2">
                                           <Text className="font-extrabold text-slate-900 text-xs">
@@ -1343,10 +1467,10 @@ export default function HistoryScreen() {
                                           <View
                                             className={`px-2 py-1 rounded-lg border ${
                                               ex.avgAccuracy >= 90
-                                                ? 'bg-emerald-100/70 border-emerald-300'
+                                                ? 'bg-emerald-100 border-emerald-300'
                                                 : ex.avgAccuracy >= 75
-                                                ? 'bg-amber-100/70 border-amber-300'
-                                                : 'bg-rose-100/70 border-rose-300'
+                                                ? 'bg-amber-100 border-amber-300'
+                                                : 'bg-rose-100 border-rose-300'
                                             }`}
                                           >
                                             <Text
@@ -1394,7 +1518,7 @@ export default function HistoryScreen() {
                                     {d.prescribedExercises.map((pex, pIdx) => (
                                       <View
                                         key={pIdx}
-                                        className="p-2.5 bg-slate-50/70 rounded-xl border border-slate-100 mb-1.5 flex-row items-center justify-between"
+                                        className="p-2.5 bg-slate-50 rounded-xl border border-slate-100 mb-1.5 flex-row items-center justify-between"
                                       >
                                         <View className="flex-row items-center flex-1 pr-2">
                                           <View
@@ -1473,7 +1597,7 @@ export default function HistoryScreen() {
                   {weeklyData.exerciseMastery.map((item, mIdx) => (
                     <View
                       key={mIdx}
-                      className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 mb-2.5"
+                      className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 mb-2.5"
                     >
                       <View className="flex-row items-center justify-between mb-1.5">
                         <Text className="font-black text-slate-900 text-sm">{item.name}</Text>
@@ -1795,7 +1919,7 @@ export default function HistoryScreen() {
                         {workout.exercises.map((ex, exIdx) => (
                           <View
                             key={exIdx}
-                            className="p-3 bg-slate-50/70 rounded-2xl border border-slate-100 mb-1"
+                            className="p-3 bg-slate-50 rounded-2xl border border-slate-100 mb-1"
                           >
                             <View className="flex-row items-center justify-between mb-1">
                               <View className="flex-row items-center flex-1 pr-2">
