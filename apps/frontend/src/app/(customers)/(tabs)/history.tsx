@@ -9,7 +9,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { api } from '../../../services/api';
@@ -143,23 +143,23 @@ export interface MobileWeeklyCard {
 }
 
 export default function HistoryScreen() {
+  const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [sessions, setSessions] = useState<any[]>([]);
   const [workoutPlans, setWorkoutPlans] = useState<any[]>([]);
   const [profile, setProfile] = useState<any>(null);
 
-  // Tab mode: 'calendar' (Calendar & Session Logs) vs 'weekly' (All Performed Weeks & Day Breakdown)
-  const [activeTab, setActiveTab] = useState<'calendar' | 'weekly'>('calendar');
+  // Tab mode: 'activity' (Workout Activity Feed) vs 'weekly' (All Performed Weeks & Day Breakdown)
+  const [activeTab, setActiveTab] = useState<'activity' | 'weekly'>('activity');
 
   // Currently expanded weekly card ID (toggles open when clicked)
   const [expandedWeekId, setExpandedWeekId] = useState<string | null>(null);
   const [selectedDayFilter, setSelectedDayFilter] = useState<string>('all');
 
-  // Calendar & session stream state
-  const [viewDate, setViewDate] = useState(() => new Date());
-  const [selectedDateStr, setSelectedDateStr] = useState<string | null>(null);
-  const [expandedSessionId, setExpandedSessionId] = useState<number | null>(null);
+  // Activity Feed states
+  const [selectedActivityDate, setSelectedActivityDate] = useState<string | null>(null);
+  const [expandedWorkoutDate, setExpandedWorkoutDate] = useState<string | null>(null);
 
   const fetchData = async () => {
     try {
@@ -554,170 +554,172 @@ export default function HistoryScreen() {
     }
   }, [weeklyData.weeklyCards]);
 
-  // Calendar calculations
-  const weekDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  // ── WORKOUT ACTIVITY FEED CALCULATIONS (OPTION A) ──
+  const groupedWorkouts = useMemo(() => {
+    if (!sessions || sessions.length === 0) return [];
 
-  const workoutDatesSet = useMemo(() => {
-    const set = new Set<string>();
+    const dateMap = new Map<string, any[]>();
     sessions.forEach((s) => {
-      if (s.completedAt) {
-        const d = new Date(s.completedAt);
-        const y = d.getFullYear();
-        const m = String(d.getMonth() + 1).padStart(2, '0');
-        const day = String(d.getDate()).padStart(2, '0');
-        set.add(`${y}-${m}-${day}`);
+      if (!s.completedAt) return;
+      const d = new Date(s.completedAt);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      const dateKey = `${y}-${m}-${day}`;
+      if (!dateMap.has(dateKey)) {
+        dateMap.set(dateKey, []);
       }
+      dateMap.get(dateKey)!.push(s);
     });
-    return set;
-  }, [sessions]);
 
-  const currentMonthLabel = useMemo(() => {
-    return viewDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-  }, [viewDate]);
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const yesterday = new Date(now);
+    yesterday.setDate(now.getDate() - 1);
+    const yesterdayStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
 
-  const calendarRows = useMemo(() => {
-    const year = viewDate.getFullYear();
-    const month = viewDate.getMonth();
-    const firstDayIndex = new Date(year, month, 1).getDay();
-    const totalDays = new Date(year, month + 1, 0).getDate();
-    const prevMonthTotalDays = new Date(year, month, 0).getDate();
+    const sortedDates = Array.from(dateMap.keys()).sort((a, b) => b.localeCompare(a));
 
-    const cells: any[] = [];
-    for (let i = firstDayIndex - 1; i >= 0; i--) {
-      cells.push({ day: prevMonthTotalDays - i, isPrev: true, dateStr: null });
-    }
+    return sortedDates.map((dateStr) => {
+      const daySessions = dateMap.get(dateStr) || [];
+      const firstSession = daySessions[0];
+      const sDate = new Date(firstSession.completedAt);
+      const weekdayName = sDate.toLocaleDateString('en-US', { weekday: 'long' });
+      const monthDay = sDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
+      let displayDate = `${weekdayName} · ${monthDay}`;
+      if (dateStr === todayStr) {
+        displayDate = `Today · ${monthDay}`;
+      } else if (dateStr === yesterdayStr) {
+        displayDate = `Yesterday · ${monthDay}`;
+      }
+
+      // Find matching workout plan
+      const plan =
+        workoutPlans.find((p) => p.id === firstSession.workoutPlanId) ||
+        workoutPlans.find((p) => (p.day || '').trim().toLowerCase() === weekdayName.toLowerCase());
+
+      const planName = plan?.name || firstSession.name || `${weekdayName} Routine`;
+      const prescribedExercises = plan?.exercises || [];
+      const prescribedCount = prescribedExercises.length;
+
+      // Consolidate exercises executed
+      const exerciseMap = new Map<string, { reps: number; sets: number; totalAccuracy: number; count: number }>();
+      let totalDurationSecs = 0;
+      let totalEnergyKcal = 0;
+      let totalAccuracySum = 0;
+
+      daySessions.forEach((s) => {
+        totalDurationSecs += s.durationSecs || 0;
+        totalEnergyKcal += s.energyKcal || 0;
+        totalAccuracySum += s.averageAccuracy || 0;
+
+        (s.exercises || []).forEach((ex: any) => {
+          const exName = (ex.exerciseName || 'Exercise').trim();
+          const existing = exerciseMap.get(exName) || { reps: 0, sets: 0, totalAccuracy: 0, count: 0 };
+          existing.reps += ex.repsCompleted || 0;
+          existing.sets += 1;
+          existing.totalAccuracy += ex.accuracyScore || 85;
+          existing.count += 1;
+          exerciseMap.set(exName, existing);
+        });
+      });
+
+      const averageAccuracy = daySessions.length > 0 ? Math.round(totalAccuracySum / daySessions.length) : 85;
+
+      const exercises = Array.from(exerciseMap.entries()).map(([exerciseName, stats]) => {
+        const accuracyScore = Math.round(stats.totalAccuracy / stats.count);
+        const mapEntry = MOVEMENT_BIOMECHANICS_MAP[exerciseName.toLowerCase()];
+        let feedbackCue = 'Great effort! Strict execution and consistent range of motion maintained.';
+        if (mapEntry) {
+          feedbackCue =
+            accuracyScore >= 90 ? mapEntry.mastered : accuracyScore >= 75 ? mapEntry.proficient : mapEntry.needsFocus;
+        }
+
+        return {
+          exerciseName,
+          repsCompleted: stats.reps,
+          sets: stats.sets,
+          accuracyScore,
+          feedbackCue,
+        };
+      });
+
+      const executedNames = new Set(exercises.map((e) => e.exerciseName.toLowerCase()));
+      const completedCount = prescribedExercises.filter((pex: any) =>
+        executedNames.has((pex.name || '').trim().toLowerCase())
+      ).length;
+
+      const isFullyCompleted = prescribedCount > 0 ? completedCount >= prescribedCount : exercises.length > 0;
+
+      return {
+        dateStr,
+        displayDate,
+        weekdayName,
+        planName,
+        totalDurationSecs,
+        totalEnergyKcal,
+        averageAccuracy,
+        exercises,
+        prescribedCount,
+        completedCount,
+        isFullyCompleted,
+      };
+    });
+  }, [sessions, workoutPlans]);
+
+  // Weekly strip for current week (Mon-Sun)
+  const currentWeekDays = useMemo(() => {
     const today = new Date();
+    const dayOfWeek = today.getDay(); // 0 = Sun, 1 = Mon ...
+    const diffToMonday = (dayOfWeek === 0 ? -6 : 1) - dayOfWeek;
+    const monday = new Date(today);
+    monday.setDate(today.getDate() + diffToMonday);
+    monday.setHours(0, 0, 0, 0);
+
+    const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 
-    for (let d = 1; d <= totalDays; d++) {
-      const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-      cells.push({ day: d, dateStr, isToday: dateStr === todayStr });
-    }
-
-    const remaining = (7 - (cells.length % 7)) % 7;
-    for (let i = 1; i <= remaining; i++) {
-      cells.push({ day: i, isNext: true, dateStr: null });
-    }
-
-    const rows = [];
-    for (let i = 0; i < cells.length; i += 7) {
-      rows.push(cells.slice(i, i + 7));
-    }
-    return rows;
-  }, [viewDate]);
-
-  // Activity Volume Bar Chart for Calendar Tab
-  const volumeData = useMemo(() => {
-    const today = new Date();
-    const dayNames = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
-    const currentDayIdx = today.getDay();
-    const sunday = new Date(today);
-    sunday.setDate(today.getDate() - currentDayIdx);
-    sunday.setHours(0, 0, 0, 0);
-
-    const days = dayNames.map((name, i) => {
-      const d = new Date(sunday);
-      d.setDate(sunday.getDate() + i);
+    return DAY_LABELS.map((label, idx) => {
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + idx);
       const y = d.getFullYear();
       const m = String(d.getMonth() + 1).padStart(2, '0');
       const dayNum = String(d.getDate()).padStart(2, '0');
       const dateStr = `${y}-${m}-${dayNum}`;
 
-      let totalVolume = 0;
-      sessions.forEach((s) => {
-        if (!s.completedAt) return;
-        const sDate = new Date(s.completedAt);
-        const sDateStr = `${sDate.getFullYear()}-${String(sDate.getMonth() + 1).padStart(2, '0')}-${String(sDate.getDate()).padStart(2, '0')}`;
-        if (sDateStr === dateStr) {
-          const reps = s.exercises?.reduce((sum: number, ex: any) => sum + (ex.repsCompleted || 0), 0) || 0;
-          totalVolume += reps > 0 ? reps : Math.round((s.durationSecs || 0) / 60) || s.energyKcal || 1;
-        }
-      });
+      const workout = groupedWorkouts.find((gw) => gw.dateStr === dateStr);
 
-      return { day: name, dateStr, volume: totalVolume };
-    });
-
-    const maxVolume = Math.max(...days.map((d) => d.volume), 0);
-    let peakDayName = '';
-    if (maxVolume > 0) {
-      const peakItem = days.find((d) => d.volume === maxVolume);
-      if (peakItem) peakDayName = peakItem.day;
-    }
-
-    const bars = days.map((d) => ({
-      day: d.day,
-      volume: d.volume,
-      percent: maxVolume > 0 && d.volume > 0 ? Math.max(15, Math.round((d.volume / maxVolume) * 100)) : 0,
-      isPeak: maxVolume > 0 && d.volume === maxVolume,
-    }));
-
-    return { bars, peakDayName, maxVolume };
-  }, [sessions]);
-
-  // Streak & consistency stats
-  const streakStats = useMemo(() => {
-    const totalSessions = sessions.length;
-    const avgAccuracy = totalSessions > 0
-      ? Math.round(sessions.reduce((acc, s) => acc + (s.averageAccuracy || 0), 0) / totalSessions)
-      : 0;
-
-    let currentStreak = 0;
-    if (totalSessions > 0) {
-      const datesWithWorkouts = new Set<string>();
-      sessions.forEach((s) => {
-        if (s.completedAt) {
-          const d = new Date(s.completedAt);
-          const y = d.getFullYear();
-          const m = String(d.getMonth() + 1).padStart(2, '0');
-          const day = String(d.getDate()).padStart(2, '0');
-          datesWithWorkouts.add(`${y}-${m}-${day}`);
-        }
-      });
-
-      const today = new Date();
-      const formatDate = (date: Date) => {
-        const y = date.getFullYear();
-        const m = String(date.getMonth() + 1).padStart(2, '0');
-        const day = String(date.getDate()).padStart(2, '0');
-        return `${y}-${m}-${day}`;
+      return {
+        label,
+        dayNumber: d.getDate(),
+        dateStr,
+        isToday: dateStr === todayStr,
+        hasWorkout: !!workout,
+        isFullyCompleted: workout ? workout.isFullyCompleted : false,
       };
-
-      let checkDate = new Date(today);
-      const todayStr = formatDate(checkDate);
-      if (!datesWithWorkouts.has(todayStr)) {
-        checkDate.setDate(checkDate.getDate() - 1);
-      }
-
-      while (datesWithWorkouts.has(formatDate(checkDate))) {
-        currentStreak++;
-        checkDate.setDate(checkDate.getDate() - 1);
-      }
-    }
-
-    return { totalSessions, avgAccuracy, currentStreak };
-  }, [sessions]);
-
-  const filteredSessions = useMemo(() => {
-    if (!selectedDateStr) return sessions;
-    return sessions.filter((s) => {
-      if (!s.completedAt) return false;
-      const d = new Date(s.completedAt);
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      return `${y}-${m}-${day}` === selectedDateStr;
     });
-  }, [sessions, selectedDateStr]);
+  }, [groupedWorkouts]);
 
-  const formatSelectedDate = (dateStr: string) => {
-    const parts = dateStr.split('-');
-    if (parts.length === 3) {
-      const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-    }
-    return dateStr;
-  };
+  // Overall athlete activity metrics
+  const activitySummary = useMemo(() => {
+    const totalWorkouts = groupedWorkouts.length;
+    const totalSecs = sessions.reduce((acc, s) => acc + (s.durationSecs || 0), 0);
+    const totalHours = Math.floor(totalSecs / 3600);
+    const totalMins = Math.round((totalSecs % 3600) / 60);
+    const timeDisplay = totalHours > 0 ? `${totalHours}h ${totalMins}m` : `${totalMins}m`;
+
+    const totalAccuracy = sessions.reduce((acc, s) => acc + (s.averageAccuracy || 0), 0);
+    const avgAccuracy = sessions.length > 0 ? Math.round(totalAccuracy / sessions.length) : 0;
+
+    return { totalWorkouts, timeDisplay, avgAccuracy };
+  }, [groupedWorkouts, sessions]);
+
+  // Filtered workouts list based on tapped weekly strip day
+  const filteredWorkouts = useMemo(() => {
+    if (!selectedActivityDate) return groupedWorkouts;
+    return groupedWorkouts.filter((gw) => gw.dateStr === selectedActivityDate);
+  }, [groupedWorkouts, selectedActivityDate]);
 
   const handleCardToggle = (cardId: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
@@ -766,24 +768,24 @@ export default function HistoryScreen() {
             activeOpacity={0.8}
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-              setActiveTab('calendar');
+              setActiveTab('activity');
             }}
             className={`flex-1 py-2 rounded-xl items-center flex-row justify-center ${
-              activeTab === 'calendar' ? 'bg-white shadow-xs' : ''
+              activeTab === 'activity' ? 'bg-white shadow-xs' : ''
             }`}
           >
             <Ionicons
-              name="calendar-outline"
+              name="fitness-outline"
               size={14}
-              color={activeTab === 'calendar' ? '#8B0000' : '#64748B'}
+              color={activeTab === 'activity' ? '#8B0000' : '#64748B'}
               style={{ marginRight: 6 }}
             />
             <Text
               className={`text-xs font-black ${
-                activeTab === 'calendar' ? 'text-[#8B0000]' : 'text-slate-500'
+                activeTab === 'activity' ? 'text-[#8B0000]' : 'text-slate-500'
               }`}
             >
-              Calendar & Logs
+              Workout Activity
             </Text>
           </TouchableOpacity>
 
@@ -1528,277 +1530,310 @@ export default function HistoryScreen() {
           </View>
         ) : (
           /* ══════════════════════════════════════════════════════════════
-             MODE 2: CALENDAR, ACTIVITY VOLUME & RAW SESSIONS STREAM
+             MODE 2: SLEEK WORKOUT ACTIVITY FEED (OPTION A)
              ══════════════════════════════════════════════════════════════ */
-          <View>
-            {/* 1. CALENDAR CARD */}
-            <View className="bg-white rounded-[28px] p-5 my-2 shadow-sm border border-slate-100">
-              <View className="flex-row justify-between items-center mb-5 px-3">
-                <TouchableOpacity
-                  activeOpacity={0.7}
-                  onPress={() => setViewDate((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1))}
-                  className="p-2 -m-2 rounded-full"
-                >
-                  <Ionicons name="caret-back" size={18} color="#8B0000" />
-                </TouchableOpacity>
-
-                <Text className="text-slate-900 font-extrabold text-base">
-                  {currentMonthLabel}
+          <View className="gap-3">
+            {/* 1. WEEKLY ACTIVITY STRIP */}
+            <View className="bg-white rounded-[26px] p-4 border border-slate-100 shadow-xs mb-1">
+              <View className="flex-row items-center justify-between mb-3 px-1">
+                <Text className="text-slate-900 text-xs font-black uppercase tracking-wider">
+                  THIS WEEK'S ACTIVITY
                 </Text>
-
-                <TouchableOpacity
-                  activeOpacity={0.7}
-                  onPress={() => setViewDate((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1))}
-                  className="p-2 -m-2 rounded-full"
-                >
-                  <Ionicons name="caret-forward" size={18} color="#8B0000" />
-                </TouchableOpacity>
-              </View>
-
-              <View className="flex-row justify-between mb-3">
-                {weekDays.map((d) => (
-                  <Text key={d} className="text-slate-400 text-xs font-semibold flex-1 text-center">
-                    {d}
-                  </Text>
-                ))}
-              </View>
-
-              {calendarRows.map((row, rIdx) => (
-                <View key={rIdx} className="flex-row justify-between items-center my-1.5">
-                  {row.map((col: any, cIdx: number) => {
-                    const isSelected = Boolean(col.dateStr && col.dateStr === selectedDateStr);
-                    const isDimmed = Boolean(col.isPrev || col.isNext);
-                    const hasWorkout = col.dateStr ? workoutDatesSet.has(col.dateStr) : false;
-                    const isHighlighted = isSelected || col.isToday;
-
-                    return (
-                      <TouchableOpacity
-                        key={cIdx}
-                        activeOpacity={0.7}
-                        disabled={isDimmed}
-                        onPress={() => {
-                          if (!isDimmed && col.dateStr) {
-                            setSelectedDateStr(selectedDateStr === col.dateStr ? null : col.dateStr);
-                          }
-                        }}
-                        className={`w-9 h-9 rounded-full items-center justify-center flex-1 mx-0.5 relative ${
-                          isHighlighted
-                            ? isSelected && !col.isToday
-                              ? 'bg-[#8B0000] shadow-sm border-2 border-red-200'
-                              : 'bg-[#8B0000] shadow-sm'
-                            : ''
-                        }`}
-                      >
-                        <Text
-                          className={`text-sm ${
-                            isHighlighted
-                              ? 'text-white font-extrabold'
-                              : isDimmed
-                              ? 'text-slate-300 font-medium'
-                              : 'text-slate-700 font-semibold'
-                          }`}
-                        >
-                          {col.day}
-                        </Text>
-
-                        {hasWorkout && (
-                          <View
-                            className={`w-1.5 h-1.5 rounded-full absolute bottom-1 ${
-                              isHighlighted ? 'bg-white' : 'bg-[#8B0000]'
-                            }`}
-                          />
-                        )}
-                      </TouchableOpacity>
-                    );
-                  })}
-                </View>
-              ))}
-            </View>
-
-            {/* 2. ACTIVITY VOLUME CARD */}
-            <View className="bg-white rounded-[28px] p-5 my-2 shadow-sm border border-slate-100">
-              <View className="flex-row justify-between items-start mb-6">
-                <View>
-                  <Text className="text-slate-900 text-xs font-black tracking-wider uppercase mb-0.5">
-                    ACTIVITY VOLUME
-                  </Text>
-                  <Text className="text-slate-400 text-xs font-medium">
-                    This Week's Training
-                  </Text>
-                </View>
-
-                <View className="bg-[#FFF1F2] border border-[#FECDD3] px-3 py-1 rounded-full">
-                  <Text className="text-[#8B0000] text-[10px] font-black tracking-wider uppercase">
-                    {volumeData.peakDayName ? `PEAK: ${volumeData.peakDayName}` : 'REST WEEK'}
-                  </Text>
-                </View>
-              </View>
-
-              <View className="flex-row justify-between items-end h-28 px-1">
-                {volumeData.bars.map((item, idx) => (
-                  <View key={idx} className="items-center flex-1 mx-1">
-                    <View className="w-full max-w-[32px] h-20 bg-slate-100 rounded-xl overflow-hidden justify-end">
-                      {item.percent > 0 && (
-                        <View
-                          className="w-full rounded-xl"
-                          style={{
-                            height: `${item.percent}%`,
-                            backgroundColor: item.isPeak ? '#8B0000' : '#B91C1C',
-                            opacity: item.isPeak ? 1 : 0.85,
-                          }}
-                        />
-                      )}
-                    </View>
-                    <Text
-                      className={`text-[10px] font-bold mt-2 ${
-                        item.isPeak ? 'text-[#8B0000]' : 'text-slate-400'
-                      }`}
-                    >
-                      {item.day}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            </View>
-
-            {/* 3. STREAK & CONSISTENCY CARD */}
-            <View className="bg-[#0F1428] rounded-[28px] p-6 my-2 relative overflow-hidden shadow-lg shadow-indigo-950/20">
-              <View
-                style={{ backgroundColor: 'rgba(139, 0, 0, 0.2)' }}
-                className="absolute top-0 right-0 w-44 h-44 rounded-full -mr-12 -mt-12"
-              />
-
-              <View className="flex-row justify-between items-start mb-4 z-10">
-                <View
-                  style={{ backgroundColor: 'rgba(255, 46, 99, 0.18)', borderColor: 'rgba(255, 46, 99, 0.4)' }}
-                  className="border px-3 py-1 rounded-full self-start"
-                >
-                  <Text style={{ color: '#FDA4AF' }} className="text-[10px] font-black tracking-wider uppercase">
-                    STREAK & ACCURACY
-                  </Text>
-                </View>
-                <Text className="text-2xl">🏆</Text>
-              </View>
-
-              <View className="flex-row items-center mb-4 z-10">
-                <View className="flex-1">
-                  <Text className="text-white text-3xl font-black tracking-tight">
-                    {streakStats.totalSessions > 0 ? `${streakStats.avgAccuracy}%` : '0%'}
-                  </Text>
-                  <Text style={{ color: '#94A3B8' }} className="text-xs font-bold mt-0.5">
-                    Average AI Accuracy
-                  </Text>
-                </View>
-
-                <View style={{ width: 1, height: 38, backgroundColor: 'rgba(255,255,255,0.15)', marginHorizontal: 16 }} />
-
-                <View className="flex-1">
-                  <Text className="text-white text-3xl font-black tracking-tight">
-                    {streakStats.currentStreak} <Text className="text-sm font-semibold text-slate-400">Days</Text>
-                  </Text>
-                  <Text style={{ color: '#94A3B8' }} className="text-xs font-bold mt-0.5">
-                    Current Streak
-                  </Text>
-                </View>
-              </View>
-
-              <Text style={{ color: '#CBD5E1' }} className="text-xs leading-5 z-10">
-                {streakStats.totalSessions > 0
-                  ? `You've completed ${streakStats.totalSessions} workout session${streakStats.totalSessions > 1 ? 's' : ''} with AI posture tracking. Outstanding consistency!`
-                  : 'Complete your first AI-guided workout session to track your consistency and accuracy scores here.'}
-              </Text>
-            </View>
-
-            {/* 4. CHRONOLOGICAL SESSIONS LIST */}
-            <View className="my-3">
-              <View className="flex-row justify-between items-center mb-3">
-                <Text className="text-slate-900 text-xs font-black tracking-wider uppercase">
-                  {selectedDateStr
-                    ? `WORKOUTS ON ${formatSelectedDate(selectedDateStr)}`
-                    : 'RECORDED SESSIONS LOG'}
-                </Text>
-                {selectedDateStr && (
+                {selectedActivityDate && (
                   <TouchableOpacity
-                    onPress={() => setSelectedDateStr(null)}
                     activeOpacity={0.7}
-                    className="px-2.5 py-1 bg-slate-100 rounded-full"
+                    onPress={() => setSelectedActivityDate(null)}
+                    className="px-2.5 py-0.5 bg-rose-50 rounded-full border border-rose-200"
                   >
-                    <Text className="text-[#8B0000] text-[10px] font-black uppercase">Show All</Text>
+                    <Text className="text-[#8B0000] text-[10px] font-black uppercase">
+                      Show All
+                    </Text>
                   </TouchableOpacity>
                 )}
               </View>
 
-              {filteredSessions.length === 0 ? (
-                <View className="bg-white rounded-2xl p-6 items-center justify-center border border-slate-100">
-                  <Ionicons name="calendar-outline" size={32} color="#CBD5E1" />
-                  <Text className="text-slate-500 font-bold text-xs mt-2 text-center">
-                    {selectedDateStr ? `No workouts logged on ${formatSelectedDate(selectedDateStr)}.` : 'No workouts logged yet.'}
-                  </Text>
-                </View>
-              ) : (
-                filteredSessions.map((session: any) => {
-                  const date = new Date(session.completedAt);
-                  const dateString = date.toLocaleDateString('en-US', {
-                    weekday: 'short',
-                    month: 'short',
-                    day: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  });
-                  const isExpanded = expandedSessionId === session.id;
-
+              <View className="flex-row justify-between items-center">
+                {currentWeekDays.map((day) => {
+                  const isSelected = selectedActivityDate === day.dateStr;
                   return (
                     <TouchableOpacity
-                      key={session.id}
-                      activeOpacity={0.9}
-                      onPress={() => setExpandedSessionId(isExpanded ? null : session.id)}
-                      className="bg-white rounded-[24px] p-4 shadow-sm border border-slate-100 mb-3 flex-col"
+                      key={day.dateStr}
+                      activeOpacity={0.8}
+                      onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                        setSelectedActivityDate(isSelected ? null : day.dateStr);
+                      }}
+                      className={`items-center py-2 px-1 rounded-2xl flex-1 mx-0.5 ${
+                        isSelected
+                          ? 'bg-slate-900'
+                          : day.isToday
+                          ? 'bg-rose-50 border border-rose-200'
+                          : 'bg-slate-50'
+                      }`}
                     >
-                      <View className="flex-row items-center">
-                        <View className="w-11 h-11 rounded-full bg-rose-50 items-center justify-center mr-3 border border-rose-100">
-                          <Ionicons name="barbell" size={18} color="#8B0000" />
-                        </View>
-                        <View className="flex-1">
-                          <Text className="text-slate-900 font-black text-sm">{session.name}</Text>
-                          <Text className="text-slate-400 text-[10px] font-bold mt-0.5 uppercase">{dateString}</Text>
-                        </View>
-                        <View className="items-end mr-2">
-                          <Text className="text-[#8B0000] font-black text-xs">
-                            {Math.floor((session.durationSecs || 0) / 60)}m
+                      <Text
+                        className={`text-[10px] font-black mb-1 ${
+                          isSelected ? 'text-white' : day.isToday ? 'text-[#8B0000]' : 'text-slate-400'
+                        }`}
+                      >
+                        {day.label}
+                      </Text>
+
+                      <View
+                        className={`w-7 h-7 rounded-full items-center justify-center ${
+                          day.hasWorkout
+                            ? day.isFullyCompleted
+                              ? 'bg-emerald-500'
+                              : 'bg-amber-500'
+                            : isSelected
+                            ? 'bg-slate-800'
+                            : 'bg-slate-200'
+                        }`}
+                      >
+                        {day.hasWorkout ? (
+                          <Text className="text-white text-[11px] font-black">
+                            {day.isFullyCompleted ? '✓' : '•'}
                           </Text>
-                          <Text className="text-slate-400 text-[10px] font-bold">{session.energyKcal || 0} kcal</Text>
-                        </View>
-                        <Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={18} color="#94A3B8" />
+                        ) : (
+                          <Text
+                            className={`text-[10px] font-bold ${
+                              isSelected ? 'text-slate-300' : 'text-slate-600'
+                            }`}
+                          >
+                            {day.dayNumber}
+                          </Text>
+                        )}
                       </View>
-
-                      {isExpanded && session.exercises && session.exercises.length > 0 && (
-                        <View className="mt-4 pt-3 border-t border-slate-100">
-                          <Text className="text-slate-400 text-[10px] font-black tracking-wider uppercase mb-2.5">
-                            Exercises Performed
-                          </Text>
-
-                          {session.exercises.map((ex: any, idx: number) => (
-                            <View key={idx} className="flex-row justify-between items-center mb-2.5">
-                              <View className="flex-row items-center flex-1">
-                                <View className="w-6 h-6 rounded-full bg-slate-100 items-center justify-center mr-2">
-                                  <Text className="text-slate-500 font-black text-[10px]">{idx + 1}</Text>
-                                </View>
-                                <Text className="text-slate-700 font-bold text-xs">{ex.exerciseName}</Text>
-                              </View>
-
-                              <View className="items-end">
-                                <Text className="text-slate-900 font-black text-xs">{ex.repsCompleted} Reps</Text>
-                                <Text className="text-slate-400 text-[10px] font-bold">{ex.accuracyScore}% Accuracy</Text>
-                              </View>
-                            </View>
-                          ))}
-                        </View>
-                      )}
                     </TouchableOpacity>
                   );
-                })
-              )}
+                })}
+              </View>
             </View>
+
+            {/* 2. ATHLETE ACTIVITY SUMMARY STATS */}
+            <View className="flex-row gap-2.5 mb-1">
+              <View className="flex-1 bg-white rounded-[22px] p-3.5 border border-slate-100 shadow-xs">
+                <View className="flex-row items-center gap-1.5 mb-1">
+                  <Ionicons name="barbell-outline" size={13} color="#8B0000" />
+                  <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
+                    Workouts
+                  </Text>
+                </View>
+                <Text className="text-slate-900 text-xl font-black tracking-tight">
+                  {activitySummary.totalWorkouts}
+                </Text>
+                <Text className="text-slate-400 text-[10px] font-medium mt-0.5">
+                  Logged sessions
+                </Text>
+              </View>
+
+              <View className="flex-1 bg-white rounded-[22px] p-3.5 border border-slate-100 shadow-xs">
+                <View className="flex-row items-center gap-1.5 mb-1">
+                  <Ionicons name="time-outline" size={13} color="#64748B" />
+                  <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
+                    Total Time
+                  </Text>
+                </View>
+                <Text className="text-slate-900 text-xl font-black tracking-tight">
+                  {activitySummary.timeDisplay}
+                </Text>
+                <Text className="text-slate-400 text-[10px] font-medium mt-0.5">
+                  Camera guided
+                </Text>
+              </View>
+
+              <View className="flex-1 bg-white rounded-[22px] p-3.5 border border-slate-100 shadow-xs">
+                <View className="flex-row items-center gap-1.5 mb-1">
+                  <Ionicons name="sparkles" size={13} color="#059669" />
+                  <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
+                    Precision
+                  </Text>
+                </View>
+                <Text className="text-slate-900 text-xl font-black tracking-tight">
+                  {activitySummary.avgAccuracy}%
+                </Text>
+                <Text className="text-emerald-700 text-[10px] font-bold mt-0.5">
+                  Posture score
+                </Text>
+              </View>
+            </View>
+
+            {/* 3. GROUPED WORKOUT FEED HEADER */}
+            <View className="flex-row items-center justify-between px-1 mt-1 mb-0.5">
+              <Text className="text-slate-900 text-xs font-black uppercase tracking-wider">
+                {selectedActivityDate ? `WORKOUTS ON ${selectedActivityDate}` : 'RECORDED WORKOUT SESSIONS'}
+              </Text>
+              <Text className="text-slate-400 text-[11px] font-bold font-mono">
+                {filteredWorkouts.length} Routine{filteredWorkouts.length === 1 ? '' : 's'}
+              </Text>
+            </View>
+
+            {/* 4. WORKOUT CARDS LIST */}
+            {filteredWorkouts.length === 0 ? (
+              <View className="bg-white rounded-[26px] p-8 items-center justify-center border border-slate-100 my-2">
+                <View className="w-14 h-14 rounded-2xl bg-rose-50 items-center justify-center mb-3 border border-rose-100">
+                  <Ionicons name="barbell-outline" size={26} color="#8B0000" />
+                </View>
+                <Text className="text-slate-900 font-extrabold text-base mb-1 text-center">
+                  {selectedActivityDate ? 'No Workouts On This Day' : 'No Workouts Recorded Yet'}
+                </Text>
+                <Text className="text-slate-400 text-xs text-center font-medium max-w-[260px] mb-4">
+                  {selectedActivityDate
+                    ? 'Tap another day on the weekly strip above or show all workouts.'
+                    : 'Launch an AI camera tracked exercise from the Workouts tab to see your workout activity feed here.'}
+                </Text>
+                {selectedActivityDate ? (
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => setSelectedActivityDate(null)}
+                    className="px-5 py-2.5 bg-slate-900 rounded-full"
+                  >
+                    <Text className="text-white font-black text-xs uppercase tracking-wider">
+                      Show All Workouts
+                    </Text>
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => router.push('/(customers)/(tabs)/workouts')}
+                    className="px-5 py-2.5 bg-[#8B0000] rounded-full"
+                  >
+                    <Text className="text-white font-black text-xs uppercase tracking-wider">
+                      Go to Workouts
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            ) : (
+              filteredWorkouts.map((workout) => {
+                const isExpanded = expandedWorkoutDate === workout.dateStr;
+                return (
+                  <View
+                    key={workout.dateStr}
+                    className="bg-white rounded-[26px] p-5 mb-2.5 border border-slate-100 shadow-xs"
+                  >
+                    {/* Header Row */}
+                    <TouchableOpacity
+                      activeOpacity={0.8}
+                      onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                        setExpandedWorkoutDate(isExpanded ? null : workout.dateStr);
+                      }}
+                      className="flex-row items-center justify-between"
+                    >
+                      <View className="flex-1 mr-3">
+                        <View className="flex-row items-center gap-2 mb-1 flex-wrap">
+                          <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
+                            {workout.displayDate}
+                          </Text>
+                          <View
+                            className={`px-2 py-0.5 rounded-full ${
+                              workout.isFullyCompleted
+                                ? 'bg-emerald-50 border border-emerald-200'
+                                : 'bg-amber-50 border border-amber-200'
+                            }`}
+                          >
+                            <Text
+                              className={`text-[9px] font-black uppercase ${
+                                workout.isFullyCompleted ? 'text-emerald-800' : 'text-amber-800'
+                              }`}
+                            >
+                              {workout.prescribedCount > 0
+                                ? workout.isFullyCompleted
+                                  ? `✓ Done (${workout.completedCount}/${workout.prescribedCount})`
+                                  : `In Progress (${workout.completedCount}/${workout.prescribedCount})`
+                                : '✓ Completed'}
+                            </Text>
+                          </View>
+                        </View>
+
+                        <Text className="text-slate-900 font-extrabold text-base tracking-tight" numberOfLines={1}>
+                          {workout.planName}
+                        </Text>
+
+                        {/* Quick Metrics Chips */}
+                        <View className="flex-row items-center gap-3 mt-2">
+                          <View className="flex-row items-center">
+                            <Ionicons name="time-outline" size={12} color="#64748B" style={{ marginRight: 4 }} />
+                            <Text className="text-slate-600 text-[11px] font-bold font-mono">
+                              {Math.round(workout.totalDurationSecs / 60)}m
+                            </Text>
+                          </View>
+
+                          <View className="flex-row items-center">
+                            <Ionicons name="flame-outline" size={12} color="#E61E4D" style={{ marginRight: 4 }} />
+                            <Text className="text-slate-600 text-[11px] font-bold font-mono">
+                              {workout.totalEnergyKcal} kcal
+                            </Text>
+                          </View>
+
+                          <View className="flex-row items-center">
+                            <Ionicons name="sparkles" size={11} color="#059669" style={{ marginRight: 4 }} />
+                            <Text className="text-emerald-700 text-[11px] font-black font-mono">
+                              {workout.averageAccuracy}% Form
+                            </Text>
+                          </View>
+                        </View>
+                      </View>
+
+                      <View className="w-8 h-8 rounded-full bg-slate-50 items-center justify-center border border-slate-100">
+                        <Ionicons
+                          name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                          size={16}
+                          color="#64748B"
+                        />
+                      </View>
+                    </TouchableOpacity>
+
+                    {/* Expanded Exercises Telemetry */}
+                    {isExpanded && (
+                      <View className="mt-4 pt-3.5 border-t border-slate-100 gap-2">
+                        <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider mb-0.5">
+                          EXERCISES EXECUTED ({workout.exercises.length})
+                        </Text>
+
+                        {workout.exercises.map((ex, exIdx) => (
+                          <View
+                            key={exIdx}
+                            className="p-3 bg-slate-50/70 rounded-2xl border border-slate-100 mb-1"
+                          >
+                            <View className="flex-row items-center justify-between mb-1">
+                              <View className="flex-row items-center flex-1 pr-2">
+                                <View className="w-5 h-5 rounded-full bg-emerald-500 items-center justify-center mr-2">
+                                  <Text className="text-white text-[10px] font-black">✓</Text>
+                                </View>
+                                <Text className="text-slate-900 font-extrabold text-xs" numberOfLines={1}>
+                                  {ex.exerciseName}
+                                </Text>
+                              </View>
+
+                              <View className="flex-row items-center gap-2">
+                                <Text className="text-slate-500 font-mono text-[11px] font-bold">
+                                  {ex.sets} set{ex.sets > 1 ? 's' : ''} · {ex.repsCompleted} reps
+                                </Text>
+                                <View className="bg-emerald-100 px-2 py-0.5 rounded-md">
+                                  <Text className="text-emerald-900 font-black text-[10px]">
+                                    {ex.accuracyScore}% Form
+                                  </Text>
+                                </View>
+                              </View>
+                            </View>
+
+                            {/* Form Feedback Cue */}
+                            <View className="bg-white p-2 rounded-xl border border-slate-100 mt-1 flex-row items-start">
+                              <Ionicons name="bulb-outline" size={12} color="#8B0000" style={{ marginRight: 5, marginTop: 1 }} />
+                              <Text className="text-slate-600 text-[11px] font-medium flex-1 leading-4">
+                                {ex.feedbackCue}
+                              </Text>
+                            </View>
+                          </View>
+                        ))}
+                      </View>
+                    )}
+                  </View>
+                );
+              })
+            )}
           </View>
         )}
       </ScrollView>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, Alert, StatusBar, DeviceEventEmitter } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -49,6 +49,72 @@ export default function WorkoutsTabScreen() {
     { key: 'Friday', label: 'FRI' },
     { key: 'Saturday', label: 'SAT' },
   ];
+
+  const [weekSessions, setWeekSessions] = useState<any[]>([]);
+
+  // Calculate day completion & in-progress status reactively from weekly plans, sessions, and checklists
+  const dayCompletionStatus = useMemo(() => {
+    const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const now = new Date();
+    const dayOfWeek = now.getDay();
+    const diffToMonday = (dayOfWeek === 0 ? -6 : 1) - dayOfWeek;
+    const startOfWeek = new Date(now);
+    startOfWeek.setDate(now.getDate() + diffToMonday);
+    startOfWeek.setHours(0, 0, 0, 0);
+
+    const completed: string[] = [];
+    const inProgress: string[] = [];
+    const progressMap: Record<string, { done: number; total: number }> = {};
+
+    DAYS.forEach((dayItem) => {
+      const dayKey = dayItem.key.toLowerCase();
+      const plan = weeklyPlans.find((p) => (p.day || '').trim().toLowerCase() === dayKey);
+      const prescribed = plan?.exercises || [];
+      const total = prescribed.length;
+
+      if (total === 0) {
+        progressMap[dayKey] = { done: 0, total: 0 };
+        return;
+      }
+
+      // Sessions this week belonging to this day
+      const daySessions = weekSessions.filter((s) => {
+        if (!s.completedAt || new Date(s.completedAt) < startOfWeek) return false;
+        if (s.workoutPlanId && plan?.id && s.workoutPlanId === plan.id) return true;
+        if (s.workoutPlan?.day && s.workoutPlan.day.trim().toLowerCase() === dayKey) return true;
+        const sDate = new Date(s.completedAt);
+        return WEEKDAY_NAMES[sDate.getDay()].toLowerCase() === dayKey;
+      });
+
+      let doneCount = 0;
+      prescribed.forEach((pex: any) => {
+        const pexName = (pex.name || '').trim().toLowerCase();
+        // Check if executed in any session
+        const inSession = daySessions.some((s) =>
+          (s.exercises || []).some((e: any) => (e.exerciseName || '').trim().toLowerCase() === pexName)
+        );
+        // Check if all sets manually checked
+        const setsRequired = pex.sets || 3;
+        const allSetsChecked = Array.from({ length: setsRequired }).every(
+          (_, sIdx) => !!completedSets[`${pex.id}-${sIdx}`]
+        );
+
+        if (inSession || allSetsChecked) {
+          doneCount++;
+        }
+      });
+
+      progressMap[dayKey] = { done: doneCount, total };
+
+      if (doneCount === total && total > 0) {
+        completed.push(dayKey);
+      } else if (doneCount > 0) {
+        inProgress.push(dayKey);
+      }
+    });
+
+    return { completed, inProgress, progressMap };
+  }, [weeklyPlans, weekSessions, completedSets, DAYS]);
 
   // Immediate synchronization when workout routines or schedule are updated from profile
   useEffect(() => {
@@ -137,26 +203,9 @@ export default function WorkoutsTabScreen() {
         }
       }
 
-      // Track completed days in the current week to protect historical training records
-      const now = new Date();
-      const dayOfWeek = now.getDay();
-      const diffToMonday = (dayOfWeek === 0 ? -6 : 1) - dayOfWeek;
-      const startOfWeek = new Date(now);
-      startOfWeek.setDate(now.getDate() + diffToMonday);
-      startOfWeek.setHours(0, 0, 0, 0);
-
-      const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-      const cDays = new Set<string>();
-      (sessionsRes.data || []).forEach((s: any) => {
-        if (s.completedAt && new Date(s.completedAt) >= startOfWeek) {
-          const sDate = new Date(s.completedAt);
-          cDays.add(WEEKDAY_NAMES[sDate.getDay()].toLowerCase());
-          if (s.workoutPlan?.day) {
-            cDays.add(s.workoutPlan.day.trim().toLowerCase());
-          }
-        }
-      });
-      setCompletedWeekDays(Array.from(cDays));
+      if (sessionsRes.data) {
+        setWeekSessions(sessionsRes.data);
+      }
 
       // Use the profile's availableDays as the source of truth
       const profileDays: string[] = profileRes.data?.availableDays || [];
@@ -454,14 +503,20 @@ export default function WorkoutsTabScreen() {
             const todayIso = currentDayNum === 0 ? 7 : currentDayNum;
             const itemIso = DAY_ORDER[item.key.toLowerCase()] ?? 8;
             const isPastDay = itemIso < todayIso;
-            const isCompletedDay = completedWeekDays.includes(item.key.toLowerCase());
+
+            const dayKey = item.key.toLowerCase();
+            const isCompletedDay = dayCompletionStatus.completed.includes(dayKey);
+            const isInProgressDay = dayCompletionStatus.inProgress.includes(dayKey);
+            const progress = dayCompletionStatus.progressMap[dayKey] || { done: 0, total: 0 };
 
             // Determine label badge
             let statusText = '• REST';
             if (isCompletedDay) {
               statusText = '✓ DONE';
             } else if (isToday) {
-              statusText = 'TODAY';
+              statusText = isInProgressDay ? `${progress.done}/${progress.total} DONE` : 'TODAY';
+            } else if (isInProgressDay) {
+              statusText = `${progress.done}/${progress.total} DONE`;
             } else if (isTrainingDay) {
               statusText = isPastDay ? 'LOCKED' : 'WORKOUT';
             }
@@ -597,33 +652,67 @@ export default function WorkoutsTabScreen() {
             </View>
           ) : (
             <>
-              {/* Completed Routine Lock Banner */}
-              {completedWeekDays.includes((selectedDay || '').toLowerCase()) && (
-                <View className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 mb-2.5 flex-row items-center">
-                  <Ionicons name="checkmark-circle" size={18} color="#059669" style={{ marginRight: 8 }} />
-                  <View className="flex-1">
-                    <Text className="text-emerald-900 font-extrabold text-xs">Workout Completed</Text>
-                    <Text className="text-emerald-700 font-medium text-[11px] mt-0.5">
-                      This routine is locked to preserve your completed training history.
-                    </Text>
-                  </View>
-                </View>
-              )}
+              {/* Selected Day Status Calculation */}
+              {(() => {
+                const selectedDayKey = (selectedDay || '').toLowerCase();
+                const currentDayProgress = dayCompletionStatus.progressMap[selectedDayKey] || { done: 0, total: 0 };
+                const isCurrentDayFullyDone = dayCompletionStatus.completed.includes(selectedDayKey);
+                const isCurrentDayInProgress = dayCompletionStatus.inProgress.includes(selectedDayKey);
+                const DAY_ORDER: Record<string, number> = {
+                  monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6, sunday: 7
+                };
+                const currentDayNum = new Date().getDay();
+                const todayIso = currentDayNum === 0 ? 7 : currentDayNum;
+                const itemIso = DAY_ORDER[selectedDayKey] ?? 8;
+                const isPastDay = itemIso < todayIso;
 
-              {/* Past Workout Archive Banner */}
-              {!completedWeekDays.includes((selectedDay || '').toLowerCase()) && 
-               ((['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'].indexOf((selectedDay || '').toLowerCase()) + 1) < (new Date().getDay() === 0 ? 7 : new Date().getDay())) && 
-               hasPlanForDay && (
-                <View className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 mb-2.5 flex-row items-center">
-                  <Ionicons name="lock-closed" size={16} color="#64748B" style={{ marginRight: 8 }} />
-                  <View className="flex-1">
-                    <Text className="text-slate-900 font-extrabold text-xs">Past Routine (Locked)</Text>
-                    <Text className="text-slate-600 font-medium text-[11px] mt-0.5">
-                      This day has passed. The workout is preserved to protect your weekly history and prevent changes.
-                    </Text>
-                  </View>
-                </View>
-              )}
+                return (
+                  <>
+                    {/* Completed Routine Lock Banner */}
+                    {isCurrentDayFullyDone && (
+                      <View className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 mb-2.5 flex-row items-center">
+                        <Ionicons name="checkmark-circle" size={18} color="#059669" style={{ marginRight: 8 }} />
+                        <View className="flex-1">
+                          <Text className="text-emerald-900 font-extrabold text-xs">
+                            Workout Completed ({currentDayProgress.done}/{currentDayProgress.total} Exercises Done)
+                          </Text>
+                          <Text className="text-emerald-700 font-medium text-[11px] mt-0.5">
+                            All prescribed exercises completed for {selectedDay}. This routine is locked to preserve your completed training history.
+                          </Text>
+                        </View>
+                      </View>
+                    )}
+
+                    {/* In-Progress Routine Banner */}
+                    {isCurrentDayInProgress && !isCurrentDayFullyDone && (
+                      <View className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 mb-2.5 flex-row items-center">
+                        <Ionicons name="time" size={18} color="#D97706" style={{ marginRight: 8 }} />
+                        <View className="flex-1">
+                          <Text className="text-amber-900 font-extrabold text-xs">
+                            Workout In Progress ({currentDayProgress.done}/{currentDayProgress.total} Exercises Done)
+                          </Text>
+                          <Text className="text-amber-700 font-medium text-[11px] mt-0.5">
+                            Great work so far! Complete the remaining {currentDayProgress.total - currentDayProgress.done} exercise{currentDayProgress.total - currentDayProgress.done > 1 ? 's' : ''} to finish today's routine.
+                          </Text>
+                        </View>
+                      </View>
+                    )}
+
+                    {/* Past Workout Archive Banner */}
+                    {!isCurrentDayFullyDone && !isCurrentDayInProgress && isPastDay && hasPlanForDay && (
+                      <View className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 mb-2.5 flex-row items-center">
+                        <Ionicons name="lock-closed" size={16} color="#64748B" style={{ marginRight: 8 }} />
+                        <View className="flex-1">
+                          <Text className="text-slate-900 font-extrabold text-xs">Past Routine (Locked)</Text>
+                          <Text className="text-slate-600 font-medium text-[11px] mt-0.5">
+                            This day has passed. The workout is preserved to protect your weekly history and prevent changes.
+                          </Text>
+                        </View>
+                      </View>
+                    )}
+                  </>
+                );
+              })()}
 
               {/* Daily Routine Title & Meta Card */}
               <View className="bg-white rounded-[24px] p-4.5 mb-3.5 border border-slate-100 flex-row items-center justify-between">
@@ -665,8 +754,22 @@ export default function WorkoutsTabScreen() {
               {/* Enhanced Exercise Accordion Cards */}
               {exercises.map((exercise: any, index: number) => {
                 const isExpanded = expandedIndex === index;
+                const selectedDayKey = (selectedDay || '').toLowerCase();
+                const plan = weeklyPlans.find((p) => (p.day || '').trim().toLowerCase() === selectedDayKey);
+                const daySessions = weekSessions.filter((s) => {
+                  if (!s.completedAt) return false;
+                  if (s.workoutPlanId && plan?.id && s.workoutPlanId === plan.id) return true;
+                  if (s.workoutPlan?.day && s.workoutPlan.day.trim().toLowerCase() === selectedDayKey) return true;
+                  const sDate = new Date(s.completedAt);
+                  const WEEKDAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+                  return WEEKDAY_NAMES[sDate.getDay()] === selectedDayKey;
+                });
+                const exName = (exercise.name || '').trim().toLowerCase();
+                const inSession = daySessions.some((s) =>
+                  (s.exercises || []).some((e: any) => (e.exerciseName || '').trim().toLowerCase() === exName)
+                );
                 const numCompleted = exercise.setList.filter((_: any, sIdx: number) => !!completedSets[`${exercise.id}-${sIdx}`]).length;
-                const isExerciseFinished = numCompleted === exercise.setList.length && exercise.setList.length > 0;
+                const isExerciseFinished = inSession || (numCompleted === exercise.setList.length && exercise.setList.length > 0);
                 const nextUncompletedIndex = exercise.setList.findIndex((_: any, sIdx: number) => !completedSets[`${exercise.id}-${sIdx}`]);
                 const activeSetIndex = nextUncompletedIndex !== -1 ? nextUncompletedIndex : 0;
                 const details = safeGetExerciseDetail(exercise.name || exercise.id);
