@@ -1,7 +1,7 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, Alert, StatusBar, DeviceEventEmitter } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useFocusEffect } from 'expo-router';
+import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
@@ -13,11 +13,13 @@ import { resolveExerciseWeight } from '../../../services/exerciseWeight';
 
 export default function WorkoutsTabScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ targetDay?: string; day?: string }>();
   const [weeklyPlans, setWeeklyPlans] = useState<any[]>([]);
   
-  // Real-world day name (e.g. 'Thursday')
+  // Real-world day name (e.g. 'Thursday' or 'Sunday')
   const todayName = new Date().toLocaleDateString('en-US', { weekday: 'long' });
   const [selectedDay, setSelectedDay] = useState<string>(todayName || 'Thursday');
+  const ribbonScrollRef = useRef<ScrollView>(null);
   
   const [isLoading, setIsLoading] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
@@ -97,6 +99,16 @@ export default function WorkoutsTabScreen() {
     return () => clearInterval(interval);
   }, [isDetailModalVisible, selectedDetailExercise?.name, selectedDetailExercise?.id]);
 
+  // Auto-scroll the 7-day ribbon to keep the selected day clearly in view
+  useEffect(() => {
+    const dayIndex = DAYS.findIndex((d) => d.key.toLowerCase() === selectedDay.toLowerCase());
+    if (dayIndex >= 0 && ribbonScrollRef.current) {
+      setTimeout(() => {
+        ribbonScrollRef.current?.scrollTo({ x: Math.max(0, dayIndex * 88 - 24), animated: true });
+      }, 100);
+    }
+  }, [selectedDay]);
+
   const fetchPlans = async () => {
     try {
       setIsLoading(true);
@@ -150,15 +162,6 @@ export default function WorkoutsTabScreen() {
       const profileDays: string[] = profileRes.data?.availableDays || [];
       if (profileDays.length > 0) {
         setAvailableDays(profileDays);
-        // If current selectedDay was removed from training days and has no plan, auto-switch to a valid training day with a routine
-        if (!profileDays.some(d => d.toLowerCase() === selectedDay.toLowerCase())) {
-          const matchPlan = plansRes.data?.find((p: any) => profileDays.some(d => d.toLowerCase() === p.day?.toLowerCase()));
-          if (matchPlan?.day) {
-            setSelectedDay(matchPlan.day);
-          } else if (profileDays[0]) {
-            setSelectedDay(profileDays[0]);
-          }
-        }
       }
     } catch (error) {
       console.error('Error fetching plans:', error);
@@ -169,14 +172,19 @@ export default function WorkoutsTabScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      const currentToday = new Date().toLocaleDateString('en-US', { weekday: 'long' });
+      // Automatically show today's workout when navigating to the workouts tab
+      const targetDay = (params?.targetDay || params?.day || currentToday) as string;
+      setSelectedDay(targetDay);
+      setExpandedIndex(0);
       fetchPlans();
       // Fetch latest admin-assigned reference exercise videos
       fetchReferenceVideos().catch(() => {});
       // Sync completed sets checklist when returning from tracker or other screens
-      getCompletedSets().then(sets => {
+      getCompletedSets().then((sets) => {
         if (sets) setCompletedSets(sets);
       });
-    }, [])
+    }, [params?.targetDay, params?.day])
   );
 
   const handleRegenerate = async () => {
@@ -423,6 +431,7 @@ export default function WorkoutsTabScreen() {
       >
         {/* Full 7-Day Selector Ribbon with Spacious Boxes & Clean Gaps */}
         <ScrollView 
+          ref={ribbonScrollRef}
           horizontal 
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ paddingHorizontal: 24, paddingVertical: 14 }}
