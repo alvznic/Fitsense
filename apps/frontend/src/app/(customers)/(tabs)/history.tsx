@@ -833,7 +833,7 @@ export default function HistoryScreen() {
           /* ══════════════════════════════════════════════════════════════
              MODE 1: ALL WEEKS PERFORMED & DAILY WORKOUT BREAKDOWNS
              ══════════════════════════════════════════════════════════════ */
-          <View className="space-y-4">
+          <View className="gap-4">
             {/* Athlete Profile & Overall Lifetime Banner */}
             <View className="bg-slate-900 rounded-[24px] p-5 mb-3 relative overflow-hidden shadow-md">
               <View
@@ -871,7 +871,7 @@ export default function HistoryScreen() {
               </Text>
 
               {/* 4 Lifetime Metric Tiles */}
-              <View className="grid grid-cols-2 flex-row flex-wrap gap-2 mt-4 pt-3 border-t border-white/10 z-10">
+              <View className="flex-row flex-wrap gap-2 mt-4 pt-3 border-t border-white/10 z-10">
                 <View className="flex-1 min-w-[130px] bg-white/5 rounded-xl p-2.5 border border-white/10">
                   <Text className="text-slate-400 text-[10px] font-bold uppercase">Training Weeks</Text>
                   <Text className="text-white font-black text-base mt-0.5">
@@ -915,8 +915,16 @@ export default function HistoryScreen() {
             </View>
 
             {/* Section Header: All Weeks Performed */}
-            <View className="flex-row items-center justify-between mt-1 mb-2">
-              <View className="flex-row items-center">
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginTop: 4,
+                marginBottom: 8,
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
                 <Ionicons name="calendar-outline" size={14} color="#8B0000" style={{ marginRight: 6 }} />
                 <Text className="text-slate-900 text-xs font-black tracking-wider uppercase">
                   ALL PERFORMED WEEKS ({weeklyData.weeklyCards.length})
@@ -939,8 +947,8 @@ export default function HistoryScreen() {
               return (
                 <View
                   key={card.id || cIdx}
-                  className={`bg-white rounded-[28px] border transition-all shadow-sm overflow-hidden mb-3.5 ${
-                    isExpanded ? 'border-[#8B0000] ring-1 ring-[#8B0000]/25' : 'border-slate-200'
+                  className={`bg-white rounded-[28px] border shadow-sm overflow-hidden mb-3.5 ${
+                    isExpanded ? 'border-[#8B0000] border-2' : 'border-slate-200'
                   }`}
                 >
                   {/* Tappable Weekly Card Surface */}
@@ -1067,13 +1075,13 @@ export default function HistoryScreen() {
                                 {d.planName}
                               </Text>
                               {hasSess ? (
-                                <View className="bg-emerald-200 px-1.5 py-0.2 rounded-md">
+                                <View className="bg-emerald-200 px-1.5 py-0.5 rounded-md">
                                   <Text className="text-[9px] font-black text-emerald-900 font-mono">
                                     ✓ {d.sessionsCount}
                                   </Text>
                                 </View>
                               ) : (
-                                <View className="bg-slate-200 px-1 py-0.2 rounded-md">
+                                <View className="bg-slate-200 px-1 py-0.5 rounded-md">
                                   <Text className="text-[9px] font-mono text-slate-500">0</Text>
                                 </View>
                               )}
@@ -1107,7 +1115,7 @@ export default function HistoryScreen() {
 
                   {/* ── EXPANDED DAILY BREAKDOWN FOR THIS SPECIFIC WEEK ── */}
                   {isExpanded && (
-                    <View className="border-t border-slate-200 bg-slate-50/70 p-4 space-y-4">
+                    <View className="border-t border-slate-200 bg-slate-50/70 p-4 gap-4">
                       {/* Day Filter Pills */}
                       <View className="pb-3 border-b border-slate-200/80">
                         <Text className="text-xs font-extrabold text-slate-900 mb-1">
@@ -1135,7 +1143,7 @@ export default function HistoryScreen() {
                               All Days
                             </Text>
                             <View
-                              className={`px-1.5 py-0.2 rounded-md ${
+                              className={`px-1.5 py-0.5 rounded-md ${
                                 selectedDayFilter === 'all' ? 'bg-white/20' : 'bg-slate-100'
                               }`}
                             >
@@ -1173,7 +1181,7 @@ export default function HistoryScreen() {
                                 </Text>
                                 {hasSess ? (
                                   <View
-                                    className={`px-1.5 py-0.2 rounded-md ${
+                                    className={`px-1.5 py-0.5 rounded-md ${
                                       isDayActive ? 'bg-emerald-400' : 'bg-emerald-50 border border-emerald-200'
                                     }`}
                                   >
@@ -1187,7 +1195,7 @@ export default function HistoryScreen() {
                                   </View>
                                 ) : (
                                   <View
-                                    className={`px-1 py-0.2 rounded-md ${
+                                    className={`px-1 py-0.5 rounded-md ${
                                       isDayActive ? 'bg-white/20' : 'bg-slate-100'
                                     }`}
                                   >
@@ -1219,7 +1227,7 @@ export default function HistoryScreen() {
                           return (
                             <View
                               key={d.day || dIdx}
-                              className="bg-white rounded-2xl border border-slate-200 p-4 mb-3 shadow-2xs"
+                              className="bg-white rounded-2xl border border-slate-200 p-4 mb-3 shadow-sm"
                             >
                               {/* Day Header */}
                               <View className="pb-3 border-b border-slate-100">
@@ -1306,7 +1314,7 @@ export default function HistoryScreen() {
                                 </View>
 
                                 {d.exercisesDone.length > 0 ? (
-                                  <View className="space-y-2">
+                                  <View className="gap-2">
                                     {d.exercisesDone.map((ex, exIdx) => (
                                       <View
                                         key={exIdx}
@@ -1380,7 +1388,7 @@ export default function HistoryScreen() {
                                     </Text>
                                   </View>
 
-                                  <View className="space-y-1.5">
+                                  <View className="gap-1.5">
                                     {d.prescribedExercises.map((pex, pIdx) => (
                                       <View
                                         key={pIdx}
@@ -1459,7 +1467,7 @@ export default function HistoryScreen() {
                   Cumulative movement accuracy analysis across all training weeks and real-time posture progression cues.
                 </Text>
 
-                <View className="space-y-3">
+                <View className="gap-3">
                   {weeklyData.exerciseMastery.map((item, mIdx) => (
                     <View
                       key={mIdx}
@@ -1576,7 +1584,7 @@ export default function HistoryScreen() {
                         className={`w-9 h-9 rounded-full items-center justify-center flex-1 mx-0.5 relative ${
                           isHighlighted
                             ? isSelected && !col.isToday
-                              ? 'bg-[#8B0000] shadow-sm ring-2 ring-red-200'
+                              ? 'bg-[#8B0000] shadow-sm border-2 border-red-200'
                               : 'bg-[#8B0000] shadow-sm'
                             : ''
                         }`}
