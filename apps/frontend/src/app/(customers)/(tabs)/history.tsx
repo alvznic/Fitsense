@@ -771,7 +771,7 @@ export default function HistoryScreen() {
               setActiveTab('activity');
             }}
             className={`flex-1 py-2 rounded-xl items-center flex-row justify-center ${
-              activeTab === 'activity' ? 'bg-white shadow-xs' : ''
+              activeTab === 'activity' ? 'bg-white shadow-sm' : ''
             }`}
           >
             <Ionicons
@@ -796,7 +796,7 @@ export default function HistoryScreen() {
               setActiveTab('weekly');
             }}
             className={`flex-1 py-2 rounded-xl items-center flex-row justify-center ${
-              activeTab === 'weekly' ? 'bg-white shadow-xs' : ''
+              activeTab === 'weekly' ? 'bg-white shadow-sm' : ''
             }`}
           >
             <Ionicons
@@ -1534,7 +1534,7 @@ export default function HistoryScreen() {
              ══════════════════════════════════════════════════════════════ */
           <View className="gap-3">
             {/* 1. WEEKLY ACTIVITY STRIP */}
-            <View className="bg-white rounded-[26px] p-4 border border-slate-100 shadow-xs mb-1">
+            <View className="bg-white rounded-[26px] p-4 border border-slate-100 shadow-sm mb-1">
               <View className="flex-row items-center justify-between mb-3 px-1">
                 <Text className="text-slate-900 text-xs font-black uppercase tracking-wider">
                   THIS WEEK'S ACTIVITY
@@ -1612,7 +1612,7 @@ export default function HistoryScreen() {
 
             {/* 2. ATHLETE ACTIVITY SUMMARY STATS */}
             <View className="flex-row gap-2.5 mb-1">
-              <View className="flex-1 bg-white rounded-[22px] p-3.5 border border-slate-100 shadow-xs">
+              <View className="flex-1 bg-white rounded-[22px] p-3.5 border border-slate-100 shadow-sm">
                 <View className="flex-row items-center gap-1.5 mb-1">
                   <Ionicons name="barbell-outline" size={13} color="#8B0000" />
                   <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
@@ -1627,7 +1627,7 @@ export default function HistoryScreen() {
                 </Text>
               </View>
 
-              <View className="flex-1 bg-white rounded-[22px] p-3.5 border border-slate-100 shadow-xs">
+              <View className="flex-1 bg-white rounded-[22px] p-3.5 border border-slate-100 shadow-sm">
                 <View className="flex-row items-center gap-1.5 mb-1">
                   <Ionicons name="time-outline" size={13} color="#64748B" />
                   <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
@@ -1642,7 +1642,7 @@ export default function HistoryScreen() {
                 </Text>
               </View>
 
-              <View className="flex-1 bg-white rounded-[22px] p-3.5 border border-slate-100 shadow-xs">
+              <View className="flex-1 bg-white rounded-[22px] p-3.5 border border-slate-100 shadow-sm">
                 <View className="flex-row items-center gap-1.5 mb-1">
                   <Ionicons name="sparkles" size={13} color="#059669" />
                   <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
@@ -1677,7 +1677,7 @@ export default function HistoryScreen() {
                 <Text className="text-slate-900 font-extrabold text-base mb-1 text-center">
                   {selectedActivityDate ? 'No Workouts On This Day' : 'No Workouts Recorded Yet'}
                 </Text>
-                <Text className="text-slate-400 text-xs text-center font-medium max-w-[260px] mb-4">
+                <Text style={{ maxWidth: 260 }} className="text-slate-400 text-xs text-center font-medium mb-4">
                   {selectedActivityDate
                     ? 'Tap another day on the weekly strip above or show all workouts.'
                     : 'Launch an AI camera tracked exercise from the Workouts tab to see your workout activity feed here.'}
@@ -1710,7 +1710,7 @@ export default function HistoryScreen() {
                 return (
                   <View
                     key={workout.dateStr}
-                    className="bg-white rounded-[26px] p-5 mb-2.5 border border-slate-100 shadow-xs"
+                    className="bg-white rounded-[26px] p-5 mb-2.5 border border-slate-100 shadow-sm"
                   >
                     {/* Header Row */}
                     <TouchableOpacity
