@@ -3,7 +3,7 @@ import { View, Text, ImageBackground, ScrollView, TouchableOpacity, useWindowDim
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { RecommendedWorkout } from '../../types/dashboard';
-import { getExerciseImage, getWorkoutImage } from '../../utils/exerciseImages';
+import { getWorkoutImage } from '../../utils/exerciseImages';
 
 interface Props {
   workouts?: RecommendedWorkout[];
@@ -44,6 +44,17 @@ const DEFAULT_WORKOUTS: RecommendedWorkout[] = [
   },
 ];
 
+const resolveModelId = (workout: RecommendedWorkout) => {
+  const id = workout.id?.toLowerCase() || '';
+  const title = workout.title?.toLowerCase() || '';
+  if (id.includes('lateral')) return 'dumbbell_lateral_raises';
+  if (id.includes('squat')) return 'bodyweight_squats';
+  if (id.includes('shoulder') || title.includes('shoulder')) return 'dumbbell_shoulder_press';
+  if (id.includes('deadlift') || title.includes('deadlift')) return 'barbell_deadlift';
+  if (id.includes('push') || title.includes('push')) return 'bodyweight_push_ups';
+  return 'dumbbell_bicep_curls';
+};
+
 export const RecommendedWorkoutList: React.FC<Props> = ({ workouts }) => {
   const router = useRouter();
   const { width } = useWindowDimensions();
@@ -51,7 +62,6 @@ export const RecommendedWorkoutList: React.FC<Props> = ({ workouts }) => {
 
   const list = workouts && workouts.length > 0 ? workouts : DEFAULT_WORKOUTS;
 
-  // Calculate responsive card width: 72% of screen width (clamped between 260px and 320px)
   const cardWidth = Math.min(Math.max(width * 0.72, 260), 320);
   const imageHeight = Math.round(cardWidth * 0.48);
 
@@ -69,14 +79,16 @@ export const RecommendedWorkoutList: React.FC<Props> = ({ workouts }) => {
         <TouchableOpacity 
           activeOpacity={0.7}
           onPress={() => router.push('/(customers)/(tabs)/workouts')}
+          className="flex-row items-center"
         >
-          <Text className="text-[#E61E4D] text-xs font-black tracking-wider uppercase">
+          <Text className="text-[#E61E4D] text-xs font-black tracking-wider uppercase mr-0.5">
             EXPLORE ALL
           </Text>
+          <Ionicons name="chevron-forward" size={12} color="#E61E4D" />
         </TouchableOpacity>
       </View>
 
-      {/* Horizontal Responsive Carousel */}
+      {/* Horizontal Carousel */}
       <ScrollView 
         horizontal 
         showsHorizontalScrollIndicator={false} 
@@ -87,22 +99,11 @@ export const RecommendedWorkoutList: React.FC<Props> = ({ workouts }) => {
           const hasError = imageErrors[workout.id] || false;
           const isBrokenLegacy = workout.imageUrl && workout.imageUrl.includes('1581009137042');
           
-          // Use workout specific image or intelligent rotated image so each card is distinct
           const imgUrl = (!hasError && workout.imageUrl && !isBrokenLegacy)
             ? workout.imageUrl
             : getWorkoutImage(workout.title, index);
 
-          const modelId = workout.id?.toLowerCase().includes('lateral') 
-            ? 'dumbbell_lateral_raises'
-            : workout.id?.toLowerCase().includes('squat')
-              ? 'bodyweight_squats'
-              : workout.id?.toLowerCase().includes('shoulder') || workout.title?.toLowerCase().includes('shoulder')
-                ? 'dumbbell_shoulder_press'
-                : workout.id?.toLowerCase().includes('deadlift') || workout.title?.toLowerCase().includes('deadlift')
-                  ? 'barbell_deadlift'
-                  : workout.id?.toLowerCase().includes('push') || workout.title?.toLowerCase().includes('push')
-                    ? 'bodyweight_push_ups'
-                    : 'dumbbell_bicep_curls';
+          const modelId = resolveModelId(workout);
 
           return (
             <TouchableOpacity
@@ -126,9 +127,9 @@ export const RecommendedWorkoutList: React.FC<Props> = ({ workouts }) => {
                 width: cardWidth,
                 marginRight: 14,
               }}
-              className="bg-white rounded-[26px] p-3 shadow-sm border border-slate-100"
+              className="bg-white rounded-[26px] p-3.5 shadow-sm border border-slate-100"
             >
-              {/* Thumbnail Banner with Dark Overlay */}
+              {/* Thumbnail Banner with Subtle Dark Overlay */}
               <View 
                 style={{ height: imageHeight }}
                 className="w-full rounded-2xl overflow-hidden mb-3 bg-slate-900 relative"
@@ -141,8 +142,7 @@ export const RecommendedWorkoutList: React.FC<Props> = ({ workouts }) => {
                     setImageErrors(prev => ({ ...prev, [workout.id]: true }));
                   }}
                 >
-                  {/* Subtle Dark Gradient Overlay */}
-                  <View className="absolute inset-0 bg-black/40" />
+                  <View className="absolute inset-0 bg-black/35" />
 
                   {/* Top Badges */}
                   <View className="flex-row justify-between items-center z-10">

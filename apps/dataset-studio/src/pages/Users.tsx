@@ -18,6 +18,12 @@ import {
   Flame,
   HeartPulse,
   Check,
+  Eye,
+  EyeOff,
+  Lock,
+  Mail,
+  ShieldCheck,
+  Activity,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import axios from 'axios';
@@ -80,6 +86,74 @@ function calculateBMI(heightCm?: number | null, weightKg?: number | null, weight
   return { value: formatted, category, color };
 }
 
+function getBodyTypeInfo(heightCm?: number | null, weightKg?: number | null, weightUnit?: string | null) {
+  const bmiInfo = calculateBMI(heightCm, weightKg, weightUnit);
+  if (!bmiInfo) {
+    return {
+      type: 'Unspecified Body Type',
+      category: 'Pending Biometrics',
+      desc: 'Height and weight have not been recorded yet.',
+      badgeColor: 'text-zinc-600 bg-zinc-100 border-zinc-200',
+    };
+  }
+  const bmi = parseFloat(bmiInfo.value);
+  if (bmi < 18.5) {
+    return {
+      type: 'Ectomorph Build',
+      category: 'Lean / Fast Metabolism',
+      desc: 'Naturally slender frame with fast metabolic rate. Responds best to hypertrophy training with high caloric density.',
+      badgeColor: 'text-amber-700 bg-amber-50 border-amber-200',
+    };
+  } else if (bmi >= 18.5 && bmi < 25) {
+    return {
+      type: 'Mesomorph Build',
+      category: 'Athletic / Balanced Frame',
+      desc: 'Balanced muscle-to-fat distribution and solid frame density. Highly responsive to strength hypertrophy and athletic conditioning.',
+      badgeColor: 'text-emerald-700 bg-emerald-50 border-emerald-200',
+    };
+  } else if (bmi >= 25 && bmi < 30) {
+    return {
+      type: 'Endo-Mesomorph Build',
+      category: 'Solid / High Strength Density',
+      desc: 'Naturally powerful frame with higher bone and muscle mass density. Benefits from balanced strength and cardiovascular conditioning.',
+      badgeColor: 'text-blue-700 bg-blue-50 border-blue-200',
+    };
+  } else {
+    return {
+      type: 'Endomorph Build',
+      category: 'High Mass Density',
+      desc: 'Substantial mass frame. Training emphasizes sustained cardiovascular volume, joint-friendly mechanics, and metabolic conditioning.',
+      badgeColor: 'text-rose-700 bg-rose-50 border-rose-200',
+    };
+  }
+}
+
+const SectionCard: React.FC<{ icon: React.ReactNode; title: string; children: React.ReactNode }> = ({
+  icon,
+  title,
+  children,
+}) => (
+  <div className="bg-white rounded-2xl border border-zinc-200 p-4">
+    <div className="flex items-center gap-2.5 mb-3">
+      <div className="h-7 w-7 shrink-0 rounded-lg bg-[#8B0000]/10 text-[#8B0000] flex items-center justify-center">
+        {icon}
+      </div>
+      <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-600">{title}</h4>
+    </div>
+    {children}
+  </div>
+);
+
+const DetailRow: React.FC<{ label: string; value: React.ReactNode; mono?: boolean }> = ({ label, value, mono }) => (
+  <div className="flex items-center justify-between gap-4 py-2 border-b border-zinc-100 last:border-0 text-xs">
+    <span className="text-zinc-500 font-medium whitespace-nowrap">{label}</span>
+    <span className={cn('font-semibold text-zinc-900 text-right truncate', mono && 'font-mono')} title={typeof value === 'string' ? value : undefined}>
+      {value}
+    </span>
+  </div>
+);
+
+
 const ALL_WEEKDAYS = [
   { full: 'Monday', short: 'MON' },
   { full: 'Tuesday', short: 'TUE' },
@@ -88,28 +162,6 @@ const ALL_WEEKDAYS = [
   { full: 'Friday', short: 'FRI' },
   { full: 'Saturday', short: 'SAT' },
   { full: 'Sunday', short: 'SUN' },
-];
-
-const COMMON_EQUIPMENT = [
-  'Dumbbells',
-  'Barbell',
-  'Kettlebell',
-  'Resistance Bands',
-  'Pull-up Bar',
-  'Workout Bench',
-  'Bodyweight Only',
-];
-
-const COMMON_TARGET_AREAS = [
-  'Chest',
-  'Back',
-  'Shoulders',
-  'Arms',
-  'Biceps',
-  'Triceps',
-  'Legs',
-  'Core / Abs',
-  'Glutes',
 ];
 
 export const Users: React.FC = () => {
@@ -127,26 +179,12 @@ export const Users: React.FC = () => {
   const [actionError, setActionError] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Edit Form Fields
+  // Edit Form Fields (Basic Account Credentials only: Name, Email, Password)
   const [editFirstName, setEditFirstName] = useState('');
   const [editLastName, setEditLastName] = useState('');
   const [editEmail, setEditEmail] = useState('');
-  const [editGender, setEditGender] = useState('Male');
-  const [editAge, setEditAge] = useState<number | string>(25);
-  const [editHeight, setEditHeight] = useState<number | string>('');
-  const [editWeight, setEditWeight] = useState<number | string>('');
-  const [editWeightUnit, setEditWeightUnit] = useState('kg');
-  const [editGoal, setEditGoal] = useState('I wanna get bulks');
-  const [editFitnessLevel, setEditFitnessLevel] = useState('Intermediate');
-  const [editCommitmentDays, setEditCommitmentDays] = useState<number | string>(4);
-  const [editWorkoutDuration, setEditWorkoutDuration] = useState('30-45 mins');
-  const [editEnvironment, setEditEnvironment] = useState('Home Gym');
-  const [editPacing, setEditPacing] = useState('Standard');
-  const [editAvailableDays, setEditAvailableDays] = useState<string[]>([]);
-  const [editEquipment, setEditEquipment] = useState<string[]>([]);
-  const [editTargetAreas, setEditTargetAreas] = useState<string[]>([]);
-  const [editInjuries, setEditInjuries] = useState('');
-  const [editDislikes, setEditDislikes] = useState('');
+  const [editPassword, setEditPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
   const fetchUsers = async () => {
     setLoading(true);
@@ -192,7 +230,7 @@ export const Users: React.FC = () => {
     window.location.reload();
   };
 
-  // Open Edit Modal with full introduction data
+  // Open Edit Credentials Modal (name, email, password only)
   const openEditModal = (user: User, e?: React.MouseEvent) => {
     if (e) e.stopPropagation();
     let fName = user.firstName || '';
@@ -207,44 +245,12 @@ export const Users: React.FC = () => {
     setEditFirstName(fName);
     setEditLastName(lName);
     setEditEmail(user.email || '');
-    setEditGender(user.gender && user.gender !== '-' && user.gender !== '—' ? user.gender : 'Male');
-    setEditAge(user.age && user.age !== '-' && user.age !== '—' ? user.age : 22);
-    setEditHeight(user.height ?? '');
-    setEditWeight(user.weight ?? '');
-    setEditWeightUnit(user.weightUnit || 'kg');
-    setEditGoal(user.goal && user.goal !== '-' && user.goal !== '—' ? user.goal : 'I wanna get bulks');
-    setEditFitnessLevel(user.fitnessLevel && user.fitnessLevel !== 'Unknown' ? user.fitnessLevel : 'Intermediate');
-    setEditCommitmentDays(user.commitmentDays ?? 4);
-    setEditWorkoutDuration(user.workoutDuration || '30-45 mins');
-    setEditEnvironment(user.environment || 'Home Gym');
-    setEditPacing(user.pacing || 'Standard');
-    setEditAvailableDays(Array.isArray(user.availableDays) ? [...user.availableDays] : []);
-    setEditEquipment(Array.isArray(user.equipment) ? [...user.equipment] : []);
-    setEditTargetAreas(Array.isArray(user.targetAreas) ? [...user.targetAreas] : []);
-    setEditInjuries(Array.isArray(user.injuries) ? user.injuries.join(', ') : '');
-    setEditDislikes(Array.isArray(user.dislikes) ? user.dislikes.join(', ') : '');
+    setEditPassword('');
+    setShowPassword(false);
     setActionError(null);
   };
 
-  const toggleEditDay = (dayName: string) => {
-    setEditAvailableDays((prev) =>
-      prev.includes(dayName) ? prev.filter((d) => d !== dayName) : [...prev, dayName]
-    );
-  };
-
-  const toggleEditEquipment = (item: string) => {
-    setEditEquipment((prev) =>
-      prev.includes(item) ? prev.filter((eq) => eq !== item) : [...prev, item]
-    );
-  };
-
-  const toggleEditTargetArea = (area: string) => {
-    setEditTargetAreas((prev) =>
-      prev.includes(area) ? prev.filter((ta) => ta !== area) : [...prev, area]
-    );
-  };
-
-  // Submit Edit with all customer fields
+  // Submit Edit with only basic account credentials
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingUser) return;
@@ -254,31 +260,20 @@ export const Users: React.FC = () => {
 
     try {
       const token = localStorage.getItem('fitsense_admin_token');
-      const payload = {
+      const payload: any = {
         firstName: editFirstName.trim(),
         lastName: editLastName.trim(),
         email: editEmail.trim(),
-        gender: editGender,
-        age: Number(editAge) || 20,
-        height: editHeight ? Number(editHeight) : null,
-        weight: editWeight ? Number(editWeight) : null,
-        weightUnit: editWeightUnit,
-        goal: editGoal.trim(),
-        fitnessLevel: editFitnessLevel,
-        commitmentDays: editCommitmentDays ? Number(editCommitmentDays) : null,
-        workoutDuration: editWorkoutDuration,
-        environment: editEnvironment,
-        pacing: editPacing,
-        availableDays: editAvailableDays,
-        equipment: editEquipment,
-        targetAreas: editTargetAreas,
-        injuries: editInjuries
-          ? editInjuries.split(',').map((s) => s.trim()).filter(Boolean)
-          : [],
-        dislikes: editDislikes
-          ? editDislikes.split(',').map((s) => s.trim()).filter(Boolean)
-          : [],
       };
+
+      if (editPassword.trim()) {
+        if (editPassword.trim().length < 6) {
+          setActionError('Password must be at least 6 characters long.');
+          setActionLoading(false);
+          return;
+        }
+        payload.password = editPassword.trim();
+      }
 
       const res = await axios.patch(
         `${BACKEND_URL}/admin/users/${editingUser.id}`,
@@ -300,7 +295,7 @@ export const Users: React.FC = () => {
       }
 
       setEditingUser(null);
-      setToastMessage(`Account & onboarding data for "${updated.name}" updated successfully!`);
+      setToastMessage(`Account credentials for "${updated.name}" updated successfully!`);
     } catch (err: any) {
       const msg = err.response?.data?.message || err.message || 'Failed to update user account';
       setActionError(Array.isArray(msg) ? msg.join(', ') : msg);
@@ -359,6 +354,10 @@ export const Users: React.FC = () => {
     ? calculateBMI(selectedUser.height, selectedUser.weight, selectedUser.weightUnit)
     : null;
 
+  const selectedBodyType = selectedUser
+    ? getBodyTypeInfo(selectedUser.height, selectedUser.weight, selectedUser.weightUnit)
+    : null;
+
   return (
     <div className="p-4 sm:p-6 lg:p-8 relative">
       {/* Toast Notification */}
@@ -381,11 +380,11 @@ export const Users: React.FC = () => {
           <div className="flex items-center gap-3">
             <h1 className="text-2xl font-bold tracking-tight text-zinc-900">Users</h1>
             <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded-full bg-[#8B0000]/10 text-[#8B0000] border border-[#8B0000]/20 shadow-xs">
-              {filtered.length} Athletes
+              {filtered.length} Users
             </span>
           </div>
           <p className="text-sm text-zinc-500 mt-1">
-            Athletes registered in customer table with complete onboarding parameters, biometrics, goals, and equipment.
+            Registered user accounts directory. Click View on any user to inspect their full profile, body type, and fitness data.
           </p>
         </div>
         <button
@@ -424,511 +423,470 @@ export const Users: React.FC = () => {
         </div>
       )}
 
-      <div className="flex flex-col xl:flex-row gap-6 items-start">
-        {/* Table Panel */}
-        <div className="flex-1 min-w-0 w-full">
-          {/* Filters */}
-          <div className="bg-white rounded-2xl shadow-sm border border-zinc-100 p-4 mb-4 flex flex-col sm:flex-row sm:items-center gap-3">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
-              <input
-                type="text"
-                placeholder="Search by name, email, or fitness goal..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 text-sm border border-zinc-200 rounded-lg bg-zinc-50 text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/20 transition-all"
-              />
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+        {[
+          { label: 'Total Users', value: users.length, tone: 'from-[#8B0000] to-[#5c0000] text-white', sub: 'text-white/70', icon: <ShieldCheck className="w-5 h-5" /> },
+          { label: 'Active', value: users.filter((u) => u.status === 'Active').length, tone: 'from-emerald-500 to-emerald-700 text-white', sub: 'text-white/75', icon: <Activity className="w-5 h-5" /> },
+          { label: 'Inactive', value: users.filter((u) => u.status !== 'Active').length, tone: 'from-amber-400 to-orange-500 text-white', sub: 'text-white/80', icon: <AlertCircle className="w-5 h-5" /> },
+        ].map((c) => (
+          <div key={c.label} className={cn('rounded-2xl bg-gradient-to-br px-5 py-4 shadow-md flex items-center justify-between', c.tone)}>
+            <div>
+              <p className={cn('text-[11px] font-bold uppercase tracking-wider', c.sub)}>{c.label}</p>
+              <p className="text-3xl font-black leading-tight">{c.value}</p>
             </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <Filter className="w-4 h-4 text-zinc-400" />
-              {(['All', 'Active', 'Inactive'] as const).map((s) => (
-                <button
-                  key={s}
-                  onClick={() => setFilterStatus(s)}
-                  className={cn(
-                    'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer',
-                    filterStatus === s
-                      ? 'bg-[#8B0000] text-white'
-                      : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
-                  )}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
+            <div className="h-11 w-11 rounded-xl bg-white/20 flex items-center justify-center">{c.icon}</div>
           </div>
+        ))}
+      </div>
 
-          {/* Table */}
-          <div className="bg-white rounded-2xl shadow-sm border border-zinc-100 overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[850px] text-left text-xs border-collapse">
-                <thead className="bg-zinc-50 text-zinc-500 font-bold uppercase tracking-wider border-b border-zinc-200 text-[10px]">
-                  <tr>
-                    <th className="px-5 py-3.5">Athlete</th>
-                    <th className="px-4 py-3.5">Biometrics</th>
-                    <th className="px-4 py-3.5">Goal</th>
-                    <th className="px-4 py-3.5">Level</th>
-                    <th className="px-4 py-3.5">Schedule & Gear</th>
-                    <th className="px-4 py-3.5">Sessions</th>
-                    <th className="px-4 py-3.5">Status</th>
-                    <th className="px-5 py-3.5 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {loading && (
-                    <tr>
-                      <td colSpan={8} className="text-center py-16">
-                        <div className="flex flex-col items-center gap-2 text-zinc-400">
-                          <RefreshCw className="w-6 h-6 animate-spin" />
-                          <span className="text-sm">Loading athletes and onboarding parameters...</span>
-                        </div>
-                      </td>
-                    </tr>
-                  )}
-                  {!loading &&
-                    filtered.map((user) => {
-                      const hasBiometrics = user.height || user.weight;
-                      const gearCount = user.equipment?.length || 0;
-                      const daysCount = user.availableDays?.length || user.commitmentDays || 0;
-
-                      return (
-                        <tr
-                          key={user.id}
-                          className={cn(
-                            'border-b border-zinc-50 last:border-0 hover:bg-zinc-50/80 transition-colors cursor-pointer group',
-                            selectedUser?.id === user.id && 'bg-[#8B0000]/5'
-                          )}
-                          onClick={() => setSelectedUser(user)}
-                        >
-                          <td className="px-5 py-3.5">
-                            <div className="flex items-center gap-2.5">
-                              <div className="w-9 h-9 rounded-full bg-[#8B0000]/10 text-[#8B0000] flex items-center justify-center text-xs font-bold flex-shrink-0 border border-[#8B0000]/20 shadow-xs">
-                                {user.name[0] || 'U'}
-                              </div>
-                              <div className="min-w-0">
-                                <p className="text-sm font-semibold text-zinc-900 group-hover:text-[#8B0000] transition-colors truncate">
-                                  {user.name}
-                                </p>
-                                <p className="text-xs text-zinc-400 truncate">{user.email}</p>
-                              </div>
-                            </div>
-                          </td>
-
-                          {/* Biometrics */}
-                          <td className="px-4 py-3.5 text-xs text-zinc-600">
-                            <div className="font-medium text-zinc-800">
-                              {user.gender && user.gender !== '-' ? user.gender : 'Unspecified'}, {user.age} yrs
-                            </div>
-                            <div className="text-[11px] text-zinc-400 mt-0.5">
-                              {hasBiometrics ? (
-                                <span>
-                                  {user.height ? `${user.height} cm` : ''}
-                                  {user.height && user.weight ? ' • ' : ''}
-                                  {user.weight ? `${user.weight} ${user.weightUnit || 'kg'}` : ''}
-                                </span>
-                              ) : (
-                                <span className="italic text-zinc-300">No height/weight</span>
-                              )}
-                            </div>
-                          </td>
-
-                          {/* Goal */}
-                          <td className="px-4 py-3.5 text-xs text-zinc-700 max-w-[170px] truncate" title={user.goal}>
-                            <span className="font-medium">{user.goal}</span>
-                          </td>
-
-                          {/* Level */}
-                          <td className="px-4 py-3.5">
-                            <span
-                              className={cn(
-                                'text-[11px] font-semibold px-2.5 py-0.5 rounded-full border',
-                                user.fitnessLevel === 'Beginner'
-                                  ? 'bg-blue-50 text-blue-700 border-blue-200'
-                                  : user.fitnessLevel === 'Intermediate'
-                                    ? 'bg-amber-50 text-amber-700 border-amber-200'
-                                    : user.fitnessLevel === 'Advanced'
-                                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                      : 'bg-zinc-100 text-zinc-600 border-zinc-200'
-                              )}
-                            >
-                              {user.fitnessLevel}
-                            </span>
-                          </td>
-
-                          {/* Schedule & Gear */}
-                          <td className="px-4 py-3.5">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              {daysCount > 0 && (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded bg-zinc-100 text-zinc-700 border border-zinc-200">
-                                  <Calendar className="w-3 h-3 text-zinc-400" />
-                                  {daysCount}d/wk
-                                </span>
-                              )}
-                              {gearCount > 0 ? (
-                                <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded bg-red-50 text-[#8B0000] border border-red-100">
-                                  <Dumbbell className="w-3 h-3 text-[#8B0000]" />
-                                  {gearCount} gear
-                                </span>
-                              ) : (
-                                <span className="text-[10px] text-zinc-400 font-medium">Bodyweight</span>
-                              )}
-                            </div>
-                          </td>
-
-                          {/* Sessions */}
-                          <td className="px-4 py-3.5 text-xs text-zinc-600 font-mono">
-                            <span className="font-semibold text-zinc-800">{user.sessionCount}</span> sess
-                          </td>
-
-                          {/* Status */}
-                          <td className="px-4 py-3.5">
-                            <span
-                              className={cn(
-                                'text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider',
-                                user.status === 'Active'
-                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                                  : 'bg-zinc-100 text-zinc-500 border border-zinc-200'
-                              )}
-                            >
-                              {user.status}
-                            </span>
-                          </td>
-
-                          {/* Actions */}
-                          <td className="px-5 py-3.5 text-right">
-                            <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
-                              <button
-                                onClick={(e) => openEditModal(user, e)}
-                                title="Edit user"
-                                className="p-1.5 rounded-lg text-blue-700 bg-blue-50/70 hover:bg-blue-100 transition-colors border border-blue-200 cursor-pointer shadow-2xs"
-                              >
-                                <Edit2 className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                onClick={(e) => openDeleteModal(user, e)}
-                                title="Delete user"
-                                className="p-1.5 rounded-lg text-red-600 bg-red-50 hover:bg-red-100 transition-colors border border-red-200 cursor-pointer shadow-2xs"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                              <ChevronRight className="w-4 h-4 text-zinc-300 ml-1" />
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  {!loading && filtered.length === 0 && (
-                    <tr>
-                      <td colSpan={8} className="text-center py-12 text-zinc-400 text-sm">
-                        {users.length === 0
-                          ? 'No users registered yet.'
-                          : 'No users match your search.'}
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+      {/* Table Panel */}
+      <div className="w-full">
+        {/* Filters */}
+        <div className="bg-white rounded-2xl shadow-sm border border-zinc-100 p-4 mb-4 flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
+            <input
+              type="text"
+              placeholder="Search by user name or email address..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full pl-9 pr-4 py-2 text-sm border border-zinc-200 rounded-lg bg-zinc-50 text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/20 transition-all"
+            />
+          </div>
+          <div className="flex items-center gap-2 flex-wrap">
+            <Filter className="w-4 h-4 text-zinc-400" />
+            {(['All', 'Active', 'Inactive'] as const).map((s) => (
+              <button
+                key={s}
+                onClick={() => setFilterStatus(s)}
+                className={cn(
+                  'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer',
+                  filterStatus === s
+                    ? 'bg-[#8B0000] text-white'
+                    : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'
+                )}
+              >
+                {s}
+              </button>
+            ))}
           </div>
         </div>
 
-        {/* ── USER DETAIL PANEL (Responsive Modal on Mobile, Sticky Drawer on Desktop) ── */}
-        {selectedUser && (
-          <div
-            className="fixed inset-0 z-50 p-4 bg-black/60 backdrop-blur-xs flex items-center justify-center xl:static xl:z-auto xl:p-0 xl:bg-transparent xl:backdrop-blur-none xl:block xl:w-[410px] flex-shrink-0 animate-in fade-in duration-150"
-            onClick={(e) => {
-              if (e.target === e.currentTarget) setSelectedUser(null);
-            }}
-          >
-            <div className="bg-white rounded-2xl shadow-2xl xl:shadow-sm border border-zinc-100 overflow-hidden xl:sticky xl:top-6 w-full max-w-lg xl:max-w-none max-h-[92vh] xl:max-h-[calc(100vh-3rem)] flex flex-col">
-              {/* Profile Header */}
-              <div className="bg-gradient-to-br from-[#8B0000] via-[#750000] to-[#500000] px-6 py-6 relative text-white flex-shrink-0">
-                <button
-                  onClick={() => setSelectedUser(null)}
-                  className="absolute top-4 right-4 p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white/80 hover:text-white transition-colors cursor-pointer"
-                  title="Close details"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+        {/* Clean User Credentials Table */}
+        <div className="bg-white rounded-2xl shadow-sm border border-zinc-100 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead className="bg-zinc-50 text-zinc-500 font-bold uppercase tracking-wider border-b border-zinc-200 text-[10px]">
+                <tr>
+                  <th className="px-5 py-3.5">User</th>
+                  <th className="px-5 py-3.5">Email Address</th>
+                  <th className="px-4 py-3.5">Provider</th>
+                  <th className="px-4 py-3.5">Account Status</th>
+                  <th className="px-4 py-3.5">Registered</th>
+                  <th className="px-5 py-3.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading && (
+                  <tr>
+                    <td colSpan={6} className="text-center py-16">
+                      <div className="flex flex-col items-center gap-2 text-zinc-400">
+                        <RefreshCw className="w-6 h-6 animate-spin" />
+                        <span className="text-sm">Loading users...</span>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+                {!loading &&
+                  filtered.map((user) => {
+                    return (
+                      <tr
+                        key={user.id}
+                        className={cn(
+                          'border-b border-zinc-100 last:border-0 hover:bg-[#8B0000]/[0.04] transition-colors cursor-pointer group',
+                          selectedUser?.id === user.id && 'bg-[#8B0000]/5'
+                        )}
+                        onClick={() => setSelectedUser(user)}
+                      >
+                        {/* User Name & Initial */}
+                        <td className="px-5 py-3.5">
+                          <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 aspect-square rounded-xl bg-gradient-to-br from-[#b30000] to-[#5c0000] text-white flex items-center justify-center text-sm font-bold uppercase flex-shrink-0 shadow-md shadow-[#8B0000]/25">
+                              {user.name[0] || 'U'}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-zinc-900 group-hover:text-[#8B0000] transition-colors truncate">
+                                {user.name}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
 
-                <div className="flex items-center gap-3.5 mb-3">
-                  <div className="w-14 h-14 rounded-2xl bg-white/15 backdrop-blur-md text-white text-2xl font-black flex items-center justify-center shadow-inner border border-white/20">
-                    {selectedUser.name[0] || 'U'}
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-lg leading-tight tracking-tight">{selectedUser.name}</h3>
-                    <p className="text-white/75 text-xs mt-0.5 font-mono">{selectedUser.email}</p>
-                    <div className="flex items-center gap-2 mt-2">
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/20 text-white border border-white/25">
-                        {selectedUser.provider}
-                      </span>
+                        {/* Email Address */}
+                        <td className="px-5 py-3.5 text-xs text-zinc-600 font-medium">
+                          <div className="flex items-center gap-1.5 font-mono">
+                            <Mail className="w-3.5 h-3.5 text-zinc-400 flex-shrink-0" />
+                            <span className="truncate max-w-[260px]">{user.email}</span>
+                          </div>
+                        </td>
+
+                        {/* Sign-in Provider */}
+                        <td className="px-4 py-3.5">
+                          <span className="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 uppercase tracking-wider">
+                            {user.provider || 'LOCAL'}
+                          </span>
+                        </td>
+
+                        {/* Account Status */}
+                        <td className="px-4 py-3.5">
+                          <span
+                            className={cn(
+                              'text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider inline-flex items-center gap-1.5',
+                              user.status === 'Active'
+                                ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                : 'bg-amber-50 text-amber-700 border border-amber-200'
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                'w-1.5 h-1.5 rounded-full',
+                                user.status === 'Active' ? 'bg-emerald-500' : 'bg-amber-500'
+                              )}
+                            />
+                            {user.status}
+                          </span>
+                        </td>
+
+                        {/* Registered Date */}
+                        <td className="px-4 py-3.5 text-xs text-zinc-500">
+                          {user.registered}
+                        </td>
+
+                        {/* Actions */}
+                        <td className="px-5 py-3.5 text-right">
+                          <div className="flex items-center justify-end gap-1.5" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              onClick={() => setSelectedUser(user)}
+                              title="View complete user details"
+                              className="px-2.5 py-1.5 rounded-lg text-zinc-600 bg-zinc-50/80 hover:bg-zinc-100 hover:text-zinc-900 transition-colors border border-zinc-200 cursor-pointer shadow-2xs flex items-center gap-1 font-semibold text-xs"
+                            >
+                              <Eye className="w-3.5 h-3.5 text-zinc-500" />
+                              <span>View</span>
+                            </button>
+                            <button
+                              onClick={(e) => openEditModal(user, e)}
+                              title="Edit account credentials"
+                              className="px-2.5 py-1.5 rounded-lg text-blue-700 bg-blue-50/80 hover:bg-blue-100 transition-colors border border-blue-200 cursor-pointer shadow-2xs flex items-center gap-1 font-semibold text-xs"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                              <span>Edit</span>
+                            </button>
+                            <button
+                              onClick={(e) => openDeleteModal(user, e)}
+                              title="Delete user account"
+                              className="p-1.5 rounded-lg text-red-600 bg-red-50 hover:bg-red-100 transition-colors border border-red-200 cursor-pointer shadow-2xs"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                {!loading && filtered.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="text-center py-12 text-zinc-400 text-sm">
+                      {users.length === 0
+                        ? 'No users registered yet.'
+                        : 'No users match your search.'}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      {/* ── COMPLETE USER INFORMATION MODAL (Triggered on "View") ── */}
+      {selectedUser && (
+        <div
+          className="fixed inset-0 z-50 p-4 bg-black/60 backdrop-blur-sm flex items-center justify-center animate-in fade-in duration-150 overflow-y-auto"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedUser(null);
+          }}
+        >
+          <div className="bg-zinc-50 rounded-3xl shadow-2xl border border-zinc-200 overflow-hidden w-full max-w-3xl max-h-[90vh] flex flex-col my-8 animate-in zoom-in-95 duration-150">
+            {/* Header */}
+            <div className="relative flex-shrink-0 overflow-hidden bg-gradient-to-br from-[#9b0000] via-[#7a0000] to-[#430000] px-7 pt-7 pb-16 text-white">
+              <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-white/10 blur-2xl" />
+              <div className="pointer-events-none absolute -left-10 bottom-0 h-32 w-32 rounded-full bg-black/20 blur-2xl" />
+              <button
+                onClick={() => setSelectedUser(null)}
+                className="absolute top-4 right-4 z-20 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white/80 hover:text-white transition-colors cursor-pointer"
+                title="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+
+              <div className="relative flex items-center gap-5">
+                <div className="h-[72px] w-[72px] aspect-square shrink-0 rounded-2xl bg-gradient-to-br from-white/30 to-white/5 border border-white/30 shadow-lg shadow-black/20 backdrop-blur-md flex items-center justify-center text-[34px] leading-none font-black uppercase">
+                  {(selectedUser.name[0] || 'U').toUpperCase()}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="text-2xl font-bold leading-tight tracking-tight truncate">{selectedUser.name}</h3>
+                  <p className="mt-0.5 flex items-center gap-1.5 text-sm text-white/75 truncate">
+                    <Mail className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">{selectedUser.email}</span>
+                  </p>
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                    <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-white/15 border border-white/25 uppercase tracking-wider">
+                      {selectedUser.provider || 'LOCAL'}
+                    </span>
+                    <span
+                      className={cn(
+                        'inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider border',
+                        selectedUser.status === 'Active'
+                          ? 'bg-emerald-400/20 text-emerald-100 border-emerald-300/40'
+                          : 'bg-white/10 text-white/70 border-white/20'
+                      )}
+                    >
                       <span
                         className={cn(
-                          'text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider',
-                          selectedUser.status === 'Active'
-                            ? 'bg-emerald-500/25 text-emerald-200 border border-emerald-400/30'
-                            : 'bg-white/10 text-white/70'
+                          'w-1.5 h-1.5 rounded-full',
+                          selectedUser.status === 'Active' ? 'bg-emerald-300' : 'bg-white/50'
                         )}
+                      />
+                      {selectedUser.status}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Scrollable body */}
+            <div className="overflow-y-auto flex-1 px-6 pb-6 -mt-9 space-y-4">
+              {/* Stat strip overlapping header */}
+              <div className="relative grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {[
+                  { label: 'Customer ID', value: `#${selectedUser.id}`, mono: true },
+                  { label: 'Sessions', value: String(selectedUser.sessionCount ?? 0) },
+                  {
+                    label: 'BMI',
+                    value: selectedBMI ? selectedBMI.value : '—',
+                  },
+                  { label: 'Registered', value: selectedUser.registered },
+                ].map((s) => (
+                  <div key={s.label} className="bg-white rounded-2xl border border-zinc-200 shadow-md shadow-zinc-900/5 px-4 py-3">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">{s.label}</p>
+                    <p className={cn('mt-0.5 text-base font-bold text-zinc-900 truncate', s.mono && 'font-mono')}>{s.value}</p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <SectionCard icon={<ShieldCheck className="w-4 h-4" />} title="Account">
+                  <DetailRow label="Full name" value={selectedUser.name} />
+                  <DetailRow label="Email" value={selectedUser.email} mono />
+                  <DetailRow
+                    label="Sign-in"
+                    value={selectedUser.provider === 'GOOGLE' ? 'Google OAuth' : 'Email & Password'}
+                  />
+                  <DetailRow label="Workouts logged" value={`${selectedUser.sessionCount ?? 0} sessions`} />
+                </SectionCard>
+
+                <SectionCard icon={<Activity className="w-4 h-4" />} title="Personal & Body">
+                  <DetailRow
+                    label="Gender"
+                    value={selectedUser.gender && selectedUser.gender !== '-' ? selectedUser.gender : 'Unspecified'}
+                  />
+                  <DetailRow
+                    label="Age"
+                    value={selectedUser.age && selectedUser.age !== '-' ? `${selectedUser.age} yrs` : 'Unspecified'}
+                  />
+                  <DetailRow label="Height" value={selectedUser.height ? `${selectedUser.height} cm` : '—'} />
+                  <DetailRow
+                    label="Weight"
+                    value={selectedUser.weight ? `${selectedUser.weight} ${selectedUser.weightUnit || 'kg'}` : '—'}
+                  />
+                </SectionCard>
+              </div>
+
+              {/* Body type */}
+              <div className="bg-white rounded-2xl border border-zinc-200 p-4 flex flex-col sm:flex-row sm:items-center gap-4">
+                <div className="flex items-center gap-3 sm:w-56 shrink-0">
+                  <div className="h-11 w-11 shrink-0 rounded-xl bg-[#8B0000]/10 text-[#8B0000] flex items-center justify-center">
+                    <Activity className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Body type</p>
+                    <span className={cn('mt-1 inline-block text-xs font-bold px-2.5 py-0.5 rounded-md border', selectedBodyType?.badgeColor)}>
+                      {selectedBodyType?.type}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2 mb-1">
+                    {selectedBMI && (
+                      <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-full border', selectedBMI.color)}>
+                        BMI {selectedBMI.value} · {selectedBMI.category}
+                      </span>
+                    )}
+                    <span className="text-[11px] font-semibold text-zinc-500">{selectedBodyType?.category}</span>
+                  </div>
+                  <p className="text-xs text-zinc-500 leading-relaxed">{selectedBodyType?.desc}</p>
+                </div>
+              </div>
+
+              <SectionCard icon={<Target className="w-4 h-4" />} title="Fitness Goals & Training">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8">
+                  <DetailRow label="Primary goal" value={selectedUser.goal || 'General Health'} />
+                  <DetailRow label="Experience" value={selectedUser.fitnessLevel} />
+                  <DetailRow
+                    label="Weekly commitment"
+                    value={
+                      selectedUser.commitmentDays
+                        ? `${selectedUser.commitmentDays} days / week`
+                        : selectedUser.availableDays?.length
+                          ? `${selectedUser.availableDays.length} days / week`
+                          : 'Not set'
+                    }
+                  />
+                  <DetailRow label="Session length" value={selectedUser.workoutDuration || '30-45 mins (Default)'} />
+                  <DetailRow label="Environment" value={selectedUser.environment || 'Home Gym'} />
+                  {selectedUser.pacing && <DetailRow label="Pacing" value={selectedUser.pacing} />}
+                </div>
+              </SectionCard>
+
+              <SectionCard icon={<Calendar className="w-4 h-4" />} title="Weekly Schedule">
+                <div className="grid grid-cols-7 gap-1.5">
+                  {ALL_WEEKDAYS.map((day) => {
+                    const isAvailable = (selectedUser.availableDays || []).some(
+                      (d) => d.toLowerCase() === day.full.toLowerCase()
+                    );
+                    return (
+                      <div
+                        key={day.full}
+                        className={cn(
+                          'py-2.5 rounded-xl text-center font-bold text-[10px] tracking-wide',
+                          isAvailable
+                            ? 'bg-[#8B0000] text-white shadow-sm shadow-[#8B0000]/30'
+                            : 'bg-zinc-100 text-zinc-400'
+                        )}
+                        title={`${day.full}: ${isAvailable ? 'Training day' : 'Rest day'}`}
                       >
-                        {selectedUser.status} Athlete
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Scrollable Content Body */}
-              <div className="overflow-y-auto flex-1">
-                {/* Quick Biometrics Grid */}
-                <div className="p-4 grid grid-cols-3 gap-2.5 bg-zinc-50 border-b border-zinc-100 text-center">
-                  <div className="bg-white p-2.5 rounded-xl border border-zinc-200/60 shadow-2xs">
-                    <p className="text-[10px] uppercase font-bold text-zinc-400">Height</p>
-                    <p className="text-sm font-bold text-zinc-800 mt-0.5">
-                      {selectedUser.height ? `${selectedUser.height} cm` : '-'}
-                  </p>
-                </div>
-                <div className="bg-white p-2.5 rounded-xl border border-zinc-200/60 shadow-2xs">
-                  <p className="text-[10px] uppercase font-bold text-zinc-400">Weight</p>
-                  <p className="text-sm font-bold text-zinc-800 mt-0.5">
-                    {selectedUser.weight ? `${selectedUser.weight} ${selectedUser.weightUnit || 'kg'}` : '-'}
-                  </p>
-                </div>
-                <div className="bg-white p-2.5 rounded-xl border border-zinc-200/60 shadow-2xs">
-                  <p className="text-[10px] uppercase font-bold text-zinc-400">BMI</p>
-                  <p className="text-sm font-bold text-zinc-800 mt-0.5">
-                    {selectedBMI ? (
-                      <span className="text-emerald-700">{selectedBMI.value}</span>
-                    ) : (
-                      '-'
-                    )}
-                  </p>
-                </div>
-              </div>
-
-              {/* Detail Content Sections */}
-              <div className="p-5 space-y-5 text-xs text-zinc-700">
-                {/* 1. Goals & Training Parameters */}
-                <div>
-                  <h4 className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
-                    <Target className="w-3.5 h-3.5 text-[#8B0000]" />
-                    Training Goals & Intensity
-                  </h4>
-                  <div className="bg-zinc-50/80 rounded-xl p-3 border border-zinc-200/60 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="text-zinc-500 font-medium">Primary Goal</span>
-                      <span className="font-semibold text-zinc-900 text-right">{selectedUser.goal}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-zinc-500 font-medium">Fitness Level</span>
-                      <span className="font-semibold text-zinc-900">{selectedUser.fitnessLevel}</span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-zinc-500 font-medium">Weekly Commitment</span>
-                      <span className="font-semibold text-zinc-900">
-                        {selectedUser.commitmentDays
-                          ? `${selectedUser.commitmentDays} days / week`
-                          : selectedUser.availableDays?.length
-                            ? `${selectedUser.availableDays.length} days / week`
-                            : 'Not set'}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-zinc-500 font-medium">Workout Duration</span>
-                      <span className="font-semibold text-zinc-900">
-                        {selectedUser.workoutDuration || '30-45 mins (Default)'}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-zinc-500 font-medium">Workout Environment</span>
-                      <span className="font-semibold text-zinc-900">
-                        {selectedUser.environment || 'Home Gym'}
-                      </span>
-                    </div>
-                    {selectedUser.pacing && (
-                      <div className="flex items-center justify-between">
-                        <span className="text-zinc-500 font-medium">Pacing Preference</span>
-                        <span className="font-semibold text-zinc-900">{selectedUser.pacing}</span>
+                        {day.short}
                       </div>
-                    )}
-                  </div>
+                    );
+                  })}
                 </div>
+                <p className="text-[11px] text-zinc-400 mt-2">
+                  {(selectedUser.availableDays || []).length > 0
+                    ? `${selectedUser.availableDays?.length} training days per week`
+                    : 'No weekly days selected'}
+                </p>
+              </SectionCard>
 
-                {/* 2. Schedule & Availability (Selected Days) */}
-                <div>
-                  <h4 className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 text-[#8B0000]" />
-                    Training Availability (Selected Schedule)
-                  </h4>
-                  <div className="grid grid-cols-7 gap-1.5">
-                    {ALL_WEEKDAYS.map((day) => {
-                      const isAvailable = (selectedUser.availableDays || []).some(
-                        (d) => d.toLowerCase() === day.full.toLowerCase()
-                      );
-                      return (
-                        <div
-                          key={day.full}
-                          className={cn(
-                            'py-2 rounded-lg text-center font-bold text-[10px] transition-all',
-                            isAvailable
-                              ? 'bg-[#8B0000] text-white shadow-xs'
-                              : 'bg-zinc-100 text-zinc-400'
-                          )}
-                          title={`${day.full}: ${isAvailable ? 'Training Day' : 'Rest Day'}`}
-                        >
-                          {day.short}
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <p className="text-[11px] text-zinc-400 mt-1.5 text-center">
-                    {(selectedUser.availableDays || []).length > 0
-                      ? `${selectedUser.availableDays?.length} training days selected in onboarding`
-                      : 'No specific schedule selected'}
-                  </p>
-                </div>
-
-                {/* 3. Available Equipment */}
-                <div>
-                  <h4 className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                    <Dumbbell className="w-3.5 h-3.5 text-[#8B0000]" />
-                    Available Equipment
-                  </h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <SectionCard icon={<Dumbbell className="w-4 h-4" />} title="Equipment">
                   {selectedUser.equipment && selectedUser.equipment.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5">
                       {selectedUser.equipment.map((eq, i) => (
-                        <span
-                          key={i}
-                          className="px-2.5 py-1 rounded-lg bg-zinc-100 border border-zinc-200 text-zinc-800 font-medium text-xs flex items-center gap-1"
-                        >
+                        <span key={i} className="px-2.5 py-1 rounded-lg bg-zinc-100 border border-zinc-200 text-zinc-800 font-medium text-xs flex items-center gap-1">
                           <Check className="w-3 h-3 text-[#8B0000]" />
                           {eq}
                         </span>
                       ))}
                     </div>
                   ) : (
-                    <div className="p-2.5 rounded-lg bg-zinc-50 border border-zinc-200 text-zinc-500 text-xs italic">
-                      Bodyweight only (No equipment selected during introduction)
-                    </div>
+                    <p className="text-xs italic text-zinc-400">Bodyweight only</p>
                   )}
-                </div>
+                </SectionCard>
 
-                {/* 4. Target Muscle Areas */}
-                <div>
-                  <h4 className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                    <Flame className="w-3.5 h-3.5 text-[#8B0000]" />
-                    Target Muscle Areas
-                  </h4>
+                <SectionCard icon={<Flame className="w-4 h-4" />} title="Target Muscles">
                   {selectedUser.targetAreas && selectedUser.targetAreas.length > 0 ? (
                     <div className="flex flex-wrap gap-1.5">
                       {selectedUser.targetAreas.map((area, i) => (
-                        <span
-                          key={i}
-                          className="px-2.5 py-1 rounded-lg bg-red-50 border border-red-200/60 text-[#8B0000] font-semibold text-xs"
-                        >
+                        <span key={i} className="px-2.5 py-1 rounded-lg bg-red-50 border border-red-200/60 text-[#8B0000] font-semibold text-xs">
                           {area}
                         </span>
                       ))}
                     </div>
                   ) : (
-                    <div className="p-2.5 rounded-lg bg-zinc-50 border border-zinc-200 text-zinc-500 text-xs italic">
-                      Full Body / Balanced Routine
-                    </div>
+                    <p className="text-xs italic text-zinc-400">Full body / balanced</p>
                   )}
-                </div>
-
-                {/* 5. Health, Injuries & Dislikes */}
-                <div>
-                  <h4 className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
-                    <HeartPulse className="w-3.5 h-3.5 text-[#8B0000]" />
-                    Health Limitations & Dislikes
-                  </h4>
-                  <div className="space-y-2">
-                    <div className="p-2.5 rounded-xl bg-zinc-50 border border-zinc-200/60">
-                      <div className="flex items-center gap-1.5 font-semibold text-zinc-800 mb-1">
-                        <ShieldAlert className="w-3.5 h-3.5 text-amber-600" />
-                        Injuries / Limitations:
-                      </div>
-                      {selectedUser.injuries && selectedUser.injuries.length > 0 ? (
-                        <div className="flex flex-wrap gap-1 mt-1">
-                          {selectedUser.injuries.map((inj, i) => (
-                            <span
-                              key={i}
-                              className="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-medium"
-                            >
-                              {inj}
-                            </span>
-                          ))}
-                        </div>
-                      ) : (
-                        <p className="text-zinc-500 text-[11px]">None reported during introduction</p>
-                      )}
-                    </div>
-
-                    <div className="p-2.5 rounded-xl bg-zinc-50 border border-zinc-200/60">
-                      <div className="flex items-center gap-1.5 font-semibold text-zinc-800 mb-1">
-                        <AlertCircle className="w-3.5 h-3.5 text-zinc-400" />
-                        Exercise Dislikes:
-                      </div>
-                      {selectedUser.dislikes && selectedUser.dislikes.length > 0 ? (
-                        <div className="flex flex-wrap gap-1 mt-1">
-                          {selectedUser.dislikes.map((dis, i) => (
-                            <span
-                              key={i}
-                              className="px-2.5 py-1 rounded-lg bg-zinc-200 text-zinc-700 text-[11px] font-medium"
-                            >
-                              {dis}
-                            </span>
-                          ))}
-                        </div>
-                      ) : (
-                        <p className="text-zinc-500 text-[11px]">None reported</p>
-                      )}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Account Metadata */}
-                <div className="pt-2 border-t border-zinc-100 text-[11px] text-zinc-400 space-y-1">
-                  <div className="flex justify-between">
-                    <span>Athlete ID / DB Customer ID</span>
-                    <span className="font-mono text-zinc-600">#{selectedUser.id}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Account Created</span>
-                    <span className="text-zinc-600">{selectedUser.registered}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span>Completed Workouts</span>
-                    <span className="text-zinc-600 font-semibold">{selectedUser.sessionCount} sessions</span>
-                  </div>
-                </div>
-              </div>
-              {/* End Scrollable Content Body */}
+                </SectionCard>
               </div>
 
-              {/* Action Buttons in Panel */}
-              <div className="p-5 border-t border-zinc-100 bg-zinc-50 flex flex-col gap-2 flex-shrink-0">
+              <SectionCard icon={<HeartPulse className="w-4 h-4" />} title="Health & Preferences">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-700 mb-1.5">
+                      <ShieldAlert className="w-3.5 h-3.5" /> Injuries
+                    </p>
+                    {selectedUser.injuries && selectedUser.injuries.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {selectedUser.injuries.map((inj, i) => (
+                          <span key={i} className="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-medium">
+                            {inj}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-zinc-400">None reported</p>
+                    )}
+                  </div>
+                  <div>
+                    <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500 mb-1.5">
+                      <AlertCircle className="w-3.5 h-3.5" /> Dislikes
+                    </p>
+                    {selectedUser.dislikes && selectedUser.dislikes.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {selectedUser.dislikes.map((dis, i) => (
+                          <span key={i} className="px-2.5 py-1 rounded-lg bg-zinc-200 text-zinc-700 text-[11px] font-medium">
+                            {dis}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-xs text-zinc-400">None reported</p>
+                    )}
+                  </div>
+                </div>
+              </SectionCard>
+            </div>
+
+            {/* Footer */}
+            <div className="p-4 border-t border-zinc-200 bg-white flex items-center justify-between gap-3 flex-shrink-0">
+              <div className="flex items-center gap-2">
                 <button
                   onClick={() => openEditModal(selectedUser)}
-                  className="w-full py-2.5 px-4 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-xs tracking-wide flex items-center justify-center gap-2 transition-all cursor-pointer shadow-sm"
+                  className="py-2 px-3.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-white font-semibold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-sm"
                 >
                   <Edit2 className="w-3.5 h-3.5" />
-                  Edit Athlete Profile & Introduction Data
+                  Edit Credentials
                 </button>
                 <button
                   onClick={() => openDeleteModal(selectedUser)}
-                  className="w-full py-2.5 px-4 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 font-semibold text-xs tracking-wide flex items-center justify-center gap-2 border border-red-200/60 transition-all cursor-pointer"
+                  className="py-2 px-3.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 font-semibold text-xs flex items-center gap-1.5 border border-red-200 transition-all cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  Delete Athlete Account
+                  Delete Account
                 </button>
               </div>
+              <button
+                onClick={() => setSelectedUser(null)}
+                className="py-2 px-4 rounded-xl border border-zinc-300 text-zinc-700 font-semibold text-xs hover:bg-zinc-100 transition-all cursor-pointer"
+              >
+                Close
+              </button>
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
-      {/* ── EDIT USER MODAL (With Full Introduction Data) ── */}
+      {/* ── EDIT USER CREDENTIALS MODAL (Basic Account Credentials Only: Name, Email, Password) ── */}
       {editingUser && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-150 overflow-y-auto"
@@ -936,17 +894,17 @@ export const Users: React.FC = () => {
             if (e.target === e.currentTarget && !actionLoading) setEditingUser(null);
           }}
         >
-          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full border border-zinc-200 animate-in zoom-in-95 duration-150 my-8 max-h-[90vh] flex flex-col overflow-hidden">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full border border-zinc-200 animate-in zoom-in-95 duration-150 my-8 flex flex-col overflow-hidden">
             {/* Modal Header */}
             <div className="flex items-center justify-between p-6 pb-4 border-b border-zinc-100 flex-shrink-0 bg-white">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-[#8B0000]/10 text-[#8B0000] flex items-center justify-center font-bold">
-                  <Edit2 className="w-5 h-5" />
+                  <ShieldCheck className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-zinc-900">Edit Athlete Account</h3>
+                  <h3 className="text-lg font-bold text-zinc-900">Edit Account Credentials</h3>
                   <p className="text-xs text-zinc-500">
-                    Modify profile parameters, biometrics, schedule, and onboarding selections
+                    Update basic account login details for <span className="font-semibold text-zinc-700">{editingUser.name}</span>
                   </p>
                 </div>
               </div>
@@ -959,8 +917,8 @@ export const Users: React.FC = () => {
               </button>
             </div>
 
-            {/* Scrollable Form Body */}
-            <div className="p-6 pt-4 overflow-y-auto flex-1">
+            {/* Form Body */}
+            <div className="p-6 pt-4 flex-1">
               {/* Error Banner inside Modal */}
               {actionError && (
                 <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-start gap-2">
@@ -971,304 +929,117 @@ export const Users: React.FC = () => {
 
               {/* Form */}
               <form onSubmit={handleSaveEdit} className="space-y-4">
-              {/* Personal Info */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1">First Name</label>
-                  <input
-                    type="text"
-                    required
-                    value={editFirstName}
-                    onChange={(e) => setEditFirstName(e.target.value)}
-                    placeholder="First name"
-                    className="w-full px-3.5 py-2.5 text-sm font-medium text-zinc-900 border border-zinc-300 rounded-xl bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/30 transition-all shadow-2xs"
-                  />
+                {/* Name Fields */}
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-700 mb-1">First Name</label>
+                    <input
+                      type="text"
+                      required
+                      value={editFirstName}
+                      onChange={(e) => setEditFirstName(e.target.value)}
+                      placeholder="First name"
+                      className="w-full px-3.5 py-2.5 text-sm font-medium text-zinc-900 border border-zinc-300 rounded-xl bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/30 transition-all shadow-2xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-700 mb-1">Last Name</label>
+                    <input
+                      type="text"
+                      required
+                      value={editLastName}
+                      onChange={(e) => setEditLastName(e.target.value)}
+                      placeholder="Last name"
+                      className="w-full px-3.5 py-2.5 text-sm font-medium text-zinc-900 border border-zinc-300 rounded-xl bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/30 transition-all shadow-2xs"
+                    />
+                  </div>
                 </div>
+
+                {/* Email Address */}
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1">Last Name</label>
-                  <input
-                    type="text"
-                    required
-                    value={editLastName}
-                    onChange={(e) => setEditLastName(e.target.value)}
-                    placeholder="Last name"
-                    className="w-full px-3.5 py-2.5 text-sm font-medium text-zinc-900 border border-zinc-300 rounded-xl bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/30 transition-all shadow-2xs"
-                  />
+                  <label className="block text-xs font-semibold text-zinc-700 mb-1">Email Address</label>
+                  <div className="relative">
+                    <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
+                    <input
+                      type="email"
+                      required
+                      value={editEmail}
+                      onChange={(e) => setEditEmail(e.target.value)}
+                      placeholder="athlete@example.com"
+                      className="w-full pl-10 pr-3.5 py-2.5 text-sm font-medium text-zinc-900 border border-zinc-300 rounded-xl bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/30 transition-all shadow-2xs"
+                    />
+                  </div>
                 </div>
-              </div>
 
-              {/* Email */}
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1">Email Address</label>
-                <input
-                  type="email"
-                  required
-                  value={editEmail}
-                  onChange={(e) => setEditEmail(e.target.value)}
-                  placeholder="user@example.com"
-                  className="w-full px-3.5 py-2.5 text-sm font-medium text-zinc-900 border border-zinc-300 rounded-xl bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/30 transition-all shadow-2xs"
-                />
-              </div>
-
-              {/* Gender, Age & Biometrics */}
-              <div className="grid grid-cols-4 gap-3">
+                {/* Password Field */}
                 <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1">Gender</label>
-                  <select
-                    value={editGender}
-                    onChange={(e) => setEditGender(e.target.value)}
-                    className="w-full px-3 py-2.5 text-sm font-medium text-zinc-900 border border-zinc-300 rounded-xl bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] transition-all cursor-pointer shadow-2xs"
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-semibold text-zinc-700">Password</label>
+                    <span className="text-[11px] text-zinc-400 font-medium">Leave blank to keep current</span>
+                  </div>
+                  <div className="relative">
+                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      value={editPassword}
+                      onChange={(e) => setEditPassword(e.target.value)}
+                      placeholder="Enter new password (optional)"
+                      className="w-full pl-10 pr-10 py-2.5 text-sm font-medium text-zinc-900 border border-zinc-300 rounded-xl bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/30 transition-all shadow-2xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 cursor-pointer p-1"
+                      title={showPassword ? 'Hide password' : 'Show password'}
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-zinc-500 mt-1.5 leading-relaxed">
+                    Enter at least 6 characters to reset or change the password. If left blank, the existing password is preserved.
+                  </p>
+                </div>
+
+                {/* Account Summary Info */}
+                <div className="p-3 bg-zinc-50 rounded-xl border border-zinc-200/70 text-xs text-zinc-600 space-y-1.5">
+                  <div className="flex justify-between items-center">
+                    <span className="text-zinc-400 font-medium">Sign-in Provider</span>
+                    <span className="font-semibold text-zinc-800 bg-white px-2 py-0.5 rounded border border-zinc-200 text-[10px]">
+                      {editingUser.provider || 'LOCAL'}
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-zinc-400 font-medium">Athlete ID</span>
+                    <span className="font-mono font-semibold text-zinc-700 text-[10px]">#{editingUser.id}</span>
+                  </div>
+                </div>
+
+                {/* Action Buttons */}
+                <div className="pt-3 flex items-center justify-end gap-3 border-t border-zinc-100">
+                  <button
+                    type="button"
+                    disabled={actionLoading}
+                    onClick={() => setEditingUser(null)}
+                    className="py-2.5 px-4 rounded-xl border border-zinc-300 text-zinc-700 font-medium text-xs hover:bg-zinc-100 transition-all cursor-pointer disabled:opacity-50"
                   >
-                    <option value="Male">Male</option>
-                    <option value="Female">Female</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1">Age</label>
-                  <input
-                    type="number"
-                    min={12}
-                    max={100}
-                    required
-                    value={editAge}
-                    onChange={(e) => setEditAge(e.target.value)}
-                    className="w-full px-3 py-2.5 text-sm font-medium text-zinc-900 border border-zinc-300 rounded-xl bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] transition-all shadow-2xs"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1">Height (cm)</label>
-                  <input
-                    type="number"
-                    min={50}
-                    max={250}
-                    value={editHeight}
-                    onChange={(e) => setEditHeight(e.target.value)}
-                    placeholder="175"
-                    className="w-full px-3 py-2.5 text-sm font-medium text-zinc-900 border border-zinc-300 rounded-xl bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] transition-all shadow-2xs"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1">Weight ({editWeightUnit})</label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    min={20}
-                    max={300}
-                    value={editWeight}
-                    onChange={(e) => setEditWeight(e.target.value)}
-                    placeholder="70"
-                    className="w-full px-3 py-2.5 text-sm font-medium text-zinc-900 border border-zinc-300 rounded-xl bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] transition-all shadow-2xs"
-                  />
-                </div>
-              </div>
-
-              {/* Fitness Goal & Level */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1">Fitness Goal</label>
-                  <input
-                    type="text"
-                    required
-                    value={editGoal}
-                    onChange={(e) => setEditGoal(e.target.value)}
-                    placeholder="e.g. I wanna get bulks"
-                    className="w-full px-3.5 py-2.5 text-sm font-medium text-zinc-900 border border-zinc-300 rounded-xl bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] transition-all shadow-2xs"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1">Fitness Level</label>
-                  <select
-                    value={editFitnessLevel}
-                    onChange={(e) => setEditFitnessLevel(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-sm font-medium text-zinc-900 border border-zinc-300 rounded-xl bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] transition-all cursor-pointer shadow-2xs"
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={actionLoading}
+                    className="py-2.5 px-5 rounded-xl bg-[#8B0000] hover:bg-[#a00000] text-white font-semibold text-xs tracking-wide shadow-md hover:shadow-red-900/20 transition-all cursor-pointer flex items-center gap-2 disabled:opacity-50"
                   >
-                    <option value="Beginner">Beginner</option>
-                    <option value="Intermediate">Intermediate</option>
-                    <option value="Advanced">Advanced</option>
-                  </select>
+                    {actionLoading ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Saving Credentials...</span>
+                      </>
+                    ) : (
+                      <span>Save Credentials</span>
+                    )}
+                  </button>
                 </div>
-              </div>
-
-              {/* Workout Duration & Environment */}
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1">Commitment Days</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={7}
-                    value={editCommitmentDays}
-                    onChange={(e) => setEditCommitmentDays(e.target.value)}
-                    placeholder="4"
-                    className="w-full px-3 py-2.5 text-sm font-medium text-zinc-900 border border-zinc-300 rounded-xl bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] transition-all shadow-2xs"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1">Session Duration</label>
-                  <select
-                    value={editWorkoutDuration}
-                    onChange={(e) => setEditWorkoutDuration(e.target.value)}
-                    className="w-full px-3 py-2.5 text-sm font-medium text-zinc-900 border border-zinc-300 rounded-xl bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] transition-all cursor-pointer shadow-2xs"
-                  >
-                    <option value="15-30 mins">15-30 mins</option>
-                    <option value="30-45 mins">30-45 mins</option>
-                    <option value="45-60 mins">45-60 mins</option>
-                    <option value="60+ mins">60+ mins</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1">Environment</label>
-                  <select
-                    value={editEnvironment}
-                    onChange={(e) => setEditEnvironment(e.target.value)}
-                    className="w-full px-3 py-2.5 text-sm font-medium text-zinc-900 border border-zinc-300 rounded-xl bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] transition-all cursor-pointer shadow-2xs"
-                  >
-                    <option value="Home Gym">Home Gym</option>
-                    <option value="Commercial Gym">Commercial Gym</option>
-                    <option value="Outdoors">Outdoors</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Available Days Selector */}
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1.5">
-                  Available Training Days (Onboarding Schedule)
-                </label>
-                <div className="grid grid-cols-7 gap-1.5">
-                  {ALL_WEEKDAYS.map((day) => {
-                    const isSelected = editAvailableDays.includes(day.full);
-                    return (
-                      <button
-                        type="button"
-                        key={day.full}
-                        onClick={() => toggleEditDay(day.full)}
-                        className={cn(
-                          'py-2 rounded-lg text-xs font-bold transition-all border cursor-pointer',
-                          isSelected
-                            ? 'bg-[#8B0000] text-white border-[#8B0000] shadow-xs'
-                            : 'bg-zinc-50 text-zinc-600 border-zinc-200 hover:bg-zinc-100'
-                        )}
-                      >
-                        {day.short}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Equipment Selector */}
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1.5">
-                  Available Equipment (Select all that apply)
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {COMMON_EQUIPMENT.map((eq) => {
-                    const isSelected = editEquipment.includes(eq);
-                    return (
-                      <button
-                        type="button"
-                        key={eq}
-                        onClick={() => toggleEditEquipment(eq)}
-                        className={cn(
-                          'px-2.5 py-1 rounded-lg text-xs font-medium transition-all border cursor-pointer',
-                          isSelected
-                            ? 'bg-zinc-900 text-white border-zinc-900'
-                            : 'bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100'
-                        )}
-                      >
-                        {eq}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Target Areas Selector */}
-              <div>
-                <label className="block text-xs font-semibold text-zinc-700 mb-1.5">
-                  Target Muscle Areas
-                </label>
-                <div className="flex flex-wrap gap-1.5">
-                  {COMMON_TARGET_AREAS.map((area) => {
-                    const isSelected = editTargetAreas.includes(area);
-                    return (
-                      <button
-                        type="button"
-                        key={area}
-                        onClick={() => toggleEditTargetArea(area)}
-                        className={cn(
-                          'px-2.5 py-1 rounded-lg text-xs font-medium transition-all border cursor-pointer',
-                          isSelected
-                            ? 'bg-[#8B0000] text-white border-[#8B0000]'
-                            : 'bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100'
-                        )}
-                      >
-                        {area}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Injuries & Dislikes Text Inputs */}
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                    Injuries / Physical Limitations
-                  </label>
-                  <input
-                    type="text"
-                    value={editInjuries}
-                    onChange={(e) => setEditInjuries(e.target.value)}
-                    placeholder="e.g. Lower Back, Left Knee"
-                    className="w-full px-3 py-2 text-xs font-medium text-zinc-900 border border-zinc-300 rounded-xl bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] transition-all shadow-2xs"
-                  />
-                  <span className="text-[10px] text-zinc-400">Separate items with commas</span>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-zinc-700 mb-1">
-                    Exercise Dislikes
-                  </label>
-                  <input
-                    type="text"
-                    value={editDislikes}
-                    onChange={(e) => setEditDislikes(e.target.value)}
-                    placeholder="e.g. Burpees, Running"
-                    className="w-full px-3 py-2 text-xs font-medium text-zinc-900 border border-zinc-300 rounded-xl bg-zinc-50 focus:bg-white focus:outline-none focus:border-[#8B0000] transition-all shadow-2xs"
-                  />
-                  <span className="text-[10px] text-zinc-400">Separate items with commas</span>
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="pt-3 flex items-center justify-end gap-3 border-t border-zinc-100">
-                <button
-                  type="button"
-                  disabled={actionLoading}
-                  onClick={() => setEditingUser(null)}
-                  className="py-2.5 px-4 rounded-xl border border-zinc-300 text-zinc-700 font-medium text-xs hover:bg-zinc-100 transition-all cursor-pointer disabled:opacity-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={actionLoading}
-                  className="py-2.5 px-5 rounded-xl bg-[#8B0000] hover:bg-[#a00000] text-white font-semibold text-xs tracking-wide shadow-md hover:shadow-red-900/20 transition-all cursor-pointer flex items-center gap-2 disabled:opacity-50"
-                >
-                  {actionLoading ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Saving Changes...</span>
-                    </>
-                  ) : (
-                    <span>Save Changes</span>
-                  )}
-                </button>
-              </div>
-            </form>
-            {/* End Scrollable Form Body */}
+              </form>
             </div>
           </div>
         </div>

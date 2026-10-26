@@ -99,13 +99,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const sidebarContent = (
     <div className="w-64 h-full bg-[#111827] flex flex-col border-r border-white/5 select-none">
       {/* Logo & Mobile Close Header */}
-      <div className="px-5 py-5 sm:py-6 border-b border-white/5 flex-shrink-0 flex items-center justify-between">
+      <div className="relative px-5 py-5 sm:py-6 border-b border-white/5 flex-shrink-0 flex items-center justify-center">
         <img src={logoImage} alt="FitSense" className="h-10 sm:h-12 w-auto max-w-[170px] sm:max-w-[190px] object-contain" />
         {onClose && (
           <button
             type="button"
             onClick={onClose}
-            className="lg:hidden p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+            className="lg:hidden absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
             title="Close menu"
           >
             <X className="w-5 h-5" />

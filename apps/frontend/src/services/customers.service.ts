@@ -78,10 +78,49 @@ const getWorkoutImage = (title: string, _index?: number): string => {
   return 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?q=80&w=600&auto=format&fit=crop';
 };
 
+const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
+const startOfWeek = (offsetWeeks = 0): Date => {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - d.getDay() + offsetWeeks * 7);
+  return d;
+};
+
+const summarizeWeeklyBurn = (sessions: any[]) => {
+  const thisWeekStart = startOfWeek(0);
+  const lastWeekStart = startOfWeek(-1);
+  const nextWeekStart = startOfWeek(1);
+
+  const perDay = DAY_LETTERS.map((day) => ({ day, kcal: 0 }));
+  let lastWeekTotal = 0;
+  let sessionsThisWeek = 0;
+
+  for (const s of sessions) {
+    if (!s?.completedAt) continue;
+    const completed = new Date(s.completedAt);
+    const kcal = Number(s.energyKcal) || 0;
+
+    if (completed >= thisWeekStart && completed < nextWeekStart) {
+      perDay[completed.getDay()].kcal += kcal;
+      sessionsThisWeek += 1;
+    } else if (completed >= lastWeekStart && completed < thisWeekStart) {
+      lastWeekTotal += kcal;
+    }
+  }
+
+  const total = perDay.reduce((sum, d) => sum + d.kcal, 0);
+  const percentage = lastWeekTotal > 0
+    ? Math.round(((total - lastWeekTotal) / lastWeekTotal) * 100)
+    : null;
+
+  return { perDay, total, percentage, sessionsThisWeek };
+};
+
 export const getDashboardData = async (): Promise<DashboardData> => {
   try {
-    // 1. Fetch AI workout plans and customer profile in parallel
-    const [workoutsRes, profileRes] = await Promise.all([
+    // 1. Fetch AI workout plans, customer profile and logged sessions in parallel
+    const [workoutsRes, profileRes, sessionsRes] = await Promise.all([
       api.get('/workouts').catch((err) => {
         console.warn('Failed to fetch /workouts:', err?.message);
         return { data: [] };
@@ -90,7 +129,13 @@ export const getDashboardData = async (): Promise<DashboardData> => {
         console.warn('Failed to fetch /auth/profile:', err?.message);
         return { data: {} };
       }),
+      api.get('/workouts/sessions').catch((err) => {
+        console.warn('Failed to fetch /workouts/sessions:', err?.message);
+        return { data: [] };
+      }),
     ]);
+
+    const burn = summarizeWeeklyBurn(Array.isArray(sessionsRes.data) ? sessionsRes.data : []);
 
     let plans = workoutsRes.data || [];
     const availableDays: string[] = profileRes.data?.availableDays || [];
@@ -136,31 +181,30 @@ export const getDashboardData = async (): Promise<DashboardData> => {
     const isRestDay = !isTodayTrainingDay || !todayPlan;
 
     return {
-      totalWeeklyBurn: 18500,
-      weeklyBurnPercentage: 6,
-      weeklyBurnChart: [
-        { day: 'S', kcal: 2000 },
-        { day: 'M', kcal: 2800 },
-        { day: 'T', kcal: 4200 },
-        { day: 'W', kcal: 2100 },
-        { day: 'Th', kcal: 3100 },
-        { day: 'F', kcal: 2300 },
-        { day: 'S', kcal: 2300 },
-      ],
+      totalWeeklyBurn: burn.total,
+      weeklyBurnPercentage: burn.percentage,
+      weeklyBurnChart: burn.perDay,
+      sessionsThisWeek: burn.sessionsThisWeek,
       nextSession: !isRestDay && todayPlan ? {
         id: todayPlan.id.toString(),
         title: todayPlan.name,
+        focus: todayPlan.description || 'Build foundational strength and core stability.',
+        exerciseCount: (todayPlan.exercises || []).length,
+        totalSets: (todayPlan.exercises || []).reduce((sum: number, ex: any) => sum + (Number(ex.sets) || 0), 0),
         durationMins: 45,
-        focus: todayPlan.description || 'AI Personalized Plan',
         intensity: 'Medium',
+        isRestDay: false,
       } : {
         id: 'no-session',
         title: 'Rest & Recovery Day',
+        focus: 'Muscles adapt and strengthen during rest. Stay hydrated and prioritize recovery today.',
+        exerciseCount: 0,
+        totalSets: 0,
         durationMins: 0,
-        focus: nextWorkoutDay 
-          ? `Active recovery today. Next session: ${nextWorkoutDay} (${nextWorkoutPlan?.name || 'Workout Routine'})`
-          : 'Muscles adapt and strengthen during rest. Stay hydrated today.',
-        intensity: 'Low'
+        intensity: 'Low',
+        isRestDay: true,
+        nextWorkoutDay: nextWorkoutDay,
+        nextWorkoutTitle: nextWorkoutPlan?.name,
       },
       // 3. Render specific AI exercises for today's workout
       upcomingExercises: !isRestDay && todayPlan ? (todayPlan.exercises || []).map((ex: any) => ({
@@ -177,8 +221,9 @@ export const getDashboardData = async (): Promise<DashboardData> => {
         id: p.id.toString(),
         title: p.name,
         level: p.day || 'AI Plan',
-        durationMins: 45,
-        focus: p.description || 'Custom',
+        durationMins: 0,
+        exerciseCount: (p.exercises || []).length,
+        focus: p.description || '',
         imageUrl: getWorkoutImage(p.name, idx),
       }))
     };

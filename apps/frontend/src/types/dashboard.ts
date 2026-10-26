@@ -6,9 +6,14 @@ export interface WeeklyBurnData {
 export interface NextSession {
   id: string;
   title: string;
-  durationMins: number;
   focus: string;
-  intensity: 'Low' | 'Medium' | 'High';
+  exerciseCount: number;
+  totalSets: number;
+  durationMins?: number;
+  intensity?: 'Low' | 'Medium' | 'High';
+  isRestDay: boolean;
+  nextWorkoutDay?: string;
+  nextWorkoutTitle?: string;
 }
 
 export interface UpcomingExercise {
@@ -26,14 +31,17 @@ export interface RecommendedWorkout {
   title: string;
   level: string; // e.g. 'ADVANCED', 'INTERMEDIATE'
   durationMins: number;
+  exerciseCount?: number;
   focus: string; // e.g. 'Focus on chest, back & shoulders'
   imageUrl: string;
 }
 
 export interface DashboardData {
   totalWeeklyBurn: number;
-  weeklyBurnPercentage: number;
+  /** Percent change vs. last week. Null when last week has no logged sessions to compare against. */
+  weeklyBurnPercentage: number | null;
   weeklyBurnChart: WeeklyBurnData[];
+  sessionsThisWeek: number;
   nextSession: NextSession;
   upcomingExercises: UpcomingExercise[];
   recommendedWorkouts: RecommendedWorkout[];

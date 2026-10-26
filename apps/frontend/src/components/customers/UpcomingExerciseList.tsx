@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { View, Text, Image, TouchableOpacity } from 'react-native';
+import { View, Text, TouchableOpacity } from 'react-native';
+import { Image } from 'expo-image';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { UpcomingExercise } from '../../types/dashboard';
 import { getExerciseImage } from '../../utils/exerciseImages';
@@ -7,9 +9,10 @@ import { getExerciseImage } from '../../utils/exerciseImages';
 interface Props {
   exercises?: UpcomingExercise[];
   isLoading?: boolean;
+  isRestDay?: boolean;
 }
 
-// Short, concise categories and clean 1-line descriptions
+// Concise category and 1-line movement description
 const getExerciseDetails = (title: string, rawCategory?: string) => {
   const t = title?.toLowerCase().trim() || '';
 
@@ -61,8 +64,19 @@ const getExerciseDetails = (title: string, rawCategory?: string) => {
       description: 'Upper back pulling movement for posture and thickness.',
     };
   }
+  if (t.includes('plank')) {
+    return {
+      category: 'Core',
+      description: 'Isometric core hold for abdominal and spine stability.',
+    };
+  }
+  if (t.includes('crunch') || t.includes('twist') || t.includes('ab')) {
+    return {
+      category: 'Abs & Core',
+      description: 'Targeted core flexion for rotational and trunk strength.',
+    };
+  }
 
-  // Shorten any raw category if too long
   let cat = rawCategory || 'Strength';
   if (cat.includes('·')) cat = cat.split('·')[0].trim();
   if (cat.length > 15) cat = cat.split(' ')[0].trim();
@@ -73,9 +87,13 @@ const getExerciseDetails = (title: string, rawCategory?: string) => {
   };
 };
 
-export const UpcomingExerciseList: React.FC<Props> = ({ exercises, isLoading }) => {
+export const UpcomingExerciseList: React.FC<Props> = ({ exercises, isLoading, isRestDay }) => {
   const router = useRouter();
   const [imageErrors, setImageErrors] = useState<Record<string, boolean>>({});
+
+  const openRoutine = () => router.push('/(customers)/(tabs)/workouts');
+
+  if (isRestDay) return null;
 
   if (isLoading) {
     return (
@@ -94,7 +112,7 @@ export const UpcomingExerciseList: React.FC<Props> = ({ exercises, isLoading }) 
             key={k} 
             className="bg-white rounded-[24px] p-4 mb-3 flex-row items-center shadow-xs border border-slate-100"
           >
-            <View className="w-16 h-16 rounded-2xl mr-3.5 bg-slate-100" />
+            <View style={{ width: 64, height: 64, borderRadius: 16 }} className="mr-3.5 bg-slate-100" />
             <View className="flex-1 pr-2">
               <View className="w-32 h-4 bg-slate-100 rounded-md mb-2" />
               <View className="w-48 h-3 bg-slate-100 rounded-md mb-2" />
@@ -117,10 +135,7 @@ export const UpcomingExerciseList: React.FC<Props> = ({ exercises, isLoading }) 
             </Text>
           </View>
 
-          <TouchableOpacity 
-            activeOpacity={0.7}
-            onPress={() => router.push('/(customers)/(tabs)/workouts')}
-          >
+          <TouchableOpacity activeOpacity={0.7} onPress={openRoutine}>
             <Text className="text-[#E61E4D] text-xs font-black tracking-wider uppercase">
               Schedule →
             </Text>
@@ -140,7 +155,7 @@ export const UpcomingExerciseList: React.FC<Props> = ({ exercises, isLoading }) 
 
           <TouchableOpacity
             activeOpacity={0.8}
-            onPress={() => router.push('/(customers)/(tabs)/workouts')}
+            onPress={openRoutine}
             className="bg-slate-900 px-3.5 py-2 rounded-full"
           >
             <Text className="text-white text-xs font-bold">View Routine</Text>
@@ -149,8 +164,6 @@ export const UpcomingExerciseList: React.FC<Props> = ({ exercises, isLoading }) 
       </View>
     );
   }
-
-  const list = exercises;
 
   return (
     <View className="mb-6">
@@ -161,28 +174,28 @@ export const UpcomingExerciseList: React.FC<Props> = ({ exercises, isLoading }) 
           <Text className="text-slate-900 text-base font-extrabold tracking-tight">
             Today's Exercises
           </Text>
+          <View className="ml-2 bg-[#FFF1F2] px-2 py-0.5 rounded-full border border-[#FECDD3]">
+            <Text className="text-[#E61E4D] text-[11px] font-black">{exercises.length}</Text>
+          </View>
         </View>
 
         <TouchableOpacity 
           activeOpacity={0.7}
-          onPress={() => router.push('/(customers)/(tabs)/workouts')}
+          onPress={openRoutine}
+          className="flex-row items-center"
         >
-          <Text className="text-[#E61E4D] text-xs font-black tracking-wider uppercase">
+          <Text className="text-[#E61E4D] text-xs font-black tracking-wider uppercase mr-0.5">
             VIEW ROUTINE
           </Text>
+          <Ionicons name="chevron-forward" size={12} color="#E61E4D" />
         </TouchableOpacity>
       </View>
 
       {/* Exercise Cards */}
-      {list.map((exercise) => {
+      {exercises.map((exercise) => {
         const details = getExerciseDetails(exercise.title, exercise.category);
         const hasError = imageErrors[exercise.id] || false;
-        
-        // Ensure clean, valid image URL (filtering out any legacy 404 IDs)
-        const isBrokenLegacy = exercise.imageUrl && (
-          exercise.imageUrl.includes('1581009137042') || 
-          exercise.imageUrl.includes('1581009137')
-        );
+        const isBrokenLegacy = exercise.imageUrl?.includes('1581009137042');
 
         const imageUri = (!hasError && exercise.imageUrl && !isBrokenLegacy)
           ? exercise.imageUrl
@@ -192,18 +205,25 @@ export const UpcomingExerciseList: React.FC<Props> = ({ exercises, isLoading }) 
           <TouchableOpacity 
             key={exercise.id}
             activeOpacity={0.8}
-            onPress={() => router.push('/(customers)/(tabs)/workouts')}
+            onPress={openRoutine}
             className="bg-white rounded-[24px] p-4 mb-3 flex-row items-center shadow-sm border border-slate-100"
           >
-            {/* Exercise Thumbnail */}
-            <Image 
-              source={{ uri: imageUri }} 
-              className="w-16 h-16 rounded-2xl mr-3.5 bg-slate-100"
-              resizeMode="cover"
-              onError={() => {
-                setImageErrors(prev => ({ ...prev, [exercise.id]: true }));
-              }}
-            />
+            {/* Exercise Thumbnail with explicit size and expo-image */}
+            <View 
+              style={{ width: 64, height: 64, borderRadius: 16 }}
+              className="overflow-hidden bg-slate-100 mr-3.5 border border-slate-200/50"
+            >
+              <Image 
+                source={{ uri: imageUri }} 
+                style={{ width: 64, height: 64, borderRadius: 16 }}
+                contentFit="cover"
+                transition={200}
+                cachePolicy="memory-disk"
+                onError={() => {
+                  setImageErrors(prev => ({ ...prev, [exercise.id]: true }));
+                }}
+              />
+            </View>
 
             {/* Exercise Info */}
             <View className="flex-1 pr-2">
@@ -217,14 +237,15 @@ export const UpcomingExerciseList: React.FC<Props> = ({ exercises, isLoading }) 
               </Text>
               
               {/* Category & Target Weight Pills */}
-              <View className="flex-row items-center flex-wrap gap-1.5 mt-0.5">
+              <View className="flex-row items-center flex-wrap" style={{ gap: 6 }}>
                 <View className="bg-[#FFF1F2] border border-[#FECDD3] px-2.5 py-0.5 rounded-lg">
                   <Text className="text-[#E61E4D] text-[10px] font-extrabold tracking-wide uppercase">
                     {details.category}
                   </Text>
                 </View>
                 {!!exercise.weight && (
-                  <View className="bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-lg">
+                  <View className="bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-lg flex-row items-center">
+                    <Ionicons name="barbell-outline" size={11} color="#64748B" style={{ marginRight: 3 }} />
                     <Text className="text-slate-600 text-[10px] font-black tracking-wide">
                       {exercise.weight}
                     </Text>
@@ -235,7 +256,7 @@ export const UpcomingExerciseList: React.FC<Props> = ({ exercises, isLoading }) 
 
             {/* Sets & Reps Pill Badge */}
             <View className="items-center justify-center pl-1">
-              <View className="bg-[#FFF1F2] border border-[#FECDD3] px-2.5 py-1 rounded-xl">
+              <View className="bg-[#FFF1F2] border border-[#FECDD3] px-3 py-1.5 rounded-xl">
                 <Text className="text-[#E61E4D] font-black text-xs">
                   {exercise.sets} × {exercise.reps}
                 </Text>

@@ -1707,7 +1707,7 @@ export const Workouts: React.FC = () => {
                   value={editForm.name}
                   onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
                   placeholder="e.g. Upper Body Strength & Core"
-                  className="w-full text-xs border border-zinc-200 rounded-xl px-3 py-2.5 bg-zinc-50 focus:outline-none focus:border-[#8B0000]"
+                  className="w-full text-xs text-zinc-900 placeholder-zinc-400 border border-zinc-200 rounded-xl px-3 py-2.5 bg-zinc-50 focus:outline-none focus:border-[#8B0000]"
                 />
               </div>
 
@@ -1718,7 +1718,7 @@ export const Workouts: React.FC = () => {
                   value={editForm.description}
                   onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
                   placeholder="Focus areas, tempo cues, or guidance..."
-                  className="w-full text-xs border border-zinc-200 rounded-xl px-3 py-2 bg-zinc-50 focus:outline-none focus:border-[#8B0000]"
+                  className="w-full text-xs text-zinc-900 placeholder-zinc-400 border border-zinc-200 rounded-xl px-3 py-2 bg-zinc-50 focus:outline-none focus:border-[#8B0000]"
                 />
               </div>
 
@@ -1758,14 +1758,14 @@ export const Workouts: React.FC = () => {
                           value={ex.name}
                           onChange={(e) => handleExerciseChange(idx, 'name', e.target.value)}
                           placeholder="Exercise Name"
-                          className="text-xs border border-zinc-200 rounded-lg px-2.5 py-1.5 bg-white"
+                          className="text-xs text-zinc-900 placeholder-zinc-400 border border-zinc-200 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:border-[#8B0000]"
                         />
                         <input
                           type="text"
                           value={ex.targetWeight || ''}
                           onChange={(e) => handleExerciseChange(idx, 'targetWeight', e.target.value)}
                           placeholder="Target Weight (e.g. 10 kg / Bodyweight)"
-                          className="text-xs border border-zinc-200 rounded-lg px-2.5 py-1.5 bg-white text-amber-700 font-semibold"
+                          className="text-xs placeholder-zinc-400 border border-zinc-200 rounded-lg px-2.5 py-1.5 bg-white text-amber-700 font-semibold focus:outline-none focus:border-[#8B0000]"
                         />
                       </div>
 
@@ -1776,7 +1776,7 @@ export const Workouts: React.FC = () => {
                             type="number"
                             value={ex.sets}
                             onChange={(e) => handleExerciseChange(idx, 'sets', Number(e.target.value))}
-                            className="w-full border border-zinc-200 rounded-lg px-2 py-1 bg-white font-mono"
+                            className="w-full border border-zinc-200 rounded-lg px-2 py-1 bg-white text-zinc-900 font-mono focus:outline-none focus:border-[#8B0000]"
                           />
                         </div>
                         <div>
@@ -1785,7 +1785,7 @@ export const Workouts: React.FC = () => {
                             type="number"
                             value={ex.reps ?? 10}
                             onChange={(e) => handleExerciseChange(idx, 'reps', Number(e.target.value))}
-                            className="w-full border border-zinc-200 rounded-lg px-2 py-1 bg-white font-mono"
+                            className="w-full border border-zinc-200 rounded-lg px-2 py-1 bg-white text-zinc-900 font-mono focus:outline-none focus:border-[#8B0000]"
                           />
                         </div>
                         <div>
@@ -1794,7 +1794,7 @@ export const Workouts: React.FC = () => {
                             type="number"
                             value={ex.restSecs}
                             onChange={(e) => handleExerciseChange(idx, 'restSecs', Number(e.target.value))}
-                            className="w-full border border-zinc-200 rounded-lg px-2 py-1 bg-white font-mono"
+                            className="w-full border border-zinc-200 rounded-lg px-2 py-1 bg-white text-zinc-900 font-mono focus:outline-none focus:border-[#8B0000]"
                           />
                         </div>
                       </div>
