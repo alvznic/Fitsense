@@ -879,7 +879,7 @@ export default function HistoryScreen() {
              ══════════════════════════════════════════════════════════════ */
           <View className="gap-4">
             {/* Athlete Lifetime Telemetry Grid */}
-            <View className="bg-white rounded-[26px] p-4.5 border border-slate-100 shadow-sm mb-2">
+            <View className="bg-white rounded-[26px] p-5 border border-slate-100 shadow-sm mb-2">
               <View className="flex-row items-center justify-between mb-3 px-0.5">
                 <View className="flex-row items-center gap-1.5">
                   <View className="bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full">

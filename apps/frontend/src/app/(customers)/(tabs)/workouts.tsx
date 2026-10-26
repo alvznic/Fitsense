@@ -670,13 +670,13 @@ export default function WorkoutsTabScreen() {
                   <>
                     {/* Completed Routine Lock Banner */}
                     {isCurrentDayFullyDone && (
-                      <View className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 mb-2.5 flex-row items-center">
-                        <Ionicons name="checkmark-circle" size={18} color="#059669" style={{ marginRight: 8 }} />
+                      <View className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 mb-2.5 flex-row items-start">
+                        <Ionicons name="checkmark-circle" size={18} color="#059669" style={{ marginRight: 8, marginTop: 1 }} />
                         <View className="flex-1">
                           <Text className="text-emerald-900 font-extrabold text-xs">
                             Workout Completed ({currentDayProgress.done}/{currentDayProgress.total} Exercises Done)
                           </Text>
-                          <Text className="text-emerald-700 font-medium text-[11px] mt-0.5">
+                          <Text className="text-emerald-700 font-medium text-[11px] mt-0.5 leading-4">
                             All prescribed exercises completed for {selectedDay}. This routine is locked to preserve your completed training history.
                           </Text>
                         </View>
@@ -685,13 +685,13 @@ export default function WorkoutsTabScreen() {
 
                     {/* In-Progress Routine Banner */}
                     {isCurrentDayInProgress && !isCurrentDayFullyDone && (
-                      <View className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 mb-2.5 flex-row items-center">
-                        <Ionicons name="time" size={18} color="#D97706" style={{ marginRight: 8 }} />
+                      <View className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 mb-2.5 flex-row items-start">
+                        <Ionicons name="time" size={18} color="#D97706" style={{ marginRight: 8, marginTop: 1 }} />
                         <View className="flex-1">
                           <Text className="text-amber-900 font-extrabold text-xs">
                             Workout In Progress ({currentDayProgress.done}/{currentDayProgress.total} Exercises Done)
                           </Text>
-                          <Text className="text-amber-700 font-medium text-[11px] mt-0.5">
+                          <Text className="text-amber-700 font-medium text-[11px] mt-0.5 leading-4">
                             Great work so far! Complete the remaining {currentDayProgress.total - currentDayProgress.done} exercise{currentDayProgress.total - currentDayProgress.done > 1 ? 's' : ''} to finish today's routine.
                           </Text>
                         </View>
@@ -700,11 +700,11 @@ export default function WorkoutsTabScreen() {
 
                     {/* Past Workout Archive Banner */}
                     {!isCurrentDayFullyDone && !isCurrentDayInProgress && isPastDay && hasPlanForDay && (
-                      <View className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 mb-2.5 flex-row items-center">
-                        <Ionicons name="lock-closed" size={16} color="#64748B" style={{ marginRight: 8 }} />
+                      <View className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 mb-2.5 flex-row items-start">
+                        <Ionicons name="lock-closed" size={16} color="#64748B" style={{ marginRight: 8, marginTop: 1 }} />
                         <View className="flex-1">
                           <Text className="text-slate-900 font-extrabold text-xs">Past Routine (Locked)</Text>
-                          <Text className="text-slate-600 font-medium text-[11px] mt-0.5">
+                          <Text className="text-slate-600 font-medium text-[11px] mt-0.5 leading-4">
                             This day has passed. The workout is preserved to protect your weekly history and prevent changes.
                           </Text>
                         </View>
@@ -715,29 +715,51 @@ export default function WorkoutsTabScreen() {
               })()}
 
               {/* Daily Routine Title & Meta Card */}
-              <View className="bg-white rounded-[24px] p-4.5 mb-3.5 border border-slate-100 flex-row items-center justify-between">
-                <View className="flex-1 mr-3">
-                  <View className="flex-row items-center gap-1.5 mb-1 flex-wrap">
+              <View className="bg-white rounded-[26px] p-5 mb-4 border border-slate-100 shadow-xs">
+                {/* Header Tag Strip */}
+                <View className="flex-row items-center justify-between mb-2.5">
+                  <View className="flex-row items-center bg-rose-50 border border-rose-100/80 px-2.5 py-1 rounded-full">
+                    <Ionicons name="barbell" size={12} color="#E61E4D" style={{ marginRight: 4 }} />
                     <Text className="text-[#E61E4D] text-[10px] font-black uppercase tracking-wider">
                       {selectedDay}'s Routine
                     </Text>
-                    {weeklyProgramName ? (
-                      <Text className="text-slate-400 text-[10px] font-bold">
-                        · {weeklyProgramName}
-                      </Text>
-                    ) : null}
                   </View>
-                  <Text className="text-slate-900 font-black text-lg tracking-tight leading-snug" numberOfLines={2}>
-                    {currentPlan?.name || `${selectedDay} Workout`}
-                  </Text>
-                  {currentPlan?.description ? (
-                    <Text className="text-slate-500 text-xs font-medium mt-0.5" numberOfLines={2}>
-                      {currentPlan.description}
+
+                  <View className="bg-slate-100 px-2.5 py-1 rounded-full flex-row items-center">
+                    <Ionicons name="layers-outline" size={11} color="#64748B" style={{ marginRight: 3 }} />
+                    <Text className="text-slate-600 text-[10px] font-extrabold">
+                      {exercises.length} {exercises.length === 1 ? 'Movement' : 'Movements'}
                     </Text>
-                  ) : null}
+                  </View>
                 </View>
-                <View className="w-11 h-11 rounded-2xl bg-rose-50 items-center justify-center border border-rose-100/70">
-                  <Ionicons name="barbell" size={20} color="#E61E4D" />
+
+                {/* Plan Title - Full Width */}
+                <Text className="text-slate-900 font-black text-xl tracking-tight leading-snug">
+                  {currentPlan?.name || `${selectedDay} Workout`}
+                </Text>
+
+                {/* Description - Unclipped & Easy to read */}
+                {currentPlan?.description ? (
+                  <Text className="text-slate-500 text-xs font-medium leading-5 mt-1.5">
+                    {currentPlan.description}
+                  </Text>
+                ) : null}
+
+                {/* Program & Target Footer Strip */}
+                <View className="flex-row items-center justify-between mt-3.5 pt-3 border-t border-slate-100 flex-wrap gap-2">
+                  <View className="flex-row items-center flex-1 min-w-[130px]">
+                    <Ionicons name="trophy-outline" size={12} color="#94A3B8" style={{ marginRight: 4 }} />
+                    <Text className="text-slate-500 text-[11px] font-bold" numberOfLines={1}>
+                      {weeklyProgramName || 'FitSense AI Routine'}
+                    </Text>
+                  </View>
+
+                  <View className="bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200/60 flex-row items-center">
+                    <Ionicons name="flame-outline" size={11} color="#EA580C" style={{ marginRight: 3 }} />
+                    <Text className="text-slate-600 text-[10px] font-mono font-bold">
+                      {exercises.reduce((acc: number, e: any) => acc + (e.sets || 3), 0)} Sets Target
+                    </Text>
+                  </View>
                 </View>
               </View>
 
@@ -835,8 +857,8 @@ export default function WorkoutsTabScreen() {
                           </Text>
 
                           {/* Sets & Completion Tag */}
-                          <View className="flex-row items-center mt-1.5">
-                            <View className="bg-[#FFF1F2] border border-[#FECDD3] px-2 py-0.5 rounded-md mr-2">
+                          <View className="flex-row items-center mt-1.5 flex-wrap gap-1.5">
+                            <View className="bg-[#FFF1F2] border border-[#FECDD3] px-2 py-0.5 rounded-md">
                               <Text className="text-[#E61E4D] font-extrabold text-[10px]">
                                 {exercise.sets} sets × {exercise.reps} reps
                               </Text>
