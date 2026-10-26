@@ -727,7 +727,7 @@ export default function WorkoutsTabScreen() {
                       </Text>
                     ) : null}
                   </View>
-                  <Text className="text-slate-900 font-black text-lg tracking-tight" numberOfLines={1}>
+                  <Text className="text-slate-900 font-black text-lg tracking-tight leading-snug" numberOfLines={2}>
                     {currentPlan?.name || `${selectedDay} Workout`}
                   </Text>
                   {currentPlan?.description ? (
@@ -824,7 +824,7 @@ export default function WorkoutsTabScreen() {
 
                         {/* Title and Specs */}
                         <View className="flex-1">
-                          <Text className="text-slate-900 font-extrabold text-[15px] leading-tight" numberOfLines={1}>
+                          <Text className="text-slate-900 font-extrabold text-[15px] leading-tight" numberOfLines={2}>
                             {exercise.name}
                           </Text>
                           

@@ -878,134 +878,88 @@ export default function HistoryScreen() {
              MODE 1: ALL WEEKS PERFORMED & DAILY WORKOUT BREAKDOWNS
              ══════════════════════════════════════════════════════════════ */
           <View className="gap-4">
-            {/* Athlete Profile & Overall Lifetime Banner */}
-            <View
-              style={{ elevation: 3 }}
-              className="bg-slate-900 rounded-[24px] p-5 mb-3 relative overflow-hidden"
-            >
-              <View
-                style={{ backgroundColor: 'rgba(139, 0, 0, 0.25)' }}
-                className="absolute top-0 right-0 w-36 h-36 rounded-full -mr-10 -mt-10"
-              />
-
-              <View className="flex-row items-center justify-between mb-3 z-10">
+            {/* Athlete Lifetime Telemetry Grid */}
+            <View className="bg-white rounded-[26px] p-4.5 border border-slate-100 shadow-sm mb-2">
+              <View className="flex-row items-center justify-between mb-3 px-0.5">
                 <View className="flex-row items-center gap-1.5">
-                  <View
-                    style={{
-                      backgroundColor: 'rgba(244, 63, 94, 0.2)',
-                      borderColor: 'rgba(244, 63, 94, 0.4)',
-                      borderWidth: 1,
-                    }}
-                    className="px-2 py-0.5 rounded-md"
-                  >
-                    <Text className="text-rose-300 text-[10px] font-black uppercase tracking-wider">
-                      ATHLETE PROFILE
+                  <View className="bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full">
+                    <Text className="text-[#8B0000] text-[10px] font-black uppercase tracking-wider">
+                      LIFETIME TRAINING METRICS
                     </Text>
                   </View>
-                  <View
-                    style={{ backgroundColor: 'rgba(255, 255, 255, 0.1)' }}
-                    className="px-2 py-0.5 rounded-md"
-                  >
-                    <Text className="text-white text-[10px] font-bold">
-                      {athleteInfo.fitnessLevel}
+                  <View className="bg-slate-100 px-2 py-0.5 rounded-md">
+                    <Text className="text-slate-700 text-[10px] font-bold">
+                      {athleteInfo.fitnessLevel || 'Athlete'}
                     </Text>
                   </View>
                 </View>
 
-                <View
-                  style={{
-                    backgroundColor: 'rgba(16, 185, 129, 0.15)',
-                    borderColor: 'rgba(52, 211, 153, 0.3)',
-                    borderWidth: 1,
-                  }}
-                  className="flex-row items-center px-2.5 py-0.5 rounded-full"
-                >
-                  <View className="w-1.5 h-1.5 rounded-full bg-emerald-400 mr-1.5" />
-                  <Text className="text-emerald-300 text-[10px] font-black uppercase">
-                    Personal Report
+                <View className="flex-row items-center bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                  <View className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1" />
+                  <Text className="text-emerald-800 text-[10px] font-black uppercase">
+                    AI Tracked
                   </Text>
                 </View>
               </View>
 
-              <Text className="text-white text-xl font-black tracking-tight z-10">
-                {athleteInfo.athleteName}
-              </Text>
-              <Text className="text-slate-400 text-xs font-medium mt-0.5 z-10">
-                Goal: {athleteInfo.goal}
-              </Text>
-
-              {/* 4 Lifetime Metric Tiles */}
-              <View
-                style={{
-                  borderTopColor: 'rgba(255, 255, 255, 0.12)',
-                  borderTopWidth: 1,
-                }}
-                className="flex-row flex-wrap gap-2 mt-4 pt-3 z-10"
-              >
-                <View
-                  style={{
-                    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-                    borderColor: 'rgba(255, 255, 255, 0.12)',
-                    borderWidth: 1,
-                  }}
-                  className="flex-1 min-w-[130px] rounded-xl p-2.5"
-                >
-                  <Text className="text-slate-400 text-[10px] font-bold uppercase">Training Weeks</Text>
-                  <Text className="text-white font-black text-base mt-0.5">
+              {/* 4 Lifetime Metric Tiles in 2x2 grid */}
+              <View className="flex-row flex-wrap gap-2.5">
+                <View className="flex-1 min-w-[135px] bg-slate-50 rounded-2xl p-3 border border-slate-100">
+                  <View className="flex-row items-center gap-1.5 mb-1">
+                    <Ionicons name="calendar-outline" size={13} color="#8B0000" />
+                    <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
+                      Training Weeks
+                    </Text>
+                  </View>
+                  <Text className="text-slate-900 font-black text-lg">
                     {weeklyData.weeklyCards.length} Weeks
                   </Text>
-                  <Text className="text-emerald-400 text-[10px] font-semibold mt-0.5">
-                    {weeklyData.weeklyCards.filter((w) => w.activeSessionsCount > 0).length} active
+                  <Text className="text-emerald-700 text-[10px] font-bold mt-0.5">
+                    {weeklyData.weeklyCards.filter((w) => w.activeSessionsCount > 0).length} active splits
                   </Text>
                 </View>
 
-                <View
-                  style={{
-                    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-                    borderColor: 'rgba(255, 255, 255, 0.12)',
-                    borderWidth: 1,
-                  }}
-                  className="flex-1 min-w-[130px] rounded-xl p-2.5"
-                >
-                  <Text className="text-slate-400 text-[10px] font-bold uppercase">Total Sessions</Text>
-                  <Text className="text-white font-black text-base mt-0.5">
+                <View className="flex-1 min-w-[135px] bg-slate-50 rounded-2xl p-3 border border-slate-100">
+                  <View className="flex-row items-center gap-1.5 mb-1">
+                    <Ionicons name="barbell-outline" size={13} color="#64748B" />
+                    <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
+                      Total Sessions
+                    </Text>
+                  </View>
+                  <Text className="text-slate-900 font-black text-lg">
                     {weeklyData.totalSessions} Done
                   </Text>
-                  <Text className="text-slate-400 text-[10px] font-semibold mt-0.5">
-                    AI Posture Tracked
+                  <Text className="text-slate-500 text-[10px] font-semibold mt-0.5">
+                    Completed workouts
                   </Text>
                 </View>
 
-                <View
-                  style={{
-                    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-                    borderColor: 'rgba(255, 255, 255, 0.12)',
-                    borderWidth: 1,
-                  }}
-                  className="flex-1 min-w-[130px] rounded-xl p-2.5"
-                >
-                  <Text className="text-slate-400 text-[10px] font-bold uppercase">Form Precision</Text>
-                  <Text className="text-white font-black text-base mt-0.5">
+                <View className="flex-1 min-w-[135px] bg-slate-50 rounded-2xl p-3 border border-slate-100">
+                  <View className="flex-row items-center gap-1.5 mb-1">
+                    <Ionicons name="sparkles" size={13} color="#059669" />
+                    <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
+                      Form Precision
+                    </Text>
+                  </View>
+                  <Text className="text-slate-900 font-black text-lg">
                     {weeklyData.avgAccuracy}%
                   </Text>
-                  <Text className="text-emerald-400 text-[10px] font-semibold mt-0.5">
+                  <Text className="text-emerald-700 text-[10px] font-bold mt-0.5">
                     Lifetime Score
                   </Text>
                 </View>
 
-                <View
-                  style={{
-                    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-                    borderColor: 'rgba(255, 255, 255, 0.12)',
-                    borderWidth: 1,
-                  }}
-                  className="flex-1 min-w-[130px] rounded-xl p-2.5"
-                >
-                  <Text className="text-slate-400 text-[10px] font-bold uppercase">Total Volume</Text>
-                  <Text className="text-white font-black text-base mt-0.5">
+                <View className="flex-1 min-w-[135px] bg-slate-50 rounded-2xl p-3 border border-slate-100">
+                  <View className="flex-row items-center gap-1.5 mb-1">
+                    <Ionicons name="flame-outline" size={13} color="#EA580C" />
+                    <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
+                      Total Volume
+                    </Text>
+                  </View>
+                  <Text className="text-slate-900 font-black text-lg">
                     {weeklyData.totalEnergyKcal} kcal
                   </Text>
-                  <Text className="text-slate-400 text-[10px] font-semibold mt-0.5">
+                  <Text className="text-slate-500 text-[10px] font-semibold mt-0.5">
                     {weeklyData.totalDurationMins}m trained
                   </Text>
                 </View>
@@ -1151,7 +1105,11 @@ export default function HistoryScreen() {
                         Weekly Split Routines ({card.days.length} Days)
                       </Text>
 
-                      <View className="flex-row flex-wrap gap-1.5">
+                      <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={{ gap: 8, paddingVertical: 2, paddingHorizontal: 1 }}
+                      >
                         {card.days.map((d) => {
                           const hasSess = d.sessionsCount > 0;
                           return (
@@ -1159,35 +1117,36 @@ export default function HistoryScreen() {
                               key={d.day}
                               activeOpacity={0.7}
                               onPress={() => handleDayChipTap(card.id, d.day)}
-                              className={`px-2.5 py-1.5 rounded-xl border flex-row items-center ${
+                              className={`px-3 py-2 rounded-xl border flex-row items-center ${
                                 hasSess
-                                  ? 'bg-emerald-50 border-emerald-200'
+                                  ? 'bg-emerald-50/80 border-emerald-200'
                                   : 'bg-slate-50 border-slate-200'
                               }`}
                             >
-                              <Text className="text-xs font-extrabold text-slate-900 mr-1">{d.day}</Text>
-                              <Text className="text-[10px] text-slate-400 mr-1">·</Text>
+                              <View className="bg-white/90 px-1.5 py-0.5 rounded-md border border-slate-200/60 mr-1.5">
+                                <Text className="text-[11px] font-extrabold text-slate-900">{d.day}</Text>
+                              </View>
                               <Text
                                 numberOfLines={1}
-                                className="text-[11px] font-medium text-slate-600 max-w-[100px] mr-1.5"
+                                className="text-xs font-semibold text-slate-700 max-w-[160px] mr-2"
                               >
                                 {d.planName}
                               </Text>
                               {hasSess ? (
                                 <View className="bg-emerald-200 px-1.5 py-0.5 rounded-md">
-                                  <Text className="text-[9px] font-black text-emerald-900 font-mono">
+                                  <Text className="text-[10px] font-black text-emerald-900 font-mono">
                                     ✓ {d.sessionsCount}
                                   </Text>
                                 </View>
                               ) : (
-                                <View className="bg-slate-200 px-1 py-0.5 rounded-md">
-                                  <Text className="text-[9px] font-mono text-slate-500">0</Text>
+                                <View className="bg-slate-200/70 px-1.5 py-0.5 rounded-md">
+                                  <Text className="text-[10px] font-mono font-bold text-slate-500">0</Text>
                                 </View>
                               )}
                             </TouchableOpacity>
                           );
                         })}
-                      </View>
+                      </ScrollView>
                     </View>
 
                     {/* Expand / Collapse Indicator Prompt */}
@@ -1411,7 +1370,7 @@ export default function HistoryScreen() {
                                   )}
                                 </View>
 
-                                <Text className="text-base font-black text-slate-900 tracking-tight">
+                                <Text className="text-base font-black text-slate-900 tracking-tight leading-snug">
                                   {d.planName}
                                 </Text>
 
@@ -1440,37 +1399,31 @@ export default function HistoryScreen() {
                                 </View>
 
                                 {d.exercisesDone.length > 0 ? (
-                                  <View className="gap-2">
+                                  <View className="gap-2.5">
                                     {d.exercisesDone.map((ex, exIdx) => (
                                       <View
                                         key={exIdx}
-                                        className="p-3 bg-slate-50 rounded-xl border border-slate-200 mb-2 flex-row items-center justify-between"
+                                        className="p-3 bg-white rounded-2xl border border-slate-200/90 mb-1"
                                       >
-                                        <View className="flex-1 pr-2">
-                                          <Text className="font-extrabold text-slate-900 text-xs">
-                                            {ex.name}
-                                          </Text>
-                                          {ex.lastPerformedDate && (
-                                            <Text className="text-[10px] text-slate-400 font-mono mt-0.5">
-                                              Logged {ex.lastPerformedDate}
+                                        <View className="flex-row items-start justify-between">
+                                          <View className="flex-1 mr-2">
+                                            <Text className="font-extrabold text-slate-900 text-sm leading-snug">
+                                              {ex.name}
                                             </Text>
-                                          )}
-                                        </View>
-
-                                        <View className="flex-row items-center gap-1.5">
-                                          <View className="bg-white px-2 py-1 rounded-lg border border-slate-200">
-                                            <Text className="text-[11px] font-mono font-bold text-slate-800">
-                                              {ex.sets} sets · {ex.reps} reps
-                                            </Text>
+                                            {ex.lastPerformedDate && (
+                                              <Text className="text-[10px] text-slate-400 font-mono mt-0.5">
+                                                Logged {ex.lastPerformedDate}
+                                              </Text>
+                                            )}
                                           </View>
 
                                           <View
-                                            className={`px-2 py-1 rounded-lg border ${
+                                            className={`px-2.5 py-1 rounded-lg border ${
                                               ex.avgAccuracy >= 90
-                                                ? 'bg-emerald-100 border-emerald-300'
+                                                ? 'bg-emerald-50 border-emerald-300'
                                                 : ex.avgAccuracy >= 75
-                                                ? 'bg-amber-100 border-amber-300'
-                                                : 'bg-rose-100 border-rose-300'
+                                                ? 'bg-amber-50 border-amber-300'
+                                                : 'bg-rose-50 border-rose-300'
                                             }`}
                                           >
                                             <Text
@@ -1484,6 +1437,24 @@ export default function HistoryScreen() {
                                             >
                                               {ex.avgAccuracy}% Form
                                             </Text>
+                                          </View>
+                                        </View>
+
+                                        <View className="flex-row items-center justify-between mt-2 pt-2 border-t border-slate-100">
+                                          <View className="bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200">
+                                            <Text className="text-[11px] font-mono font-bold text-slate-800">
+                                              {ex.sets} sets · {ex.reps} reps
+                                            </Text>
+                                          </View>
+
+                                          <View className="flex-row items-center">
+                                            <Ionicons
+                                              name="checkmark-circle"
+                                              size={13}
+                                              color="#10B981"
+                                              style={{ marginRight: 3 }}
+                                            />
+                                            <Text className="text-[10px] font-bold text-emerald-700">Executed</Text>
                                           </View>
                                         </View>
                                       </View>
@@ -1500,8 +1471,8 @@ export default function HistoryScreen() {
 
                               {/* Prescribed Routine Blueprint */}
                               {d.prescribedExercises.length > 0 && (
-                                <View className="mt-3 pt-3 border-t border-slate-100">
-                                  <View className="flex-row items-center justify-between mb-2">
+                                <View className="mt-3.5 pt-3 border-t border-slate-100">
+                                  <View className="flex-row items-center justify-between mb-2.5">
                                     <View className="flex-row items-center">
                                       <Ionicons name="barbell-outline" size={14} color="#8B0000" style={{ marginRight: 5 }} />
                                       <Text className="text-[11px] font-black uppercase tracking-wider text-slate-800">
@@ -1514,49 +1485,75 @@ export default function HistoryScreen() {
                                     </Text>
                                   </View>
 
-                                  <View className="gap-1.5">
+                                  <View className="gap-2.5">
                                     {d.prescribedExercises.map((pex, pIdx) => (
                                       <View
                                         key={pIdx}
-                                        className="p-2.5 bg-slate-50 rounded-xl border border-slate-100 mb-1.5 flex-row items-center justify-between"
+                                        className={`p-3 rounded-2xl border ${
+                                          pex.executed
+                                            ? 'bg-emerald-50/40 border-emerald-200/80'
+                                            : 'bg-slate-50 border-slate-200/70'
+                                        }`}
                                       >
-                                        <View className="flex-row items-center flex-1 pr-2">
-                                          <View
-                                            className={`w-5 h-5 rounded-full items-center justify-center mr-2 ${
-                                              pex.executed ? 'bg-emerald-500' : 'bg-slate-200'
-                                            }`}
-                                          >
-                                            <Text className="text-white text-[10px] font-black">
-                                              {pex.executed ? '✓' : pIdx + 1}
+                                        {/* Top Row: Order Badge + Exercise Name + Completion Status */}
+                                        <View className="flex-row items-start justify-between">
+                                          <View className="flex-row items-start flex-1 mr-2">
+                                            <View
+                                              className={`w-6 h-6 rounded-full items-center justify-center mr-2.5 mt-0.5 ${
+                                                pex.executed ? 'bg-emerald-500' : 'bg-slate-200'
+                                              }`}
+                                            >
+                                              <Text
+                                                className={`text-[10px] font-black ${
+                                                  pex.executed ? 'text-white' : 'text-slate-700'
+                                                }`}
+                                              >
+                                                {pex.executed ? '✓' : pIdx + 1}
+                                              </Text>
+                                            </View>
+                                            <Text
+                                              className={`text-sm font-extrabold flex-1 leading-snug ${
+                                                pex.executed ? 'text-emerald-950 font-black' : 'text-slate-900'
+                                              }`}
+                                            >
+                                              {pex.name}
                                             </Text>
                                           </View>
-                                          <Text
-                                            numberOfLines={1}
-                                            className={`text-xs font-bold ${
-                                              pex.executed ? 'text-emerald-950 font-black' : 'text-slate-700'
-                                            }`}
-                                          >
-                                            {pex.name}
-                                          </Text>
-                                        </View>
 
-                                        <View className="flex-row items-center gap-1.5">
-                                          <Text className="text-[10px] font-mono text-slate-400">
-                                            {pex.sets || 3} sets × {pex.reps || 10} reps
-                                          </Text>
                                           <View
-                                            className={`px-2 py-0.5 rounded-md ${
-                                              pex.executed ? 'bg-emerald-100' : 'bg-slate-100'
+                                            className={`px-2.5 py-0.5 rounded-full border ${
+                                              pex.executed
+                                                ? 'bg-emerald-100 border-emerald-200'
+                                                : 'bg-white border-slate-200'
                                             }`}
                                           >
                                             <Text
                                               className={`text-[9px] font-black uppercase ${
-                                                pex.executed ? 'text-emerald-800' : 'text-slate-400'
+                                                pex.executed ? 'text-emerald-800' : 'text-slate-500'
                                               }`}
                                             >
-                                              {pex.executed ? 'Done' : 'Prescribed'}
+                                              {pex.executed ? '✓ Done' : 'Prescribed'}
                                             </Text>
                                           </View>
+                                        </View>
+
+                                        {/* Bottom Row: Prescription Details with generous spacing */}
+                                        <View className="flex-row items-center justify-between mt-2 pl-8.5 pt-2 border-t border-slate-100">
+                                          <View className="bg-white px-2.5 py-1 rounded-lg border border-slate-200 flex-row items-center">
+                                            <Ionicons
+                                              name="barbell-outline"
+                                              size={12}
+                                              color="#64748B"
+                                              style={{ marginRight: 4 }}
+                                            />
+                                            <Text className="text-[11px] font-mono font-bold text-slate-700">
+                                              {pex.sets || 3} sets × {pex.reps || 10} reps
+                                            </Text>
+                                          </View>
+
+                                          <Text className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                                            Target Volume
+                                          </Text>
                                         </View>
                                       </View>
                                     ))}
