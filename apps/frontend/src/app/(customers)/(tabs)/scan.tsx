@@ -47,7 +47,7 @@ export default function ScanScreen() {
       muscleGroup: 'Arms (Biceps)',
       trackingPoints: 'Elbow flare, arm swing, full flexion and extension',
       icon: 'barbell-outline',
-      badgeColor: '#0284C7',
+      badgeColor: '#8B0000',
     },
     {
       id: 'dumbbell_lateral_raises',
@@ -71,7 +71,7 @@ export default function ScanScreen() {
       muscleGroup: 'Chest & Core',
       trackingPoints: 'Chest depth, hip sag, elbow tuck angle (45 degrees)',
       icon: 'shield-checkmark-outline',
-      badgeColor: '#D97706',
+      badgeColor: '#EA580C',
     },
     {
       id: 'bodyweight_squats',
@@ -84,18 +84,25 @@ export default function ScanScreen() {
   ];
 
   return (
-    <SafeAreaView className="flex-1 bg-[#090D1A]" edges={['top']}>
-      <StatusBar barStyle="light-content" backgroundColor="#090D1A" />
+    <SafeAreaView className="flex-1 bg-[#F8FAFC]" edges={['top']}>
+      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
 
       {/* Screen Header */}
-      <View className="px-6 pt-3 pb-4 bg-[#090D1A]">
-        <Text className="text-cyan-400 text-xs font-bold tracking-wider uppercase mb-1">
-          COMPUTER VISION & BIOMETRICS
-        </Text>
-        <Text className="text-3xl font-black text-white tracking-tight">
+      <View className="px-6 pt-3 pb-3 bg-[#F8FAFC]">
+        <View className="flex-row items-center justify-between mb-1">
+          <Text className="text-slate-400 text-[11px] font-black tracking-widest uppercase">
+            COMPUTER VISION & BIOMETRICS
+          </Text>
+          <View className="bg-rose-50 px-2.5 py-0.5 rounded-full border border-rose-200/70">
+            <Text className="text-[#8B0000] text-[10px] font-black uppercase tracking-wider">
+              AI Vision 2.0
+            </Text>
+          </View>
+        </View>
+        <Text className="text-3xl font-black text-slate-900 tracking-tight">
           AI Body & Posture Scan
         </Text>
-        <Text className="text-slate-400 text-xs font-medium mt-1 leading-4">
+        <Text className="text-slate-500 text-xs font-medium mt-1 leading-4">
           Skeletal alignment assessment, anthropometric proportions, and real-time exercise tracking.
         </Text>
       </View>
@@ -106,19 +113,19 @@ export default function ScanScreen() {
         contentContainerStyle={{ paddingBottom: 110 }}
       >
         {/* ─── HERO: FULL BODY BIOMETRIC DIAGNOSTIC ─── */}
-        <View className="bg-[#0F172A] rounded-3xl p-5 mb-6 border border-slate-800">
-          <View className="flex-row items-center justify-between mb-3">
+        <View className="bg-white rounded-[26px] p-5 mb-5 border border-slate-100 shadow-sm">
+          <View className="flex-row items-center justify-between mb-3.5">
             <View className="flex-row items-center">
-              <View className="w-8 h-8 rounded-xl bg-cyan-500/10 items-center justify-center border border-cyan-500/30 mr-2.5">
-                <Ionicons name="scan-outline" size={18} color="#00E5FF" />
+              <View className="w-9 h-9 rounded-2xl bg-rose-50 items-center justify-center border border-rose-100/70 mr-2.5">
+                <Ionicons name="scan-outline" size={18} color="#8B0000" />
               </View>
-              <Text className="text-white text-base font-black">
+              <Text className="text-slate-900 text-base font-black">
                 Full-Body Diagnostic
               </Text>
             </View>
 
-            <View className="bg-slate-800/80 px-2.5 py-1 rounded-full border border-slate-700">
-              <Text className="text-cyan-400 text-[10px] font-bold uppercase tracking-wider">
+            <View className="bg-slate-50 px-2.5 py-1 rounded-full border border-slate-200/60">
+              <Text className="text-slate-600 text-[10px] font-black uppercase tracking-wider">
                 MediaPipe Vision
               </Text>
             </View>
@@ -126,34 +133,38 @@ export default function ScanScreen() {
 
           {latestScan ? (
             /* Previous Scan Scorecard */
-            <View className="mb-4">
-              <View className="bg-slate-900/90 rounded-2xl p-4 border border-slate-800 mb-3">
+            <View>
+              <View className="bg-slate-50 rounded-2xl p-4 border border-slate-200/70 mb-3.5">
                 <View className="flex-row items-center justify-between">
                   <View>
                     <Text className="text-slate-400 text-[11px] font-bold uppercase tracking-wider">
                       Latest Posture Score
                     </Text>
                     <View className="flex-row items-baseline mt-1">
-                      <Text className="text-white text-3xl font-black">
+                      <Text className="text-slate-900 text-3xl font-black">
                         {latestScan.posture.score}
                       </Text>
-                      <Text className="text-slate-500 text-sm font-semibold ml-1">/ 100</Text>
+                      <Text className="text-slate-400 text-sm font-semibold ml-1">/ 100</Text>
                     </View>
                   </View>
 
                   <View className="items-end">
-                    <View className={`px-2.5 py-1 rounded-full border ${
-                      latestScan.posture.score >= 80
-                        ? 'bg-emerald-500/15 border-emerald-500/30'
-                        : 'bg-amber-500/15 border-amber-500/30'
-                    }`}>
-                      <Text className={`text-[11px] font-black uppercase ${
-                        latestScan.posture.score >= 80 ? 'text-emerald-400' : 'text-amber-400'
-                      }`}>
+                    <View
+                      className={`px-2.5 py-1 rounded-full border ${
+                        latestScan.posture.score >= 80
+                          ? 'bg-emerald-50 border-emerald-200'
+                          : 'bg-amber-50 border-amber-200'
+                      }`}
+                    >
+                      <Text
+                        className={`text-[11px] font-black uppercase ${
+                          latestScan.posture.score >= 80 ? 'text-emerald-800' : 'text-amber-800'
+                        }`}
+                      >
                         {latestScan.posture.score >= 80 ? 'Optimal Alignment' : 'Mild Compensation'}
                       </Text>
                     </View>
-                    <Text className="text-slate-500 text-[10px] mt-1 font-medium">
+                    <Text className="text-slate-400 text-[10px] mt-1 font-mono font-medium">
                       {new Date(latestScan.scannedAt).toLocaleDateString(undefined, {
                         month: 'short',
                         day: 'numeric',
@@ -164,28 +175,28 @@ export default function ScanScreen() {
                 </View>
 
                 {/* Metric Summary Chips */}
-                <View className="flex-row justify-between pt-3 mt-3 border-t border-slate-800/80">
+                <View className="flex-row justify-between pt-3 mt-3 border-t border-slate-200/60">
                   <View>
-                    <Text className="text-slate-500 text-[10px] uppercase font-bold">V-Taper</Text>
-                    <Text className="text-cyan-400 font-black text-xs mt-0.5">
+                    <Text className="text-slate-400 text-[10px] uppercase font-bold">V-Taper</Text>
+                    <Text className="text-slate-900 font-black text-xs font-mono mt-0.5">
                       {latestScan.muscle_metrics.v_taper_ratio}
                     </Text>
                   </View>
                   <View>
-                    <Text className="text-slate-500 text-[10px] uppercase font-bold">Arm Balance</Text>
-                    <Text className="text-emerald-400 font-black text-xs mt-0.5">
+                    <Text className="text-slate-400 text-[10px] uppercase font-bold">Arm Balance</Text>
+                    <Text className="text-emerald-700 font-black text-xs font-mono mt-0.5">
                       {latestScan.muscle_metrics.arm_symmetry_score}%
                     </Text>
                   </View>
                   <View>
-                    <Text className="text-slate-500 text-[10px] uppercase font-bold">Shoulders</Text>
-                    <Text className="text-slate-300 font-black text-xs mt-0.5">
+                    <Text className="text-slate-400 text-[10px] uppercase font-bold">Shoulders</Text>
+                    <Text className="text-slate-800 font-black text-xs mt-0.5">
                       {latestScan.posture.shoulder_status}
                     </Text>
                   </View>
                   <View>
-                    <Text className="text-slate-500 text-[10px] uppercase font-bold">Archetype</Text>
-                    <Text className="text-slate-300 font-black text-xs mt-0.5">
+                    <Text className="text-slate-400 text-[10px] uppercase font-bold">Archetype</Text>
+                    <Text className="text-slate-800 font-black text-xs mt-0.5">
                       {latestScan.muscle_metrics.somatotype.split(' ')[0]}
                     </Text>
                   </View>
@@ -197,10 +208,10 @@ export default function ScanScreen() {
                 <TouchableOpacity
                   activeOpacity={0.85}
                   onPress={() => router.push('/(customers)/scan/camera')}
-                  className="flex-1 bg-cyan-400 py-3.5 px-4 rounded-xl items-center justify-center flex-row shadow-sm"
+                  className="flex-1 bg-[#8B0000] py-3.5 px-4 rounded-xl items-center justify-center flex-row shadow-sm"
                 >
-                  <Ionicons name="camera" size={17} color="#090D1A" style={{ marginRight: 6 }} />
-                  <Text className="text-slate-950 font-black text-xs uppercase tracking-wider">
+                  <Ionicons name="camera" size={17} color="#FFFFFF" style={{ marginRight: 6 }} />
+                  <Text className="text-white font-black text-xs uppercase tracking-wider">
                     Take New Scan
                   </Text>
                 </TouchableOpacity>
@@ -213,9 +224,9 @@ export default function ScanScreen() {
                       params: { scanId: latestScan.id },
                     })
                   }
-                  className="bg-slate-800 py-3.5 px-4 rounded-xl items-center justify-center border border-slate-700"
+                  className="bg-slate-100 py-3.5 px-4 rounded-xl items-center justify-center border border-slate-200/80"
                 >
-                  <Text className="text-white font-bold text-xs">
+                  <Text className="text-slate-700 font-bold text-xs">
                     View Report
                   </Text>
                 </TouchableOpacity>
@@ -224,27 +235,27 @@ export default function ScanScreen() {
           ) : (
             /* First-Time Scan Onboarding Card */
             <View>
-              <Text className="text-slate-300 text-xs leading-5 mb-4">
+              <Text className="text-slate-600 text-xs leading-5 mb-4 font-medium">
                 Measures skeletal alignment, shoulder and pelvic balance, V-taper ratio, and provides personalized prehab exercises.
               </Text>
 
               {/* 3 Structured Benefit Points */}
-              <View className="space-y-2 mb-5">
+              <View className="gap-2.5 mb-5">
                 <View className="flex-row items-center">
-                  <Ionicons name="checkmark-circle" size={15} color="#00E5FF" style={{ marginRight: 8 }} />
-                  <Text className="text-slate-300 text-xs font-medium">
+                  <Ionicons name="checkmark-circle" size={16} color="#8B0000" style={{ marginRight: 8 }} />
+                  <Text className="text-slate-700 text-xs font-semibold">
                     Joint alignment check for shoulders, pelvis, and knees
                   </Text>
                 </View>
                 <View className="flex-row items-center">
-                  <Ionicons name="checkmark-circle" size={15} color="#00E5FF" style={{ marginRight: 8 }} />
-                  <Text className="text-slate-300 text-xs font-medium">
+                  <Ionicons name="checkmark-circle" size={16} color="#8B0000" style={{ marginRight: 8 }} />
+                  <Text className="text-slate-700 text-xs font-semibold">
                     Bilateral muscle symmetry and V-taper ratio
                   </Text>
                 </View>
                 <View className="flex-row items-center">
-                  <Ionicons name="checkmark-circle" size={15} color="#00E5FF" style={{ marginRight: 8 }} />
-                  <Text className="text-slate-300 text-xs font-medium">
+                  <Ionicons name="checkmark-circle" size={16} color="#8B0000" style={{ marginRight: 8 }} />
+                  <Text className="text-slate-700 text-xs font-semibold">
                     Corrective exercise recommendations based on detected posture
                   </Text>
                 </View>
@@ -254,10 +265,10 @@ export default function ScanScreen() {
                 <TouchableOpacity
                   activeOpacity={0.85}
                   onPress={() => router.push('/(customers)/scan/camera')}
-                  className="flex-1 bg-cyan-400 py-3.5 px-4 rounded-xl items-center justify-center flex-row shadow-sm"
+                  className="flex-1 bg-[#8B0000] py-3.5 px-4 rounded-xl items-center justify-center flex-row shadow-sm"
                 >
-                  <Ionicons name="camera" size={18} color="#090D1A" style={{ marginRight: 6 }} />
-                  <Text className="text-slate-950 font-black text-xs uppercase tracking-wider">
+                  <Ionicons name="camera" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
+                  <Text className="text-white font-black text-xs uppercase tracking-wider">
                     Start Full Body Scan
                   </Text>
                 </TouchableOpacity>
@@ -266,12 +277,12 @@ export default function ScanScreen() {
                   activeOpacity={0.85}
                   onPress={handlePreviewSample}
                   disabled={isLoading}
-                  className="bg-slate-800 py-3.5 px-4 rounded-xl items-center justify-center border border-slate-700"
+                  className="bg-slate-100 py-3.5 px-4 rounded-xl items-center justify-center border border-slate-200/80"
                 >
                   {isLoading ? (
-                    <ActivityIndicator size="small" color="#00E5FF" />
+                    <ActivityIndicator size="small" color="#8B0000" />
                   ) : (
-                    <Text className="text-slate-300 font-bold text-xs">
+                    <Text className="text-slate-700 font-bold text-xs">
                       Demo Sample
                     </Text>
                   )}
@@ -282,15 +293,13 @@ export default function ScanScreen() {
         </View>
 
         {/* ─── LIVE EXERCISE MOTION TRACKING LIST ─── */}
-        <View className="flex-row items-center justify-between mb-3">
-          <View>
-            <Text className="text-white text-base font-black tracking-tight">
-              Real-Time Form Tracking
-            </Text>
-            <Text className="text-slate-400 text-xs font-medium">
-              Live feedback on joint angles, tempo, and reps
-            </Text>
-          </View>
+        <View className="mb-3 px-1">
+          <Text className="text-slate-400 text-[11px] font-black tracking-widest uppercase">
+            REAL-TIME FORM TRACKING
+          </Text>
+          <Text className="text-slate-500 text-xs font-medium mt-0.5">
+            Live feedback on joint angles, tempo, and reps
+          </Text>
         </View>
 
         {exerciseTrackers.map((item) => (
@@ -310,47 +319,44 @@ export default function ScanScreen() {
                 },
               })
             }
-            className="bg-[#0F172A] rounded-2xl p-4 mb-3 border border-slate-800"
+            className="bg-white rounded-2xl p-4 mb-3 border border-slate-100 shadow-sm"
           >
             <View className="flex-row items-center justify-between mb-2">
               <View className="flex-row items-center flex-1 mr-3">
                 <View
-                  className="w-10 h-10 rounded-xl items-center justify-center mr-3 border border-slate-700"
-                  style={{ backgroundColor: `${item.badgeColor}20` }}
+                  className="w-10 h-10 rounded-xl items-center justify-center mr-3 border"
+                  style={{
+                    backgroundColor: `${item.badgeColor}12`,
+                    borderColor: `${item.badgeColor}25`,
+                  }}
                 >
                   <Ionicons name={item.icon as any} size={20} color={item.badgeColor} />
                 </View>
                 <View className="flex-1">
-                  <Text className="text-white font-black text-sm tracking-wide">
+                  <Text className="text-slate-900 font-black text-sm tracking-tight">
                     {item.title}
                   </Text>
-                  <Text className="text-slate-400 text-xs font-medium">
+                  <Text className="text-slate-500 text-xs font-medium">
                     {item.muscleGroup}
                   </Text>
                 </View>
               </View>
 
-              <View
-                className="px-3 py-1.5 rounded-lg flex-row items-center border"
-                style={{
-                  backgroundColor: `${item.badgeColor}15`,
-                  borderColor: `${item.badgeColor}40`,
-                }}
-              >
-                <Text className="font-bold text-[11px] uppercase tracking-wider" style={{ color: item.badgeColor }}>
-                  Track Reps
+              <View className="bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl flex-row items-center">
+                <Text className="text-slate-700 font-bold text-[11px] uppercase tracking-wider">
+                  Track Form
                 </Text>
                 <Ionicons
                   name="chevron-forward"
-                  size={13}
-                  color={item.badgeColor}
+                  size={12}
+                  color="#64748B"
                   style={{ marginLeft: 3 }}
                 />
               </View>
             </View>
 
-            <View className="bg-slate-900/60 rounded-xl px-3 py-2 border border-slate-800/80">
-              <Text className="text-slate-400 text-[11px] leading-4">
+            <View className="bg-slate-50 rounded-xl px-3 py-2 border border-slate-100 mt-1">
+              <Text className="text-slate-500 text-[11px] leading-4 font-medium">
                 Checks: {item.trackingPoints}
               </Text>
             </View>

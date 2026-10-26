@@ -202,9 +202,9 @@ export default function BodyScanCameraScreen() {
 
   if (!device) {
     return (
-      <SafeAreaView className="flex-1 bg-[#090D1A] items-center justify-center">
-        <ActivityIndicator size="large" color="#00E5FF" />
-        <Text className="text-white mt-4 font-bold text-xs uppercase tracking-wider">
+      <SafeAreaView className="flex-1 bg-[#F8FAFC] items-center justify-center">
+        <ActivityIndicator size="large" color="#8B0000" />
+        <Text className="text-slate-900 mt-4 font-bold text-xs uppercase tracking-wider">
           Initializing Camera Feed
         </Text>
       </SafeAreaView>
@@ -233,10 +233,10 @@ export default function BodyScanCameraScreen() {
             y1={SCREEN_HEIGHT * 0.12}
             x2={SCREEN_WIDTH / 2}
             y2={SCREEN_HEIGHT * 0.82}
-            stroke="#00E5FF"
+            stroke="#E61E4D"
             strokeWidth="1.5"
             strokeDasharray="4, 6"
-            opacity="0.3"
+            opacity="0.6"
           />
 
           {/* Head & Neck Guide Oval */}
@@ -245,11 +245,11 @@ export default function BodyScanCameraScreen() {
             cy={SCREEN_HEIGHT * 0.22}
             rx={SCREEN_WIDTH * 0.12}
             ry={SCREEN_HEIGHT * 0.075}
-            stroke="#00E5FF"
+            stroke="#FFFFFF"
             strokeWidth="2"
             strokeDasharray="6, 4"
             fill="none"
-            opacity="0.7"
+            opacity="0.8"
           />
 
           {/* Shoulder Level Horizon Line */}
@@ -258,9 +258,9 @@ export default function BodyScanCameraScreen() {
             y1={SCREEN_HEIGHT * 0.32}
             x2={SCREEN_WIDTH * 0.78}
             y2={SCREEN_HEIGHT * 0.32}
-            stroke="#00E5FF"
+            stroke="#FFFFFF"
             strokeWidth="2"
-            opacity="0.75"
+            opacity="0.85"
           />
 
           {/* Torso Bounding Box */}
@@ -269,11 +269,11 @@ export default function BodyScanCameraScreen() {
             y={SCREEN_HEIGHT * 0.32}
             width={SCREEN_WIDTH * 0.48}
             height={SCREEN_HEIGHT * 0.26}
-            stroke="#00E5FF"
+            stroke="#FFFFFF"
             strokeWidth="1.2"
             strokeDasharray="4, 4"
             fill="none"
-            opacity="0.4"
+            opacity="0.45"
           />
 
           {/* Pelvic Horizontal Reference */}
@@ -282,9 +282,9 @@ export default function BodyScanCameraScreen() {
             y1={SCREEN_HEIGHT * 0.58}
             x2={SCREEN_WIDTH * 0.72}
             y2={SCREEN_HEIGHT * 0.58}
-            stroke="#00E5FF"
+            stroke="#FFFFFF"
             strokeWidth="1.5"
-            opacity="0.6"
+            opacity="0.75"
           />
 
           {/* Foot Stance Guide */}
@@ -293,23 +293,23 @@ export default function BodyScanCameraScreen() {
             y1={SCREEN_HEIGHT * 0.82}
             x2={SCREEN_WIDTH * 0.75}
             y2={SCREEN_HEIGHT * 0.82}
-            stroke="#00E5FF"
+            stroke="#E61E4D"
             strokeWidth="2.5"
-            opacity="0.8"
+            opacity="0.85"
           />
 
           {/* Reticle Corner Brackets */}
-          <Line x1={20} y1={SCREEN_HEIGHT * 0.14} x2={44} y2={SCREEN_HEIGHT * 0.14} stroke="#00E5FF" strokeWidth="2.5" />
-          <Line x1={20} y1={SCREEN_HEIGHT * 0.14} x2={20} y2={SCREEN_HEIGHT * 0.14 + 24} stroke="#00E5FF" strokeWidth="2.5" />
+          <Line x1={20} y1={SCREEN_HEIGHT * 0.14} x2={44} y2={SCREEN_HEIGHT * 0.14} stroke="#FFFFFF" strokeWidth="2.5" />
+          <Line x1={20} y1={SCREEN_HEIGHT * 0.14} x2={20} y2={SCREEN_HEIGHT * 0.14 + 24} stroke="#FFFFFF" strokeWidth="2.5" />
 
-          <Line x1={SCREEN_WIDTH - 20} y1={SCREEN_HEIGHT * 0.14} x2={SCREEN_WIDTH - 44} y2={SCREEN_HEIGHT * 0.14} stroke="#00E5FF" strokeWidth="2.5" />
-          <Line x1={SCREEN_WIDTH - 20} y1={SCREEN_HEIGHT * 0.14} x2={SCREEN_WIDTH - 20} y2={SCREEN_HEIGHT * 0.14 + 24} stroke="#00E5FF" strokeWidth="2.5" />
+          <Line x1={SCREEN_WIDTH - 20} y1={SCREEN_HEIGHT * 0.14} x2={SCREEN_WIDTH - 44} y2={SCREEN_HEIGHT * 0.14} stroke="#FFFFFF" strokeWidth="2.5" />
+          <Line x1={SCREEN_WIDTH - 20} y1={SCREEN_HEIGHT * 0.14} x2={SCREEN_WIDTH - 20} y2={SCREEN_HEIGHT * 0.14 + 24} stroke="#FFFFFF" strokeWidth="2.5" />
 
-          <Line x1={20} y1={SCREEN_HEIGHT * 0.82} x2={44} y2={SCREEN_HEIGHT * 0.82} stroke="#00E5FF" strokeWidth="2.5" />
-          <Line x1={20} y1={SCREEN_HEIGHT * 0.82} x2={20} y2={SCREEN_HEIGHT * 0.82 - 24} stroke="#00E5FF" strokeWidth="2.5" />
+          <Line x1={20} y1={SCREEN_HEIGHT * 0.82} x2={44} y2={SCREEN_HEIGHT * 0.82} stroke="#FFFFFF" strokeWidth="2.5" />
+          <Line x1={20} y1={SCREEN_HEIGHT * 0.82} x2={20} y2={SCREEN_HEIGHT * 0.82 - 24} stroke="#FFFFFF" strokeWidth="2.5" />
 
-          <Line x1={SCREEN_WIDTH - 20} y1={SCREEN_HEIGHT * 0.82} x2={SCREEN_WIDTH - 44} y2={SCREEN_HEIGHT * 0.82} stroke="#00E5FF" strokeWidth="2.5" />
-          <Line x1={SCREEN_WIDTH - 20} y1={SCREEN_HEIGHT * 0.82} x2={SCREEN_WIDTH - 20} y2={SCREEN_HEIGHT * 0.82 - 24} stroke="#00E5FF" strokeWidth="2.5" />
+          <Line x1={SCREEN_WIDTH - 20} y1={SCREEN_HEIGHT * 0.82} x2={SCREEN_WIDTH - 44} y2={SCREEN_HEIGHT * 0.82} stroke="#FFFFFF" strokeWidth="2.5" />
+          <Line x1={SCREEN_WIDTH - 20} y1={SCREEN_HEIGHT * 0.82} x2={SCREEN_WIDTH - 20} y2={SCREEN_HEIGHT * 0.82 - 24} stroke="#FFFFFF" strokeWidth="2.5" />
         </Svg>
       </View>
 
@@ -323,8 +323,8 @@ export default function BodyScanCameraScreen() {
           <Ionicons name="close" size={20} color="white" />
         </TouchableOpacity>
 
-        <View className="bg-slate-900/85 px-4 py-2 rounded-full border border-slate-700 flex-row items-center">
-          <Text className="text-cyan-400 text-xs font-black tracking-widest uppercase">
+        <View className="bg-slate-900/85 px-4 py-2 rounded-full border border-white/20 flex-row items-center">
+          <Text className="text-white text-xs font-black tracking-widest uppercase">
             {currentStep === 'front' ? 'STEP 1 OF 2: FRONT VIEW' : 'STEP 2 OF 2: SIDE VIEW'}
           </Text>
         </View>
@@ -341,10 +341,10 @@ export default function BodyScanCameraScreen() {
       {/* Countdown Large Overlay */}
       {isCountingDown && (
         <View className="absolute inset-0 items-center justify-center z-30 bg-black/40">
-          <View className="w-28 h-28 rounded-full bg-slate-900/90 items-center justify-center border-4 border-cyan-400">
+          <View className="w-28 h-28 rounded-full bg-slate-900/95 items-center justify-center border-4 border-[#E61E4D]">
             <Text className="text-white text-5xl font-black">{countdownSeconds}</Text>
           </View>
-          <Text className="text-cyan-400 text-xs font-bold mt-4 uppercase tracking-wider bg-slate-900/90 px-4 py-1.5 rounded-full border border-slate-700">
+          <Text className="text-white text-xs font-bold mt-4 uppercase tracking-wider bg-slate-900/90 px-4 py-1.5 rounded-full border border-white/20">
             Hold steady in guide
           </Text>
         </View>
@@ -352,27 +352,27 @@ export default function BodyScanCameraScreen() {
 
       {/* Analysis Loading Screen */}
       {currentStep === 'analyzing' && (
-        <View className="absolute inset-0 bg-[#090D1A]/95 items-center justify-center z-40 px-8">
-          <ActivityIndicator size="large" color="#00E5FF" />
+        <View className="absolute inset-0 bg-black/90 items-center justify-center z-40 px-8">
+          <ActivityIndicator size="large" color="#E61E4D" />
           <Text className="text-white font-black text-xl mt-6 text-center">
             Processing Biometrics
           </Text>
-          <Text className="text-slate-400 text-xs mt-2 text-center font-medium">
+          <Text className="text-slate-300 text-xs mt-2 text-center font-medium">
             {analysisStep}
           </Text>
 
           <View className="mt-6 w-full max-w-xs space-y-2.5">
             <View className="flex-row items-center">
-              <Ionicons name="checkmark-circle" size={16} color="#00E5FF" style={{ marginRight: 8 }} />
-              <Text className="text-slate-300 text-xs">Skeletal coordinate normalization</Text>
+              <Ionicons name="checkmark-circle" size={16} color="#10B981" style={{ marginRight: 8 }} />
+              <Text className="text-slate-200 text-xs">Skeletal coordinate normalization</Text>
             </View>
             <View className="flex-row items-center">
-              <Ionicons name="checkmark-circle" size={16} color="#00E5FF" style={{ marginRight: 8 }} />
-              <Text className="text-slate-300 text-xs">Bilateral joint symmetry calculations</Text>
+              <Ionicons name="checkmark-circle" size={16} color="#10B981" style={{ marginRight: 8 }} />
+              <Text className="text-slate-200 text-xs">Bilateral joint symmetry calculations</Text>
             </View>
             <View className="flex-row items-center">
-              <Ionicons name="checkmark-circle" size={16} color="#00E5FF" style={{ marginRight: 8 }} />
-              <Text className="text-slate-300 text-xs">Corrective prehab prescription generation</Text>
+              <Ionicons name="checkmark-circle" size={16} color="#10B981" style={{ marginRight: 8 }} />
+              <Text className="text-slate-200 text-xs">Corrective prehab prescription generation</Text>
             </View>
           </View>
         </View>
@@ -380,26 +380,26 @@ export default function BodyScanCameraScreen() {
 
       {/* Troubleshooting Dialog Modal */}
       {showTroubleshoot && (
-        <View className="absolute inset-0 bg-black/85 items-center justify-center z-40 px-6">
-          <View className="bg-[#0F172A] w-full max-w-sm rounded-3xl p-6 border border-slate-800">
-            <View className="w-12 h-12 rounded-2xl bg-amber-500/10 items-center justify-center border border-amber-500/30 mb-4 self-center">
-              <Ionicons name="warning-outline" size={24} color="#F59E0B" />
+        <View className="absolute inset-0 bg-black/80 items-center justify-center z-40 px-6">
+          <View className="bg-white w-full max-w-sm rounded-[28px] p-6 border border-slate-100 shadow-2xl">
+            <View className="w-12 h-12 rounded-2xl bg-amber-50 items-center justify-center border border-amber-200 mb-4 self-center">
+              <Ionicons name="warning-outline" size={24} color="#D97706" />
             </View>
-            <Text className="text-white font-black text-lg text-center mb-1">
+            <Text className="text-slate-900 font-black text-lg text-center mb-1">
               Full Body Not Detected
             </Text>
-            <Text className="text-slate-400 text-xs text-center mb-4 leading-4">
-              {errorMessage || 'MediaPipe requires head to toe visibility to calculate skeletal alignment.'}
+            <Text className="text-slate-500 text-xs text-center mb-4 leading-5">
+              {errorMessage || 'MediaPipe requires head-to-toe visibility to calculate skeletal alignment.'}
             </Text>
 
-            <View className="bg-slate-900/80 rounded-2xl p-3.5 mb-5 border border-slate-800 space-y-2">
-              <Text className="text-slate-300 text-xs">
+            <View className="bg-slate-50 rounded-2xl p-3.5 mb-5 border border-slate-200/70 space-y-2">
+              <Text className="text-slate-700 text-xs font-medium">
                 • Step back 6 to 8 feet so feet and head fit
               </Text>
-              <Text className="text-slate-300 text-xs">
+              <Text className="text-slate-700 text-xs font-medium">
                 • Ensure room lighting is in front of you
               </Text>
-              <Text className="text-slate-300 text-xs">
+              <Text className="text-slate-700 text-xs font-medium">
                 • Stand upright with arms slightly off sides
               </Text>
             </View>
@@ -407,9 +407,9 @@ export default function BodyScanCameraScreen() {
             <TouchableOpacity
               activeOpacity={0.85}
               onPress={() => setShowTroubleshoot(false)}
-              className="bg-cyan-400 py-3.5 rounded-xl items-center mb-2.5"
+              className="bg-[#8B0000] py-3.5 rounded-xl items-center mb-2.5 shadow-sm"
             >
-              <Text className="text-slate-950 font-black text-xs uppercase tracking-wider">
+              <Text className="text-white font-black text-xs uppercase tracking-wider">
                 Try Again
               </Text>
             </TouchableOpacity>
@@ -417,9 +417,9 @@ export default function BodyScanCameraScreen() {
             <TouchableOpacity
               activeOpacity={0.85}
               onPress={handleUseDemoPreview}
-              className="bg-slate-800 py-3 rounded-xl items-center border border-slate-700"
+              className="bg-slate-100 py-3 rounded-xl items-center border border-slate-200/80"
             >
-              <Text className="text-slate-300 font-bold text-xs">
+              <Text className="text-slate-700 font-bold text-xs">
                 View Sample Biometrics Report
               </Text>
             </TouchableOpacity>
@@ -430,8 +430,8 @@ export default function BodyScanCameraScreen() {
       {/* Bottom Guidance & Control Bar */}
       <SafeAreaView className="absolute bottom-0 left-0 right-0 pb-6 px-6 z-20">
         {/* Guidance Prompt Banner */}
-        <View className="bg-slate-900/90 rounded-2xl py-3 px-4 mb-4 border border-slate-700 items-center">
-          <Text className="text-slate-200 text-xs font-semibold text-center">
+        <View className="bg-slate-900/90 rounded-2xl py-3 px-4 mb-4 border border-white/20 items-center">
+          <Text className="text-slate-100 text-xs font-semibold text-center">
             {statusMessage}
           </Text>
         </View>
@@ -443,7 +443,7 @@ export default function BodyScanCameraScreen() {
               <TouchableOpacity
                 activeOpacity={0.85}
                 onPress={handleFinishFrontOnly}
-                className="flex-1 bg-slate-800 py-3.5 px-4 rounded-xl items-center mr-2 border border-slate-700"
+                className="flex-1 bg-slate-900/80 py-3.5 px-4 rounded-xl items-center mr-2 border border-white/20"
               >
                 <Text className="text-white font-bold text-xs">
                   Analyze Front Only
@@ -453,9 +453,9 @@ export default function BodyScanCameraScreen() {
               <TouchableOpacity
                 activeOpacity={0.85}
                 onPress={handleStartCountdown}
-                className="flex-1 bg-cyan-400 py-3.5 px-4 rounded-xl items-center ml-2"
+                className="flex-1 bg-[#E61E4D] py-3.5 px-4 rounded-xl items-center ml-2 shadow-sm"
               >
-                <Text className="text-slate-950 font-black text-xs uppercase tracking-wider">
+                <Text className="text-white font-black text-xs uppercase tracking-wider">
                   Capture Side View
                 </Text>
               </TouchableOpacity>
@@ -465,15 +465,15 @@ export default function BodyScanCameraScreen() {
               activeOpacity={0.85}
               onPress={handleStartCountdown}
               disabled={isCountingDown || currentStep === 'analyzing'}
-              className="w-20 h-20 rounded-full items-center justify-center border-4 border-cyan-400 bg-cyan-400/20"
+              className="w-20 h-20 rounded-full items-center justify-center border-4 border-[#E61E4D] bg-[#E61E4D]/25"
             >
-              <View className="w-14 h-14 rounded-full bg-cyan-400 items-center justify-center shadow-md">
-                <Ionicons name="camera" size={24} color="#090D1A" />
+              <View className="w-14 h-14 rounded-full bg-[#E61E4D] items-center justify-center shadow-md">
+                <Ionicons name="camera" size={24} color="#FFFFFF" />
               </View>
             </TouchableOpacity>
           )}
 
-          <Text className="text-slate-400 text-[11px] font-bold mt-2 uppercase tracking-widest">
+          <Text className="text-white/80 text-[11px] font-bold mt-2 uppercase tracking-widest text-center">
             {isCountingDown
               ? 'Get ready...'
               : currentStep === 'front'
