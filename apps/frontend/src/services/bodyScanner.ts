@@ -42,6 +42,10 @@ export interface CorrectivePrescription {
   reps?: number;
   duration?: string;
   reason: string;
+  target?: string;
+  category?: string;
+  tempo?: string;
+  coaching_cue?: string;
 }
 
 export interface ScanResult {
@@ -174,20 +178,32 @@ export const generateSampleScanResult = async (): Promise<ScanResult> => {
     prescriptions: [
       {
         exercise: 'Face Pulls with External Rotation',
+        category: 'Strengthening',
+        target: 'Infraspinatus, Teres Minor & Mid Trapezius',
         sets: 3,
         reps: 15,
+        tempo: '2-1-2-1 Controlled',
+        coaching_cue: 'Pull towards bridge of nose, rolling thumbs backwards at peak contraction.',
         reason: 'Maintains posterior rotator cuff balance and prevents anterior shoulder drift.',
       },
       {
         exercise: 'Single-Leg Glute Bridges',
+        category: 'Activation',
+        target: 'Gluteus Maximus & Pelvic Stabilizers',
         sets: 3,
         reps: 12,
+        tempo: '2-2-1-1 (2s squeeze at apex)',
+        coaching_cue: 'Drive through active heel; keep pelvic iliac crests strictly level throughout ascent.',
         reason: 'Reinforces bilateral hip extension symmetry and pelvis neutrality.',
       },
       {
         exercise: 'Wall Angel Slides',
+        category: 'Mobility',
+        target: 'Thoracic Spine & Serratus Anterior',
         sets: 3,
         reps: 10,
+        tempo: 'Slow Fluid Glide',
+        coaching_cue: 'Keep wrists, elbows, and lumbar spine flat against wall throughout full range.',
         reason: 'Promotes thoracic spine mobility and active scapular upward rotation.',
       },
     ],

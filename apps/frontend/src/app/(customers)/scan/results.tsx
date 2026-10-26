@@ -542,31 +542,70 @@ export default function BodyScanResultsScreen() {
         {/* ─── TAB 3: TARGETED PREHAB PRESCRIPTION ─── */}
         {activeTab === 'prehab' && (
           <View className="gap-3 mb-6">
-            <Text className="text-slate-500 text-xs font-medium mb-1">
-              Corrective movements targeted to your observed joint tilts and symmetry:
-            </Text>
+            <View className="bg-amber-50 rounded-2xl p-3.5 border border-amber-200/80 mb-1 flex-row items-center">
+              <Ionicons name="shield-checkmark-outline" size={20} color="#8B0000" style={{ marginRight: 10 }} />
+              <Text className="text-slate-700 text-xs font-semibold flex-1 leading-5">
+                Targeted corrective exercises tailored to your diagnosed joint angles and muscle symmetry.
+              </Text>
+            </View>
 
             {prescriptions.map((rx, idx) => (
               <View
                 key={idx}
                 className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm"
               >
-                <View className="flex-row items-start justify-between mb-1">
+                <View className="flex-row items-start justify-between mb-2">
                   <View className="flex-1 pr-3">
+                    <View className="flex-row items-center flex-wrap gap-1.5 mb-1.5">
+                      {rx.category && (
+                        <View className="bg-slate-100 px-2 py-0.5 rounded-md">
+                          <Text className="text-slate-700 text-[10px] font-black uppercase tracking-wider">
+                            {rx.category}
+                          </Text>
+                        </View>
+                      )}
+                      {rx.target && (
+                        <Text className="text-slate-400 text-[11px] font-medium" numberOfLines={1}>
+                          • {rx.target}
+                        </Text>
+                      )}
+                    </View>
                     <Text className="text-slate-900 font-black text-sm tracking-tight">
                       {rx.exercise}
                     </Text>
-                    <Text className="text-slate-500 text-xs mt-1 leading-5 font-medium">
-                      {rx.reason}
-                    </Text>
                   </View>
 
-                  <View className="bg-rose-50 px-2.5 py-1 rounded-xl border border-rose-100">
+                  <View className="bg-rose-50 px-2.5 py-1 rounded-xl border border-rose-100 self-start">
                     <Text className="text-[#8B0000] text-xs font-bold font-mono">
-                      {rx.reps ? `${rx.sets} × ${rx.reps}` : `${rx.sets} sets`}
+                      {rx.duration || (rx.reps ? `${rx.sets} × ${rx.reps}` : `${rx.sets} sets`)}
                     </Text>
                   </View>
                 </View>
+
+                {rx.coaching_cue && (
+                  <View className="bg-slate-50 rounded-xl p-2.5 mb-2.5 border border-slate-100">
+                    <View className="flex-row items-center justify-between mb-0.5">
+                      <View className="flex-row items-center">
+                        <Ionicons name="bulb-outline" size={12} color="#8B0000" style={{ marginRight: 4 }} />
+                        <Text className="text-slate-700 text-[10px] font-black uppercase tracking-wider">
+                          Form Cue
+                        </Text>
+                      </View>
+                      {rx.tempo && (
+                        <Text className="text-slate-400 text-[10px] font-mono">
+                          {rx.tempo}
+                        </Text>
+                      )}
+                    </View>
+                    <Text className="text-slate-600 text-xs leading-4 font-medium mt-0.5">
+                      {rx.coaching_cue}
+                    </Text>
+                  </View>
+                )}
+
+                <Text className="text-slate-500 text-xs leading-5 font-medium">
+                  {rx.reason}
+                </Text>
               </View>
             ))}
           </View>

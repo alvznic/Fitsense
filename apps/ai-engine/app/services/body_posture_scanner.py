@@ -86,6 +86,44 @@ class BodyPostureScanner:
         """Calculate 2D distance between two landmarks (normalized coordinates)."""
         return math.hypot(p1.x - p2.x, p1.y - p2.y)
 
+    @staticmethod
+    def _measure_contiguous_limb_width(mask_np: Optional[np.ndarray], y_px: int, x_px: int, max_radius: int = 50) -> float:
+        """
+        Measure contiguous foreground silhouette mask width around (x_px, y_px).
+        Avoids bleeding into adjacent body parts (e.g. arm into torso or thighs into each other).
+        """
+        if mask_np is None:
+            return 0.0
+        h, w = mask_np.shape[:2]
+        if y_px < 0 or y_px >= h or x_px < 0 or x_px >= w:
+            return 0.0
+
+        row = mask_np[y_px, :]
+        seed_x = x_px
+        if row[seed_x] == 0:
+            found = False
+            for offset in range(1, 16):
+                if x_px - offset >= 0 and row[x_px - offset] > 0:
+                    seed_x = x_px - offset
+                    found = True
+                    break
+                if x_px + offset < w and row[x_px + offset] > 0:
+                    seed_x = x_px + offset
+                    found = True
+                    break
+            if not found:
+                return 0.0
+
+        left_edge = seed_x
+        while left_edge > max(0, seed_x - max_radius) and row[left_edge] > 0:
+            left_edge -= 1
+
+        right_edge = seed_x
+        while right_edge < min(w - 1, seed_x + max_radius) and row[right_edge] > 0:
+            right_edge += 1
+
+        return float(max(0, right_edge - left_edge))
+
     def analyze(
         self,
         image_input: Any,
@@ -116,6 +154,52 @@ class BodyPostureScanner:
 
         landmarks = detection_result.pose_landmarks[0]
 
+        # Extract Key Anatomical Landmarks:
+        # 0: nose, 7: left_ear, 8: right_ear
+        # 11: left_shoulder, 12: right_shoulder
+        # 13: left_elbow, 14: right_elbow
+        # 15: left_wrist, 16: right_wrist
+        # 23: left_hip, 24: right_hip
+        # 25: left_knee, 26: right_knee
+        # 27: left_ankle, 28: right_ankle
+        nose = landmarks[0]
+        ls, rs = landmarks[11], landmarks[12]
+        lh, rh = landmarks[23], landmarks[24]
+        lk, rk = landmarks[25], landmarks[26]
+        la, ra = landmarks[27], landmarks[28]
+        le, re = landmarks[7], landmarks[8]
+
+        # ─── QUALITY & FULL-BODY FRAMING CHECKS ───────────────────────────────────
+        # Ensure user's full body is in frame for accurate biomechanical angles
+        feet_truncated = max(la.y, ra.y) > 0.985 or (
+            getattr(la, 'visibility', 1.0) < 0.35 and getattr(ra, 'visibility', 1.0) < 0.35
+        )
+        head_truncated = nose.y < 0.015 or getattr(nose, 'visibility', 1.0) < 0.35
+
+        if feet_truncated and head_truncated:
+            return {
+                "success": False,
+                "error": "Full body was not fully detected. Please step back 6 to 8 feet so both head and feet fit in frame."
+            }
+        if feet_truncated:
+            return {
+                "success": False,
+                "error": "Feet or ankles are cut off at the bottom. Tilt camera down slightly or step back."
+            }
+        if head_truncated:
+            return {
+                "success": False,
+                "error": "Head is cut off at the top of the frame. Tilt camera up slightly or step back."
+            }
+
+        critical_joints = [ls, rs, lh, rh, lk, rk, la, ra]
+        low_vis_count = sum(1 for lm in critical_joints if getattr(lm, 'visibility', 1.0) < 0.40)
+        if low_vis_count >= 3:
+            return {
+                "success": False,
+                "error": "Key skeletal joints were occluded. Ensure good frontal lighting, clear background, and face the camera."
+            }
+
         # Extract Segmentation Mask if available
         mask_np = None
         if detection_result.segmentation_masks and len(detection_result.segmentation_masks) > 0:
@@ -124,28 +208,30 @@ class BodyPostureScanner:
             # Binarize mask
             mask_np = (mask_np > 0.5).astype(np.uint8)
 
+        # ─── REALISTIC PHYSICAL DISTANCE / HEIGHT CALIBRATION ─────────────────────
+        height_cm_val = float(height_cm) if height_cm and height_cm > 0 else 175.0
+        weight_kg_val = float(weight_kg) if weight_kg and weight_kg > 0 else 70.0
+        gender_val = (gender or "male").lower().strip()
+
+        # Anatomical crown estimation (head top is ~12-15% above nose relative to eye/chin)
+        torso_top_y = (ls.y + rs.y) / 2.0
+        head_height_norm = max(0.08, abs(torso_top_y - nose.y) * 1.5)
+        crown_y = max(0.0, nose.y - (head_height_norm * 0.45))
+        sole_y = min(1.0, max(la.y, ra.y) + 0.035)
+        standing_span_norm = max(0.40, sole_y - crown_y)
+
+        # Centimeters per normalized coordinate unit
+        norm_to_cm = height_cm_val / standing_span_norm
+
         # ─── 1. POSTURAL ALIGNMENT ANALYSIS ──────────────────────────────────────
-        # Landmarks:
-        # 11: left_shoulder, 12: right_shoulder
-        # 23: left_hip, 24: right_hip
-        # 25: left_knee, 26: right_knee
-        # 27: left_ankle, 28: right_ankle
-        # 7: left_ear, 8: right_ear
-
-        ls, rs = landmarks[11], landmarks[12]
-        lh, rh = landmarks[23], landmarks[24]
-        lk, rk = landmarks[25], landmarks[26]
-        la, ra = landmarks[27], landmarks[28]
-        le, re = landmarks[7], landmarks[8]
-
-        # Shoulder Tilt Angle (degrees relative to horizon)
+        # Shoulder Tilt Angle (degrees relative to horizontal plane)
         shoulder_dx = (rs.x - ls.x) * w
         shoulder_dy = (rs.y - ls.y) * h
         shoulder_tilt = abs(math.degrees(math.atan2(shoulder_dy, shoulder_dx)))
         if shoulder_tilt > 90:
             shoulder_tilt = abs(180 - shoulder_tilt)
 
-        # Pelvic / Hip Tilt Angle
+        # Pelvic / Hip Crest Obliquity
         hip_dx = (rh.x - lh.x) * w
         hip_dy = (rh.y - lh.y) * h
         pelvis_tilt = abs(math.degrees(math.atan2(hip_dy, hip_dx)))
@@ -159,20 +245,20 @@ class BodyPostureScanner:
         if head_tilt > 90:
             head_tilt = abs(180 - head_tilt)
 
-        # Knee Valgus / Knock-Knee Angle (Hip -> Knee -> Ankle)
+        # Knee Valgus / Knock-Knee Angle (Hip -> Knee -> Ankle interior vertex)
         left_knee_angle = self._calculate_angle((lh.x, lh.y), (lk.x, lk.y), (la.x, la.y))
         right_knee_angle = self._calculate_angle((rh.x, rh.y), (rk.x, rk.y), (ra.x, ra.y))
 
-        # Classify Posture Statuses
-        shoulder_status = "OPTIMAL" if shoulder_tilt < 2.5 else ("MILD_TILT" if shoulder_tilt < 5.0 else "UNEVEN")
-        pelvis_status = "OPTIMAL" if pelvis_tilt < 2.5 else ("MILD_TILT" if pelvis_tilt < 5.0 else "UNEVEN")
-        head_status = "OPTIMAL" if head_tilt < 3.0 else "TILTED"
+        # Classify Posture Statuses with clinical thresholds
+        shoulder_status = "OPTIMAL" if shoulder_tilt < 2.0 else ("MILD_TILT" if shoulder_tilt < 4.5 else "UNEVEN")
+        pelvis_status = "OPTIMAL" if pelvis_tilt < 2.0 else ("MILD_TILT" if pelvis_tilt < 4.5 else "UNEVEN")
+        head_status = "OPTIMAL" if head_tilt < 2.5 else "TILTED"
 
         # Knee tracking
         knee_status = "OPTIMAL"
-        if left_knee_angle < 168 or right_knee_angle < 168:
+        if left_knee_angle < 168.0 or right_knee_angle < 168.0:
             knee_status = "KNEE_VALGUS"  # Knock-knees
-        elif left_knee_angle > 185 or right_knee_angle > 185:
+        elif left_knee_angle > 182.0 or right_knee_angle > 182.0:
             knee_status = "KNEE_VARUS"   # Bow-legged
 
         # Overall Posture Score Calculation (0 to 100)
@@ -185,30 +271,26 @@ class BodyPostureScanner:
         posture_score = max(50, int(round(100.0 - deductions)))
 
         # ─── 2. MUSCLE GIRTH, SYMMETRY & HYPERTROPHY ─────────────────────────────
-        # Landmark indices:
-        # Left arm: 11 (shoulder) -> 13 (elbow) -> 15 (wrist)
-        # Right arm: 12 (shoulder) -> 14 (elbow) -> 16 (wrist)
+        # Landmark midpoints for bicep/tricep and quadricep
         le_mid = ((landmarks[11].x + landmarks[13].x) / 2.0, (landmarks[11].y + landmarks[13].y) / 2.0)
         re_mid = ((landmarks[12].x + landmarks[14].x) / 2.0, (landmarks[12].y + landmarks[14].y) / 2.0)
 
-        # Estimate arm diameter from mask or bone spacing
         left_arm_girth_norm = 0.04
         right_arm_girth_norm = 0.04
         if mask_np is not None:
-            # Sample horizontal mask width at arm midpoints
             ly_pixel = int(np.clip(le_mid[1] * h, 0, h - 1))
             ry_pixel = int(np.clip(re_mid[1] * h, 0, h - 1))
-            
-            # Left arm segment slice
             lx_pixel = int(np.clip(le_mid[0] * w, 0, w - 1))
-            left_slice = mask_np[ly_pixel, max(0, lx_pixel - 40):min(w, lx_pixel + 40)]
-            if np.sum(left_slice) > 0:
-                left_arm_girth_norm = float(np.sum(left_slice)) / w
-
             rx_pixel = int(np.clip(re_mid[0] * w, 0, w - 1))
-            right_slice = mask_np[ry_pixel, max(0, rx_pixel - 40):min(w, rx_pixel + 40)]
-            if np.sum(right_slice) > 0:
-                right_arm_girth_norm = float(np.sum(right_slice)) / w
+
+            max_arm_r = int(w * 0.12)
+            left_arm_px = self._measure_contiguous_limb_width(mask_np, ly_pixel, lx_pixel, max_radius=max_arm_r)
+            right_arm_px = self._measure_contiguous_limb_width(mask_np, ry_pixel, rx_pixel, max_radius=max_arm_r)
+
+            if left_arm_px > 0:
+                left_arm_girth_norm = left_arm_px / w
+            if right_arm_px > 0:
+                right_arm_girth_norm = right_arm_px / w
 
         # Arm Symmetry Ratio (0 to 100%)
         min_arm = min(left_arm_girth_norm, right_arm_girth_norm)
@@ -226,12 +308,14 @@ class BodyPostureScanner:
             ltx_pixel = int(np.clip(lt_mid[0] * w, 0, w - 1))
             rtx_pixel = int(np.clip(rt_mid[0] * w, 0, w - 1))
 
-            l_thigh_slice = mask_np[lty_pixel, max(0, ltx_pixel - 60):min(w, ltx_pixel + 60)]
-            r_thigh_slice = mask_np[rty_pixel, max(0, rtx_pixel - 60):min(w, rtx_pixel + 60)]
-            if np.sum(l_thigh_slice) > 0:
-                left_thigh_girth_norm = float(np.sum(l_thigh_slice)) / w
-            if np.sum(r_thigh_slice) > 0:
-                right_thigh_girth_norm = float(np.sum(r_thigh_slice)) / w
+            max_thigh_r = int(w * 0.18)
+            left_thigh_px = self._measure_contiguous_limb_width(mask_np, lty_pixel, ltx_pixel, max_radius=max_thigh_r)
+            right_thigh_px = self._measure_contiguous_limb_width(mask_np, rty_pixel, rtx_pixel, max_radius=max_thigh_r)
+
+            if left_thigh_px > 0:
+                left_thigh_girth_norm = left_thigh_px / w
+            if right_thigh_px > 0:
+                right_thigh_girth_norm = right_thigh_px / w
 
         min_leg = min(left_thigh_girth_norm, right_thigh_girth_norm)
         max_leg = max(left_thigh_girth_norm, right_thigh_girth_norm)
@@ -255,9 +339,6 @@ class BodyPostureScanner:
         whr = round(waist_width_norm / max(0.01, hip_width_norm), 2)
 
         # Somatotype classification
-        # Mesomorph: High SWR (> 1.35), broad shoulders
-        # Ectomorph: Narrow frame, long limbs
-        # Endomorph: Wider waist/hips, higher WHR
         meso_score = min(7.0, max(1.0, (swr - 1.0) * 8.0))
         endo_score = min(7.0, max(1.0, (whr - 0.75) * 10.0))
         ecto_score = max(1.0, 8.0 - (meso_score * 0.6 + endo_score * 0.6))
@@ -271,20 +352,17 @@ class BodyPostureScanner:
             somatotype_name = "Endomorph (Solid / Strength-Oriented)"
 
         # ─── 4. LEAN MUSCLE MASS ESTIMATE (US Navy Formula) ──────────────────────
-        # Approximate neck and waist circumferences from normalized widths scaled to user height
-        height_cm_val = height_cm or 175.0
-        weight_kg_val = weight_kg or 70.0
-        
-        # Scaling factor from normalized coordinates to real cm
-        pixel_to_cm = height_cm_val / max(0.1, abs(la.y - landmarks[0].y)) if abs(la.y - landmarks[0].y) > 0.3 else 1.8
-        est_waist_cm = round(waist_width_norm * pixel_to_cm * math.pi * 0.85, 1)
+        waist_width_cm = waist_width_norm * norm_to_cm
+        hip_width_cm = hip_width_norm * norm_to_cm
+
+        est_waist_cm = round(waist_width_cm * math.pi * 0.85, 1)
         est_neck_cm = round(0.20 * height_cm_val, 1)
 
         # US Navy Body Fat Formula
         body_fat_pct = 15.0
         try:
-            if gender and gender.lower() == "female":
-                est_hip_cm = round(hip_width_norm * pixel_to_cm * math.pi * 0.9, 1)
+            if gender_val == "female":
+                est_hip_cm = round(hip_width_cm * math.pi * 0.9, 1)
                 body_fat_pct = 163.205 * math.log10(est_waist_cm + est_hip_cm - est_neck_cm) - 97.684 * math.log10(height_cm_val) - 78.387
             else:
                 body_fat_pct = 86.010 * math.log10(max(10.0, est_waist_cm - est_neck_cm)) - 70.041 * math.log10(height_cm_val) + 36.76
@@ -322,7 +400,7 @@ class BodyPostureScanner:
 
                     # Forward Head Posture (Plumb Line: Ear horizontal shift relative to Shoulder)
                     head_offset_norm = abs(ear.x - shoulder.x)
-                    forward_head_cm = round(head_offset_norm * pixel_to_cm * 10.0, 1)
+                    forward_head_cm = round(head_offset_norm * norm_to_cm, 1)
                     if forward_head_cm > 4.5:
                         forward_head_status = "SEVERE_FORWARD_HEAD"
                         deductions += 12.0
@@ -330,13 +408,13 @@ class BodyPostureScanner:
                         forward_head_status = "MILD_FORWARD_HEAD"
                         deductions += 6.0
 
-                    # Pelvic Tilt (Side View angle)
+                    # Pelvic Tilt (Side View angle: Shoulder -> Hip -> Knee)
                     pelvic_angle = self._calculate_angle((shoulder.x, shoulder.y), (hip.x, hip.y), (knee.x, knee.y))
                     pelvic_tilt_degrees = round(abs(180.0 - pelvic_angle), 1)
                     if pelvic_angle < 168.0:
                         pelvic_tilt_type = "ANTERIOR_PELVIC_TILT"
                         deductions += 8.0
-                    elif pelvic_angle > 185.0:
+                    elif pelvic_angle > 184.0:
                         pelvic_tilt_type = "POSTERIOR_PELVIC_TILT"
                         deductions += 8.0
             except Exception as e:
@@ -348,11 +426,9 @@ class BodyPostureScanner:
         # ─── 5. VECTOR SILHOUETTE OUTLINE (FOR GHOST OVERLAY) ─────────────────────
         silhouette_points = []
         if mask_np is not None:
-            # Find external contours of the mask
             contours, _ = cv2.findContours(mask_np, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
             if contours:
                 largest_contour = max(contours, key=cv2.contourArea)
-                # Simplify contour with Douglas-Peucker algorithm for lightweight JSON
                 epsilon = 0.005 * cv2.arcLength(largest_contour, True)
                 approx = cv2.approxPolyDP(largest_contour, epsilon, True)
                 for pt in approx:
@@ -374,68 +450,197 @@ class BodyPostureScanner:
             "right_ankle": [round(ra.x, 3), round(ra.y, 3)],
         }
 
-        # ─── 6. AI WORKOUT & CORRECTIVE PRESCRIPTION ─────────────────────────────
+        # ─── 6. CLINICAL-GRADE PREHAB PRESCRIPTIONS ───────────────────────────────
         corrective_exercises = []
+
+        # 1. Forward Head Posture / Upper Cervical Strain
         if forward_head_status != "OPTIMAL":
             corrective_exercises.append({
-                "exercise": "Cervical Chin Tucks & Wall Angels",
+                "exercise": "Cervical Retraction Chin Tucks",
+                "category": "Activation",
+                "target": "Longus Colli & Capitis (Deep Neck Flexors)",
                 "sets": 3,
                 "reps": 12,
-                "reason": f"Correct {forward_head_cm}cm forward head posture and strengthen deep neck flexors"
+                "tempo": "3s Isometric Hold at Apex",
+                "coaching_cue": "Pack chin straight backwards like creating a double chin; feel elongation at base of skull.",
+                "reason": f"Counteract {forward_head_cm:.1f}cm sagittal plumb-line forward head shift and decompress suboccipital nerves."
             })
-
-        if pelvic_tilt_type == "ANTERIOR_PELVIC_TILT":
             corrective_exercises.append({
-                "exercise": "Half-Kneeling Hip Flexor Stretch & Glute Bridges",
+                "exercise": "Prone Y-T-W Scapular Raises",
+                "category": "Strengthening",
+                "target": "Lower Trapezius & Serratus Anterior",
                 "sets": 3,
-                "duration": "45 secs",
-                "reason": "Neutralize anterior pelvic tilt and awaken dormant glutes"
+                "reps": 10,
+                "tempo": "2-1-2-1 Controlled",
+                "coaching_cue": "Slide shoulder blades downward into your back pockets; avoid shrugging into neck.",
+                "reason": "Strengthen lower scapular anchors to restore upright thoracic spine alignment."
             })
 
+        # 2. Shoulder Horizon Asymmetry / Elevation
         if shoulder_status != "OPTIMAL":
+            elevated_side = "Left" if shoulder_dy > 0 else "Right"
             corrective_exercises.append({
-                "exercise": "Face Pulls",
-                "sets": 3,
-                "reps": 15,
-                "reason": f"Correct {shoulder_tilt:.1f}° shoulder tilt and balance upper traps"
-            })
-            corrective_exercises.append({
-                "exercise": "Doorway Chest Stretch",
+                "exercise": f"Levator Scapulae & Upper Trap Release ({elevated_side} Focus)",
+                "category": "Mobility",
+                "target": f"Hypertonic Upper Trapezius ({elevated_side} Side)",
                 "sets": 2,
                 "duration": "45 secs",
-                "reason": "Open tight anterior delts & pectorals"
+                "tempo": "Slow Diaphragmatic Breathing",
+                "coaching_cue": f"Depress {elevated_side.lower()} shoulder and gently tilt head to opposite side without forcing.",
+                "reason": f"Relieve hypertonicity causing observed {shoulder_tilt:.1f}° lateral shoulder horizon tilt."
+            })
+            corrective_exercises.append({
+                "exercise": "Face Pulls with External Rotation",
+                "category": "Strengthening",
+                "target": "Infraspinatus, Teres Minor & Mid Trapezius",
+                "sets": 3,
+                "reps": 15,
+                "tempo": "2-1-2-1 Controlled",
+                "coaching_cue": "Pull rope towards bridge of nose, rolling thumbs backwards at peak contraction.",
+                "reason": "Restore bilateral glenohumeral stability and counteract rounded anterior deltoids."
             })
 
+        # 3. Lateral Pelvic Tilt / Frontal Obliquity
+        if pelvis_status != "OPTIMAL":
+            corrective_exercises.append({
+                "exercise": "Single-Leg Glute Bridges",
+                "category": "Activation",
+                "target": "Gluteus Maximus & Pelvic Stabilizers",
+                "sets": 3,
+                "reps": 12,
+                "tempo": "2-2-1-1 (2s squeeze at top)",
+                "coaching_cue": "Drive through active heel; keep pelvic iliac crests strictly level throughout the ascent.",
+                "reason": f"Eliminate unilateral glute amnesia to level observed {pelvis_tilt:.1f}° pelvic tilt."
+            })
+            corrective_exercises.append({
+                "exercise": "90/90 Hip Complex & Quadratus Lumborum Stretch",
+                "category": "Mobility",
+                "target": "Quadratus Lumborum & Adductor Complex",
+                "sets": 2,
+                "duration": "45 secs",
+                "tempo": "Passive Decompression",
+                "coaching_cue": "Anchor both sit bones to floor; lengthen side waist with lateral reach.",
+                "reason": "Decompress tight unilateral flank musculature that pulls the pelvic crest upward."
+            })
+
+        # 4. Anterior or Posterior Pelvic Tilt (Sagittal)
+        if pelvic_tilt_type == "ANTERIOR_PELVIC_TILT":
+            corrective_exercises.append({
+                "exercise": "Half-Kneeling Psoas Stretch with Posterior Pelvic Tuck",
+                "category": "Mobility",
+                "target": "Psoas Major & Rectus Femoris",
+                "sets": 3,
+                "duration": "45 secs",
+                "tempo": "Deep Diaphragmatic Hold",
+                "coaching_cue": "Squeeze glute of back leg and tuck pelvis under; do NOT arch lower lumbar spine.",
+                "reason": f"Lengthen hyperactive hip flexors pulling pelvis into {pelvic_tilt_degrees:.1f}° anterior tilt."
+            })
+            corrective_exercises.append({
+                "exercise": "Deadbug with Lumbar Floor Imprint",
+                "category": "Strengthening",
+                "target": "Transverse Abdominis & Anterior Core Wall",
+                "sets": 3,
+                "reps": 10,
+                "tempo": "Slow Controlled (3s per extension)",
+                "coaching_cue": "Press lower back firmly into floor at all times; exhale fully as opposing limbs extend.",
+                "reason": "Re-establish anterior core stiffness to prevent lower back hyperlordosis."
+            })
+        elif pelvic_tilt_type == "POSTERIOR_PELVIC_TILT":
+            corrective_exercises.append({
+                "exercise": "Romanian Deadlift Hinge Mobility (Dowrod Focus)",
+                "category": "Mobility",
+                "target": "Hamstrings & Erector Spinae",
+                "sets": 3,
+                "reps": 10,
+                "tempo": "3-1-1-1",
+                "coaching_cue": "Push hips straight back, maintaining slight natural arch in lower back.",
+                "reason": f"Restore neutral lumbar lordosis and lengthen shortened hamstrings ({pelvic_tilt_degrees:.1f}° posterior tilt)."
+            })
+
+        # 5. Knee Valgus or Varus
         if knee_status == "KNEE_VALGUS":
             corrective_exercises.append({
                 "exercise": "Banded Lateral Monster Walks",
+                "category": "Activation",
+                "target": "Gluteus Medius & Minimus",
                 "sets": 3,
-                "reps": 12,
-                "reason": "Strengthen gluteus medius to eliminate inward knee cave"
+                "reps": 15,
+                "tempo": "Continuous Tension",
+                "coaching_cue": "Place mini-band just above knees; actively push knees outward over pinky toes while stepping.",
+                "reason": f"Strengthen external rotators to eliminate inward knee collapse (Left: {left_knee_angle:.0f}°, Right: {right_knee_angle:.0f}°)."
             })
             corrective_exercises.append({
-                "exercise": "Goblet Squats with Knee Band",
+                "exercise": "Single-Leg Romanian Deadlift (Knee Tracking Focus)",
+                "category": "Strengthening",
+                "target": "Gluteus Medius & Ankle-Knee Proprioceptors",
                 "sets": 3,
                 "reps": 10,
-                "reason": "Reinforce proper knee tracking over toes"
+                "tempo": "3-1-1-1",
+                "coaching_cue": "Keep stance knee unlocked and tracked directly over 2nd toe; resist any inward wobble.",
+                "reason": "Build functional unilateral leg stability under load."
             })
-
-        if arm_symmetry < 95.0:
-            dominant = "right" if right_arm_girth_norm > left_arm_girth_norm else "left"
-            lagging = "left" if dominant == "right" else "right"
+        elif knee_status == "KNEE_VARUS":
             corrective_exercises.append({
-                "exercise": f"Single-Arm Incline Dumbbell Curls ({lagging.capitalize()} Arm Focus)",
+                "exercise": "Adductor Squeeze Glute Bridges",
+                "category": "Strengthening",
+                "target": "Adductor Longus & Magnus",
                 "sets": 3,
                 "reps": 12,
-                "reason": f"Eliminate {100.0 - arm_symmetry:.1f}% arm volume gap"
+                "tempo": "2-2-1-1",
+                "coaching_cue": "Squeeze yoga block or foam roller between knees throughout entire bridge.",
+                "reason": f"Reinforce medial knee stability to counteract {max(left_knee_angle, right_knee_angle):.0f}° outward knee bow."
             })
 
+        # 6. Bilateral Muscle Asymmetry
+        if arm_symmetry < 95.0:
+            dominant_arm = "right" if right_arm_girth_norm > left_arm_girth_norm else "left"
+            lagging_arm = "left" if dominant_arm == "right" else "right"
+            corrective_exercises.append({
+                "exercise": f"Unilateral Dumbbell Hammer Curls ({lagging_arm.capitalize()} Arm Focus)",
+                "category": "Strengthening",
+                "target": f"Brachialis & Biceps Brachii ({lagging_arm.capitalize()} Arm)",
+                "sets": 3,
+                "reps": 12,
+                "tempo": "3-1-1-1 Controlled Eccentric",
+                "coaching_cue": f"Start set on {lagging_arm} arm; match reps on dominant arm without exceeding.",
+                "reason": f"Direct unilateral volume to balance {100.0 - arm_symmetry:.1f}% bilateral arm volume gap."
+            })
+
+        if leg_symmetry < 95.0:
+            dominant_leg = "right" if right_thigh_girth_norm > left_thigh_girth_norm else "left"
+            lagging_leg = "left" if dominant_leg == "right" else "right"
+            corrective_exercises.append({
+                "exercise": f"Bulgarian Split Squats ({lagging_leg.capitalize()} Leg Priority)",
+                "category": "Strengthening",
+                "target": f"Quadriceps & Gluteus Maximus ({lagging_leg.capitalize()} Leg)",
+                "sets": 3,
+                "reps": 10,
+                "tempo": "3-1-1-1 Slow Descent",
+                "coaching_cue": "Lower for 3 full seconds until front thigh is parallel; drive up through midfoot.",
+                "reason": f"Balance {100.0 - leg_symmetry:.1f}% quad volume disparity through unilateral loading."
+            })
+
+        # 7. Baseline Core / Decompression Routine if Posture is Optimal
         if not corrective_exercises:
             corrective_exercises.append({
-                "exercise": "Deadbugs & Bird Dogs",
+                "exercise": "Bird-Dog Isometric Holds",
+                "category": "Strengthening",
+                "target": "Multifidus & Core Anti-Rotational Chain",
                 "sets": 3,
-                "reps": 10,
-                "reason": "Maintain pristine core stability and spine alignment"
+                "reps": 8,
+                "tempo": "4s Hold per rep",
+                "coaching_cue": "Extend opposite arm and leg parallel to floor without tilting pelvis or overarching back.",
+                "reason": "Maintain pristine core stability and spinal load tolerance across all compound movements."
+            })
+            corrective_exercises.append({
+                "exercise": "Thoracic Windmill with Foam Roller",
+                "category": "Mobility",
+                "target": "Thoracic Spine Mobility",
+                "sets": 2,
+                "reps": 8,
+                "tempo": "Controlled Deep Breathing",
+                "coaching_cue": "Keep top knee pinned to foam roller; open chest wide to ceiling.",
+                "reason": "Preserve rotational mobility in the mid-back and protect lumbar spine integrity."
             })
 
         return {

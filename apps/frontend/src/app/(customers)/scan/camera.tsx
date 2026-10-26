@@ -16,6 +16,7 @@ import * as Speech from 'expo-speech';
 import Svg, { Rect, Ellipse, Line } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { api } from '../../../services/api';
 import { performBodyScan, generateSampleScanResult } from '../../../services/bodyScanner';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -36,10 +37,21 @@ export default function BodyScanCameraScreen() {
   const [currentStep, setCurrentStep] = useState<ScanStep>('front');
   const [isCountingDown, setIsCountingDown] = useState(false);
   const [countdownSeconds, setCountdownSeconds] = useState(3);
-  const [statusMessage, setStatusMessage] = useState('Step back 6 to 8 feet until your full body fits');
+  const [statusMessage, setStatusMessage] = useState('Step back 6 to 8 feet • Keep arms 2-3 in. off sides');
   const [analysisStep, setAnalysisStep] = useState('Preparing frame analysis...');
   const [showTroubleshoot, setShowTroubleshoot] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+
+  // User profile biometrics for clinical precision
+  const [userBiometrics, setUserBiometrics] = useState<{
+    weightKg: number;
+    heightCm: number;
+    gender: string;
+  }>({
+    weightKg: 70,
+    heightCm: 175,
+    gender: 'male',
+  });
 
   // Captured photo file paths
   const [frontPhotoPath, setFrontPhotoPath] = useState<string | null>(null);
@@ -52,8 +64,27 @@ export default function BodyScanCameraScreen() {
   }, [hasPermission]);
 
   useEffect(() => {
+    const loadProfileBiometrics = async () => {
+      try {
+        const response = await api.get('/auth/profile');
+        if (response?.data) {
+          const p = response.data;
+          setUserBiometrics({
+            weightKg: p.weight ? Number(p.weight) : 70,
+            heightCm: p.height ? Number(p.height) : 175,
+            gender: p.gender ? String(p.gender).toLowerCase() : 'male',
+          });
+        }
+      } catch {
+        // Fall back gracefully if offline or unauthenticated
+      }
+    };
+    loadProfileBiometrics();
+  }, []);
+
+  useEffect(() => {
     Speech.stop();
-    Speech.speak('Step back 6 to 8 feet and face the camera.', { rate: 1.05 });
+    Speech.speak('Step back 6 to 8 feet. Keep hands slightly away from your sides.', { rate: 1.05 });
     return () => {
       Speech.stop();
     };
@@ -91,12 +122,12 @@ export default function BodyScanCameraScreen() {
 
       if (currentStep === 'front') {
         setFrontPhotoPath(photo.filePath);
-        Speech.speak('Front photo captured. Turn 90 degrees to your side, or complete scan.', { rate: 1.05 });
+        Speech.speak('Front photo captured. Turn 90 degrees to your side, or tap Complete Scan.', { rate: 1.05 });
         setCurrentStep('side');
         setStatusMessage('Turn 90 degrees to capture side profile, or tap Complete Scan');
       } else if (currentStep === 'side') {
         setSidePhotoPath(photo.filePath);
-        Speech.speak('Side photo captured. Analyzing posture.', { rate: 1.05 });
+        Speech.speak('Side photo captured. Analyzing posture and prehab requirements.', { rate: 1.05 });
         submitPhotosForAnalysis(frontPhotoPath!, photo.filePath);
       }
     } catch (err: any) {
@@ -138,9 +169,15 @@ export default function BodyScanCameraScreen() {
       }
 
       setAnalysisStep('Detecting 33 skeletal landmarks...');
-      const result = await performBodyScan(frontManip.base64!, sideBase64);
+      const result = await performBodyScan(
+        frontManip.base64!,
+        sideBase64,
+        userBiometrics.weightKg,
+        userBiometrics.heightCm,
+        userBiometrics.gender
+      );
 
-      setAnalysisStep('Analysis complete!');
+      setAnalysisStep('Generating corrective prehab routines...');
       Speech.speak('Biometric scan complete.', { rate: 1.05 });
 
       router.replace({
@@ -233,10 +270,10 @@ export default function BodyScanCameraScreen() {
             y1={SCREEN_HEIGHT * 0.12}
             x2={SCREEN_WIDTH / 2}
             y2={SCREEN_HEIGHT * 0.82}
-            stroke="#E61E4D"
+            stroke="#8B0000"
             strokeWidth="1.5"
             strokeDasharray="4, 6"
-            opacity="0.6"
+            opacity="0.7"
           />
 
           {/* Head & Neck Guide Oval */}
@@ -276,6 +313,32 @@ export default function BodyScanCameraScreen() {
             opacity="0.45"
           />
 
+          {/* A-Stance Arm Flaring Guide (Front Step Only: cues user to keep hands off torso) */}
+          {currentStep === 'front' && (
+            <>
+              <Line
+                x1={SCREEN_WIDTH * 0.23}
+                y1={SCREEN_HEIGHT * 0.34}
+                x2={SCREEN_WIDTH * 0.16}
+                y2={SCREEN_HEIGHT * 0.60}
+                stroke="#8B0000"
+                strokeWidth="1.8"
+                strokeDasharray="5, 4"
+                opacity="0.8"
+              />
+              <Line
+                x1={SCREEN_WIDTH * 0.77}
+                y1={SCREEN_HEIGHT * 0.34}
+                x2={SCREEN_WIDTH * 0.84}
+                y2={SCREEN_HEIGHT * 0.60}
+                stroke="#8B0000"
+                strokeWidth="1.8"
+                strokeDasharray="5, 4"
+                opacity="0.8"
+              />
+            </>
+          )}
+
           {/* Pelvic Horizontal Reference */}
           <Line
             x1={SCREEN_WIDTH * 0.28}
@@ -293,7 +356,7 @@ export default function BodyScanCameraScreen() {
             y1={SCREEN_HEIGHT * 0.82}
             x2={SCREEN_WIDTH * 0.75}
             y2={SCREEN_HEIGHT * 0.82}
-            stroke="#E61E4D"
+            stroke="#8B0000"
             strokeWidth="2.5"
             opacity="0.85"
           />
@@ -341,7 +404,7 @@ export default function BodyScanCameraScreen() {
       {/* Countdown Large Overlay */}
       {isCountingDown && (
         <View className="absolute inset-0 items-center justify-center z-30 bg-black/40">
-          <View className="w-28 h-28 rounded-full bg-slate-900/95 items-center justify-center border-4 border-[#E61E4D]">
+          <View className="w-28 h-28 rounded-full bg-slate-900/95 items-center justify-center border-4 border-[#8B0000]">
             <Text className="text-white text-5xl font-black">{countdownSeconds}</Text>
           </View>
           <Text className="text-white text-xs font-bold mt-4 uppercase tracking-wider bg-slate-900/90 px-4 py-1.5 rounded-full border border-white/20">
@@ -353,7 +416,7 @@ export default function BodyScanCameraScreen() {
       {/* Analysis Loading Screen */}
       {currentStep === 'analyzing' && (
         <View className="absolute inset-0 bg-black/90 items-center justify-center z-40 px-8">
-          <ActivityIndicator size="large" color="#E61E4D" />
+          <ActivityIndicator size="large" color="#8B0000" />
           <Text className="text-white font-black text-xl mt-6 text-center">
             Processing Biometrics
           </Text>
