@@ -40,6 +40,7 @@ export default function BodyScanCameraScreen() {
   const [statusMessage, setStatusMessage] = useState('Step back 6 to 8 feet • Keep arms 2-3 in. off sides');
   const [analysisStep, setAnalysisStep] = useState('Preparing frame analysis...');
   const [showTroubleshoot, setShowTroubleshoot] = useState(false);
+  const [showGuideModal, setShowGuideModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
   // User profile biometrics for clinical precision
@@ -392,13 +393,23 @@ export default function BodyScanCameraScreen() {
           </Text>
         </View>
 
-        <TouchableOpacity
-          activeOpacity={0.85}
-          onPress={toggleCamera}
-          className="w-11 h-11 rounded-full bg-slate-900/80 items-center justify-center border border-white/10"
-        >
-          <Ionicons name="camera-reverse-outline" size={20} color="white" />
-        </TouchableOpacity>
+        <View className="flex-row items-center gap-2">
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => setShowGuideModal(true)}
+            className="w-11 h-11 rounded-full bg-slate-900/80 items-center justify-center border border-white/10"
+          >
+            <Ionicons name="help-circle-outline" size={20} color="white" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={toggleCamera}
+            className="w-11 h-11 rounded-full bg-slate-900/80 items-center justify-center border border-white/10"
+          >
+            <Ionicons name="camera-reverse-outline" size={20} color="white" />
+          </TouchableOpacity>
+        </View>
       </SafeAreaView>
 
       {/* Countdown Large Overlay */}
@@ -490,6 +501,89 @@ export default function BodyScanCameraScreen() {
         </View>
       )}
 
+      {/* ─── SCAN PRECISION GUIDE MODAL ─── */}
+      {showGuideModal && (
+        <View className="absolute inset-0 bg-black/85 items-center justify-center z-50 px-6">
+          <View className="bg-white w-full max-w-sm rounded-[28px] p-6 border border-slate-100 shadow-2xl">
+            <View className="flex-row items-center justify-between mb-4 pb-3 border-b border-slate-100">
+              <View className="flex-row items-center">
+                <View className="w-9 h-9 rounded-2xl bg-amber-50 items-center justify-center border border-amber-200/70 mr-2.5">
+                  <Ionicons name="sparkles-outline" size={18} color="#D97706" />
+                </View>
+                <View>
+                  <Text className="text-slate-900 font-black text-sm">
+                    Scanning Guidelines
+                  </Text>
+                  <Text className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">
+                    For 95%+ Diagnostic Accuracy
+                  </Text>
+                </View>
+              </View>
+
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => setShowGuideModal(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 items-center justify-center"
+              >
+                <Ionicons name="close" size={18} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+
+            <View className="gap-3 mb-5">
+              <View className="flex-row items-start">
+                <Ionicons name="phone-portrait-outline" size={16} color="#8B0000" style={{ marginRight: 8, marginTop: 1 }} />
+                <View className="flex-1">
+                  <Text className="text-slate-900 text-xs font-bold">Waist-Height Placement</Text>
+                  <Text className="text-slate-500 text-[11px] leading-4">Prop phone 3–4 ft high, perpendicular (0° vertical tilt).</Text>
+                </View>
+              </View>
+
+              <View className="flex-row items-start">
+                <Ionicons name="resize-outline" size={16} color="#8B0000" style={{ marginRight: 8, marginTop: 1 }} />
+                <View className="flex-1">
+                  <Text className="text-slate-900 text-xs font-bold">Step Back 6 to 8 Feet</Text>
+                  <Text className="text-slate-500 text-[11px] leading-4">Keep head crown and feet inside the framing reticle.</Text>
+                </View>
+              </View>
+
+              <View className="flex-row items-start">
+                <Ionicons name="body-outline" size={16} color="#8B0000" style={{ marginRight: 8, marginTop: 1 }} />
+                <View className="flex-1">
+                  <Text className="text-slate-900 text-xs font-bold">The "A-Stance"</Text>
+                  <Text className="text-slate-500 text-[11px] leading-4">Flare hands 2–3 inches off sides to prevent arm-waist mask merging.</Text>
+                </View>
+              </View>
+
+              <View className="flex-row items-start">
+                <Ionicons name="shirt-outline" size={16} color="#8B0000" style={{ marginRight: 8, marginTop: 1 }} />
+                <View className="flex-1">
+                  <Text className="text-slate-900 text-xs font-bold">Fitted Apparel</Text>
+                  <Text className="text-slate-500 text-[11px] leading-4">Wear athletic wear in front of a plain, well-lit wall.</Text>
+                </View>
+              </View>
+
+              <View className="flex-row items-start">
+                <Ionicons name="refresh-outline" size={16} color="#8B0000" style={{ marginRight: 8, marginTop: 1 }} />
+                <View className="flex-1">
+                  <Text className="text-slate-900 text-xs font-bold">Front + Side (360°) Views</Text>
+                  <Text className="text-slate-500 text-[11px] leading-4">Turn 90° for side profile to diagnose neck and pelvic alignment.</Text>
+                </View>
+              </View>
+            </View>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => setShowGuideModal(false)}
+              className="bg-[#8B0000] py-3.5 rounded-xl items-center shadow-sm"
+            >
+              <Text className="text-white font-black text-xs uppercase tracking-wider">
+                Got It, Ready to Scan
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
+
       {/* Bottom Guidance & Control Bar */}
       <SafeAreaView className="absolute bottom-0 left-0 right-0 pb-6 px-6 z-20">
         {/* Guidance Prompt Banner */}
@@ -516,7 +610,7 @@ export default function BodyScanCameraScreen() {
               <TouchableOpacity
                 activeOpacity={0.85}
                 onPress={handleStartCountdown}
-                className="flex-1 bg-[#E61E4D] py-3.5 px-4 rounded-xl items-center ml-2 shadow-sm"
+                className="flex-1 bg-[#8B0000] py-3.5 px-4 rounded-xl items-center ml-2 shadow-sm"
               >
                 <Text className="text-white font-black text-xs uppercase tracking-wider">
                   Capture Side View
@@ -528,9 +622,9 @@ export default function BodyScanCameraScreen() {
               activeOpacity={0.85}
               onPress={handleStartCountdown}
               disabled={isCountingDown || currentStep === 'analyzing'}
-              className="w-20 h-20 rounded-full items-center justify-center border-4 border-[#E61E4D] bg-[#E61E4D]/25"
+              className="w-20 h-20 rounded-full items-center justify-center border-4 border-[#8B0000] bg-[#8B0000]/25"
             >
-              <View className="w-14 h-14 rounded-full bg-[#E61E4D] items-center justify-center shadow-md">
+              <View className="w-14 h-14 rounded-full bg-[#8B0000] items-center justify-center shadow-md">
                 <Ionicons name="camera" size={24} color="#FFFFFF" />
               </View>
             </TouchableOpacity>

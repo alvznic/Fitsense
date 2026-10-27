@@ -32,11 +32,18 @@ export class WorkoutController {
       orderBy: { id: 'desc' }
     });
     
-    // Deduplicate by day name to guarantee zero duplicate days
+    const userDays = Array.isArray(customer.availableDays) && customer.availableDays.length > 0
+      ? new Set(customer.availableDays.map((d: string) => d.trim().toLowerCase()))
+      : null;
+
+    // Deduplicate by day name and filter by availableDays
     const seen = new Set<string>();
     const uniquePlans = [];
     for (const plan of plans) {
       const dayKey = (plan.day || '').trim().toLowerCase();
+      if (userDays && !userDays.has(dayKey)) {
+        continue;
+      }
       if (!seen.has(dayKey)) {
         seen.add(dayKey);
         (plan as any).programName = plan.programName || customer.currentProgramName || null;

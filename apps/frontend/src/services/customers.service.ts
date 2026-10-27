@@ -155,14 +155,16 @@ export const getDashboardData = async (): Promise<DashboardData> => {
     // 2. Select today's plan based on current day and user's scheduled training days
     const todayName = new Date().toLocaleDateString('en-US', { weekday: 'long' });
 
-    // A day is considered a scheduled training day if it's in the profile availableDays
-    // OR if an AI plan explicitly exists for it
+    // A day is considered a scheduled training day strictly if it's in availableDays
     const isTodayTrainingDay =
-      availableDays.some((d: string) => d.toLowerCase() === todayName.toLowerCase()) ||
-      plans.some((p: any) => p.day?.toLowerCase() === todayName.toLowerCase());
+      availableDays.length > 0
+        ? availableDays.some((d: string) => d.toLowerCase() === todayName.toLowerCase())
+        : plans.some((p: any) => p.day?.toLowerCase() === todayName.toLowerCase());
 
-    // Step A: Check exact day match
-    let todayPlan = plans.find((p: any) => p.day?.toLowerCase() === todayName.toLowerCase());
+    // Step A: Check exact day match only if today is an active training day
+    let todayPlan = isTodayTrainingDay
+      ? plans.find((p: any) => p.day?.toLowerCase() === todayName.toLowerCase())
+      : null;
 
     // Step B: If today is a training day in profile but plan label differs (e.g. "Full Body" or index-based)
     if (!todayPlan && isTodayTrainingDay && plans.length > 0) {
@@ -174,8 +176,17 @@ export const getDashboardData = async (): Promise<DashboardData> => {
       }
     }
 
-    // Next scheduled workout day if today is a rest day
-    const nextWorkoutDay = availableDays.find((d: string) => d.toLowerCase() !== todayName.toLowerCase());
+    // Chronologically next scheduled workout day from current day
+    const DAY_ORDER: Record<string, number> = {
+      sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6
+    };
+    const currentIdx = DAY_ORDER[todayName.toLowerCase()] ?? 0;
+    const sortedUpcomingDays = [...availableDays].sort((a, b) => {
+      const diffA = (DAY_ORDER[a.toLowerCase()] - currentIdx + 7) % 7 || 7;
+      const diffB = (DAY_ORDER[b.toLowerCase()] - currentIdx + 7) % 7 || 7;
+      return diffA - diffB;
+    });
+    const nextWorkoutDay = sortedUpcomingDays[0] || availableDays[0];
     const nextWorkoutPlan = plans.find((p: any) => p.day?.toLowerCase() === nextWorkoutDay?.toLowerCase()) || plans[0];
 
     const isRestDay = !isTodayTrainingDay || !todayPlan;

@@ -380,15 +380,25 @@ export default function WorkoutsTabScreen() {
   const weeklyProgramName = weeklyPlans.find((p: any) => p.programName)?.programName || '';
 
   // A day is a rest day if the user did NOT mark it as available in their profile
-  // AND the AI has no plan for it
   const isTrainingDaySelected =
-    availableDays.some(d => d.toLowerCase() === selectedDay.toLowerCase()) || hasPlanForDay;
+    availableDays.length > 0
+      ? availableDays.some(d => d.toLowerCase() === selectedDay.toLowerCase())
+      : hasPlanForDay;
   const isRestDay = !isTrainingDaySelected;
 
-  // Next upcoming workout day from available days
-  const nextWorkoutDay = availableDays.find(d => d.toLowerCase() !== selectedDay.toLowerCase());
+  // Chronologically next upcoming workout day from available days
+  const DAY_ORDER: Record<string, number> = {
+    sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6
+  };
+  const currentIdx = DAY_ORDER[selectedDay.toLowerCase()] ?? 0;
+  const sortedUpcomingDays = [...availableDays].sort((a, b) => {
+    const diffA = (DAY_ORDER[a.toLowerCase()] - currentIdx + 7) % 7 || 7;
+    const diffB = (DAY_ORDER[b.toLowerCase()] - currentIdx + 7) % 7 || 7;
+    return diffA - diffB;
+  });
+  const nextWorkoutDay = sortedUpcomingDays[0] || availableDays[0];
 
-  const exercises = hasPlanForDay 
+  const exercises = (!isRestDay && hasPlanForDay)
     ? currentPlan.exercises.map((ex: any, idx: number) => {
         const detail = safeGetExerciseDetail(ex.name);
         const resolvedWeight = resolveExerciseWeight(ex.name, ex.targetWeight || ex.weight);
@@ -491,10 +501,10 @@ export default function WorkoutsTabScreen() {
             const isToday = todayName.toLowerCase() === item.key.toLowerCase();
 
             // A day is a training day if it's in the user's profile availableDays
-            // OR if the AI already generated a plan for it
             const isTrainingDay =
-              availableDays.some(d => d.toLowerCase() === item.key.toLowerCase()) ||
-              weeklyPlans.some(p => p.day?.toLowerCase() === item.key.toLowerCase());
+              availableDays.length > 0
+                ? availableDays.some(d => d.toLowerCase() === item.key.toLowerCase())
+                : weeklyPlans.some(p => p.day?.toLowerCase() === item.key.toLowerCase());
             
             const DAY_ORDER: Record<string, number> = {
               monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6, sunday: 7
@@ -513,10 +523,10 @@ export default function WorkoutsTabScreen() {
             let statusText = '• REST';
             if (isCompletedDay) {
               statusText = '✓ DONE';
-            } else if (isToday) {
-              statusText = isInProgressDay ? `${progress.done}/${progress.total} DONE` : 'TODAY';
             } else if (isInProgressDay) {
               statusText = `${progress.done}/${progress.total} DONE`;
+            } else if (isToday) {
+              statusText = isTrainingDay ? 'TODAY' : '• REST';
             } else if (isTrainingDay) {
               statusText = isPastDay ? 'LOCKED' : 'WORKOUT';
             }

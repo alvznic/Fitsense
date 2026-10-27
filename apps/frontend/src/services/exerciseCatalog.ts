@@ -863,8 +863,8 @@ export const getRuntimeReferenceVideos = () => RUNTIME_REFERENCE_VIDEOS;
 
 export const fetchReferenceVideos = async (): Promise<Record<string, any>> => {
   const timestamp = Date.now();
-  const aiEngineUrl = process.env.EXPO_PUBLIC_AI_ENGINE_URL || 'https://fit-sense-mobile-app.onrender.com';
-  const backendUrl = process.env.EXPO_PUBLIC_API_URL || 'https://fit-sense-mobile-app-vsvn.onrender.com';
+  const aiEngineUrl = process.env.EXPO_PUBLIC_AI_ENGINE_URL || 'http://192.168.1.5:8000';
+  const backendUrl = process.env.EXPO_PUBLIC_API_URL || 'http://192.168.1.5:3000';
 
   const mergedMap: Record<string, any> = {};
 

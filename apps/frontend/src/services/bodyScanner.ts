@@ -71,7 +71,7 @@ export const getAiEngineHttpUrl = (): string => {
       // Ignore URL parse error and fall back to default host
     }
   }
-  return 'https://fit-sense-mobile-app.onrender.com';
+  return 'http://192.168.1.5:8000';
 };
 
 export const performBodyScan = async (

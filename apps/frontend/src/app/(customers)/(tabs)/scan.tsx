@@ -292,6 +292,92 @@ export default function ScanScreen() {
           )}
         </View>
 
+        {/* ─── SCAN ACCURACY & PREPARATION GUIDE ─── */}
+        <View className="bg-white rounded-[26px] p-5 mb-5 border border-slate-100 shadow-sm">
+          <View className="flex-row items-center justify-between mb-4">
+            <View className="flex-row items-center">
+              <View className="w-9 h-9 rounded-2xl bg-amber-50 items-center justify-center border border-amber-200/70 mr-2.5">
+                <Ionicons name="sparkles-outline" size={18} color="#D97706" />
+              </View>
+              <View>
+                <Text className="text-slate-900 text-sm font-black">
+                  Precision Scanning Guide
+                </Text>
+                <Text className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">
+                  5 rules for 95%+ diagnostic accuracy
+                </Text>
+              </View>
+            </View>
+          </View>
+
+          <View className="gap-3.5">
+            {/* Guide 1: Phone Elevation */}
+            <View className="flex-row items-start">
+              <View className="w-7 h-7 rounded-xl bg-slate-50 items-center justify-center border border-slate-200/60 mr-3 mt-0.5">
+                <Ionicons name="phone-portrait-outline" size={14} color="#8B0000" />
+              </View>
+              <View className="flex-1">
+                <Text className="text-slate-800 text-xs font-black">Waist-Height Camera Placement</Text>
+                <Text className="text-slate-500 text-[11px] leading-4 font-medium mt-0.5">
+                  Prop phone on a table or shelf ~3–4 ft high, perpendicular (0° vertical tilt). Avoid tilting up from the floor.
+                </Text>
+              </View>
+            </View>
+
+            {/* Guide 2: Distance */}
+            <View className="flex-row items-start">
+              <View className="w-7 h-7 rounded-xl bg-slate-50 items-center justify-center border border-slate-200/60 mr-3 mt-0.5">
+                <Ionicons name="resize-outline" size={14} color="#8B0000" />
+              </View>
+              <View className="flex-1">
+                <Text className="text-slate-800 text-xs font-black">Step Back 6 to 8 Feet</Text>
+                <Text className="text-slate-500 text-[11px] leading-4 font-medium mt-0.5">
+                  Step back until your entire body (head crown to shoe soles) fits completely inside the camera reticle with a small margin.
+                </Text>
+              </View>
+            </View>
+
+            {/* Guide 3: The A-Stance */}
+            <View className="flex-row items-start">
+              <View className="w-7 h-7 rounded-xl bg-slate-50 items-center justify-center border border-slate-200/60 mr-3 mt-0.5">
+                <Ionicons name="body-outline" size={14} color="#8B0000" />
+              </View>
+              <View className="flex-1">
+                <Text className="text-slate-800 text-xs font-black">The "A-Stance" (Arm Clearance)</Text>
+                <Text className="text-slate-500 text-[11px] leading-4 font-medium mt-0.5">
+                  Stand upright with hands flared 2–3 inches away from your torso. This prevents upper arms from blending into your waist mask.
+                </Text>
+              </View>
+            </View>
+
+            {/* Guide 4: Apparel & Lighting */}
+            <View className="flex-row items-start">
+              <View className="w-7 h-7 rounded-xl bg-slate-50 items-center justify-center border border-slate-200/60 mr-3 mt-0.5">
+                <Ionicons name="shirt-outline" size={14} color="#8B0000" />
+              </View>
+              <View className="flex-1">
+                <Text className="text-slate-800 text-xs font-black">Fitted Apparel & Front Light</Text>
+                <Text className="text-slate-500 text-[11px] leading-4 font-medium mt-0.5">
+                  Wear form-fitting athletic wear against a contrasting, plain wall. Ensure front lighting to avoid deep body shadows.
+                </Text>
+              </View>
+            </View>
+
+            {/* Guide 5: Dual Front + Side Mode */}
+            <View className="flex-row items-start">
+              <View className="w-7 h-7 rounded-xl bg-slate-50 items-center justify-center border border-slate-200/60 mr-3 mt-0.5">
+                <Ionicons name="refresh-outline" size={14} color="#8B0000" />
+              </View>
+              <View className="flex-1">
+                <Text className="text-slate-800 text-xs font-black">Complete Front + Side (360°) Views</Text>
+                <Text className="text-slate-500 text-[11px] leading-4 font-medium mt-0.5">
+                  After front capture, turn 90° for side profile to enable plumb-line forward head and pelvic tilt diagnostics.
+                </Text>
+              </View>
+            </View>
+          </View>
+        </View>
+
         {/* ─── LIVE EXERCISE MOTION TRACKING LIST ─── */}
         <View className="mb-3 px-1">
           <Text className="text-slate-400 text-[11px] font-black tracking-widest uppercase">

@@ -1,8 +1,7 @@
 import axios from 'axios';
 import { getAuthToken, getRefreshToken, saveAuthToken, saveRefreshToken, removeAuthToken, removeRefreshToken } from './auth';
 
-// Can be overridden by creating a .env file with EXPO_PUBLIC_API_URL
-export const BACKEND_URL = process.env.EXPO_PUBLIC_API_URL || 'https://fit-sense-mobile-app-vsvn.onrender.com';
+export const BACKEND_URL = process.env.EXPO_PUBLIC_API_URL || 'http://192.168.1.5:3000';
 
 
 export const api = axios.create({
@@ -20,6 +19,7 @@ api.interceptors.request.use(
     if (token && config.headers) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    console.log(`[API] -> ${config.baseURL || BACKEND_URL}${config.url}`);
     return config;
   },
   (error) => {

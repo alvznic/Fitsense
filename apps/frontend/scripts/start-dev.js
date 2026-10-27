@@ -160,6 +160,9 @@ async function start() {
   if (!filteredArgs.includes('--dev-client') && !filteredArgs.includes('--go') && !filteredArgs.includes('--web')) {
     filteredArgs.push('--dev-client');
   }
+  if (!filteredArgs.includes('-c') && !filteredArgs.includes('--clear')) {
+    filteredArgs.push('-c');
+  }
   const args = filteredArgs;
 
   console.log(`\n==================================================`);
