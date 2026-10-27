@@ -72,22 +72,39 @@ export const HUD: React.FC<HUDProps> = ({
         );
     }
 
-    // Voice Feedback Effect
-    const lastSpoken = React.useRef('');
+    // Non-verbal labels that should never trigger audio interruptions
+    const NON_VERBAL_LABELS = new Set([
+        'good_form',
+        'idling',
+        'lazy_idling',
+        'not_ready',
+        'idle',
+        'ready',
+        'arms_hidden',
+        'legs_hidden',
+        '',
+    ]);
+
+    // Voice Feedback State
     const lastReps = React.useRef(0);
+    const lastRepTime = React.useRef(0);
+    const lastCorrectionTime = React.useRef<Record<string, number>>({});
     const targetAnnounced = React.useRef(false);
 
     // Reset target announcement when set changes
     React.useEffect(() => {
         targetAnnounced.current = false;
         lastReps.current = 0;
+        lastRepTime.current = 0;
+        lastCorrectionTime.current = {};
     }, [currentSet]);
     
-    // Announce completed reps
+    // 1. Announce completed reps (1, 2, 3...)
     React.useEffect(() => {
         if (data && data.reps > lastReps.current && !isSetCompleted) {
             const currentReps = data.reps;
             lastReps.current = currentReps;
+            lastRepTime.current = Date.now();
             
             // If target reps reached, defer to tracker.tsx for authoritative set completion & rest announcement
             if (targetReps && currentReps >= targetReps) {
@@ -95,41 +112,60 @@ export const HUD: React.FC<HUDProps> = ({
                 return;
             }
 
-            // Speak the completed rep number (e.g. 1, 2, 3...)
+            // Speak the completed rep number clearly (e.g. 1, 2, 3...)
             Speech.stop();
             const repAnnouncement = currentReps.toString();
             Speech.speak(repAnnouncement, { rate: 1.15 });
-            lastSpoken.current = repAnnouncement;
         }
     }, [data?.reps, targetReps, isSetCompleted]);
 
-    // Announce form corrections
+    // 2. Announce form corrections (e.g. "Squat deeper! Try to break parallel.")
     React.useEffect(() => {
         if (data && !isSetCompleted) {
-            let textToSpeak = "";
+            const rawLabel = (data.raw_label || '').toLowerCase().trim();
             
+            // Do not voice non-violations (good form, idling, empty)
+            if (NON_VERBAL_LABELS.has(rawLabel)) {
+                return;
+            }
+
+            let textToSpeak = "";
             if (data.feedbacks && data.feedbacks.length > 0) {
-                textToSpeak = data.feedbacks.join(" And, ");
+                textToSpeak = data.feedbacks[0];
             } else if (data.feedback) {
                 textToSpeak = data.feedback;
             }
-            
+
+            if (!textToSpeak) return;
+
+            // Never speak generic praise or ready prompts over coaching audio
+            const lower = textToSpeak.toLowerCase();
             if (
-                textToSpeak && 
-                textToSpeak !== lastSpoken.current && 
-                data.raw_label !== "idling" &&
-                textToSpeak.toLowerCase() !== "idling"
+                lower.includes("good form") || 
+                lower.includes("great form") || 
+                lower.includes("keep it up") ||
+                lower.includes("stand straight and begin")
             ) {
-                // Do not override a freshly announced rep count with a generic "Good form!"
-                if (textToSpeak.toLowerCase().includes("good form") && !isNaN(Number(lastSpoken.current))) {
-                    return;
-                }
-                lastSpoken.current = textToSpeak;
-                Speech.stop(); // Stop any currently playing speech to avoid overlap
-                Speech.speak(textToSpeak, { rate: 1.05 });
+                return;
             }
+
+            const now = Date.now();
+            // Protect recent rep announcement (do not cut off "1", "2", "3"...)
+            if (now - lastRepTime.current < 1200) {
+                return;
+            }
+
+            // 2.5s cooldown per distinct violation so repeated errors speak cleanly without audio spam
+            const lastSpokenForLabel = lastCorrectionTime.current[rawLabel] || 0;
+            if (now - lastSpokenForLabel < 2500) {
+                return;
+            }
+
+            lastCorrectionTime.current[rawLabel] = now;
+            Speech.stop(); // Stop any currently playing speech to avoid overlap
+            Speech.speak(textToSpeak, { rate: 1.05 });
         }
-    }, [data?.feedback, data?.feedbacks, data?.raw_label, data?.raw_labels, isSetCompleted]);
+    }, [data?.feedback, data?.feedbacks, data?.raw_label, isSetCompleted]);
 
     if (!data) return null;
     
