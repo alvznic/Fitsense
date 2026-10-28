@@ -2,11 +2,26 @@
 
 import React from 'react';
 import { View, Text, StyleSheet, Dimensions } from 'react-native';
-import Svg, { Circle, Line } from 'react-native-svg';
 import * as Speech from 'expo-speech';
+import * as Haptics from 'expo-haptics';
 import { FeedbackData } from '../services/websocket';
 
 const { width, height } = Dimensions.get('window');
+
+const REP_WORDS = [
+    'Zero', 'One', 'Two', 'Three', 'Four', 'Five',
+    'Six', 'Seven', 'Eight', 'Nine', 'Ten',
+    'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen',
+    'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen', 'Twenty',
+    'Twenty-one', 'Twenty-two', 'Twenty-three', 'Twenty-four', 'Twenty-five',
+    'Twenty-six', 'Twenty-seven', 'Twenty-eight', 'Twenty-nine', 'Thirty',
+    'Thirty-one', 'Thirty-two', 'Thirty-three', 'Thirty-four', 'Thirty-five',
+    'Thirty-six', 'Thirty-seven', 'Thirty-eight', 'Thirty-nine', 'Forty',
+    'Forty-one', 'Forty-two', 'Forty-three', 'Forty-four', 'Forty-five',
+    'Forty-six', 'Forty-seven', 'Forty-eight', 'Forty-nine', 'Fifty'
+];
+
+const getRepWord = (n: number) => REP_WORDS[n] || String(n);
 
 type HUDProps = {
     data: FeedbackData | null;
@@ -72,16 +87,10 @@ export const HUD: React.FC<HUDProps> = ({
         );
     }
 
-    // Non-verbal labels that should never trigger audio interruptions
+    // Only silence pure good_form praise so rep numbers ("One", "Two"...) are the primary praise
     const NON_VERBAL_LABELS = new Set([
         'good_form',
-        'idling',
-        'lazy_idling',
-        'not_ready',
         'idle',
-        'ready',
-        'arms_hidden',
-        'legs_hidden',
         '',
     ]);
 
@@ -99,33 +108,29 @@ export const HUD: React.FC<HUDProps> = ({
         lastCorrectionTime.current = {};
     }, [currentSet]);
     
-    // 1. Announce completed reps (1, 2, 3...)
+    // 1. Announce completed reps (One, Two, Three...)
     React.useEffect(() => {
         if (data && data.reps > lastReps.current && !isSetCompleted) {
             const currentReps = data.reps;
             lastReps.current = currentReps;
             lastRepTime.current = Date.now();
-            
-            // If target reps reached, defer to tracker.tsx for authoritative set completion & rest announcement
-            if (targetReps && currentReps >= targetReps) {
-                targetAnnounced.current = true;
-                return;
-            }
 
-            // Speak the completed rep number clearly (e.g. 1, 2, 3...)
-            Speech.stop();
-            const repAnnouncement = currentReps.toString();
-            Speech.speak(repAnnouncement, { rate: 1.15 });
+            // Speak the completed rep number loud & clear in English (e.g. "One", "Two", "Three"...)
+            const repWord = getRepWord(currentReps);
+            Speech.speak(repWord, { language: 'en-US', rate: 1.05, pitch: 1.0 });
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
         }
-    }, [data?.reps, targetReps, isSetCompleted]);
+    }, [data?.reps, isSetCompleted]);
 
-    // 2. Announce form corrections (e.g. "Squat deeper! Try to break parallel.")
+    // 2. Announce coaching guidance & form corrections:
+    // - Setup: "Please step back to show your full legs!", "Stand straight and begin your squats!"
+    // - Corrections: "Squat deeper! Try to break parallel.", "Push your knees out!"
     React.useEffect(() => {
         if (data && !isSetCompleted) {
-            const rawLabel = (data.raw_label || '').toLowerCase().trim();
+            const rawLabel = (data.raw_label || data.raw_labels?.[0] || '').toLowerCase().trim();
             
-            // Do not voice non-violations (good form, idling, empty)
-            if (NON_VERBAL_LABELS.has(rawLabel)) {
+            // Only skip pure good_form (since rep counts handle good form) or empty
+            if (!rawLabel || NON_VERBAL_LABELS.has(rawLabel)) {
                 return;
             }
 
@@ -138,34 +143,46 @@ export const HUD: React.FC<HUDProps> = ({
 
             if (!textToSpeak) return;
 
-            // Never speak generic praise or ready prompts over coaching audio
+            // Filter out repetitive generic praise phrases
             const lower = textToSpeak.toLowerCase();
             if (
                 lower.includes("good form") || 
                 lower.includes("great form") || 
-                lower.includes("keep it up") ||
-                lower.includes("stand straight and begin")
+                lower.includes("keep it up")
             ) {
                 return;
             }
 
             const now = Date.now();
-            // Protect recent rep announcement (do not cut off "1", "2", "3"...)
-            if (now - lastRepTime.current < 1200) {
+            // Protect recent rep announcement (do not cut off "One", "Two", "Three"...)
+            if (now - lastRepTime.current < 800) {
                 return;
             }
 
-            // 2.5s cooldown per distinct violation so repeated errors speak cleanly without audio spam
+            // Adaptive cooldowns:
+            // 5s for idling prompt ("Stand straight and begin your squats!")
+            // 3s for positioning prompts ("Please step back...")
+            // 1.5s for real-time form corrections ("Squat deeper!...")
+            const cooldownMs = (rawLabel === 'idling' || rawLabel === 'lazy_idling')
+                ? 5000
+                : (rawLabel === 'legs_hidden' || rawLabel === 'not_ready' || rawLabel === 'arms_hidden')
+                    ? 3000
+                    : 1500;
+
             const lastSpokenForLabel = lastCorrectionTime.current[rawLabel] || 0;
-            if (now - lastSpokenForLabel < 2500) {
+            if (now - lastSpokenForLabel < cooldownMs) {
                 return;
             }
 
             lastCorrectionTime.current[rawLabel] = now;
-            Speech.stop(); // Stop any currently playing speech to avoid overlap
-            Speech.speak(textToSpeak, { rate: 1.05 });
+            console.log('[HUD COACH VOICE]:', textToSpeak);
+            Speech.speak(textToSpeak, { language: 'en-US', rate: 1.05, pitch: 1.0 });
+
+            if (rawLabel !== 'idling' && rawLabel !== 'lazy_idling') {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+            }
         }
-    }, [data?.feedback, data?.feedbacks, data?.raw_label, isSetCompleted]);
+    }, [data?.feedback, data?.feedbacks, data?.raw_label, data?.raw_labels, isSetCompleted]);
 
     if (!data) return null;
     

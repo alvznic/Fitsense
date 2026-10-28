@@ -352,19 +352,22 @@ export default function WorkoutTrackingScreen() {
             markSetCompleted(activeKey);
 
             Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-            Speech.stop();
 
-            const isLastSet = currentSetIndex + 1 >= totalSets;
-            if (!isLastSet) {
-                Speech.speak(`Target reached! Set ${currentSetIndex + 1} completed! Rest for ${activeRestDuration} seconds.`, { rate: 1.1 });
-                setRestRemaining(activeRestDuration);
-                setIsResting(true);
-            } else {
-                Speech.speak(`Target reached! All ${totalSets} sets completed! Fantastic job!`, { rate: 1.1 });
-                setIsResting(false);
-                setRestRemaining(null);
-                handleShowTrackingResult();
-            }
+            // Allow the final rep number to be heard first before announcing set completion
+            const timer = setTimeout(() => {
+                const isLastSet = currentSetIndex + 1 >= totalSets;
+                if (!isLastSet) {
+                    Speech.speak(`Target reached! Set ${currentSetIndex + 1} completed! Rest for ${activeRestDuration} seconds.`, { language: 'en-US', rate: 1.05 });
+                    setRestRemaining(activeRestDuration);
+                    setIsResting(true);
+                } else {
+                    Speech.speak(`Target reached! All ${totalSets} sets completed! Fantastic job!`, { language: 'en-US', rate: 1.05 });
+                    setIsResting(false);
+                    setRestRemaining(null);
+                    handleShowTrackingResult();
+                }
+            }, 850);
+            return () => clearTimeout(timer);
         }
     }, [repsInCurrentSet, targetReps, isSetCompleted, currentSetIndex, exerciseId, id, isTracking, totalSets, activeRestDuration]);
 

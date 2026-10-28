@@ -3,7 +3,6 @@ import {
   Search,
   Filter,
   X,
-  ChevronRight,
   Dumbbell,
   Calendar,
   RefreshCw,

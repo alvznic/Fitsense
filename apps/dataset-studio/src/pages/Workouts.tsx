@@ -184,7 +184,7 @@ export const Workouts: React.FC = () => {
   const [deletingDay, setDeletingDay] = useState<{ athlete: AthleteWeeklyProgram; day: ScheduledDay } | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const resolveProgramName = (rawName?: string, athleteName = '', goal = '', dayCount = 3) => {
+  const resolveProgramName = (rawName?: string, _athleteName = '', goal = '', dayCount = 3) => {
     if (rawName && !rawName.toLowerCase().includes("'s weekly program") && !rawName.toLowerCase().includes('weekly program')) {
       return rawName;
     }

@@ -74,11 +74,11 @@ def analyze_form(pose_landmarks, state, current_prediction):
     # Check key landmark visibility
     if hip.visibility < 0.20:
         return state, "not_ready"
-    if knee.visibility < 0.20:
+    if knee.visibility < 0.25 or ankle.visibility < 0.20 or knee.y > 0.92:
         return state, "legs_hidden"
 
-    # Virtual ankle fallback if feet are near the bottom frame edge
-    if ankle.visibility < 0.20 or ankle.y > 0.98:
+    # Virtual ankle fallback if feet are right on the bottom frame edge
+    if ankle.y > 0.98:
         ankle_pt = VirtualPoint(knee.x, min(1.0, knee.y + max(0.2, (knee.y - hip.y) * 0.9)))
     else:
         ankle_pt = ankle

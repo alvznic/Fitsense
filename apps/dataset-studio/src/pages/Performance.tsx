@@ -301,7 +301,7 @@ export interface AthleteProgressSummary {
   }>;
 }
 
-const resolveProgramName = (rawName?: string, athleteName = '', goal = '', dayCount = 3) => {
+const resolveProgramName = (rawName?: string, _athleteName = '', goal = '', dayCount = 3) => {
   if (rawName && !rawName.toLowerCase().includes("'s weekly program") && !rawName.toLowerCase().includes('weekly program')) {
     return rawName;
   }
@@ -412,14 +412,9 @@ export const Performance: React.FC = () => {
   // Selected Day Filter for Day Breakdown ('all' or specific day like 'Wednesday')
   const [selectedDayFilter, setSelectedDayFilter] = useState<string>('all');
 
-  // Modal View for Weekly Card (fullscreen inspection dialog)
-  const [viewWeeklyCardModal, setViewWeeklyCardModal] = useState<WeeklyProgramCard | null>(null);
-  const [modalActiveDay, setModalActiveDay] = useState<string>('all');
-
   useEffect(() => {
     setSelectedDayFilter('all');
     setExpandedWeeklyCardId(null);
-    setModalActiveDay('all');
   }, [selectedAthleteName]);
 
   // Filters for Stream Mode
@@ -467,7 +462,7 @@ export const Performance: React.FC = () => {
 
       // Check if session matches a prescribed daily routine for this athlete
       const matchedRoutine = athleteInfo?.days.find(
-        (d) =>
+        (d: any) =>
           (item.workoutPlanId && item.workoutPlanId === d.id) ||
           (scheduledDay && d.day.toLowerCase() === scheduledDay.toLowerCase()) ||
           (d.name && item.workout && item.workout.toLowerCase().includes(d.name.toLowerCase()))
@@ -1633,14 +1628,13 @@ export const Performance: React.FC = () => {
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                setViewWeeklyCardModal(card);
-                                setModalActiveDay('all');
+                                setExpandedWeeklyCardId(isExpanded ? null : card.id);
                               }}
                               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-zinc-700 bg-zinc-100 hover:bg-zinc-200 hover:text-zinc-900 border border-zinc-200 transition-colors cursor-pointer"
-                              title="Open in Fullscreen Modal"
+                              title={isExpanded ? "Collapse Details" : "Expand Details"}
                             >
                               <Maximize2 className="w-3.5 h-3.5 text-zinc-500" />
-                              <span>Inspect in Modal</span>
+                              <span>{isExpanded ? "Collapse Details" : "Expand Details"}</span>
                             </button>
                           </div>
                         </div>
