@@ -28,7 +28,7 @@ FEEDBACK_MESSAGES = {
     "elbows_flared": "Keep your elbows slightly in front of you.",
     "too_fast": "Control the weight! Slow down your reps.",
     "not_ready": "Please face the camera to start!",
-    "arms_hidden": "Step back so your hands are visible overhead!",
+    "arms_hidden": "Please step back to show your full arms!",
 }
 
 # ─── HUD Colors (BGR) ───────────────────────────────────────────────────
@@ -65,6 +65,7 @@ def analyze_form(pose_landmarks, state, current_prediction):
         state["override_error"] = None
         state["override_frames"] = 0
         state["was_pressing"] = False
+        state["both_arms_warning"] = False
 
     if len(pose_landmarks) <= 16:
         return state, "not_ready"
@@ -88,9 +89,18 @@ def analyze_form(pose_landmarks, state, current_prediction):
     if nose.visibility < 0.35 or ratio < 0.36:
         return state, "not_ready"
 
-    # Hands cropped out at top of frame
-    if lw.y < 0.015 or rw.y < 0.015:
+    # Arms / Hands visibility and framing checks
+    left_vis = (ls.visibility > 0.35 and le.visibility > 0.35 and lw.visibility > 0.35)
+    right_vis = (rs.visibility > 0.35 and re.visibility > 0.35 and rw.visibility > 0.35)
+    hands_cropped_top = (lw.y < 0.035 or rw.y < 0.035)
+    hands_cropped_sides = (lw.x < 0.02 or lw.x > 0.98 or rw.x < 0.02 or rw.x > 0.98)
+    elbows_cropped_sides = (le.x < 0.02 or le.x > 0.98 or re.x < 0.02 or re.x > 0.98)
+
+    if not (left_vis and right_vis) or hands_cropped_top or hands_cropped_sides or elbows_cropped_sides:
+        state["both_arms_warning"] = True
         return state, "arms_hidden"
+
+    state["both_arms_warning"] = False
 
     # 2. Joint Angles and Coordinate Metrics
     l_elbow_angle = calculate_angle(ls, le, lw)
