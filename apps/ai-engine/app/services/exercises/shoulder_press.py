@@ -153,8 +153,8 @@ def analyze_form(pose_landmarks, state, current_prediction):
     elbows_bent = (l_elbow_angle < 110.0) and (r_elbow_angle < 110.0)
 
     # Hands fully extended overhead
-    both_overhead = (lw.y < nose.y - 0.01) and (rw.y < nose.y - 0.01)
-    both_locked_out = (l_elbow_angle > 140.0) and (r_elbow_angle > 140.0)
+    both_overhead = (lw.y < nose.y + 0.04) and (rw.y < nose.y + 0.04)
+    both_locked_out = (l_elbow_angle > 125.0) and (r_elbow_angle > 125.0)
 
     # Transition to DOWN (Ready to press)
     if wrists_at_shoulders and elbows_bent:
@@ -162,17 +162,11 @@ def analyze_form(pose_landmarks, state, current_prediction):
             state["stage"] = "down"
             state["is_rep_valid"] = True
             state["last_error"] = None
-            state["was_pressing"] = False
         elif state["stage"] == "up":
             # Rep cycle completed by returning to shoulders
             state["stage"] = "down"
             state["is_rep_valid"] = True
             state["last_error"] = None
-            state["was_pressing"] = False
-
-    # Detect user actively pressing upward past head level (wrists above nose)
-    if state["stage"] == "down" and (lw.y < nose.y and rw.y < nose.y):
-        state["was_pressing"] = True
 
     # Transition to UP (Overhead Lockout Trigger)
     if both_overhead and both_locked_out:
@@ -197,14 +191,6 @@ def analyze_form(pose_landmarks, state, current_prediction):
                 print(f"  >> Rep counted! Total: {state['reps']}", flush=True)
 
             state["stage"] = "up"
-            state["was_pressing"] = False
-
-    # Half Rep Warning: Pressed up past head but reversed back down to shoulders without locking out
-    elif state.get("was_pressing") and wrists_at_shoulders and not both_overhead and state["stage"] == "down":
-        state["override_error"] = "incomplete_rep"
-        state["override_frames"] = 15
-        state["was_pressing"] = False
-        print("  >> Bad rep ignored! (Incomplete lockout)", flush=True)
 
     # 5. Determine Final Verdict for Voice HUD
     if active_errors:
@@ -220,7 +206,7 @@ def analyze_form(pose_landmarks, state, current_prediction):
     else:
         final_prediction = "good_form"
         # If in ready position (stage == "down" at shoulders) and waiting
-        if state["stage"] == "down" and not state.get("was_pressing"):
+        if state["stage"] == "down":
             if state.get("good_form_start") is None:
                 state["good_form_start"] = time.time()
             elif time.time() - state["good_form_start"] >= 3.0:

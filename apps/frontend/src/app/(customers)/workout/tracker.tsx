@@ -162,6 +162,7 @@ const NON_VIOLATION_LABELS = new Set([
     'not_ready',
     'arms_hidden',
     'legs_hidden',
+    'incomplete_rep',
     'down',
     'up',
     'idle',

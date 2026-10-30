@@ -91,6 +91,7 @@ export const HUD: React.FC<HUDProps> = ({
     const NON_VERBAL_LABELS = new Set([
         'good_form',
         'idle',
+        'incomplete_rep',
         '',
     ]);
 
