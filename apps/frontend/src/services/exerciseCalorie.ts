@@ -1,0 +1,93 @@
+/**
+ * Computes realistic calorie expenditure for resistance training and conditioning exercises
+ * based on biomechanics, recruited muscle mass, set volume, and repetition target.
+ */
+export interface ExerciseBurnEstimate {
+  totalKcal: number;
+  kcalPerSet: number;
+  category: 'Heavy Compound' | 'Upper Compound' | 'Core' | 'Isolation' | 'High Intensity';
+}
+
+export const estimateExerciseBurn = (
+  exerciseName = '',
+  sets = 4,
+  reps: number | string = 12
+): ExerciseBurnEstimate => {
+  const name = (exerciseName || '').toLowerCase().trim();
+  const parsedReps = typeof reps === 'number' ? reps : parseInt(String(reps), 10) || 12;
+
+  let kcalPerSet = 8;
+  let category: ExerciseBurnEstimate['category'] = 'Upper Compound';
+
+  // 1. High-metabolic calisthenics / plyometric / full body cardio
+  if (
+    name.includes('burpee') ||
+    name.includes('jump') ||
+    name.includes('high knee') ||
+    name.includes('mountain climber')
+  ) {
+    kcalPerSet = 12;
+    category = 'High Intensity';
+  }
+  // 2. Heavy lower body compound movements (Quads, Glutes, Hamstrings, Spinal Erectors)
+  else if (
+    name.includes('deadlift') ||
+    name.includes('squat') ||
+    name.includes('lunge') ||
+    name.includes('split squat') ||
+    name.includes('romanian deadlift') ||
+    name.includes('goblet squat')
+  ) {
+    kcalPerSet = 10;
+    category = 'Heavy Compound';
+  }
+  // 3. Multi-joint upper body compound (Chest, Upper Back, Lats, Shoulders)
+  else if (
+    name.includes('pull-up') ||
+    name.includes('pull up') ||
+    name.includes('chin-up') ||
+    name.includes('bench press') ||
+    name.includes('row') ||
+    name.includes('push-up') ||
+    name.includes('push up') ||
+    name.includes('overhead press') ||
+    name.includes('shoulder press') ||
+    name.includes('dip')
+  ) {
+    kcalPerSet = 7.5;
+    category = 'Upper Compound';
+  }
+  // 4. Core, trunk stabilizers, and abdominal training
+  else if (
+    name.includes('plank') ||
+    name.includes('crunch') ||
+    name.includes('russian twist') ||
+    name.includes('leg raise')
+  ) {
+    kcalPerSet = 5;
+    category = 'Core';
+  }
+  // 5. Small isolation muscle groups (Biceps, Triceps, Delts, Calves)
+  else if (
+    name.includes('curl') ||
+    name.includes('extension') ||
+    name.includes('lateral raise') ||
+    name.includes('calf raise') ||
+    name.includes('face pull')
+  ) {
+    kcalPerSet = 4.5;
+    category = 'Isolation';
+  }
+
+  // Adjust for rep volume (higher volume = slightly higher metabolic load)
+  const repFactor = Math.min(1.3, Math.max(0.8, parsedReps / 12));
+  const calibratedPerSet = Math.round(kcalPerSet * repFactor * 10) / 10;
+  const numSets = typeof sets === 'number' && sets > 0 ? sets : 4;
+  const totalKcal = Math.round(calibratedPerSet * numSets);
+
+  return {
+    totalKcal,
+    kcalPerSet: calibratedPerSet,
+    category,
+  };
+};

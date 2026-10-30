@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, Alert, StatusBar, DeviceEventEmitter, Modal, KeyboardAvoidingView, Platform } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, Alert, StatusBar, DeviceEventEmitter, Modal, KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
@@ -10,6 +10,7 @@ import { getCompletedSets, toggleSetCompleted, clearCompletedSets } from '../../
 import { getExerciseDetails, fetchReferenceVideos, subscribeReferenceVideos, ExerciseDetail, EXERCISE_CATALOG } from '../../../services/exerciseCatalog';
 import { ExerciseDetailModal } from '../../../components/workout/ExerciseDetailModal';
 import { resolveExerciseWeight } from '../../../services/exerciseWeight';
+import { estimateExerciseBurn } from '../../../services/exerciseCalorie';
 
 const INJURY_LIST = [
   { id: 'None', label: 'None / Full Health', desc: 'No active pain or movement restrictions' },
@@ -33,10 +34,23 @@ const WEEK_DAYS_LIST = [
   { key: 'Sunday', label: 'Sunday', short: 'Sun' },
 ];
 
+const CLOUDINARY_WORKOUT_BANNERS = {
+  hero: 'https://res.cloudinary.com/sgqbcdfw/image/upload/v1793368057/fitsense_assets/workout_hero.jpg',
+  upper: 'https://res.cloudinary.com/sgqbcdfw/image/upload/v1793368143/fitsense_assets/workout_upper_push.jpg',
+  lower: 'https://res.cloudinary.com/sgqbcdfw/image/upload/v1793368144/fitsense_assets/workout_lower_legs.jpg',
+  pull: 'https://res.cloudinary.com/sgqbcdfw/image/upload/v1793368171/fitsense_assets/workout_pull_back.jpg',
+  hiit: 'https://res.cloudinary.com/sgqbcdfw/image/upload/v1793368171/fitsense_assets/workout_hiit_cardio.jpg',
+  recovery: 'https://res.cloudinary.com/sgqbcdfw/image/upload/v1793368172/fitsense_assets/workout_recovery.jpg',
+};
+
+const FALLBACK_WORKOUT_HERO = require('../../../../assets/images/workout-hero.jpg');
+
 export default function WorkoutsTabScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ targetDay?: string; day?: string }>();
   const [weeklyPlans, setWeeklyPlans] = useState<any[]>([]);
+  const [bannerImgError, setBannerImgError] = useState(false);
   
   // Real-world day name (e.g. 'Thursday' or 'Sunday')
   const todayName = new Date().toLocaleDateString('en-US', { weekday: 'long' });
@@ -920,6 +934,7 @@ export default function WorkoutsTabScreen() {
     ? currentPlan.exercises.map((ex: any, idx: number) => {
         const detail = safeGetExerciseDetail(ex.name);
         const resolvedWeight = resolveExerciseWeight(ex.name, ex.targetWeight || ex.weight);
+        const burn = estimateExerciseBurn(ex.name, ex.sets || 4, ex.reps || 15);
         return {
           id: ex.id || idx + 1,
           name: ex.name,
@@ -929,6 +944,7 @@ export default function WorkoutsTabScreen() {
           weight: resolvedWeight,
           modelId: detail.modelId || getModelId(ex.name),
           detail,
+          burn,
           setList: Array.from({ length: ex.sets || 4 }).map((_, i) => ({
             setNumber: String(i + 1).padStart(2, '0'),
             target: `${ex.reps || 15} reps`,
@@ -938,81 +954,186 @@ export default function WorkoutsTabScreen() {
       })
     : [];
 
-  return (
-    <SafeAreaView className="flex-1 bg-[#F8FAFC]" edges={['top']}>
-      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
+  const weeklyExerciseStats = useMemo(() => {
+    let done = 0;
+    let total = 0;
+    let totalBurn = 0;
 
-      {/* Top Header */}
-      <View className="px-6 pt-3 pb-2 bg-[#F8FAFC]">
-        {/* Eyebrow & Action Menu Button Row */}
-        <View className="flex-row items-center justify-between mb-1.5">
-          <View className="flex-row items-center">
-            <View className="w-2 h-2 rounded-full bg-[#E61E4D] mr-2" />
-            <Text className="text-slate-400 text-[11px] font-black tracking-widest uppercase">
-              AI WORKOUT PLAN
-            </Text>
+    DAYS.forEach((dayItem) => {
+      const dayKey = dayItem.key.toLowerCase();
+      const progress = dayCompletionStatus.progressMap[dayKey];
+      if (progress) {
+        done += progress.done;
+        total += progress.total;
+      }
+    });
+
+    if (total === 0) {
+      weeklyPlans.forEach((plan) => {
+        const pExercises = plan.exercises || [];
+        total += pExercises.length;
+      });
+    }
+
+    // Cumulative calorie expenditure across all prescribed movements
+    weeklyPlans.forEach((plan) => {
+      (plan.exercises || []).forEach((pex: any) => {
+        const b = estimateExerciseBurn(pex.name, pex.sets || 4, pex.reps || 12);
+        totalBurn += b.totalKcal;
+      });
+    });
+
+    if (totalBurn === 0 && total > 0) {
+      totalBurn = total * 35;
+    }
+
+    return { done, total, estimatedKcal: totalBurn || 1200 };
+  }, [dayCompletionStatus, weeklyPlans, DAYS]);
+
+  const headerBannerSource = useMemo(() => {
+    if (bannerImgError) return FALLBACK_WORKOUT_HERO;
+
+    // Depend directly on weeklyProgramName, and fallback to current routine
+    const targetText = ((weeklyProgramName || '') + ' ' + (currentPlan?.name || '')).toLowerCase();
+
+    if (targetText.includes('upper') || targetText.includes('push') || targetText.includes('chest') || targetText.includes('shoulder')) {
+      return { uri: CLOUDINARY_WORKOUT_BANNERS.upper };
+    }
+    if (targetText.includes('lower') || targetText.includes('squat') || targetText.includes('leg') || targetText.includes('glute')) {
+      return { uri: CLOUDINARY_WORKOUT_BANNERS.lower };
+    }
+    if (targetText.includes('pull') || targetText.includes('back') || targetText.includes('row') || targetText.includes('deadlift')) {
+      return { uri: CLOUDINARY_WORKOUT_BANNERS.pull };
+    }
+    if (targetText.includes('hiit') || targetText.includes('burn') || targetText.includes('cardio') || targetText.includes('endurance')) {
+      return { uri: CLOUDINARY_WORKOUT_BANNERS.hiit };
+    }
+    if (isRestDay && !weeklyProgramName) {
+      return { uri: CLOUDINARY_WORKOUT_BANNERS.recovery };
+    }
+    return { uri: CLOUDINARY_WORKOUT_BANNERS.hero };
+  }, [bannerImgError, weeklyProgramName, currentPlan?.name, isRestDay]);
+
+  const statusBarHeight = Platform.OS === 'android' ? (StatusBar.currentHeight || 28) : insets.top;
+  const headerTopPadding = Math.max(statusBarHeight, insets.top || 0, 24) + 14;
+
+  return (
+    <View className="flex-1 bg-[#F8FAFC]">
+      <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+
+      {/* Option B: Edge-to-Edge Hero Header (Straight bottom, no rounded corners) */}
+      <View 
+        className="relative w-full overflow-hidden bg-slate-900 shadow-sm"
+        style={{ paddingTop: headerTopPadding, paddingBottom: 16 }}
+      >
+        {/* Background Hero Image */}
+        <Image
+          source={headerBannerSource}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          onError={() => setBannerImgError(true)}
+        />
+        {/* Ambient Dark Gradient Vignette for Readability & Contrast */}
+        <View style={StyleSheet.absoluteFill} className="bg-black/65" />
+
+        {/* Content Container */}
+        <View className="px-6 relative z-10">
+          {/* Eyebrow & Action Menu Button Row */}
+          <View className="flex-row items-center justify-between mb-3">
+            <View className="h-8 bg-black/55 px-3.5 rounded-full flex-row items-center border border-white/20">
+              <View className="w-2 h-2 rounded-full bg-[#E61E4D] mr-2" />
+              <Text 
+                style={{ includeFontPadding: false }} 
+                className="text-white text-[11px] font-black tracking-widest uppercase"
+              >
+                AI WORKOUT PLAN
+              </Text>
+            </View>
+
+            {/* Glassmorphic 3-Dots Action Menu Button */}
+            <TouchableOpacity 
+              activeOpacity={0.75}
+              onPress={handleOpenRoutineMenu}
+              disabled={isGenerating}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              className="w-8 h-8 rounded-full bg-black/55 border border-white/20 items-center justify-center shadow-xs"
+            >
+              {isGenerating ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Ionicons name="ellipsis-horizontal" size={16} color="#FFFFFF" />
+              )}
+            </TouchableOpacity>
           </View>
 
-          {/* Sleek 3-Dots Action Menu Button */}
-          <TouchableOpacity 
-            activeOpacity={0.75}
-            onPress={handleOpenRoutineMenu}
-            disabled={isGenerating}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            className="w-9 h-9 rounded-full bg-white border border-slate-200/90 items-center justify-center shadow-xs"
-          >
-            {isGenerating ? (
-              <ActivityIndicator size="small" color="#E61E4D" />
-            ) : (
-              <Ionicons name="ellipsis-horizontal" size={18} color="#475569" />
-            )}
-          </TouchableOpacity>
-        </View>
+          {/* Weekly Plan Name: 100% Full-Width, Unclipped & Breathable */}
+          <Text className="text-2xl sm:text-3xl font-black text-white tracking-tight leading-tight mb-2.5">
+            {weeklyProgramName || 'Weekly Workout Schedule'}
+          </Text>
 
-        {/* Weekly Plan Name: 100% Full-Width, Unclipped & Breathable */}
-        <Text className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight leading-tight">
-          {weeklyProgramName || 'Weekly Workout Schedule'}
-        </Text>
-
-        {/* Interactive Schedule & Quick Adjust Pill Strip */}
-        <View className="flex-row items-center mt-2 flex-wrap gap-2">
-          <TouchableOpacity
-            activeOpacity={0.75}
-            onPress={() => {
-              setTempSelectedDays([...availableDays]);
-              setRoutineModalView('schedule');
-              setIsRoutineModalVisible(true);
-            }}
-            className="flex-row items-center bg-white px-3 py-1 rounded-full border border-slate-200/90 shadow-xs"
-          >
-            <Ionicons name="calendar-outline" size={12} color="#E61E4D" style={{ marginRight: 5 }} />
-            <Text className="text-slate-500 text-xs font-semibold">
-              Schedule:{' '}
-              <Text className="text-slate-800 font-bold">
-                {availableDays.length > 0 ? availableDays.join(' · ') : 'Configure Days'}
-              </Text>
-            </Text>
-            <Ionicons name="pencil" size={10} color="#94A3B8" style={{ marginLeft: 6 }} />
-          </TouchableOpacity>
-
-          {/* Quick Injury Tag indicator if any */}
-          {userInjuries.length > 0 && !userInjuries.includes('None') && (
+          {/* Interactive Schedule & Telemetry Pill Strip (Glassmorphic) */}
+          <View className="flex-row items-center flex-wrap">
+            {/* 1. Schedule Pill */}
             <TouchableOpacity
               activeOpacity={0.75}
               onPress={() => {
-                setTempSelectedInjuries([...userInjuries]);
-                setRoutineModalView('injuries');
+                setTempSelectedDays([...availableDays]);
+                setRoutineModalView('schedule');
                 setIsRoutineModalVisible(true);
               }}
-              className="flex-row items-center bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200 shadow-xs"
+              className="flex-row items-center bg-black/50 px-3.5 py-1.5 rounded-full border border-white/20 shadow-xs mr-2 mb-2"
             >
-              <Ionicons name="shield-checkmark" size={12} color="#D97706" style={{ marginRight: 4 }} />
-              <Text className="text-amber-800 text-[11px] font-extrabold">
-                {userInjuries.length} Joint {userInjuries.length === 1 ? 'Protection' : 'Protections'}
+              <Ionicons name="calendar-outline" size={13} color="#E61E4D" style={{ marginRight: 6 }} />
+              <Text style={{ includeFontPadding: false }} className="text-slate-300 text-xs font-semibold">
+                Schedule:{' '}
+                <Text className="text-white font-bold">
+                  {availableDays.length > 0 ? availableDays.join(' · ') : 'Configure Days'}
+                </Text>
               </Text>
-              <Ionicons name="pencil" size={10} color="#D97706" style={{ marginLeft: 5 }} />
+              <Ionicons name="pencil" size={11} color="#CBD5E1" style={{ marginLeft: 6 }} />
             </TouchableOpacity>
-          )}
+
+            {/* 2. Total Exercises Progress Pill (e.g. 1/25 Exercises) */}
+            <View className="flex-row items-center bg-black/50 px-3.5 py-1.5 rounded-full border border-white/20 shadow-xs mr-2 mb-2">
+              <Ionicons name="barbell-outline" size={13} color="#38BDF8" style={{ marginRight: 6 }} />
+              <Text style={{ includeFontPadding: false }} className="text-slate-300 text-xs font-semibold">
+                Progress:{' '}
+                <Text className="text-white font-bold">
+                  {weeklyExerciseStats.done}/{weeklyExerciseStats.total} Exercises
+                </Text>
+              </Text>
+            </View>
+
+            {/* 3. Total Estimated Calories Pill (e.g. ~1,500 kcal) */}
+            <View className="flex-row items-center bg-black/50 px-3.5 py-1.5 rounded-full border border-white/20 shadow-xs mr-2 mb-2">
+              <Ionicons name="flame-outline" size={13} color="#FB923C" style={{ marginRight: 6 }} />
+              <Text style={{ includeFontPadding: false }} className="text-slate-300 text-xs font-semibold">
+                Estimated:{' '}
+                <Text className="text-white font-bold">
+                  ~{weeklyExerciseStats.estimatedKcal.toLocaleString()} kcal
+                </Text>
+              </Text>
+            </View>
+
+            {/* 4. Quick Injury Tag indicator if any */}
+            {userInjuries.length > 0 && !userInjuries.includes('None') && (
+              <TouchableOpacity
+                activeOpacity={0.75}
+                onPress={() => {
+                  setTempSelectedInjuries([...userInjuries]);
+                  setRoutineModalView('injuries');
+                  setIsRoutineModalVisible(true);
+                }}
+                className="flex-row items-center bg-amber-500/25 px-3 py-1.5 rounded-full border border-amber-400/40 shadow-xs mr-2 mb-2"
+              >
+                <Ionicons name="shield-checkmark" size={13} color="#FBBF24" style={{ marginRight: 5 }} />
+                <Text style={{ includeFontPadding: false }} className="text-amber-300 text-[11px] font-extrabold">
+                  {userInjuries.length} Joint {userInjuries.length === 1 ? 'Protection' : 'Protections'}
+                </Text>
+                <Ionicons name="pencil" size={11} color="#FDE68A" style={{ marginLeft: 5 }} />
+              </TouchableOpacity>
+            )}
+          </View>
         </View>
       </View>
 
@@ -1464,13 +1585,21 @@ export default function WorkoutsTabScreen() {
                       </TouchableOpacity>
                     </View>
 
-                    {/* Pro Telemetry Data Strip: Sets × Reps, Equipment Type, Target Weight & Rest Timer */}
+                    {/* Pro Telemetry Data Strip: Sets × Reps, Target Weight, Equipment, Calorie Burn & Rest Timer */}
                     <View className="flex-row items-center flex-wrap gap-1.5 mt-3 pt-2.5 border-t border-slate-100">
                       {/* Sets & Reps Badge */}
                       <View className="flex-row items-center bg-[#FFF1F2] border border-[#FECDD3] px-2.5 py-1 rounded-lg">
                         <Ionicons name="repeat" size={11} color="#E61E4D" style={{ marginRight: 3.5 }} />
                         <Text className="text-[#E61E4D] font-extrabold text-[11px]">
                           {exercise.sets} sets × {exercise.reps} reps
+                        </Text>
+                      </View>
+
+                      {/* Calorie Burn Badge */}
+                      <View className="flex-row items-center bg-orange-50 border border-orange-200 px-2.5 py-1 rounded-lg">
+                        <Ionicons name="flame" size={11} color="#EA580C" style={{ marginRight: 3.5 }} />
+                        <Text className="text-orange-700 font-extrabold text-[11px]">
+                          ~{exercise.burn?.totalKcal || 35} kcal
                         </Text>
                       </View>
 
@@ -2307,6 +2436,6 @@ export default function WorkoutsTabScreen() {
           </View>
         </KeyboardAvoidingView>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
