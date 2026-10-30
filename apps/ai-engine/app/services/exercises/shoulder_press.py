@@ -66,7 +66,7 @@ def analyze_form(pose_landmarks, state, current_prediction):
         state["last_error"] = None
         state["override_error"] = None
         state["override_frames"] = 0
-        state["rep_in_progress"] = False
+        state["attempted_rep"] = False
         state["both_arms_warning"] = False
         state["good_form_start"] = None
 
@@ -148,21 +148,20 @@ def analyze_form(pose_landmarks, state, current_prediction):
         state["last_error"] = active_errors[0]
 
     # 4. Rep Counting State Machine (Down -> Pressing -> Up -> Count)
-    # Wrists near shoulders (Starting racked position, strictly below nose and near clavicles)
+    # Wrists near shoulders (Starting position: elbows bent, hands not overhead)
     wrists_at_shoulders = (
-        (lw.y > nose.y + 0.02) and (rw.y > nose.y + 0.02) and
-        (lw.y > avg_shoulder_y - 0.06) and (rw.y > avg_shoulder_y - 0.06) and
-        (lw.y < avg_shoulder_y + 0.14) and (rw.y < avg_shoulder_y + 0.14)
+        (avg_wrist_y > nose.y - 0.05) and
+        (lw.y < avg_shoulder_y + 0.18 and rw.y < avg_shoulder_y + 0.18)
     )
-    elbows_bent = (l_elbow_angle < 115.0) and (r_elbow_angle < 115.0)
+    elbows_bent = (l_elbow_angle < 118.0 and r_elbow_angle < 118.0)
 
-    # Hands fully extended overhead
-    both_overhead = (lw.y < nose.y + 0.04) and (rw.y < nose.y + 0.04)
-    both_locked_out = (l_elbow_angle > 128.0) and (r_elbow_angle > 128.0)
+    # Hands extended overhead at lockout
+    both_overhead = (lw.y < nose.y + 0.05) and (rw.y < nose.y + 0.05)
+    both_locked_out = (l_elbow_angle > 122.0) and (r_elbow_angle > 122.0)
 
-    # Detect user actively pressing upward past head level
-    if state["stage"] == "down" and (lw.y < nose.y and rw.y < nose.y):
-        state["rep_in_progress"] = True
+    # Detect user actively pressing upward past shoulder level
+    if state["stage"] == "down" and (avg_wrist_y < avg_shoulder_y - 0.08):
+        state["attempted_rep"] = True
         state["override_error"] = None
         state["override_frames"] = 0
         state["good_form_start"] = None
@@ -173,7 +172,7 @@ def analyze_form(pose_landmarks, state, current_prediction):
             state["stage"] = "down"
             state["is_rep_valid"] = True
             state["last_error"] = None
-            state["rep_in_progress"] = False
+            state["attempted_rep"] = False
             state["override_error"] = None
             state["override_frames"] = 0
         elif state["stage"] == "up":
@@ -181,49 +180,37 @@ def analyze_form(pose_landmarks, state, current_prediction):
             state["stage"] = "down"
             state["is_rep_valid"] = True
             state["last_error"] = None
-            state["rep_in_progress"] = False
+            state["attempted_rep"] = False
             state["override_error"] = None
             state["override_frames"] = 0
             state["good_form_start"] = None
-        elif state["stage"] == "down" and state.get("rep_in_progress"):
+        elif state["stage"] == "down" and state.get("attempted_rep"):
             # An incomplete rep was attempted and returned back to shoulders without locking out
             state["override_error"] = "incomplete_rep"
             state["override_frames"] = 6
-            state["rep_in_progress"] = False
+            state["attempted_rep"] = False
             state["good_form_start"] = None
             print("  >> Incomplete rep detected! (Returned to shoulders without lockout)", flush=True)
 
-    # Transition to UP (Overhead Lockout Trigger)
+    # Transition to UP (Overhead Lockout Trigger - ALWAYS COUNT COMPLETED REPS)
     if both_overhead and both_locked_out:
         if state["stage"] == "down":
-            # Check if this rep was performed cleanly
-            if not state.get("is_rep_valid", True):
-                print(f"  >> Bad rep ignored! (Fault: {state.get('last_error', 'unknown')})", flush=True)
-            elif active_errors:
-                print(f"  >> Bad rep ignored! (Active fault: {active_errors[0]})", flush=True)
-            elif current_prediction not in ["good_form", "idling"]:
-                print(f"  >> Bad rep ignored! (ML Form: {current_prediction})", flush=True)
+            now = time.time()
+            time_taken = now - state.get("last_rep_time", 0)
+            if time_taken < 0.75:
+                state["override_error"] = "too_fast"
+                state["override_frames"] = 15
             else:
-                now = time.time()
-                time_taken = now - state.get("last_rep_time", 0)
-                if time_taken < 0.75:
-                    state["override_error"] = "too_fast"
-                    state["override_frames"] = 15
-                else:
-                    state["override_error"] = None
-                    state["override_frames"] = 0
-
-                state["reps"] += 1
-                state["rep_count"] = state["reps"]
-                state["last_rep_time"] = now
-                print(f"  >> Rep counted! Total: {state['reps']}", flush=True)
-
-            state["stage"] = "up"
-            state["rep_in_progress"] = False
-            if state.get("override_error") != "too_fast":
                 state["override_error"] = None
                 state["override_frames"] = 0
+
+            state["reps"] += 1
+            state["rep_count"] = state["reps"]
+            state["last_rep_time"] = now
+            state["stage"] = "up"
+            state["attempted_rep"] = False
             state["good_form_start"] = None
+            print(f"  >> Rep counted! Total: {state['reps']}", flush=True)
 
     # 5. Determine Final Verdict for Voice HUD
     if active_errors:
@@ -239,7 +226,7 @@ def analyze_form(pose_landmarks, state, current_prediction):
     else:
         final_prediction = "good_form"
         # If in ready position (stage == "down" at shoulders) and waiting
-        if state["stage"] == "down" and not state.get("rep_in_progress"):
+        if state["stage"] == "down" and not state.get("attempted_rep"):
             if state.get("good_form_start") is None:
                 state["good_form_start"] = time.time()
             elif time.time() - state["good_form_start"] >= 3.0:
