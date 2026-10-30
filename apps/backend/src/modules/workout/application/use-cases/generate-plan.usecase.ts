@@ -15,6 +15,10 @@ const DAY_ORDER: Record<string, number> = {
   sunday: 7,
 };
 
+export interface GeneratePlanOptions {
+  forceRegenerate?: boolean;
+}
+
 @Injectable()
 export class GeneratePlanUseCase {
   constructor(
@@ -22,7 +26,9 @@ export class GeneratePlanUseCase {
     private readonly aiService: AiGeneratorService,
   ) {}
 
-  async execute(userId: number): Promise<any> {
+  async execute(userId: number, options?: GeneratePlanOptions): Promise<any> {
+    const forceRegenerate = Boolean(options?.forceRegenerate);
+
     // 1. Fetch user profile
     const customer = await this.prisma.customers.findFirst({
       where: { userid: userId },
@@ -97,120 +103,291 @@ export class GeneratePlanUseCase {
       }
     }
 
-    // 5. Determine which days need generation:
-    // Rescheduling is ONLY allowed on the remaining days (today and upcoming days).
-    // Locked past days and already-completed days cannot be regenerated.
-    let targetDaysToGenerate: string[] = [];
+    const lockedPlanIds = new Set(lockedPlans.map((p) => p.id));
 
-    if (lockedPlans.length === 0) {
-      targetDaysToGenerate = availableDays;
-    } else {
-      targetDaysToGenerate = availableDays.filter((d) => {
+    // =========================================================================
+    // BRANCH A: Force Regenerate Mode (Explicitly requested by user or injury changes)
+    // =========================================================================
+    if (forceRegenerate) {
+      let targetDaysToGenerate = availableDays.filter((d) => {
         const norm = d.trim().toLowerCase();
-        // If locked (past day or completed), do not regenerate
         if (lockedDays.has(norm)) return false;
-
         const idx = DAY_ORDER[norm] ?? 8;
-        // Eligible only if it is today (not yet completed) or an upcoming day this week
         return idx >= todayIndex;
       });
-    }
 
-    // If all available days for the week are already locked (past/completed), return existing locked plans
-    if (targetDaysToGenerate.length === 0 && lockedPlans.length > 0) {
-      return lockedPlans.map((p) => ({
-        ...p,
-        programName: p.programName || customer.currentProgramName || 'Personalized AI Routine',
-      })).sort((a, b) => {
+      if (targetDaysToGenerate.length === 0 && lockedPlans.length === 0) {
+        targetDaysToGenerate = availableDays;
+      }
+
+      if (targetDaysToGenerate.length === 0 && lockedPlans.length > 0) {
+        return lockedPlans.map((p) => ({
+          ...p,
+          programName: p.programName || customer.currentProgramName || 'Personalized AI Routine',
+        })).sort((a, b) => {
+          const idxA = DAY_ORDER[(a.day || '').toLowerCase()] ?? 8;
+          const idxB = DAY_ORDER[(b.day || '').toLowerCase()] ?? 8;
+          return idxA - idxB;
+        });
+      }
+
+      const { programName, routines } = await this.aiService.generateWorkoutPlan({
+        ...customer,
+        availableDays: targetDaysToGenerate,
+      });
+
+      const plansToDelete = existingPlans.filter((p) => !lockedPlanIds.has(p.id)).map((p) => p.id);
+
+      const savedNewPlans = await this.prisma.$transaction(async (tx) => {
+        if (plansToDelete.length > 0) {
+          await tx.workoutPlan.deleteMany({
+            where: { id: { in: plansToDelete } },
+          });
+        }
+
+        if (programName) {
+          await tx.customers.update({
+            where: { id: customer.id },
+            data: { currentProgramName: programName },
+          });
+        }
+
+        const createdList = [];
+        for (let i = 0; i < routines.length; i++) {
+          const routine = routines[i];
+          let assignedDay = routine.day?.trim();
+
+          const matchedWeekday = VALID_DAYS.find((d) => d.toLowerCase() === (assignedDay || '').toLowerCase());
+          if (matchedWeekday) {
+            assignedDay = matchedWeekday;
+          }
+
+          const isTarget = targetDaysToGenerate.some((d) => d.toLowerCase() === (assignedDay || '').toLowerCase());
+          if (!matchedWeekday || (!isTarget && targetDaysToGenerate.length > 0)) {
+            if (targetDaysToGenerate[i]) {
+              assignedDay = targetDaysToGenerate[i];
+            } else if (targetDaysToGenerate.length > 0) {
+              assignedDay = targetDaysToGenerate[i % targetDaysToGenerate.length];
+            }
+          }
+
+          const plan = await tx.workoutPlan.create({
+            data: {
+              customerId: customer.id,
+              name: routine.name,
+              programName: programName || customer.currentProgramName || 'Personalized AI Routine',
+              description: routine.description,
+              day: assignedDay || 'Monday',
+              exercises: {
+                create: (routine.exercises || []).map((ex: any, index: number) => ({
+                  name: ex.name,
+                  sets: ex.sets,
+                  reps: ex.reps,
+                  durationSecs: ex.durationSecs,
+                  restSecs: ex.restSecs,
+                  order: index + 1,
+                  notes: ex.notes,
+                  targetWeight: ex.targetWeight,
+                })),
+              },
+            },
+            include: { exercises: { orderBy: { order: 'asc' } } },
+          });
+          createdList.push(plan);
+        }
+        return createdList;
+      });
+
+      const seenDays = new Set<string>();
+      const deduplicatedPlans: typeof existingPlans = [];
+      for (const plan of [...lockedPlans, ...savedNewPlans]) {
+        const dayKey = (plan.day || '').trim().toLowerCase();
+        if (!seenDays.has(dayKey)) {
+          seenDays.add(dayKey);
+          deduplicatedPlans.push({
+            ...plan,
+            programName: plan.programName || programName || customer.currentProgramName || 'Personalized AI Routine',
+          });
+        }
+      }
+
+      return deduplicatedPlans.sort((a, b) => {
         const idxA = DAY_ORDER[(a.day || '').toLowerCase()] ?? 8;
         const idxB = DAY_ORDER[(b.day || '').toLowerCase()] ?? 8;
         return idxA - idxB;
       });
     }
 
-    // 6. Call Gemini AI with the updated profile specifically targeting the remaining days
-    const profileForAi = {
-      ...customer,
-      availableDays: targetDaysToGenerate,
-    };
-    const { programName, routines } = await this.aiService.generateWorkoutPlan(profileForAi);
+    // =========================================================================
+    // BRANCH B: Smart Rescheduling Preservation Mode
+    // Preserves existing routines for untouched days (e.g. Sunday) 100% as-is.
+    // Seamlessly transfers removed days (e.g. Friday) to new days (e.g. Saturday).
+    // =========================================================================
+    const unlockedExistingPlans = existingPlans.filter((p) => !lockedPlanIds.has(p.id));
+    const availableDaysLower = new Set(availableDays.map((d) => d.trim().toLowerCase()));
 
-    // 7. Atomic transaction: delete uncompleted / obsolete plans and insert new routines
-    const lockedPlanIds = new Set(lockedPlans.map((p) => p.id));
-    const plansToDelete = existingPlans.filter((p) => !lockedPlanIds.has(p.id)).map((p) => p.id);
+    const intactDaysSeen = new Set<string>();
+    const intactPlans: typeof existingPlans = [];
+    const orphanedPlans: typeof existingPlans = [];
+    const duplicatePlanIdsToDelete: number[] = [];
 
-    const savedNewPlans = await this.prisma.$transaction(async (tx) => {
-      if (plansToDelete.length > 0) {
-        await tx.workoutPlan.deleteMany({
-          where: { id: { in: plansToDelete } },
-        });
+    for (const plan of unlockedExistingPlans) {
+      const normDay = (plan.day || '').trim().toLowerCase();
+      if (availableDaysLower.has(normDay)) {
+        if (!intactDaysSeen.has(normDay)) {
+          intactDaysSeen.add(normDay);
+          intactPlans.push(plan);
+        } else {
+          duplicatePlanIdsToDelete.push(plan.id);
+        }
+      } else {
+        orphanedPlans.push(plan);
       }
+    }
 
-      if (programName) {
-        await tx.customers.update({
-          where: { id: customer.id },
-          data: { currentProgramName: programName },
-        });
-      }
+    // Days already satisfied by a locked plan or an intact plan
+    const coveredDays = new Set([
+      ...Array.from(lockedDays),
+      ...Array.from(intactDaysSeen),
+    ]);
 
-      const createdList = [];
-      for (let i = 0; i < routines.length; i++) {
-        const routine = routines[i];
-        let assignedDay = routine.day?.trim();
+    // Available days that currently have no routine assigned
+    const neededDays = availableDays.filter((d) => !coveredDays.has(d.trim().toLowerCase()));
 
-        // Normalize valid weekday casing if matched
-        const matchedWeekday = VALID_DAYS.find((d) => d.toLowerCase() === (assignedDay || '').toLowerCase());
-        if (matchedWeekday) {
-          assignedDay = matchedWeekday;
+    // Match orphaned plans 1-to-1 with needed days (e.g. Friday routine moves to Saturday)
+    const transferCount = Math.min(orphanedPlans.length, neededDays.length);
+    const plansToReassign: { plan: typeof existingPlans[0]; newDay: string }[] = [];
+
+    for (let i = 0; i < transferCount; i++) {
+      const orphan = orphanedPlans[i];
+      const targetDayRaw = neededDays[i];
+      const matchedWeekday = VALID_DAYS.find(
+        (vd) => vd.toLowerCase() === targetDayRaw.trim().toLowerCase()
+      ) || targetDayRaw;
+
+      plansToReassign.push({ plan: orphan, newDay: matchedWeekday });
+    }
+
+    // Leftover orphans that have no corresponding day in the new schedule
+    const leftoverOrphans = orphanedPlans.slice(transferCount);
+    const orphanIdsToDelete = [
+      ...duplicatePlanIdsToDelete,
+      ...leftoverOrphans.map((p) => p.id),
+    ];
+
+    // Remaining needed days that don't have an orphaned plan to take over
+    const daysForAi = neededDays.slice(transferCount);
+
+    let savedNewAiPlans: typeof existingPlans = [];
+    let generatedProgramName: string | null = null;
+
+    if (daysForAi.length > 0) {
+      const aiResult = await this.aiService.generateWorkoutPlan({
+        ...customer,
+        availableDays: daysForAi,
+      });
+      generatedProgramName = aiResult.programName;
+
+      savedNewAiPlans = await this.prisma.$transaction(async (tx) => {
+        if (orphanIdsToDelete.length > 0) {
+          await tx.workoutPlan.deleteMany({
+            where: { id: { in: orphanIdsToDelete } },
+          });
         }
 
-        // Align to targetDaysToGenerate
-        const isTarget = targetDaysToGenerate.some((d) => d.toLowerCase() === (assignedDay || '').toLowerCase());
-        if (!matchedWeekday || (!isTarget && targetDaysToGenerate.length > 0)) {
-          if (targetDaysToGenerate[i]) {
-            assignedDay = targetDaysToGenerate[i];
-          } else if (targetDaysToGenerate.length > 0) {
-            assignedDay = targetDaysToGenerate[i % targetDaysToGenerate.length];
+        for (const item of plansToReassign) {
+          await tx.workoutPlan.update({
+            where: { id: item.plan.id },
+            data: { day: item.newDay },
+          });
+          item.plan.day = item.newDay;
+        }
+
+        const created: typeof existingPlans = [];
+        for (let i = 0; i < aiResult.routines.length; i++) {
+          const routine = aiResult.routines[i];
+          let assignedDay = routine.day?.trim();
+
+          const matchedWeekday = VALID_DAYS.find((d) => d.toLowerCase() === (assignedDay || '').toLowerCase());
+          if (matchedWeekday) {
+            assignedDay = matchedWeekday;
           }
+
+          const isTarget = daysForAi.some((d) => d.toLowerCase() === (assignedDay || '').toLowerCase());
+          if (!matchedWeekday || (!isTarget && daysForAi.length > 0)) {
+            if (daysForAi[i]) {
+              assignedDay = daysForAi[i];
+            } else if (daysForAi.length > 0) {
+              assignedDay = daysForAi[i % daysForAi.length];
+            }
+          }
+
+          const plan = await tx.workoutPlan.create({
+            data: {
+              customerId: customer.id,
+              name: routine.name,
+              programName: generatedProgramName || customer.currentProgramName || 'Personalized AI Routine',
+              description: routine.description,
+              day: assignedDay || 'Monday',
+              exercises: {
+                create: (routine.exercises || []).map((ex: any, index: number) => ({
+                  name: ex.name,
+                  sets: ex.sets,
+                  reps: ex.reps,
+                  durationSecs: ex.durationSecs,
+                  restSecs: ex.restSecs,
+                  order: index + 1,
+                  notes: ex.notes,
+                  targetWeight: ex.targetWeight,
+                })),
+              },
+            },
+            include: { exercises: { orderBy: { order: 'asc' } } },
+          });
+          created.push(plan);
+        }
+        return created;
+      });
+    } else {
+      // No AI needed: perform immediate DB reassignment and prune excess orphaned plans
+      await this.prisma.$transaction(async (tx) => {
+        if (orphanIdsToDelete.length > 0) {
+          await tx.workoutPlan.deleteMany({
+            where: { id: { in: orphanIdsToDelete } },
+          });
         }
 
-        const plan = await tx.workoutPlan.create({
-          data: {
-            customerId: customer.id,
-            name: routine.name,
-            programName: programName || customer.currentProgramName || 'Personalized AI Routine',
-            description: routine.description,
-            day: assignedDay || 'Monday',
-            exercises: {
-              create: (routine.exercises || []).map((ex: any, index: number) => ({
-                name: ex.name,
-                sets: ex.sets,
-                reps: ex.reps,
-                durationSecs: ex.durationSecs,
-                restSecs: ex.restSecs,
-                order: index + 1,
-                notes: ex.notes,
-                targetWeight: ex.targetWeight,
-              })),
-            },
-          },
-          include: { exercises: { orderBy: { order: 'asc' } } },
-        });
-        createdList.push(plan);
-      }
-      return createdList;
-    });
+        for (const item of plansToReassign) {
+          await tx.workoutPlan.update({
+            where: { id: item.plan.id },
+            data: { day: item.newDay },
+          });
+          item.plan.day = item.newDay;
+        }
+      });
+    }
 
-    // 8. Combine locked plans and new plans, strictly deduplicated by weekday name
+    // 6. Combine locked plans, intact preserved plans, reassigned plans, and new AI plans
+    const allCombined = [
+      ...lockedPlans,
+      ...intactPlans,
+      ...plansToReassign.map((p) => p.plan),
+      ...savedNewAiPlans,
+    ];
+
     const seenDays = new Set<string>();
     const deduplicatedPlans: typeof existingPlans = [];
-    for (const plan of [...lockedPlans, ...savedNewPlans]) {
+    for (const plan of allCombined) {
       const dayKey = (plan.day || '').trim().toLowerCase();
+      // Keep only days that belong to availableDays or lockedDays
+      if (!availableDaysLower.has(dayKey) && !lockedDays.has(dayKey)) {
+        continue;
+      }
       if (!seenDays.has(dayKey)) {
         seenDays.add(dayKey);
         deduplicatedPlans.push({
           ...plan,
-          programName: plan.programName || programName || customer.currentProgramName || 'Personalized AI Routine',
+          programName: plan.programName || generatedProgramName || customer.currentProgramName || 'Personalized AI Routine',
         });
       }
     }

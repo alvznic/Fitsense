@@ -12,8 +12,8 @@ export class WorkoutController {
 
   @UseGuards(AuthGuard('jwt'))
   @Post('generate')
-  async generatePlan(@Request() req: any) {
-    const plans = await this.generatePlanUseCase.execute(req.user.userId);
+  async generatePlan(@Request() req: any, @Body() body?: any) {
+    const plans = await this.generatePlanUseCase.execute(req.user.userId, body);
     return { message: 'Workout plan generated successfully', data: plans };
   }
 
@@ -50,7 +50,14 @@ export class WorkoutController {
         uniquePlans.push(plan);
       }
     }
-    return uniquePlans.reverse();
+    const DAY_ORDER: Record<string, number> = {
+      monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6, sunday: 7
+    };
+    return uniquePlans.sort((a, b) => {
+      const idxA = DAY_ORDER[(a.day || '').toLowerCase()] ?? 8;
+      const idxB = DAY_ORDER[(b.day || '').toLowerCase()] ?? 8;
+      return idxA - idxB;
+    });
   }
 
   @UseGuards(AuthGuard('jwt'))

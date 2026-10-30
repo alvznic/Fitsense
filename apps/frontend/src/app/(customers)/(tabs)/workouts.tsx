@@ -291,7 +291,7 @@ export default function WorkoutsTabScreen() {
           onPress: async () => {
             try {
               setIsGenerating(true);
-              await api.post('/workouts/generate');
+              await api.post('/workouts/generate', { forceRegenerate: true });
               await fetchPlans();
             } catch (e) {
               console.error("Failed to generate plan:", e);
@@ -381,9 +381,9 @@ export default function WorkoutsTabScreen() {
       }
 
       DeviceEventEmitter.emit('WORKOUTS_UPDATED', {
-        availableDays: tempSelectedDays,
+        availableDays: finalDays,
         plans: updatedPlans,
-        targetDay: tempSelectedDays[0],
+        targetDay: tempSelectedDays[0] || finalDays[0],
       });
 
       try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch {}
@@ -412,7 +412,7 @@ export default function WorkoutsTabScreen() {
       };
       await api.post('/auth/onboarding', payload);
 
-      const genRes = await api.post('/workouts/generate');
+      const genRes = await api.post('/workouts/generate', { forceRegenerate: true });
       let updatedPlans: any[] = [];
       if (Array.isArray(genRes.data)) {
         updatedPlans = genRes.data;
