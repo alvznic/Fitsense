@@ -3,6 +3,8 @@ import { AuthGuard } from '@nestjs/passport';
 import { GeneratePlanUseCase } from '../../application/use-cases/generate-plan.usecase';
 import { PrismaService } from '../../../../database/prisma.service';
 
+import { GeneratePlanDto } from '../../application/dto/generate-plan.dto';
+
 @Controller('workouts')
 export class WorkoutController {
   constructor(
@@ -12,7 +14,7 @@ export class WorkoutController {
 
   @UseGuards(AuthGuard('jwt'))
   @Post('generate')
-  async generatePlan(@Request() req: any, @Body() body?: any) {
+  async generatePlan(@Request() req: any, @Body() body?: GeneratePlanDto) {
     const plans = await this.generatePlanUseCase.execute(req.user.userId, body);
     return { message: 'Workout plan generated successfully', data: plans };
   }

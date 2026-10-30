@@ -356,10 +356,22 @@ export default function WorkoutsTabScreen() {
       const finalDays = Array.from(new Set([...tempSelectedDays, ...lockedDaysToKeep]));
 
       const payload = {
-        ...(userProfileData || {}),
-        availableDays: finalDays,
+        gender: userProfileData?.gender,
+        age: typeof userProfileData?.age === 'number' ? userProfileData.age : undefined,
+        weight: typeof userProfileData?.weight === 'number' ? userProfileData.weight : undefined,
+        weightUnit: userProfileData?.weightUnit || 'kg',
+        height: typeof userProfileData?.height === 'number' ? userProfileData.height : undefined,
+        goal: userProfileData?.goal || undefined,
+        fitnessLevel: typeof userProfileData?.fitnessLevel === 'number' ? userProfileData.fitnessLevel : undefined,
         commitmentDays: finalDays.length,
+        equipment: Array.isArray(userProfileData?.equipment) ? userProfileData.equipment : [],
+        availableDays: finalDays,
         injuries: userInjuries.length > 0 ? userInjuries : ['None'],
+        workoutDuration: userProfileData?.workoutDuration || undefined,
+        targetAreas: Array.isArray(userProfileData?.targetAreas) ? userProfileData.targetAreas : [],
+        environment: userProfileData?.environment || undefined,
+        dislikes: Array.isArray(userProfileData?.dislikes) ? userProfileData.dislikes : [],
+        pacing: userProfileData?.pacing || undefined,
       };
       await api.post('/auth/onboarding', payload);
 
@@ -390,9 +402,11 @@ export default function WorkoutsTabScreen() {
       setIsRoutineModalVisible(false);
       setRoutineModalView('menu');
       await fetchPlans();
-    } catch (error) {
-      console.error("Failed to update training schedule:", error);
-      Alert.alert("Update Failed", "Could not update training schedule. Please try again.");
+    } catch (error: any) {
+      console.error("Failed to update training schedule:", error?.response?.data || error);
+      const msg = error?.response?.data?.message;
+      const formattedMsg = Array.isArray(msg) ? msg.join(', ') : (msg || "Could not update training schedule. Please try again.");
+      Alert.alert("Update Failed", formattedMsg);
     } finally {
       setIsSavingPreferences(false);
     }
@@ -406,9 +420,22 @@ export default function WorkoutsTabScreen() {
       const finalInjuries = tempSelectedInjuries.length === 0 ? ['None'] : tempSelectedInjuries;
 
       const payload = {
-        ...(userProfileData || {}),
+        gender: userProfileData?.gender,
+        age: typeof userProfileData?.age === 'number' ? userProfileData.age : undefined,
+        weight: typeof userProfileData?.weight === 'number' ? userProfileData.weight : undefined,
+        weightUnit: userProfileData?.weightUnit || 'kg',
+        height: typeof userProfileData?.height === 'number' ? userProfileData.height : undefined,
+        goal: userProfileData?.goal || undefined,
+        fitnessLevel: typeof userProfileData?.fitnessLevel === 'number' ? userProfileData.fitnessLevel : undefined,
+        commitmentDays: availableDays.length,
+        equipment: Array.isArray(userProfileData?.equipment) ? userProfileData.equipment : [],
         availableDays: availableDays,
         injuries: finalInjuries,
+        workoutDuration: userProfileData?.workoutDuration || undefined,
+        targetAreas: Array.isArray(userProfileData?.targetAreas) ? userProfileData.targetAreas : [],
+        environment: userProfileData?.environment || undefined,
+        dislikes: Array.isArray(userProfileData?.dislikes) ? userProfileData.dislikes : [],
+        pacing: userProfileData?.pacing || undefined,
       };
       await api.post('/auth/onboarding', payload);
 
@@ -435,9 +462,11 @@ export default function WorkoutsTabScreen() {
       setIsRoutineModalVisible(false);
       setRoutineModalView('menu');
       await fetchPlans();
-    } catch (error) {
-      console.error("Failed to update injuries:", error);
-      Alert.alert("Update Failed", "Could not update injury protections. Please try again.");
+    } catch (error: any) {
+      console.error("Failed to update injuries:", error?.response?.data || error);
+      const msg = error?.response?.data?.message;
+      const formattedMsg = Array.isArray(msg) ? msg.join(', ') : (msg || "Could not update injury protections. Please try again.");
+      Alert.alert("Update Failed", formattedMsg);
     } finally {
       setIsSavingPreferences(false);
     }

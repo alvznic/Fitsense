@@ -69,4 +69,19 @@ export class OnboardingDto {
   @IsOptional()
   @IsString()
   pacing?: string;
+
+  @IsOptional()
+  id?: any;
+
+  @IsOptional()
+  userid?: any;
+
+  @IsOptional()
+  createdAt?: any;
+
+  @IsOptional()
+  updatedAt?: any;
+
+  @IsOptional()
+  currentProgramName?: any;
 }
