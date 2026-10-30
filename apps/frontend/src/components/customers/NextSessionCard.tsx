@@ -72,11 +72,8 @@ export const NextSessionCard: React.FC<Props> = ({ session, isLoading }) => {
           <View className="w-24 h-7 rounded-full bg-slate-100" />
           <View className="w-20 h-7 rounded-full bg-slate-100" />
         </View>
-        {/* Buttons Skeleton */}
-        <View className="flex-row items-center gap-2.5">
-          <View className="flex-1 h-12 rounded-2xl bg-slate-200" />
-          <View className="w-12 h-12 rounded-2xl bg-slate-100" />
-        </View>
+        {/* Button Skeleton */}
+        <View className="w-full h-12 rounded-2xl bg-slate-200" />
       </View>
     );
   }
@@ -182,37 +179,23 @@ export const NextSessionCard: React.FC<Props> = ({ session, isLoading }) => {
         </View>
       </View>
 
-      {/* Bottom Action Footer: Red CTA + Side Menu Button */}
-      <View className="flex-row items-center gap-2.5">
-        {/* Red CTA Button */}
-        <TouchableOpacity
-          activeOpacity={0.88}
-          onPress={() => router.push('/(customers)/(tabs)/workouts')}
-          className="flex-1 bg-[#E61E4D] py-3.5 px-4 rounded-2xl flex-row items-center justify-center active:scale-[0.98]"
-          accessibilityRole="button"
-        >
-          <Ionicons
-            name={isRestDay ? 'calendar-outline' : 'play'}
-            size={15}
-            color="#FFFFFF"
-            style={{ marginRight: 6 }}
-          />
-          <Text className="text-white font-extrabold text-sm tracking-wide">
-            {isRestDay ? 'View Schedule' : 'Start Workout'}
-          </Text>
-        </TouchableOpacity>
-
-        {/* Side Menu Button */}
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={() => router.push('/(customers)/(tabs)/workouts')}
-          className="w-12 h-12 bg-slate-100 rounded-2xl items-center justify-center border border-slate-200/60 active:bg-slate-200"
-          accessibilityRole="button"
-          accessibilityLabel="View workout routines"
-        >
-          <Ionicons name="menu-outline" size={22} color="#334155" />
-        </TouchableOpacity>
-      </View>
+      {/* Bottom Action CTA: Full-width Red Button */}
+      <TouchableOpacity
+        activeOpacity={0.88}
+        onPress={() => router.push('/(customers)/(tabs)/workouts')}
+        className="w-full bg-[#E61E4D] py-3.5 px-4 rounded-2xl flex-row items-center justify-center active:scale-[0.98]"
+        accessibilityRole="button"
+      >
+        <Ionicons
+          name={isRestDay ? 'calendar-outline' : 'play'}
+          size={15}
+          color="#FFFFFF"
+          style={{ marginRight: 6 }}
+        />
+        <Text className="text-white font-extrabold text-sm tracking-wide">
+          {isRestDay ? 'View Schedule' : 'Start Workout'}
+        </Text>
+      </TouchableOpacity>
     </View>
   );
 };
