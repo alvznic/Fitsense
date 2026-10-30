@@ -91,7 +91,6 @@ export const HUD: React.FC<HUDProps> = ({
     const NON_VERBAL_LABELS = new Set([
         'good_form',
         'idle',
-        'incomplete_rep',
         '',
     ]);
 
@@ -171,7 +170,7 @@ export const HUD: React.FC<HUDProps> = ({
             // 1.5s for real-time form corrections ("Squat deeper!...")
             const cooldownMs = (rawLabel === 'idling' || rawLabel === 'lazy_idling')
                 ? 5000
-                : (rawLabel === 'legs_hidden' || rawLabel === 'not_ready' || rawLabel === 'arms_hidden')
+                : (rawLabel === 'legs_hidden' || rawLabel === 'not_ready' || rawLabel === 'arms_hidden' || rawLabel === 'incomplete_rep')
                     ? 3000
                     : 1500;
 

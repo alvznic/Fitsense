@@ -77,7 +77,7 @@ const TRAINED_VIOLATIONS_MAP: Record<string, TrainedViolationInfo> = {
     },
     incomplete_rep: {
         title: 'Incomplete Repetition',
-        feedback: 'Lift all the way to your shoulders!',
+        feedback: 'Press all the way up to full lockout!',
     },
     crouching: {
         title: 'Crouching Posture',
@@ -162,7 +162,6 @@ const NON_VIOLATION_LABELS = new Set([
     'not_ready',
     'arms_hidden',
     'legs_hidden',
-    'incomplete_rep',
     'down',
     'up',
     'idle',

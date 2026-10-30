@@ -66,7 +66,7 @@ def analyze_form(pose_landmarks, state, current_prediction):
         state["last_error"] = None
         state["override_error"] = None
         state["override_frames"] = 0
-        state["was_pressing"] = False
+        state["rep_in_progress"] = False
         state["both_arms_warning"] = False
         state["good_form_start"] = None
 
@@ -148,25 +148,42 @@ def analyze_form(pose_landmarks, state, current_prediction):
         state["last_error"] = active_errors[0]
 
     # 4. Rep Counting State Machine (Down -> Pressing -> Up -> Count)
-    # Wrists near shoulders (Starting position)
-    wrists_at_shoulders = (lw.y < avg_shoulder_y + 0.12) and (rw.y < avg_shoulder_y + 0.12)
-    elbows_bent = (l_elbow_angle < 110.0) and (r_elbow_angle < 110.0)
+    # Wrists near shoulders (Starting racked position, strictly below nose and near clavicles)
+    wrists_at_shoulders = (
+        (lw.y > nose.y + 0.02) and (rw.y > nose.y + 0.02) and
+        (lw.y > avg_shoulder_y - 0.06) and (rw.y > avg_shoulder_y - 0.06) and
+        (lw.y < avg_shoulder_y + 0.14) and (rw.y < avg_shoulder_y + 0.14)
+    )
+    elbows_bent = (l_elbow_angle < 115.0) and (r_elbow_angle < 115.0)
 
     # Hands fully extended overhead
     both_overhead = (lw.y < nose.y + 0.04) and (rw.y < nose.y + 0.04)
-    both_locked_out = (l_elbow_angle > 125.0) and (r_elbow_angle > 125.0)
+    both_locked_out = (l_elbow_angle > 128.0) and (r_elbow_angle > 128.0)
 
-    # Transition to DOWN (Ready to press)
+    # Detect user actively pressing upward past head level
+    if state["stage"] == "down" and (lw.y < nose.y and rw.y < nose.y):
+        state["rep_in_progress"] = True
+
+    # Transition to DOWN (Ready position at shoulders)
     if wrists_at_shoulders and elbows_bent:
         if state["stage"] == "idle":
             state["stage"] = "down"
             state["is_rep_valid"] = True
             state["last_error"] = None
+            state["rep_in_progress"] = False
         elif state["stage"] == "up":
-            # Rep cycle completed by returning to shoulders
+            # Successful rep cycle completed by returning to shoulders
             state["stage"] = "down"
             state["is_rep_valid"] = True
             state["last_error"] = None
+            state["rep_in_progress"] = False
+        elif state["stage"] == "down" and state.get("rep_in_progress"):
+            # An incomplete rep was attempted and returned back to shoulders without locking out
+            state["override_error"] = "incomplete_rep"
+            state["override_frames"] = 25
+            state["rep_in_progress"] = False
+            state["good_form_start"] = None
+            print("  >> Incomplete rep detected! (Returned to shoulders without lockout)", flush=True)
 
     # Transition to UP (Overhead Lockout Trigger)
     if both_overhead and both_locked_out:
@@ -191,6 +208,7 @@ def analyze_form(pose_landmarks, state, current_prediction):
                 print(f"  >> Rep counted! Total: {state['reps']}", flush=True)
 
             state["stage"] = "up"
+            state["rep_in_progress"] = False
 
     # 5. Determine Final Verdict for Voice HUD
     if active_errors:
@@ -206,7 +224,7 @@ def analyze_form(pose_landmarks, state, current_prediction):
     else:
         final_prediction = "good_form"
         # If in ready position (stage == "down" at shoulders) and waiting
-        if state["stage"] == "down":
+        if state["stage"] == "down" and not state.get("rep_in_progress"):
             if state.get("good_form_start") is None:
                 state["good_form_start"] = time.time()
             elif time.time() - state["good_form_start"] >= 3.0:
