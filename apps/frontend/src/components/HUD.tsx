@@ -98,6 +98,7 @@ export const HUD: React.FC<HUDProps> = ({
     const lastReps = React.useRef(0);
     const lastRepTime = React.useRef(0);
     const lastCorrectionTime = React.useRef<Record<string, number>>({});
+    const prevEventLabelRef = React.useRef<string>('');
     const targetAnnounced = React.useRef(false);
 
     // Reset target announcement when set changes
@@ -106,6 +107,7 @@ export const HUD: React.FC<HUDProps> = ({
         lastReps.current = 0;
         lastRepTime.current = 0;
         lastCorrectionTime.current = {};
+        prevEventLabelRef.current = '';
     }, [currentSet]);
     
     // 1. Announce completed reps (One, Two, Three...)
@@ -114,6 +116,10 @@ export const HUD: React.FC<HUDProps> = ({
             const currentReps = data.reps;
             lastReps.current = currentReps;
             lastRepTime.current = Date.now();
+
+            // Cancel any previous coaching or lockout cues immediately on successful rep
+            Speech.stop();
+            prevEventLabelRef.current = '';
 
             // Speak the completed rep number loud & clear in English (e.g. "One", "Two", "Three"...)
             const repWord = getRepWord(currentReps);
@@ -131,13 +137,31 @@ export const HUD: React.FC<HUDProps> = ({
             
             // Only skip pure good_form (since rep counts handle good form) or empty
             if (!rawLabel || NON_VERBAL_LABELS.has(rawLabel)) {
+                prevEventLabelRef.current = rawLabel;
                 return;
             }
 
             // If the user has already begun performing reps, don't repeat initial idling tutorial prompts
             if ((rawLabel === 'idling' || rawLabel === 'lazy_idling') && (data?.reps || 0) > 0) {
+                prevEventLabelRef.current = rawLabel;
                 return;
             }
+
+            // Discrete rep events (e.g. incomplete rep alerts) must ONLY be spoken once per incident
+            const DISCRETE_EVENT_LABELS = new Set([
+                'incomplete_rep',
+                'incomplete_press',
+                'incomplete_curl',
+                'incomplete_extension',
+                'too_fast',
+            ]);
+
+            if (DISCRETE_EVENT_LABELS.has(rawLabel)) {
+                if (prevEventLabelRef.current === rawLabel) {
+                    return; // Already spoken for this trigger event, do not loop/repeat
+                }
+            }
+            prevEventLabelRef.current = rawLabel;
 
             let textToSpeak = "";
             if (data.feedbacks && data.feedbacks.length > 0) {

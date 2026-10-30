@@ -163,6 +163,9 @@ def analyze_form(pose_landmarks, state, current_prediction):
     # Detect user actively pressing upward past head level
     if state["stage"] == "down" and (lw.y < nose.y and rw.y < nose.y):
         state["rep_in_progress"] = True
+        state["override_error"] = None
+        state["override_frames"] = 0
+        state["good_form_start"] = None
 
     # Transition to DOWN (Ready position at shoulders)
     if wrists_at_shoulders and elbows_bent:
@@ -171,16 +174,21 @@ def analyze_form(pose_landmarks, state, current_prediction):
             state["is_rep_valid"] = True
             state["last_error"] = None
             state["rep_in_progress"] = False
+            state["override_error"] = None
+            state["override_frames"] = 0
         elif state["stage"] == "up":
             # Successful rep cycle completed by returning to shoulders
             state["stage"] = "down"
             state["is_rep_valid"] = True
             state["last_error"] = None
             state["rep_in_progress"] = False
+            state["override_error"] = None
+            state["override_frames"] = 0
+            state["good_form_start"] = None
         elif state["stage"] == "down" and state.get("rep_in_progress"):
             # An incomplete rep was attempted and returned back to shoulders without locking out
             state["override_error"] = "incomplete_rep"
-            state["override_frames"] = 25
+            state["override_frames"] = 6
             state["rep_in_progress"] = False
             state["good_form_start"] = None
             print("  >> Incomplete rep detected! (Returned to shoulders without lockout)", flush=True)
@@ -200,7 +208,10 @@ def analyze_form(pose_landmarks, state, current_prediction):
                 time_taken = now - state.get("last_rep_time", 0)
                 if time_taken < 0.75:
                     state["override_error"] = "too_fast"
-                    state["override_frames"] = 25
+                    state["override_frames"] = 15
+                else:
+                    state["override_error"] = None
+                    state["override_frames"] = 0
 
                 state["reps"] += 1
                 state["rep_count"] = state["reps"]
@@ -209,6 +220,10 @@ def analyze_form(pose_landmarks, state, current_prediction):
 
             state["stage"] = "up"
             state["rep_in_progress"] = False
+            if state.get("override_error") != "too_fast":
+                state["override_error"] = None
+                state["override_frames"] = 0
+            state["good_form_start"] = None
 
     # 5. Determine Final Verdict for Voice HUD
     if active_errors:
