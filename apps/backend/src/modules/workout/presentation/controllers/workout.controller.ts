@@ -183,6 +183,7 @@ export class WorkoutController {
         if (eqClean === 'dumbbells' && !userEquipment.some((e: string) => e.includes('dumbbell'))) return false;
         if (eqClean === 'kettlebell' && !userEquipment.some((e: string) => e.includes('kettlebell'))) return false;
         if (eqClean === 'resistance bands' && !userEquipment.some((e: string) => e.includes('band'))) return false;
+        if (eqClean.includes('pull-up') && !userEquipment.some((e: string) => e.includes('pull-up') || e.includes('bar'))) return false;
       }
 
       return true;

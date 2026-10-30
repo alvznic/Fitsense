@@ -732,12 +732,17 @@ export default function WorkoutTrackingScreen() {
                         <Ionicons name="chevron-back" size={20} color="#FFFFFF" />
                     </TouchableOpacity>
 
-                    {/* Exercise Title and Set / Reps Subtitle */}
-                    <View className="items-center flex-1 mx-2">
-                        <Text className="text-white text-base font-black uppercase tracking-wide text-center" numberOfLines={1}>
+                    {/* Exercise Title and Set / Reps Subtitle - 100% Fully Visible, Fluid & Responsive */}
+                    <View className="items-center justify-center flex-1 mx-2 px-1">
+                        <Text 
+                            className="text-white text-sm sm:text-base font-black uppercase tracking-wide text-center leading-snug"
+                            numberOfLines={2}
+                            adjustsFontSizeToFit={true}
+                            minimumFontScale={0.8}
+                        >
                             {displayName}
                         </Text>
-                        <Text className="text-slate-400 text-xs font-semibold text-center mt-0.5">
+                        <Text className="text-slate-300 text-xs font-semibold text-center mt-0.5">
                             Set {currentSetIndex + 1} of {totalSets} · {targetReps} reps
                         </Text>
                     </View>

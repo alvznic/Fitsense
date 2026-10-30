@@ -190,17 +190,21 @@ export class AiGeneratorService {
       tags.push('knees');
     }
 
-    // Shoulders: Overhead presses, bench presses, push-ups, lateral raises, pullovers, burpees, pike push-ups
+    // Shoulders: Overhead presses, bench presses, push-ups, pull-ups/chinups, hanging movements, lateral raises, pullovers, burpees, pike push-ups, swings
     if (
       clean.includes('overhead') ||
       clean.includes('shoulderpress') ||
       clean.includes('benchpress') ||
       clean.includes('pushup') ||
+      clean.includes('pullup') ||
+      clean.includes('chinup') ||
+      clean.includes('hanging') ||
       clean.includes('lateralraise') ||
       clean.includes('pullover') ||
       clean.includes('burpee') ||
       clean.includes('mountainclimber') ||
-      clean.includes('jumpingjack')
+      clean.includes('jumpingjack') ||
+      clean.includes('swing')
     ) {
       tags.push('shoulders');
     }

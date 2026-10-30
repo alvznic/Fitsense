@@ -7,7 +7,7 @@ import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { api } from '../../../services/api';
 import { getCompletedSets, toggleSetCompleted, clearCompletedSets } from '../../../services/workoutChecklist';
-import { getExerciseDetails, fetchReferenceVideos, subscribeReferenceVideos, ExerciseDetail } from '../../../services/exerciseCatalog';
+import { getExerciseDetails, fetchReferenceVideos, subscribeReferenceVideos, ExerciseDetail, EXERCISE_CATALOG } from '../../../services/exerciseCatalog';
 import { ExerciseDetailModal } from '../../../components/workout/ExerciseDetailModal';
 import { resolveExerciseWeight } from '../../../services/exerciseWeight';
 
@@ -131,7 +131,11 @@ export default function WorkoutsTabScreen() {
         const pexName = (pex.name || '').trim().toLowerCase();
         const setsRequired = pex.sets || 3;
         const allSetsChecked = Array.from({ length: setsRequired }).every(
-          (_, sIdx) => !!completedSets[`${pex.id}-${sIdx}`]
+          (_, sIdx) => Boolean(
+            completedSets[`${pex.id}-${sIdx}`] ||
+            completedSets[`${pex.name}-${sIdx}`] ||
+            (pex.modelId && completedSets[`${pex.modelId}-${sIdx}`])
+          )
         );
         const targetTotalReps = setsRequired * (pex.reps || 10);
         const fullRepsInSession = daySessions.some((s) =>
@@ -486,14 +490,29 @@ export default function WorkoutsTabScreen() {
     }
   };
 
-  const toggleSet = async (key: string) => {
+  const toggleSet = async (key: string, exercise?: any, sIdx?: number, isCurrentlyDone?: boolean) => {
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     } catch {}
-    // Optimistic local update
-    setCompletedSets(prev => ({ ...prev, [key]: !prev[key] }));
+    const newStatus = isCurrentlyDone !== undefined ? !isCurrentlyDone : !completedSets[key];
+    setCompletedSets(prev => ({
+      ...prev,
+      [key]: newStatus,
+      ...(exercise?.id !== undefined && sIdx !== undefined ? { [`${exercise.id}-${sIdx}`]: newStatus } : {}),
+      ...(exercise?.name && sIdx !== undefined ? { [`${exercise.name}-${sIdx}`]: newStatus } : {}),
+      ...(exercise?.modelId && sIdx !== undefined ? { [`${exercise.modelId}-${sIdx}`]: newStatus } : {}),
+    }));
     const updated = await toggleSetCompleted(key);
-    if (updated) setCompletedSets(updated);
+    if (updated) {
+      setCompletedSets(prev => ({
+        ...prev,
+        ...updated,
+        [key]: newStatus,
+        ...(exercise?.id !== undefined && sIdx !== undefined ? { [`${exercise.id}-${sIdx}`]: newStatus } : {}),
+        ...(exercise?.name && sIdx !== undefined ? { [`${exercise.name}-${sIdx}`]: newStatus } : {}),
+        ...(exercise?.modelId && sIdx !== undefined ? { [`${exercise.modelId}-${sIdx}`]: newStatus } : {}),
+      }));
+    }
   };
 
   const safeGetExerciseDetail = (nameOrId: string = ''): ExerciseDetail => {
@@ -576,6 +595,206 @@ export default function WorkoutsTabScreen() {
     });
   };
 
+  const getClientExerciseAlternatives = (currentEx: any, existingExercises: any[], activeInjuries: string[]) => {
+    const activeInjuriesList = (activeInjuries || [])
+      .map((i) => i.trim().toLowerCase())
+      .filter((i) => i && i !== 'none');
+
+    const currentClean = (currentEx?.name || '').toLowerCase();
+    const isCurrentLower =
+      currentClean.includes('squat') ||
+      currentClean.includes('lunge') ||
+      currentClean.includes('deadlift') ||
+      currentClean.includes('bridge') ||
+      currentClean.includes('calf');
+    const isCurrentCore =
+      currentClean.includes('crunch') ||
+      currentClean.includes('twist') ||
+      currentClean.includes('plank') ||
+      currentClean.includes('leg raise');
+    const isCurrentCardio =
+      currentClean.includes('burpee') ||
+      currentClean.includes('jack') ||
+      currentClean.includes('high knee') ||
+      currentClean.includes('climber');
+    const currentCategory = isCurrentCardio
+      ? 'Cardio'
+      : isCurrentCore
+      ? 'Core'
+      : isCurrentLower
+      ? 'Lower Body'
+      : 'Upper Body';
+
+    const existingNames = new Set((existingExercises || []).map((e: any) => (e.name || '').toLowerCase().trim()));
+
+    const allCatalogEntries = Object.values(EXERCISE_CATALOG);
+
+    const safeList = allCatalogEntries.filter((candidate) => {
+      const clean = candidate.name.toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (candidate.name.toLowerCase().trim() === currentClean.trim()) return false;
+      if (existingNames.has(candidate.name.toLowerCase().trim())) return false;
+
+      // User equipment check
+      const userEquip = (userProfileData?.equipment || []).map((e: string) => e.toLowerCase());
+      const isFullGym = userEquip.length === 0 || userEquip.some((e: string) => e.includes('gym') || e.includes('all'));
+      if (!isFullGym) {
+        const itemEq = candidate.equipment.toLowerCase();
+        if (itemEq.includes('pull-up') && !userEquip.some((e: string) => e.includes('pull-up') || e.includes('bar'))) return false;
+        if (itemEq.includes('barbell') && !userEquip.some((e: string) => e.includes('barbell'))) return false;
+        if (itemEq.includes('dumbbell') && !userEquip.some((e: string) => e.includes('dumbbell'))) return false;
+        if (itemEq.includes('kettlebell') && !userEquip.some((e: string) => e.includes('kettlebell'))) return false;
+        if (itemEq.includes('band') && !userEquip.some((e: string) => e.includes('band'))) return false;
+      }
+
+      // Injury contraindications
+      for (const inj of activeInjuriesList) {
+        if (inj.includes('knee')) {
+          if (
+            clean.includes('squat') ||
+            clean.includes('lunge') ||
+            clean.includes('deadlift') ||
+            clean.includes('burpee') ||
+            clean.includes('highknee') ||
+            clean.includes('jumpingjack') ||
+            clean.includes('mountainclimber') ||
+            clean.includes('swing')
+          ) {
+            return false;
+          }
+        }
+        if (inj.includes('shoulder')) {
+          if (
+            clean.includes('overhead') ||
+            clean.includes('shoulderpress') ||
+            clean.includes('benchpress') ||
+            clean.includes('pushup') ||
+            clean.includes('pullup') ||
+            clean.includes('chinup') ||
+            clean.includes('hanging') ||
+            clean.includes('lateralraise') ||
+            clean.includes('pullover') ||
+            clean.includes('burpee') ||
+            clean.includes('mountainclimber') ||
+            clean.includes('jumpingjack') ||
+            clean.includes('swing')
+          ) {
+            return false;
+          }
+        }
+        if (inj.includes('lower back') || inj.includes('back')) {
+          if (
+            clean.includes('deadlift') ||
+            clean.includes('backsquat') ||
+            clean.includes('bentoverrow') ||
+            clean.includes('swing') ||
+            clean.includes('russiantwist') ||
+            clean.includes('burpee')
+          ) {
+            return false;
+          }
+        }
+        if (inj.includes('wrist')) {
+          if (
+            clean.includes('pushup') ||
+            clean.includes('burpee') ||
+            clean.includes('mountainclimber') ||
+            clean.includes('barbellbenchpress') ||
+            clean.includes('barbelloverheadpress')
+          ) {
+            return false;
+          }
+        }
+        if (inj.includes('elbow')) {
+          if (
+            clean.includes('benchpress') ||
+            clean.includes('overheadpress') ||
+            clean.includes('shoulderpress') ||
+            clean.includes('pikepushup') ||
+            clean.includes('pushup')
+          ) {
+            return false;
+          }
+        }
+        if (inj.includes('neck')) {
+          if (clean.includes('backsquat') || clean.includes('bicyclecrunch') || clean.includes('pikepushup')) {
+            return false;
+          }
+        }
+        if (inj.includes('hip')) {
+          if (
+            clean.includes('squat') ||
+            clean.includes('lunge') ||
+            clean.includes('deadlift') ||
+            clean.includes('swing') ||
+            clean.includes('mountainclimber') ||
+            clean.includes('bicyclecrunch')
+          ) {
+            return false;
+          }
+        }
+        if (inj.includes('ankle')) {
+          if (
+            clean.includes('burpee') ||
+            clean.includes('jumpingjack') ||
+            clean.includes('highknee') ||
+            clean.includes('mountainclimber') ||
+            clean.includes('calfraises')
+          ) {
+            return false;
+          }
+        }
+      }
+
+      return true;
+    });
+
+    const ranked = safeList.map((item) => {
+      const itemClean = item.name.toLowerCase();
+      const isItemLower =
+        itemClean.includes('squat') ||
+        itemClean.includes('lunge') ||
+        itemClean.includes('deadlift') ||
+        itemClean.includes('bridge') ||
+        itemClean.includes('calf');
+      const isItemCore =
+        itemClean.includes('crunch') ||
+        itemClean.includes('twist') ||
+        itemClean.includes('plank') ||
+        itemClean.includes('leg raise');
+      const isItemCardio =
+        itemClean.includes('burpee') ||
+        itemClean.includes('jack') ||
+        itemClean.includes('high knee') ||
+        itemClean.includes('climber');
+      const itemCat = isItemCardio
+        ? 'Cardio'
+        : isItemCore
+        ? 'Core'
+        : isItemLower
+        ? 'Lower Body'
+        : 'Upper Body';
+
+      let score = 0;
+      if (itemCat === currentCategory) score += 10;
+      if (item.equipment.toLowerCase() === (currentEx?.equipment || '').toLowerCase()) score += 2;
+
+      const isJointSafe = activeInjuriesList.length > 0;
+      return {
+        name: item.name,
+        category: itemCat,
+        equipment: item.equipment,
+        movementType: item.difficulty || 'Compound',
+        primaryMuscles: item.primaryMuscles || item.targetMuscle || itemCat,
+        targetWeight: resolveExerciseWeight(item.name),
+        reason: isJointSafe ? `🛡️ Joint-safe for ${activeInjuriesList.join(', ')}` : `Matches ${item.equipment}`,
+        score,
+      };
+    });
+
+    ranked.sort((a, b) => b.score - a.score);
+    return ranked.slice(0, 5);
+  };
+
   const openSwapModal = async (exercise: any) => {
     try {
       Haptics.selectionAsync();
@@ -584,16 +803,23 @@ export default function WorkoutsTabScreen() {
     setIsSwapModalVisible(true);
     setIsLoadingAlternatives(true);
     setSwapAlternatives([]);
+
+    // 1. Attempt to fetch alternatives from backend
     try {
       const res = await api.get(`/workouts/exercises/${exercise.id}/alternatives`);
-      if (res.data?.alternatives) {
+      if (res.data?.alternatives && res.data.alternatives.length > 0) {
         setSwapAlternatives(res.data.alternatives);
+        setIsLoadingAlternatives(false);
+        return;
       }
     } catch (err) {
-      console.error('Failed to fetch exercise alternatives:', err);
-    } finally {
-      setIsLoadingAlternatives(false);
+      console.warn('Backend alternatives endpoint returned 404 / unavailable on remote VPS. Using instant client-side fallback:', err);
     }
+
+    // 2. Client-side fallback: computes biomechanically safe movements on-device
+    const fallbackList = getClientExerciseAlternatives(exercise, exercises, userInjuries);
+    setSwapAlternatives(fallbackList);
+    setIsLoadingAlternatives(false);
   };
 
   const handleSelectSwap = async (alt: any) => {
@@ -603,17 +829,51 @@ export default function WorkoutsTabScreen() {
       try {
         Haptics.selectionAsync();
       } catch {}
-      const res = await api.post(`/workouts/exercises/${selectedExerciseForSwap.id}/swap`, {
-        newExerciseName: alt.name,
-        targetWeight: alt.targetWeight,
-      });
 
-      if (res.data?.data) {
-        const updatedPlan = res.data.data;
+      // Try backend swap endpoint
+      let backendSuccess = false;
+      try {
+        const res = await api.post(`/workouts/exercises/${selectedExerciseForSwap.id}/swap`, {
+          newExerciseName: alt.name,
+          targetWeight: alt.targetWeight,
+        });
+
+        if (res.data?.data) {
+          const updatedPlan = res.data.data;
+          setWeeklyPlans((prev) =>
+            prev.map((p) => (p.id === updatedPlan.id ? { ...p, exercises: updatedPlan.exercises } : p))
+          );
+          backendSuccess = true;
+        }
+      } catch (backendErr) {
+        console.warn('Backend swap endpoint not deployed on VPS yet, applying optimistic local swap:', backendErr);
+      }
+
+      // If backend was not reached or returned 404, apply optimistic state update
+      if (!backendSuccess) {
         setWeeklyPlans((prev) =>
-          prev.map((p) => (p.id === updatedPlan.id ? { ...p, exercises: updatedPlan.exercises } : p))
+          prev.map((p) => {
+            const hasEx = p.exercises?.some(
+              (e: any) => e.id === selectedExerciseForSwap.id || e.name === selectedExerciseForSwap.name
+            );
+            if (!hasEx) return p;
+            return {
+              ...p,
+              exercises: p.exercises.map((e: any) => {
+                if (e.id === selectedExerciseForSwap.id || e.name === selectedExerciseForSwap.name) {
+                  return {
+                    ...e,
+                    name: alt.name,
+                    targetWeight: alt.targetWeight || e.targetWeight,
+                  };
+                }
+                return e;
+              }),
+            };
+          })
         );
       }
+
       try {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       } catch {}
@@ -1102,8 +1362,6 @@ export default function WorkoutsTabScreen() {
                 });
                 const exName = (exercise.name || '').trim().toLowerCase();
                 const totalSetsCount = exercise.setList.length;
-                const numCompleted = exercise.setList.filter((_: any, sIdx: number) => !!completedSets[`${exercise.id}-${sIdx}`]).length;
-                const allSetsDone = numCompleted === totalSetsCount && totalSetsCount > 0;
                 const targetTotalReps = (exercise.sets || 4) * (exercise.reps || 10);
                 const fullRepsInSession = daySessions.some((s) =>
                   (s.exercises || []).some(
@@ -1112,34 +1370,48 @@ export default function WorkoutsTabScreen() {
                       (e.repsCompleted || 0) >= targetTotalReps * 0.8
                   )
                 );
+
+                // Accurate check for each individual set
+                const checkIsSetDone = (sIdx: number): boolean => {
+                  const explicit = completedSets[`${exercise.id}-${sIdx}`];
+                  if (explicit === false) return false;
+                  if (explicit === true) return true;
+                  if (completedSets[`${exercise.name}-${sIdx}`] === true) return true;
+                  if (exercise.modelId && completedSets[`${exercise.modelId}-${sIdx}`] === true) return true;
+                  return fullRepsInSession;
+                };
+
+                const numCompleted = exercise.setList.filter((_: any, sIdx: number) => checkIsSetDone(sIdx)).length;
+                const allSetsDone = numCompleted === totalSetsCount && totalSetsCount > 0;
                 const isExerciseFinished = allSetsDone || (numCompleted === 0 && fullRepsInSession);
-                const nextUncompletedIndex = exercise.setList.findIndex((_: any, sIdx: number) => !completedSets[`${exercise.id}-${sIdx}`]);
+                const nextUncompletedIndex = exercise.setList.findIndex((_: any, sIdx: number) => !checkIsSetDone(sIdx));
                 const activeSetIndex = nextUncompletedIndex !== -1 ? nextUncompletedIndex : 0;
                 const details = safeGetExerciseDetail(exercise.name || exercise.id);
 
                 return (
                   <View 
                     key={exercise.id}
-                    className="bg-white rounded-[26px] p-5 mb-4 border border-slate-100 overflow-hidden"
+                    className="bg-white rounded-2xl p-4 mb-3 border border-slate-100 shadow-xs overflow-hidden"
                   >
-                    {/* Card Header Row */}
+                    {/* Top Row: Thumbnail + Full-Width Title & Specs + Expand Chevron */}
                     <View className="flex-row items-center justify-between">
+                      {/* Exercise Header Clickable Area */}
                       <TouchableOpacity
                         activeOpacity={0.75}
                         onPress={() => setExpandedIndex(isExpanded ? -1 : index)}
-                        className="flex-row items-center flex-1 mr-2"
+                        className="flex-row items-center flex-1 mr-3"
                       >
-                        {/* High-Resolution Exercise Thumbnail */}
+                        {/* High-Resolution Exercise Thumbnail with Direct Guide Tap */}
                         <TouchableOpacity
                           activeOpacity={0.85}
                           onPress={() => openExerciseDetails(exercise)}
                           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                          className="relative mr-3.5"
+                          className="relative mr-3"
                         >
-                          <View className="w-14 h-14 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200">
+                          <View className="w-13 h-13 rounded-2xl overflow-hidden bg-slate-100 border border-slate-200">
                             <Image
                               source={{ uri: details.imageUrl }}
-                              style={{ width: 56, height: 56 }}
+                              style={{ width: 52, height: 52 }}
                               contentFit="cover"
                               transition={200}
                             />
@@ -1147,7 +1419,7 @@ export default function WorkoutsTabScreen() {
 
                           {/* Completion or Step Order Badge */}
                           <View 
-                            className={`absolute -top-1.5 -left-1.5 w-5.5 h-5.5 rounded-full items-center justify-center border-2 border-white ${
+                            className={`absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full items-center justify-center border-2 border-white ${
                               isExerciseFinished 
                                 ? 'bg-emerald-500' 
                                 : index === 0 
@@ -1156,7 +1428,7 @@ export default function WorkoutsTabScreen() {
                             }`}
                           >
                             {isExerciseFinished ? (
-                              <Ionicons name="checkmark" size={11} color="#FFFFFF" />
+                              <Ionicons name="checkmark" size={10} color="#FFFFFF" />
                             ) : (
                               <Text className="font-black text-[10px] text-white">
                                 {index + 1}
@@ -1165,84 +1437,122 @@ export default function WorkoutsTabScreen() {
                           </View>
                         </TouchableOpacity>
 
-                        {/* Title and Specs */}
-                        <View className="flex-1">
-                          <Text className="text-slate-900 font-extrabold text-[15px] leading-tight" numberOfLines={2}>
+                        {/* Title and Specs - FULL WIDTH, UNCOMPRESSED & FLUID */}
+                        <View className="flex-1 pr-1">
+                          <Text className="text-slate-900 font-extrabold text-[15px] sm:text-base leading-snug">
                             {exercise.name}
                           </Text>
                           
-                          <Text className="text-slate-500 font-medium text-xs mt-0.5" numberOfLines={1}>
-                            <Text className="text-slate-700 font-bold">{details.primaryMuscles.split(',')[0]}</Text>
-                            {' · '}
-                            <Text className="text-slate-500">{details.equipment}</Text>
+                          <Text className="text-slate-600 font-bold text-xs mt-0.5" numberOfLines={1}>
+                            {details.primaryMuscles}
                           </Text>
-
-                          {/* Sets & Completion Tag */}
-                          <View className="flex-row items-center mt-1.5 flex-wrap gap-1.5">
-                            <View className="bg-[#FFF1F2] border border-[#FECDD3] px-2 py-0.5 rounded-md">
-                              <Text className="text-[#E61E4D] font-extrabold text-[10px]">
-                                {exercise.sets} sets × {exercise.reps} reps
-                              </Text>
-                            </View>
-
-                            <Text className={`text-[11px] font-bold ${
-                              isExerciseFinished 
-                                ? 'text-emerald-600' 
-                                : numCompleted > 0 
-                                  ? 'text-amber-600' 
-                                  : 'text-slate-400'
-                            }`}>
-                              {numCompleted}/{exercise.sets} done
-                            </Text>
-                          </View>
                         </View>
                       </TouchableOpacity>
 
-                      {/* Right Action Icons: Dedicated "Swap" & "Guide" Buttons + Chevron */}
-                      <View className="flex-row items-center gap-1.5">
-                        <TouchableOpacity
-                          activeOpacity={0.8}
-                          onPress={() => openSwapModal(exercise)}
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                          className="bg-amber-50 border border-amber-200/90 px-2.5 py-1.5 rounded-xl flex-row items-center"
-                        >
-                          <Ionicons name="swap-horizontal" size={13} color="#D97706" style={{ marginRight: 3 }} />
-                          <Text className="text-amber-800 font-extrabold text-xs">Swap</Text>
-                        </TouchableOpacity>
+                      {/* Expand / Collapse Chevron Button */}
+                      <TouchableOpacity
+                        activeOpacity={0.7}
+                        onPress={() => setExpandedIndex(isExpanded ? -1 : index)}
+                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                        className="w-9 h-9 rounded-full bg-slate-50 items-center justify-center border border-slate-200/80"
+                      >
+                        <Ionicons 
+                          name={isExpanded ? 'chevron-up' : 'chevron-down'} 
+                          size={18} 
+                          color="#64748B" 
+                        />
+                      </TouchableOpacity>
+                    </View>
 
-                        <TouchableOpacity
-                          activeOpacity={0.8}
-                          onPress={() => openExerciseDetails(exercise)}
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                          className="bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl flex-row items-center"
-                        >
-                          <Ionicons name="book-outline" size={13} color="#E61E4D" style={{ marginRight: 3 }} />
-                          <Text className="text-[#E61E4D] font-extrabold text-xs">Guide</Text>
-                        </TouchableOpacity>
+                    {/* Pro Telemetry Data Strip: Sets × Reps, Equipment Type, Target Weight & Rest Timer */}
+                    <View className="flex-row items-center flex-wrap gap-1.5 mt-3 pt-2.5 border-t border-slate-100">
+                      {/* Sets & Reps Badge */}
+                      <View className="flex-row items-center bg-[#FFF1F2] border border-[#FECDD3] px-2.5 py-1 rounded-lg">
+                        <Ionicons name="repeat" size={11} color="#E61E4D" style={{ marginRight: 3.5 }} />
+                        <Text className="text-[#E61E4D] font-extrabold text-[11px]">
+                          {exercise.sets} sets × {exercise.reps} reps
+                        </Text>
+                      </View>
 
-                        <TouchableOpacity
-                          activeOpacity={0.7}
-                          onPress={() => setExpandedIndex(isExpanded ? -1 : index)}
-                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                          className="w-8 h-8 rounded-full bg-slate-50 items-center justify-center border border-slate-100"
-                        >
-                          <Ionicons 
-                            name={isExpanded ? 'chevron-up' : 'chevron-down'} 
-                            size={16} 
-                            color="#64748B" 
-                          />
-                        </TouchableOpacity>
+                      {/* Equipment Type Badge in the Middle */}
+                      <View className="flex-row items-center bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg">
+                        <Ionicons name="fitness-outline" size={11} color="#475569" style={{ marginRight: 3.5 }} />
+                        <Text className="text-slate-700 font-extrabold text-[11px]">
+                          {details.equipment}
+                        </Text>
+                      </View>
+
+                      {/* Calibrated Target Weight Badge (when distinct from Bodyweight equipment) */}
+                      {exercise.weight && exercise.weight !== 'Bodyweight' && exercise.weight.toLowerCase() !== details.equipment.toLowerCase() ? (
+                        <View className="flex-row items-center bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg">
+                          <Ionicons name="barbell-outline" size={12} color="#475569" style={{ marginRight: 3.5 }} />
+                          <Text className="text-slate-700 font-extrabold text-[11px]">
+                            {exercise.weight}
+                          </Text>
+                        </View>
+                      ) : null}
+
+                      {/* Rest Interval Badge */}
+                      <View className="flex-row items-center bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg">
+                        <Ionicons name="timer-outline" size={11} color="#64748B" style={{ marginRight: 3.5 }} />
+                        <Text className="text-slate-600 font-bold text-[11px]">
+                          {exercise.restSecs || 60}s rest
+                        </Text>
                       </View>
                     </View>
 
-                    {/* Expanded Content: Form Tip Strip, Set Table, & AI Tracker */}
+                    {/* Segmented Set Completion Progress Strip */}
+                    <View className="mt-2.5 bg-slate-50/80 p-2.5 rounded-xl border border-slate-100">
+                      <View className="flex-row items-center justify-between mb-1.5">
+                        <Text className="text-slate-400 font-extrabold text-[10px] uppercase tracking-wider">
+                          SET PROGRESS
+                        </Text>
+                        <Text className={`font-extrabold text-[11px] ${
+                          isExerciseFinished 
+                            ? 'text-emerald-600' 
+                            : numCompleted > 0 
+                              ? 'text-amber-600' 
+                              : 'text-slate-400'
+                        }`}>
+                          {isExerciseFinished 
+                            ? 'All Sets Completed ✓' 
+                            : `${numCompleted}/${exercise.sets} Sets Done (${Math.round((numCompleted / (exercise.sets || 1)) * 100)}%)`}
+                        </Text>
+                      </View>
+
+                      {/* Segmented capsules: only completed sets are filled green */}
+                      <View className="flex-row items-center gap-1.5">
+                        {exercise.setList.map((_: any, sIdx: number) => {
+                          const isDone = checkIsSetDone(sIdx);
+                          return (
+                            <TouchableOpacity
+                              key={sIdx}
+                              activeOpacity={0.7}
+                              onPress={() => toggleSet(`${exercise.id}-${sIdx}`, exercise, sIdx, isDone)}
+                              hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
+                              className="flex-1"
+                            >
+                              <View 
+                                className={`h-2.5 rounded-full ${
+                                  isDone 
+                                    ? 'bg-emerald-500' 
+                                    : 'bg-slate-200'
+                                }`}
+                              />
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
+                    </View>
+
+                    {/* Expanded Content: Form Tip Strip & Set Table */}
                     {isExpanded && (
-                      <View className="mt-4 pt-3.5 border-t border-slate-100">
+                      <View className="mt-3.5 pt-3.5 border-t border-slate-100">
                         {/* Quick Form Cue Strip with Tap to Full Guide */}
                         <TouchableOpacity
                           activeOpacity={0.85}
                           onPress={() => openExerciseDetails(exercise)}
-                          className="bg-slate-50 border border-slate-200 rounded-2xl p-3 mb-4 flex-row items-center justify-between"
+                          className="bg-slate-50 border border-slate-200 rounded-2xl p-3 mb-3.5 flex-row items-center justify-between"
                         >
                           <View className="flex-row items-center flex-1 mr-2">
                             <View className="w-6 h-6 rounded-lg bg-rose-50 items-center justify-center mr-2">
@@ -1278,7 +1588,7 @@ export default function WorkoutsTabScreen() {
                         {/* Set Rows with large tap targets and comfortable padding */}
                         {exercise.setList.map((set: any, sIdx: number) => {
                           const setKey = `${exercise.id}-${sIdx}`;
-                          const isDone = completedSets[setKey] || false;
+                          const isDone = checkIsSetDone(sIdx);
 
                           return (
                             <View
@@ -1318,7 +1628,7 @@ export default function WorkoutsTabScreen() {
 
                               <TouchableOpacity
                                 activeOpacity={0.7}
-                                onPress={() => toggleSet(setKey)}
+                                onPress={() => toggleSet(setKey, exercise, sIdx, isDone)}
                                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                                 className="w-12 items-end"
                               >
@@ -1335,52 +1645,75 @@ export default function WorkoutsTabScreen() {
                             </View>
                           );
                         })}
-
-                        {/* Minimalist AI Launch Button with Generous Padding */}
-                        <TouchableOpacity
-                          activeOpacity={0.82}
-                          onPress={() => router.push({
-                            pathname: '/(customers)/workout/tracker',
-                            params: { 
-                              id: exercise.modelId || 'bicep_curl',
-                              exerciseId: String(exercise.id),
-                              exerciseName: exercise.name,
-                              targetReps: String(exercise.reps || 15),
-                              targetSets: String(exercise.sets || 4),
-                              setIndex: String(isExerciseFinished ? 0 : activeSetIndex),
-                              planId: currentPlan?.id ? String(currentPlan.id) : undefined,
-                              planName: currentPlan?.name || 'Workout Routine',
-                              restSecs: String(exercise.restSecs || exercise.restTime || 60),
-                            }
-                          })}
-                          className={`mt-4 py-3.5 px-5 rounded-2xl flex-row items-center justify-center border ${
-                            isExerciseFinished 
-                              ? 'bg-emerald-50 border-emerald-200' 
-                              : 'bg-slate-900 border-slate-900'
-                          }`}
-                        >
-                          <Ionicons 
-                            name={isExerciseFinished ? "checkmark-circle" : "videocam"} 
-                            size={16} 
-                            color={isExerciseFinished ? "#059669" : "#FFFFFF"} 
-                            style={{ marginRight: 8 }} 
-                          />
-                          <Text className={`font-black text-xs uppercase tracking-wider ${
-                            isExerciseFinished ? 'text-emerald-800' : 'text-white'
-                          }`}>
-                            {isExerciseFinished 
-                              ? 'All Sets Completed · Tap to Redo' 
-                              : `Launch Set ${activeSetIndex + 1} of ${exercise.sets} with AI Camera`}
-                          </Text>
-                          <Ionicons 
-                            name="chevron-forward" 
-                            size={13} 
-                            color={isExerciseFinished ? "#059669" : "#94A3B8"} 
-                            style={{ marginLeft: 6 }} 
-                          />
-                        </TouchableOpacity>
                       </View>
                     )}
+
+                    {/* Dual Action Row: Swap Exercise + Exercise Guide (Side-by-Side 50/50) */}
+                    <View className="flex-row items-center gap-2 mt-3">
+                      <TouchableOpacity
+                        activeOpacity={0.8}
+                        onPress={() => openSwapModal(exercise)}
+                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                        className="flex-1 bg-amber-50 border border-amber-200/90 py-2.5 px-3 rounded-xl flex-row items-center justify-center shadow-2xs"
+                      >
+                        <Ionicons name="swap-horizontal" size={13} color="#D97706" style={{ marginRight: 5 }} />
+                        <Text className="text-amber-800 font-extrabold text-xs">Swap Exercise</Text>
+                      </TouchableOpacity>
+
+                      <TouchableOpacity
+                        activeOpacity={0.8}
+                        onPress={() => openExerciseDetails(exercise)}
+                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                        className="flex-1 bg-slate-50 border border-slate-200/90 py-2.5 px-3 rounded-xl flex-row items-center justify-center shadow-2xs"
+                      >
+                        <Ionicons name="book-outline" size={13} color="#E61E4D" style={{ marginRight: 5 }} />
+                        <Text className="text-[#E61E4D] font-extrabold text-xs">Exercise Guide</Text>
+                      </TouchableOpacity>
+                    </View>
+
+                    {/* RED AI CAMERA TRACK BUTTON AT THE BOTTOM OF THE CARD (WITHIN THE CARD) */}
+                    <TouchableOpacity
+                      activeOpacity={0.85}
+                      onPress={() => router.push({
+                        pathname: '/(customers)/workout/tracker',
+                        params: { 
+                          id: exercise.modelId || 'bicep_curl',
+                          exerciseId: String(exercise.id),
+                          exerciseName: exercise.name,
+                          targetReps: String(exercise.reps || 15),
+                          targetSets: String(exercise.sets || 4),
+                          setIndex: String(isExerciseFinished ? 0 : activeSetIndex),
+                          planId: currentPlan?.id ? String(currentPlan.id) : undefined,
+                          planName: currentPlan?.name || 'Workout Routine',
+                          restSecs: String(exercise.restSecs || exercise.restTime || 60),
+                        }
+                      })}
+                      className={`w-full mt-2 py-3.5 px-4 rounded-xl flex-row items-center justify-center shadow-xs ${
+                        isExerciseFinished 
+                          ? 'bg-emerald-50 border border-emerald-200' 
+                          : 'bg-[#E61E4D]'
+                      }`}
+                    >
+                      <Ionicons 
+                        name={isExerciseFinished ? "checkmark-circle" : "videocam"} 
+                        size={16} 
+                        color={isExerciseFinished ? "#059669" : "#FFFFFF"} 
+                        style={{ marginRight: 6 }} 
+                      />
+                      <Text className={`font-black text-xs uppercase tracking-wider ${
+                        isExerciseFinished ? 'text-emerald-800' : 'text-white'
+                      }`}>
+                        {isExerciseFinished 
+                          ? 'All Sets Completed · Tap to Redo' 
+                          : `Track Set ${activeSetIndex + 1} of ${exercise.sets} with AI Camera`}
+                      </Text>
+                      <Ionicons 
+                        name="chevron-forward" 
+                        size={14} 
+                        color={isExerciseFinished ? "#059669" : "#FFFFFF"} 
+                        style={{ marginLeft: 4 }} 
+                      />
+                    </TouchableOpacity>
                   </View>
                 );
               })}
@@ -1858,18 +2191,18 @@ export default function WorkoutsTabScreen() {
             {selectedExerciseForSwap && (
               <View className="bg-slate-50 border border-slate-200/90 rounded-2xl p-3.5 mb-3.5 flex-row items-center justify-between">
                 <View className="flex-row items-center flex-1 mr-2">
-                  <View className="w-10 h-10 rounded-xl bg-slate-200 items-center justify-center mr-3 overflow-hidden">
+                  <View className="w-11 h-11 rounded-xl bg-slate-200 items-center justify-center mr-3 overflow-hidden">
                     <Image
                       source={{ uri: safeGetExerciseDetail(selectedExerciseForSwap.name).imageUrl }}
-                      style={{ width: 40, height: 40 }}
+                      style={{ width: 44, height: 44 }}
                       contentFit="cover"
                     />
                   </View>
-                  <View className="flex-1">
+                  <View className="flex-1 pr-1">
                     <Text className="text-slate-400 font-bold text-[10px] uppercase tracking-wider">
                       Replacing Current Exercise
                     </Text>
-                    <Text className="text-slate-900 font-extrabold text-sm" numberOfLines={1}>
+                    <Text className="text-slate-900 font-extrabold text-sm sm:text-base leading-snug">
                       {selectedExerciseForSwap.name}
                     </Text>
                     <Text className="text-slate-500 font-medium text-xs mt-0.5">
@@ -1877,7 +2210,7 @@ export default function WorkoutsTabScreen() {
                     </Text>
                   </View>
                 </View>
-                <View className="bg-slate-200/80 px-2.5 py-1 rounded-full">
+                <View className="bg-slate-200/80 px-2.5 py-1 rounded-full self-start mt-1">
                   <Text className="text-slate-700 font-bold text-[10px]">CURRENT</Text>
                 </View>
               </View>
@@ -1906,7 +2239,7 @@ export default function WorkoutsTabScreen() {
                 </Text>
               </View>
             ) : (
-              <ScrollView className="max-h-[320px] mb-4" showsVerticalScrollIndicator={false}>
+              <ScrollView className="max-h-[340px] mb-4" showsVerticalScrollIndicator={false}>
                 <View className="gap-2.5">
                   {swapAlternatives.map((alt, idx) => {
                     const detail = safeGetExerciseDetail(alt.name);
@@ -1918,7 +2251,7 @@ export default function WorkoutsTabScreen() {
                         onPress={() => handleSelectSwap(alt)}
                         className="bg-white p-3.5 rounded-2xl border border-slate-200/80 flex-row items-center justify-between shadow-sm"
                       >
-                        <View className="flex-row items-center flex-1 mr-3">
+                        <View className="flex-row items-center flex-1 mr-2.5">
                           <View className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 items-center justify-center mr-3 overflow-hidden">
                             <Image
                               source={{ uri: detail.imageUrl }}
@@ -1926,8 +2259,8 @@ export default function WorkoutsTabScreen() {
                               contentFit="cover"
                             />
                           </View>
-                          <View className="flex-1">
-                            <Text className="text-slate-900 font-extrabold text-sm" numberOfLines={1}>
+                          <View className="flex-1 pr-1">
+                            <Text className="text-slate-900 font-extrabold text-sm sm:text-base leading-snug">
                               {alt.name}
                             </Text>
                             <Text className="text-slate-500 font-medium text-xs mt-0.5" numberOfLines={1}>
