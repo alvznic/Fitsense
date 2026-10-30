@@ -9,6 +9,7 @@ import pickle
 import mediapipe as mp
 from collections import Counter
 from typing import Dict, Any
+import math
 
 from app.services.ml.pose_engine import extract_features, calculate_angle, calculate_distance
 from mediapipe.tasks import python
@@ -228,3 +229,241 @@ async def exercise_websocket(websocket: WebSocket):
         import traceback
         print(f"WebSocket error: {e}")
         traceback.print_exc()
+
+
+@router.websocket("/ws/scan")
+async def body_scan_websocket(websocket: WebSocket):
+    """
+    Intelligent Body Scan WebSocket:
+    Tracks user positioning in real-time. Detects whether user is in frame,
+    whether full body (head to toes) is visible, and verifies user is holding
+    steady before signaling the frontend to auto-capture.
+    """
+    await websocket.accept()
+    print("[WS/SCAN] Client connected for intelligent posture auto-capture", flush=True)
+
+    prev_nose = None
+    prev_hip = None
+    steady_count = 0
+    active_view = None
+
+    try:
+        while True:
+            data = await websocket.receive_text()
+            payload = json.loads(data)
+
+            view_type = payload.get("view", "front")
+            base64_img = payload.get("image_base64", "")
+
+            # Reset steady tracker when user advances to next view (e.g. front -> side)
+            if view_type != active_view:
+                active_view = view_type
+                steady_count = 0
+                prev_nose = None
+                prev_hip = None
+
+            if not base64_img:
+                await websocket.send_json({"error": "No image data"})
+                continue
+
+            if "," in base64_img:
+                base64_img = base64_img.split(",")[1]
+
+            try:
+                img_data = base64.b64decode(base64_img)
+            except Exception:
+                await websocket.send_json({"error": "Bad base64"})
+                continue
+
+            nparr = np.frombuffer(img_data, np.uint8)
+            img = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+            if img is None:
+                await websocket.send_json({"error": "Failed to decode image"})
+                continue
+
+            imgRGB = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+            mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=imgRGB)
+            result = landmarker.detect(mp_image)
+
+            if not result.pose_landmarks or len(result.pose_landmarks) == 0:
+                steady_count = 0
+                await websocket.send_json({
+                    "is_ready": False,
+                    "status": "no_person",
+                    "feedback": "Step into camera frame",
+                    "hold_progress": 0.0,
+                    "skeleton": []
+                })
+                continue
+
+            lm = result.pose_landmarks[0]
+            nose = lm[0]
+            ls, rs = lm[11], lm[12]
+            le, re = lm[13], lm[14]
+            lw, rw = lm[15], lm[16]
+            lh, rh = lm[23], lm[24]
+            lk, rk = lm[25], lm[26]
+            la, ra = lm[27], lm[28]
+
+            skeleton = [
+                {
+                    "x": pt.x,
+                    "y": pt.y,
+                    "z": getattr(pt, "z", 0.0),
+                    "v": getattr(pt, "visibility", 1.0),
+                }
+                for pt in lm
+            ]
+
+            # 1. Torso visibility check
+            if ls.visibility < 0.20 or rs.visibility < 0.20 or (lh.visibility < 0.20 and rh.visibility < 0.20):
+                steady_count = 0
+                await websocket.send_json({
+                    "is_ready": False,
+                    "status": "torso_hidden",
+                    "feedback": "Step back into the guide reticle",
+                    "hold_progress": 0.0,
+                    "skeleton": skeleton
+                })
+                continue
+
+            # 2. Framing & Cropping check
+            head_cropped = nose.y < 0.035
+            feet_cropped = max(la.y, ra.y) > 0.975 or (lk.y > 0.91 and rk.y > 0.91)
+            body_span = max(la.y, ra.y) - nose.y
+
+            if head_cropped:
+                steady_count = 0
+                await websocket.send_json({
+                    "is_ready": False,
+                    "status": "head_cropped",
+                    "feedback": "Tilt camera up or step back slightly",
+                    "hold_progress": 0.0,
+                    "skeleton": skeleton
+                })
+                continue
+
+            if feet_cropped:
+                steady_count = 0
+                await websocket.send_json({
+                    "is_ready": False,
+                    "status": "feet_cropped",
+                    "feedback": "Step back so feet fit inside frame",
+                    "hold_progress": 0.0,
+                    "skeleton": skeleton
+                })
+                continue
+
+            if body_span < 0.32:
+                steady_count = 0
+                await websocket.send_json({
+                    "is_ready": False,
+                    "status": "too_far",
+                    "feedback": "Step a little closer to camera",
+                    "hold_progress": 0.0,
+                    "skeleton": skeleton
+                })
+                continue
+
+            # 3. View-Specific Posture Validation
+            is_front_view = (view_type == "front")
+
+            if is_front_view:
+                # Must be facing camera (broad shoulders)
+                shoulder_span = abs(ls.x - rs.x)
+                if shoulder_span < 0.11:
+                    steady_count = 0
+                    await websocket.send_json({
+                        "is_ready": False,
+                        "status": "face_camera",
+                        "feedback": "Face directly toward camera",
+                        "hold_progress": 0.0,
+                        "skeleton": skeleton
+                    })
+                    continue
+
+                # A-Stance verification: Arms flared slightly away from hips
+                wrist_hip_gap_l = abs(lw.x - lh.x)
+                wrist_hip_gap_r = abs(rw.x - rh.x)
+                arms_raised = lw.y < (ls.y + 0.04) or rw.y < (rs.y + 0.04)
+
+                if arms_raised:
+                    steady_count = 0
+                    await websocket.send_json({
+                        "is_ready": False,
+                        "status": "lower_arms",
+                        "feedback": "Lower arms into an A-stance",
+                        "hold_progress": 0.0,
+                        "skeleton": skeleton
+                    })
+                    continue
+
+                if wrist_hip_gap_l < 0.036 and wrist_hip_gap_r < 0.036:
+                    steady_count = 0
+                    await websocket.send_json({
+                        "is_ready": False,
+                        "status": "flare_arms",
+                        "feedback": "Spread arms slightly (A-stance)",
+                        "hold_progress": 0.0,
+                        "skeleton": skeleton
+                    })
+                    continue
+
+            else:
+                # Side View: User must turn ~90 degrees sideways
+                shoulder_span = abs(ls.x - rs.x)
+                if shoulder_span > 0.15:
+                    steady_count = 0
+                    await websocket.send_json({
+                        "is_ready": False,
+                        "status": "turn_sideways",
+                        "feedback": "Turn 90 degrees to face sideways",
+                        "hold_progress": 0.0,
+                        "skeleton": skeleton
+                    })
+                    continue
+
+            # 4. Movement / Stillness Stability Check
+            # Only accumulates when user is in the correct posture!
+            if prev_nose is not None and prev_hip is not None:
+                movement_nose = math.hypot(nose.x - prev_nose[0], nose.y - prev_nose[1])
+                movement_hip = math.hypot(lh.x - prev_hip[0], lh.y - prev_hip[1])
+                avg_movement = (movement_nose + movement_hip) / 2.0
+
+                if avg_movement < 0.030:
+                    steady_count += 1
+                else:
+                    steady_count = max(0, steady_count - 2)
+            else:
+                steady_count = 1
+
+            prev_nose = (nose.x, nose.y)
+            prev_hip = (lh.x, lh.y)
+
+            # ~7 consecutive steady frames = ~2.0 seconds of calm stability
+            REQUIRED_STEADY_FRAMES = 7
+            hold_progress = min(1.0, steady_count / REQUIRED_STEADY_FRAMES)
+            is_ready = steady_count >= REQUIRED_STEADY_FRAMES
+
+            if is_ready:
+                feedback = "Locked on! Capturing photo..."
+            elif hold_progress >= 0.65:
+                feedback = "Almost there! Stay still..."
+            elif hold_progress >= 0.25:
+                feedback = "Great pose! Hold steady..."
+            else:
+                feedback = "Pose detected! Stand still to lock on"
+
+            await websocket.send_json({
+                "is_ready": is_ready,
+                "status": "ready" if is_ready else ("holding" if hold_progress > 0 else "positioning"),
+                "feedback": feedback,
+                "hold_progress": round(hold_progress, 2),
+                "skeleton": skeleton
+            })
+
+    except WebSocketDisconnect:
+        print("[WS/SCAN] Client disconnected", flush=True)
+    except Exception as e:
+        print(f"[WS/SCAN] Error: {e}", flush=True)
+

@@ -169,36 +169,46 @@ class BodyPostureScanner:
         la, ra = landmarks[27], landmarks[28]
         le, re = landmarks[7], landmarks[8]
 
-        # ─── QUALITY & FULL-BODY FRAMING CHECKS ───────────────────────────────────
-        # Ensure user's full body is in frame for accurate biomechanical angles
-        feet_truncated = max(la.y, ra.y) > 0.985 or (
-            getattr(la, 'visibility', 1.0) < 0.35 and getattr(ra, 'visibility', 1.0) < 0.35
-        )
-        head_truncated = nose.y < 0.015 or getattr(nose, 'visibility', 1.0) < 0.35
+        # Virtual landmark wrapper for missing or truncated joints
+        class VirtualJoint:
+            def __init__(self, x, y, z=0.0, visibility=0.8):
+                self.x = float(x)
+                self.y = float(y)
+                self.z = float(z)
+                self.visibility = float(visibility)
 
-        if feet_truncated and head_truncated:
+        # ─── RESILIENT FULL-BODY ESTIMATION & FALLBACKS ───────────────────────────
+        # Ensure minimum key points: shoulders and hips must have basic visibility
+        shoulders_visible = getattr(ls, 'visibility', 1.0) > 0.20 and getattr(rs, 'visibility', 1.0) > 0.20
+        hips_visible = getattr(lh, 'visibility', 1.0) > 0.20 or getattr(rh, 'visibility', 1.0) > 0.20
+
+        if not shoulders_visible or not hips_visible:
             return {
                 "success": False,
-                "error": "Full body was not fully detected. Please step back 6 to 8 feet so both head and feet fit in frame."
-            }
-        if feet_truncated:
-            return {
-                "success": False,
-                "error": "Feet or ankles are cut off at the bottom. Tilt camera down slightly or step back."
-            }
-        if head_truncated:
-            return {
-                "success": False,
-                "error": "Head is cut off at the top of the frame. Tilt camera up slightly or step back."
+                "error": "Torso was not clearly detected. Please step back 6 to 8 feet and ensure good frontal lighting."
             }
 
-        critical_joints = [ls, rs, lh, rh, lk, rk, la, ra]
-        low_vis_count = sum(1 for lm in critical_joints if getattr(lm, 'visibility', 1.0) < 0.40)
-        if low_vis_count >= 3:
-            return {
-                "success": False,
-                "error": "Key skeletal joints were occluded. Ensure good frontal lighting, clear background, and face the camera."
-            }
+        # Ankle / Foot Fallback: If ankles are cut off at bottom or occluded, synthesize virtual ankles from knees
+        la_vis = getattr(la, 'visibility', 1.0)
+        ra_vis = getattr(ra, 'visibility', 1.0)
+        if la_vis < 0.25 or la.y > 0.985:
+            est_la_y = min(0.995, lk.y + max(0.18, abs(lk.y - lh.y) * 0.95))
+            la = VirtualJoint(lk.x, est_la_y, lk.z, 0.75)
+        if ra_vis < 0.25 or ra.y > 0.985:
+            est_ra_y = min(0.995, rk.y + max(0.18, abs(rk.y - rh.y) * 0.95))
+            ra = VirtualJoint(rk.x, est_ra_y, rk.z, 0.75)
+
+        # Head / Crown Fallback: If nose is occluded or clipped at top, estimate from shoulders
+        if getattr(nose, 'visibility', 1.0) < 0.25:
+            mid_shoulder_x = (ls.x + rs.x) / 2.0
+            mid_shoulder_y = (ls.y + rs.y) / 2.0
+            nose = VirtualJoint(mid_shoulder_x, max(0.04, mid_shoulder_y - 0.16), 0.0, 0.75)
+
+        # Ears Fallback: If ears occluded, estimate lateral to nose
+        if getattr(le, 'visibility', 1.0) < 0.25:
+            le = VirtualJoint(max(0.01, nose.x - 0.05), nose.y, 0.0, 0.7)
+        if getattr(re, 'visibility', 1.0) < 0.25:
+            re = VirtualJoint(min(0.99, nose.x + 0.05), nose.y, 0.0, 0.7)
 
         # Extract Segmentation Mask if available
         mask_np = None

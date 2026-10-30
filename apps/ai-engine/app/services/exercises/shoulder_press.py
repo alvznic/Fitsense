@@ -1,14 +1,18 @@
 """
 Shoulder Press Exercise Module
 ===============================
-Isolated configuration and rep-counting logic for the shoulder press.
-
-To train this exercise:
-  1. Add videos to training_videos/shoulder_press/good_form/ etc.
-  2. Run: python tools/batch_processor.py --exercise shoulder_press
-  3. Run: python tools/train_model.py --dataset ../../datasets/shoulder_press_dataset.csv
-  4. Test: python live_test.py --exercise shoulder_press
+Clinical-grade configuration, real-time biomechanics form analyzer,
+and rep counter for the overhead shoulder press.
 """
+
+import time
+import sys
+import os
+import numpy as np
+
+# Add ai-engine root to path so imports work
+sys.path.insert(0, os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")))
+from app.services.ml.pose_engine import calculate_angle, calculate_distance, calculate_angle_3d
 
 EXERCISE_NAME = "dumbbell_shoulder_press"
 DISPLAY_NAME = "Dumbbell Shoulder Press"
@@ -16,71 +20,197 @@ DISPLAY_NAME = "Dumbbell Shoulder Press"
 # ─── Voice Feedback ──────────────────────────────────────────────────────
 FEEDBACK_MESSAGES = {
     "good_form": "Good form! Keep it up!",
-    # Add more labels here after training, e.g.:
-    # "elbows_flared": "Keep your elbows in front of your body!",
-    # "back_arched": "Keep your back straight, no arching!",
-    "idling": "",
+    "idling": "Bring dumbbells to shoulders and press overhead!",
+    "uneven_press": "Press both arms evenly together!",
+    "elbows_too_low": "Don't drop your elbows below chest level!",
+    "incomplete_rep": "Press all the way up to full lockout!",
+    "back_arched": "Keep your core tight! Don't arch your back.",
+    "elbows_flared": "Keep your elbows slightly in front of you.",
+    "too_fast": "Control the weight! Slow down your reps.",
+    "not_ready": "Please face the camera to start!",
+    "arms_hidden": "Step back so your hands are visible overhead!",
 }
 
 # ─── HUD Colors (BGR) ───────────────────────────────────────────────────
 FEEDBACK_COLORS = {
-    "good_form": (0, 255, 0),       # Green
-    # "elbows_flared": (0, 100, 255),
-    # "back_arched": (0, 0, 255),
+    "good_form": (0, 255, 0),        # Green
     "idling": (150, 150, 150),       # Gray
+    "uneven_press": (0, 165, 255),    # Orange
+    "elbows_too_low": (0, 0, 255),   # Red
+    "incomplete_rep": (0, 255, 255), # Yellow
+    "back_arched": (0, 0, 255),      # Red
+    "elbows_flared": (0, 165, 255),  # Orange
+    "too_fast": (0, 0, 255),        # Red
+    "not_ready": (0, 0, 0),          # Black / Hidden
+    "arms_hidden": (0, 0, 255),      # Red
 }
+
+class DummyPoint:
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+
+
+def analyze_form(pose_landmarks, state, current_prediction):
+    """
+    Real-time biomechanics form analysis and rep counter for Shoulder Press.
+    """
+    if "reps" not in state:
+        state["reps"] = 0
+        state["rep_count"] = 0
+        state["stage"] = "idle"
+        state["last_rep_time"] = time.time()
+        state["is_rep_valid"] = True
+        state["last_error"] = None
+        state["override_error"] = None
+        state["override_frames"] = 0
+        state["was_pressing"] = False
+
+    if len(pose_landmarks) <= 16:
+        return state, "not_ready"
+
+    # Key landmark references
+    nose = pose_landmarks[0]
+    ls, rs = pose_landmarks[11], pose_landmarks[12]
+    le, re = pose_landmarks[13], pose_landmarks[14]
+    lw, rw = pose_landmarks[15], pose_landmarks[16]
+    lh, rh = pose_landmarks[23], pose_landmarks[24]
+
+    # 1. Camera Framing & Readiness Checks
+    if ls.visibility < 0.40 or rs.visibility < 0.40:
+        return state, "not_ready"
+
+    shoulder_width = calculate_distance(ls, rs)
+    torso_height = calculate_distance(ls, lh)
+    ratio = shoulder_width / (torso_height + 0.0001)
+
+    # User facing away or standing sideways
+    if nose.visibility < 0.35 or ratio < 0.36:
+        return state, "not_ready"
+
+    # Hands cropped out at top of frame
+    if lw.y < 0.015 or rw.y < 0.015:
+        return state, "arms_hidden"
+
+    # 2. Joint Angles and Coordinate Metrics
+    l_elbow_angle = calculate_angle(ls, le, lw)
+    r_elbow_angle = calculate_angle(rs, re, rw)
+    avg_elbow_angle = (l_elbow_angle + r_elbow_angle) / 2.0
+
+    avg_shoulder_y = (ls.y + rs.y) / 2.0
+    avg_wrist_y = (lw.y + rw.y) / 2.0
+
+    active_errors = []
+
+    # 3. Rule-Based Biomechanics Checks
+    # A. Uneven Press: While pressing, both wrists should stay level
+    if avg_wrist_y < avg_shoulder_y + 0.04:
+        wrist_height_diff = abs(lw.y - rw.y)
+        angle_diff = abs(l_elbow_angle - r_elbow_angle)
+        if wrist_height_diff > 0.09 or angle_diff > 30.0:
+            active_errors.append("uneven_press")
+
+    # B. Elbows Dropping Too Low (bottoming out past chest)
+    if lw.y > ls.y + 0.16 or rw.y > rs.y + 0.16:
+        active_errors.append("elbows_too_low")
+
+    # C. Flared Elbows: Forearms tilting inside wrists (wrists collapsing inward)
+    if lw.x > le.x + 0.075 or rw.x < re.x - 0.075:
+        active_errors.append("elbows_flared")
+
+    # D. Lumbar Arching: Hips pushing forward relative to torso axis
+    if len(pose_landmarks) > 26:
+        lk, rk = pose_landmarks[25], pose_landmarks[26]
+        if lk.visibility > 0.35 and rk.visibility > 0.35:
+            mid_s = DummyPoint((ls.x + rs.x) / 2.0, (ls.y + rs.y) / 2.0)
+            mid_h = DummyPoint((lh.x + rh.x) / 2.0, (lh.y + rh.y) / 2.0)
+            mid_k = DummyPoint((lk.x + rk.x) / 2.0, (lk.y + rk.y) / 2.0)
+            spine_angle = calculate_angle(mid_s, mid_h, mid_k)
+            if spine_angle < 162.0:
+                active_errors.append("back_arched")
+
+    # Invalidate current rep if a mechanical fault occurred
+    if active_errors:
+        state["is_rep_valid"] = False
+        state["last_error"] = active_errors[0]
+
+    # 4. Rep Counting State Machine (Down -> Pressing -> Up -> Count)
+    # Wrists near shoulders (Starting position)
+    wrists_at_shoulders = (lw.y < avg_shoulder_y + 0.12) and (rw.y < avg_shoulder_y + 0.12)
+    elbows_bent = (l_elbow_angle < 110.0) and (r_elbow_angle < 110.0)
+
+    # Hands fully extended overhead
+    both_overhead = (lw.y < nose.y - 0.02) and (rw.y < nose.y - 0.02)
+    both_locked_out = (l_elbow_angle > 145.0) and (r_elbow_angle > 145.0)
+
+    # Transition to DOWN (Ready to press)
+    if wrists_at_shoulders and elbows_bent:
+        if state["stage"] == "idle":
+            state["stage"] = "down"
+            state["is_rep_valid"] = True
+            state["last_error"] = None
+            state["was_pressing"] = False
+        elif state["stage"] == "up":
+            # Rep cycle completed by returning to shoulders
+            state["stage"] = "down"
+            state["is_rep_valid"] = True
+            state["last_error"] = None
+            state["was_pressing"] = False
+
+    # Detect user initiating an upward press
+    if state["stage"] == "down" and avg_wrist_y < avg_shoulder_y - 0.05:
+        state["was_pressing"] = True
+
+    # Transition to UP (Overhead Lockout Trigger)
+    if both_overhead and both_locked_out:
+        if state["stage"] == "down":
+            # Check if this rep was performed cleanly
+            if not state.get("is_rep_valid", True):
+                print(f"  >> Bad rep ignored! (Fault: {state.get('last_error', 'unknown')})", flush=True)
+            elif active_errors:
+                print(f"  >> Bad rep ignored! (Active fault: {active_errors[0]})", flush=True)
+            elif current_prediction not in ["good_form", "idling"]:
+                print(f"  >> Bad rep ignored! (ML Form: {current_prediction})", flush=True)
+            else:
+                now = time.time()
+                time_taken = now - state.get("last_rep_time", 0)
+                if time_taken < 0.75:
+                    state["override_error"] = "too_fast"
+                    state["override_frames"] = 25
+
+                state["reps"] += 1
+                state["rep_count"] = state["reps"]
+                state["last_rep_time"] = now
+                print(f"  >> Rep counted! Total: {state['reps']}", flush=True)
+
+            state["stage"] = "up"
+            state["was_pressing"] = False
+
+    # Half Rep Warning: Pressed up partially but reversed back down before reaching lockout
+    elif state.get("was_pressing") and wrists_at_shoulders and not both_overhead and state["stage"] == "down":
+        state["override_error"] = "incomplete_rep"
+        state["override_frames"] = 30
+        state["was_pressing"] = False
+        print("  >> Bad rep ignored! (Incomplete lockout)", flush=True)
+
+    # 5. Determine Final Verdict for Voice HUD
+    if active_errors:
+        final_prediction = active_errors[0]
+    elif state.get("override_frames", 0) > 0:
+        state["override_frames"] -= 1
+        final_prediction = state["override_error"]
+    elif state["stage"] == "idle":
+        final_prediction = "idling"
+    else:
+        final_prediction = "good_form"
+
+    return state, final_prediction
 
 
 def count_reps(pose_landmarks, state, current_prediction):
     """
-    Shoulder press rep counter.
-    
-    Tracks both arms going from DOWN (hands at shoulder height)
-    to UP (hands above head) and back.
-    
-    Args:
-        pose_landmarks: List of 33 MediaPipe landmarks.
-        state: Dict holding rep counter state.
-        current_prediction: The current smoothed model prediction string.
-    
-    Returns:
-        Updated state dict.
+    Backward-compatible wrapper for legacy callers.
     """
-    if "rep_count" not in state:
-        state["rep_count"] = 0
-        state["press_stage"] = "down"
-        state["both_arms_warning"] = False
+    updated_state, _ = analyze_form(pose_landmarks, state, current_prediction)
+    return updated_state
 
-    if len(pose_landmarks) <= 16:
-        return state
-
-    # Landmark aliases
-    ls, le, lw = pose_landmarks[11], pose_landmarks[13], pose_landmarks[15]
-    rs, re, rw = pose_landmarks[12], pose_landmarks[14], pose_landmarks[16]
-
-    left_visible = (ls.visibility > 0.4 and le.visibility > 0.4 and lw.visibility > 0.4)
-    right_visible = (rs.visibility > 0.4 and re.visibility > 0.4 and rw.visibility > 0.4)
-
-    if left_visible and right_visible:
-        state["both_arms_warning"] = False
-
-        # DOWN: both wrists are near or below shoulder level
-        both_down = (lw.y > ls.y - 0.05) and (rw.y > rs.y - 0.05)
-        # UP: both wrists are well above the head (nose landmark index 0)
-        nose = pose_landmarks[0]
-        both_up = (lw.y < nose.y - 0.05) and (rw.y < nose.y - 0.05)
-
-        if both_down:
-            state["press_stage"] = "down"
-
-        if both_up and state["press_stage"] == "down":
-            state["press_stage"] = "up"
-            if current_prediction == "good_form":
-                state["rep_count"] += 1
-                print(f"  >> Rep counted! Total: {state['rep_count']}")
-            else:
-                print(f"  >> Bad rep ignored! (Form: {current_prediction})")
-    else:
-        state["both_arms_warning"] = True
-
-    return state

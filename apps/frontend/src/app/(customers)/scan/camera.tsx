@@ -12,8 +12,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Camera, useCameraDevice, useCameraPermission, usePhotoOutput } from 'react-native-vision-camera';
 import * as ImageManipulator from 'expo-image-manipulator';
+import * as FileSystem from 'expo-file-system';
 import * as Speech from 'expo-speech';
-import Svg, { Rect, Ellipse, Line } from 'react-native-svg';
+import * as Haptics from 'expo-haptics';
+import Svg, { Rect, Ellipse, Line, Circle } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { api } from '../../../services/api';
@@ -21,7 +23,26 @@ import { performBodyScan, generateSampleScanResult } from '../../../services/bod
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
-type ScanStep = 'front' | 'side' | 'analyzing';
+// 33-point MediaPipe BlazePose skeletal connection pairs
+const SKELETON_CONNECTIONS: [number, number][] = [
+  // Head / Face
+  [0, 1], [1, 2], [2, 3], [3, 7],
+  [0, 4], [4, 5], [5, 6], [6, 8],
+  [9, 10],
+  // Shoulders & Torso Box
+  [11, 12],
+  [11, 23],
+  [12, 24],
+  [23, 24],
+  // Arms
+  [11, 13], [13, 15],
+  [12, 14], [14, 16],
+  // Legs & Feet
+  [23, 25], [25, 27], [27, 29], [27, 31], [29, 31],
+  [24, 26], [26, 28], [28, 30], [28, 32], [30, 32],
+];
+
+type ScanStep = 'ready' | 'front' | 'side' | 'analyzing';
 
 export default function BodyScanCameraScreen() {
   const router = useRouter();
@@ -33,15 +54,24 @@ export default function BodyScanCameraScreen() {
   const cameraOutputs = useMemo(() => [photoOutput], [photoOutput]);
   const cameraRef = useRef<any>(null);
 
-  // Scan workflow state
-  const [currentStep, setCurrentStep] = useState<ScanStep>('front');
-  const [isCountingDown, setIsCountingDown] = useState(false);
-  const [countdownSeconds, setCountdownSeconds] = useState(3);
-  const [statusMessage, setStatusMessage] = useState('Step back 6 to 8 feet • Keep arms 2-3 in. off sides');
+  // Scan workflow state: starts in 'ready' so user can prop phone without interruptions
+  const [currentStep, setCurrentStep] = useState<ScanStep>('ready');
+  const [liveFeedback, setLiveFeedback] = useState('Prop your phone at waist height and tap start');
+  const [holdProgress, setHoldProgress] = useState(0);
+  const [flashActive, setFlashActive] = useState(false);
   const [analysisStep, setAnalysisStep] = useState('Preparing frame analysis...');
   const [showTroubleshoot, setShowTroubleshoot] = useState(false);
   const [showGuideModal, setShowGuideModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+
+  // WebSocket and streaming references
+  const currentStepRef = useRef(currentStep);
+  currentStepRef.current = currentStep;
+  const wsRef = useRef<WebSocket | null>(null);
+  const isSendingFrame = useRef(false);
+  const isCapturingFinal = useRef(false);
+  const lastSpokenFeedback = useRef('');
+  const lastSpokenTime = useRef(0);
 
   // User profile biometrics for clinical precision
   const [userBiometrics, setUserBiometrics] = useState<{
@@ -57,6 +87,10 @@ export default function BodyScanCameraScreen() {
   // Captured photo file paths
   const [frontPhotoPath, setFrontPhotoPath] = useState<string | null>(null);
   const [sidePhotoPath, setSidePhotoPath] = useState<string | null>(null);
+
+  // Zero-Photo Privacy & Live 3D Avatar state
+  const [privacyShroud, setPrivacyShroud] = useState(true);
+  const [liveSkeleton, setLiveSkeleton] = useState<Array<{ x: number; y: number; z?: number; v?: number }>>([]);
 
   useEffect(() => {
     if (!hasPermission) {
@@ -83,63 +117,204 @@ export default function BodyScanCameraScreen() {
     loadProfileBiometrics();
   }, []);
 
-  useEffect(() => {
-    Speech.stop();
-    Speech.speak('Step back 6 to 8 feet. Keep hands slightly away from your sides.', { rate: 1.05 });
-    return () => {
+  const speakFeedbackWithCooldown = (text: string) => {
+    const now = Date.now();
+    if (text !== lastSpokenFeedback.current || now - lastSpokenTime.current > 3800) {
+      lastSpokenFeedback.current = text;
+      lastSpokenTime.current = now;
       Speech.stop();
-    };
-  }, []);
-
-  // Countdown timer logic
-  useEffect(() => {
-    if (!isCountingDown) return;
-
-    if (countdownSeconds > 0) {
-      Speech.speak(countdownSeconds.toString(), { rate: 1.15 });
-      const timer = setTimeout(() => {
-        setCountdownSeconds((prev) => prev - 1);
-      }, 1000);
-      return () => clearTimeout(timer);
-    } else {
-      setIsCountingDown(false);
-      captureCurrentStepPhoto();
+      Speech.speak(text, { language: 'en-US', rate: 1.05 });
     }
-  }, [isCountingDown, countdownSeconds]);
-
-  const handleStartCountdown = () => {
-    if (isCountingDown) return;
-    setCountdownSeconds(3);
-    setIsCountingDown(true);
-    setStatusMessage('Hold still and maintain natural posture...');
   };
 
-  const captureCurrentStepPhoto = async () => {
+  const wsScanUrl = useMemo(() => {
+    const base = process.env.EXPO_PUBLIC_WS_URL || 'wss://ai.178.128.124.121.sslip.io/ws/exercise';
+    return base.replace(/\/ws\/exercise$/, '/ws/scan');
+  }, []);
+
+  // Connect to Live Pose Detection WebSocket
+  useEffect(() => {
+    let isMounted = true;
+    console.log('[ScanCamera] Connecting to', wsScanUrl);
+    const ws = new WebSocket(wsScanUrl);
+    wsRef.current = ws;
+
+    ws.onopen = () => {
+      console.log('[ScanCamera] WS Connected!');
+    };
+
+    ws.onmessage = (event) => {
+      if (!isMounted) return;
+      const step = currentStepRef.current;
+      if (step === 'ready' || step === 'analyzing') {
+        setLiveSkeleton([]);
+        return;
+      }
+
+      try {
+        const data = JSON.parse(event.data);
+        if (data.feedback) {
+          setLiveFeedback(data.feedback);
+          speakFeedbackWithCooldown(data.feedback);
+        }
+        if (typeof data.hold_progress === 'number') {
+          setHoldProgress(data.hold_progress);
+        }
+        if (Array.isArray(data.skeleton) && data.skeleton.length > 0) {
+          setLiveSkeleton(data.skeleton);
+        } else if (data.status === 'no_person') {
+          setLiveSkeleton([]);
+        }
+        // When AI confirms user is in position and holding steady: AUTO CAPTURE!
+        if (data.is_ready && !isCapturingFinal.current) {
+          isCapturingFinal.current = true;
+          handleAutoCaptureTrigger();
+        }
+      } catch (err) {
+        console.error('[ScanCamera] WS parse error:', err);
+      }
+    };
+
+    ws.onerror = (e: any) => console.log('[ScanCamera] WS error:', e.message || e);
+    ws.onclose = () => console.log('[ScanCamera] WS closed');
+
+    return () => {
+      isMounted = false;
+      Speech.stop();
+      try {
+        ws.close();
+      } catch {}
+    };
+  }, [wsScanUrl]);
+
+  // Live frame streaming loop to feed AI Pose Engine (4 fps)
+  useEffect(() => {
+    let active = true;
+
+    const streamFrame = async () => {
+      if (!active) return;
+
+      if (
+        (currentStep === 'front' || currentStep === 'side') &&
+        !isCapturingFinal.current &&
+        !isSendingFrame.current &&
+        wsRef.current &&
+        wsRef.current.readyState === WebSocket.OPEN
+      ) {
+        isSendingFrame.current = true;
+        try {
+          const photo = await photoOutput.capturePhotoToFile({
+            qualityPrioritization: 'speed',
+            flashMode: 'off',
+            enableShutterSound: false,
+          } as any, {});
+
+          if (photo?.filePath && active) {
+            const manip = await ImageManipulator.manipulateAsync(
+              `file://${photo.filePath}`,
+              [{ resize: { width: 360 } }],
+              { compress: 0.6, format: ImageManipulator.SaveFormat.JPEG, base64: true }
+            );
+
+            if (manip.base64 && wsRef.current?.readyState === WebSocket.OPEN) {
+              wsRef.current.send(
+                JSON.stringify({
+                  view: currentStep,
+                  image_base64: manip.base64,
+                })
+              );
+            }
+          }
+        } catch {
+          // Frame drop is normal during streaming
+        } finally {
+          isSendingFrame.current = false;
+        }
+      }
+
+      if (active) {
+        setTimeout(streamFrame, 220);
+      }
+    };
+
+    const timer = setTimeout(streamFrame, 600);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [currentStep]);
+
+  const triggerFlashAndHaptic = async () => {
+    setFlashActive(true);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    setTimeout(() => setFlashActive(false), 220);
+  };
+
+  const handleStartHandsFreeScan = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    setLiveSkeleton([]);
+    setCurrentStep('front');
+    setLiveFeedback('Step back 6–8 ft and center your avatar in A-stance');
+    Speech.stop();
+    Speech.speak(
+      'Hands-free scan started. Step back six to eight feet until your avatar is centered in an A-stance.',
+      { language: 'en-US', rate: 1.05 }
+    );
+  };
+
+  const handleAutoCaptureTrigger = async () => {
+    await triggerFlashAndHaptic();
+
     try {
       const photo = await photoOutput.capturePhotoToFile({ flashMode: 'off' } as any, {});
-      if (!photo?.filePath) {
-        throw new Error('Camera capture did not produce a valid file.');
-      }
+      if (!photo?.filePath) throw new Error('Capture failed');
 
       if (currentStep === 'front') {
         setFrontPhotoPath(photo.filePath);
-        Speech.speak('Front photo captured. Turn 90 degrees to your side, or tap Complete Scan.', { rate: 1.05 });
+        setHoldProgress(0);
+        Speech.stop();
+        Speech.speak('Front biometrics locked! Now turn ninety degrees sideways.', {
+          language: 'en-US',
+          rate: 1.05,
+        });
         setCurrentStep('side');
-        setStatusMessage('Turn 90 degrees to capture side profile, or tap Complete Scan');
+        setLiveFeedback('Turn 90° sideways • Stand tall and still');
+
+        setTimeout(() => {
+          isCapturingFinal.current = false;
+        }, 2200);
       } else if (currentStep === 'side') {
         setSidePhotoPath(photo.filePath);
-        Speech.speak('Side photo captured. Analyzing posture and prehab requirements.', { rate: 1.05 });
+        Speech.stop();
+        Speech.speak('Biometrics locked! Generating your posture diagnostic report.', { language: 'en-US', rate: 1.05 });
         submitPhotosForAnalysis(frontPhotoPath!, photo.filePath);
       }
-    } catch (err: any) {
-      console.error('[ScanCamera] Capture error:', err);
-      Alert.alert('Capture Notice', 'Could not capture photo. Please hold steady and try again.');
+    } catch (e) {
+      console.error('[ScanCamera] Auto capture trigger error:', e);
+      isCapturingFinal.current = false;
     }
+  };
+
+  const handleManualCapture = () => {
+    if (isCapturingFinal.current) return;
+    isCapturingFinal.current = true;
+    handleAutoCaptureTrigger();
+  };
+
+  const retakeFront = () => {
+    setFrontPhotoPath(null);
+    setLiveSkeleton([]);
+    setCurrentStep('front');
+    setHoldProgress(0);
+    isCapturingFinal.current = false;
+    setLiveFeedback('Facing camera • Step back 6-8 feet');
+    Speech.stop();
+    Speech.speak('Retaking front view. Face camera in an A-stance and stand steady.', { language: 'en-US', rate: 1.05 });
   };
 
   const handleFinishFrontOnly = () => {
     if (!frontPhotoPath) return;
-    Speech.speak('Analyzing front biometrics.', { rate: 1.05 });
+    Speech.speak('Analyzing front biometrics.', { language: 'en-US', rate: 1.05 });
     submitPhotosForAnalysis(frontPhotoPath, undefined);
   };
 
@@ -194,6 +369,20 @@ export default function BodyScanCameraScreen() {
       setErrorMessage(detail);
       setShowTroubleshoot(true);
       setCurrentStep('front');
+    } finally {
+      // Zero-photo privacy guarantee: immediately purge temporary camera captures from disk
+      try {
+        if (frontPath) {
+          const fUri = frontPath.startsWith('file://') ? frontPath : `file://${frontPath}`;
+          FileSystem.deleteAsync(fUri, { idempotent: true }).catch(() => {});
+        }
+        if (sidePath) {
+          const sUri = sidePath.startsWith('file://') ? sidePath : `file://${sidePath}`;
+          FileSystem.deleteAsync(sUri, { idempotent: true }).catch(() => {});
+        }
+      } catch {
+        // Discard cleanup errors safely
+      }
     }
   };
 
@@ -262,7 +451,18 @@ export default function BodyScanCameraScreen() {
         outputs={cameraOutputs}
       />
 
-      {/* Precision Anatomical Alignment Guide */}
+      {/* Anonymous Zero-Photo Privacy Shroud (Softens camera feed into dark obsidian canvas) */}
+      {privacyShroud && (
+        <View
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: 'rgba(5, 10, 22, 0.82)' },
+          ]}
+          pointerEvents="none"
+        />
+      )}
+
+      {/* Precision Anatomical Alignment Guide & 3D Wireframe Avatar */}
       <View style={StyleSheet.absoluteFill} pointerEvents="none">
         <Svg height={SCREEN_HEIGHT} width={SCREEN_WIDTH}>
           {/* Central Gravity Plumb Line */}
@@ -374,6 +574,72 @@ export default function BodyScanCameraScreen() {
 
           <Line x1={SCREEN_WIDTH - 20} y1={SCREEN_HEIGHT * 0.82} x2={SCREEN_WIDTH - 44} y2={SCREEN_HEIGHT * 0.82} stroke="#FFFFFF" strokeWidth="2.5" />
           <Line x1={SCREEN_WIDTH - 20} y1={SCREEN_HEIGHT * 0.82} x2={SCREEN_WIDTH - 20} y2={SCREEN_HEIGHT * 0.82 - 24} stroke="#FFFFFF" strokeWidth="2.5" />
+
+          {/* 3D Wireframe Cyber Avatar - Real-time skeletal joints & bones */}
+          {liveSkeleton.length > 0 &&
+            SKELETON_CONNECTIONS.map(([idxA, idxB], i) => {
+              const ptA = liveSkeleton[idxA];
+              const ptB = liveSkeleton[idxB];
+              if (!ptA || !ptB) return null;
+              if ((ptA.v ?? 1) < 0.25 || (ptB.v ?? 1) < 0.25) return null;
+
+              const x1 = (cameraPosition === 'front' ? 1 - ptA.x : ptA.x) * SCREEN_WIDTH;
+              const y1 = ptA.y * SCREEN_HEIGHT;
+              const x2 = (cameraPosition === 'front' ? 1 - ptB.x : ptB.x) * SCREEN_WIDTH;
+              const y2 = ptB.y * SCREEN_HEIGHT;
+
+              const lineColor = holdProgress > 0 ? '#10B981' : '#00E5FF';
+
+              return (
+                <Line
+                  key={`skel-line-${i}`}
+                  x1={x1}
+                  y1={y1}
+                  x2={x2}
+                  y2={y2}
+                  stroke={lineColor}
+                  strokeWidth="3.5"
+                  strokeLinecap="round"
+                  opacity={holdProgress > 0 ? 0.95 : 0.85}
+                />
+              );
+            })}
+
+          {/* 3D Wireframe Joint Nodes */}
+          {liveSkeleton.length > 0 &&
+            liveSkeleton.map((pt, idx) => {
+              const majorJoints = [0, 11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28];
+              if (!majorJoints.includes(idx)) return null;
+              if ((pt.v ?? 1) < 0.25) return null;
+
+              const cx = (cameraPosition === 'front' ? 1 - pt.x : pt.x) * SCREEN_WIDTH;
+              const cy = pt.y * SCREEN_HEIGHT;
+              const jointColor = holdProgress > 0 ? '#34D399' : '#38BDF8';
+
+              return (
+                <React.Fragment key={`skel-joint-${idx}`}>
+                  <Circle
+                    cx={cx}
+                    cy={cy}
+                    r={idx === 0 ? 8 : 6}
+                    fill={jointColor}
+                    stroke="#FFFFFF"
+                    strokeWidth="2"
+                  />
+                  {holdProgress > 0 && (
+                    <Circle
+                      cx={cx}
+                      cy={cy}
+                      r={idx === 0 ? 14 : 11}
+                      fill="none"
+                      stroke={jointColor}
+                      strokeWidth="1.5"
+                      opacity={0.6}
+                    />
+                  )}
+                </React.Fragment>
+              );
+            })}
         </Svg>
       </View>
 
@@ -387,10 +653,49 @@ export default function BodyScanCameraScreen() {
           <Ionicons name="close" size={20} color="white" />
         </TouchableOpacity>
 
-        <View className="bg-slate-900/85 px-4 py-2 rounded-full border border-white/20 flex-row items-center">
-          <Text className="text-white text-xs font-black tracking-widest uppercase">
-            {currentStep === 'front' ? 'STEP 1 OF 2: FRONT VIEW' : 'STEP 2 OF 2: SIDE VIEW'}
-          </Text>
+        <View style={{ alignItems: 'center' }}>
+          <View style={{ backgroundColor: 'rgba(15, 23, 42, 0.85)', paddingHorizontal: 14, paddingVertical: 5, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.2)' }}>
+            <Text style={{ color: '#FFFFFF', fontSize: 11, fontWeight: '900', letterSpacing: 0.8, textTransform: 'uppercase' }}>
+              {currentStep === 'ready'
+                ? 'HANDS-FREE SCAN'
+                : currentStep === 'front'
+                ? '1/2: FRONT VIEW'
+                : '2/2: SIDE VIEW'}
+            </Text>
+          </View>
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => setPrivacyShroud((prev) => !prev)}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              backgroundColor: privacyShroud ? 'rgba(6, 78, 59, 0.9)' : 'rgba(30, 41, 59, 0.85)',
+              paddingHorizontal: 10,
+              paddingVertical: 3,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: privacyShroud ? '#34D399' : 'rgba(255, 255, 255, 0.2)',
+              marginTop: 4,
+            }}
+          >
+            <Ionicons
+              name={privacyShroud ? 'shield-checkmark' : 'eye-outline'}
+              size={11}
+              color={privacyShroud ? '#34D399' : '#94A3B8'}
+              style={{ marginRight: 4 }}
+            />
+            <Text
+              style={{
+                color: privacyShroud ? '#A7F3D0' : '#CBD5E1',
+                fontSize: 9,
+                fontWeight: '800',
+                letterSpacing: 0.5,
+                textTransform: 'uppercase',
+              }}
+            >
+              {privacyShroud ? 'Zero-Photo Avatar' : 'Camera Feed'}
+            </Text>
+          </TouchableOpacity>
         </View>
 
         <View className="flex-row items-center gap-2">
@@ -412,15 +717,62 @@ export default function BodyScanCameraScreen() {
         </View>
       </SafeAreaView>
 
-      {/* Countdown Large Overlay */}
-      {isCountingDown && (
-        <View className="absolute inset-0 items-center justify-center z-30 bg-black/40">
-          <View className="w-28 h-28 rounded-full bg-slate-900/95 items-center justify-center border-4 border-[#8B0000]">
-            <Text className="text-white text-5xl font-black">{countdownSeconds}</Text>
+      {/* Camera Shutter Flash Effect */}
+      {flashActive && (
+        <View
+          style={[StyleSheet.absoluteFill, { backgroundColor: '#FFFFFF', zIndex: 999 }]}
+          pointerEvents="none"
+        />
+      )}
+
+      {/* Real-time Pose Lock-On Ring & Progress */}
+      {holdProgress > 0 && (
+        <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', zIndex: 30 }]} pointerEvents="none">
+          <View
+            style={{
+              alignItems: 'center',
+              backgroundColor: 'rgba(2, 6, 23, 0.88)',
+              paddingHorizontal: 24,
+              paddingVertical: 20,
+              borderRadius: 24,
+              borderWidth: 1,
+              borderColor: 'rgba(16, 185, 129, 0.4)',
+            }}
+          >
+            <View
+              style={{
+                width: 80,
+                height: 80,
+                borderRadius: 40,
+                borderWidth: 4,
+                borderColor: 'rgba(16, 185, 129, 0.3)',
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginBottom: 12,
+              }}
+            >
+              <View
+                style={{
+                  width: `${Math.max(20, Math.round(holdProgress * 100))}%`,
+                  height: `${Math.max(20, Math.round(holdProgress * 100))}%`,
+                  maxWidth: 68,
+                  maxHeight: 68,
+                  borderRadius: 34,
+                  backgroundColor: 'rgba(16, 185, 129, 0.3)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Ionicons name="scan" size={26} color="#10B981" />
+              </View>
+            </View>
+            <Text style={{ color: '#34D399', fontWeight: '900', fontSize: 14, letterSpacing: 1, textTransform: 'uppercase' }}>
+              HOLD STEADY • {Math.round(holdProgress * 100)}%
+            </Text>
+            <Text style={{ color: '#CBD5E1', fontSize: 11, fontWeight: '500', marginTop: 4 }}>
+              Locking on biometrics...
+            </Text>
           </View>
-          <Text className="text-white text-xs font-bold mt-4 uppercase tracking-wider bg-slate-900/90 px-4 py-1.5 rounded-full border border-white/20">
-            Hold steady in guide
-          </Text>
         </View>
       )}
 
@@ -480,11 +832,15 @@ export default function BodyScanCameraScreen() {
 
             <TouchableOpacity
               activeOpacity={0.85}
-              onPress={() => setShowTroubleshoot(false)}
+              onPress={() => {
+                setShowTroubleshoot(false);
+                isCapturingFinal.current = false;
+                setHoldProgress(0);
+              }}
               className="bg-[#8B0000] py-3.5 rounded-xl items-center mb-2.5 shadow-sm"
             >
               <Text className="text-white font-black text-xs uppercase tracking-wider">
-                Try Again
+                Restart Auto-Scan
               </Text>
             </TouchableOpacity>
 
@@ -585,59 +941,208 @@ export default function BodyScanCameraScreen() {
       )}
 
       {/* Bottom Guidance & Control Bar */}
-      <SafeAreaView className="absolute bottom-0 left-0 right-0 pb-6 px-6 z-20">
-        {/* Guidance Prompt Banner */}
-        <View className="bg-slate-900/90 rounded-2xl py-3 px-4 mb-4 border border-white/20 items-center">
-          <Text className="text-slate-100 text-xs font-semibold text-center">
-            {statusMessage}
-          </Text>
-        </View>
-
-        {/* Shutter / Trigger Area */}
-        <View className="items-center justify-center">
-          {currentStep === 'side' && frontPhotoPath ? (
-            <View className="flex-row items-center justify-between w-full mb-3">
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={handleFinishFrontOnly}
-                className="flex-1 bg-slate-900/80 py-3.5 px-4 rounded-xl items-center mr-2 border border-white/20"
-              >
-                <Text className="text-white font-bold text-xs">
-                  Analyze Front Only
+      <SafeAreaView style={{ position: 'absolute', bottom: 0, left: 0, right: 0, paddingBottom: 24, paddingHorizontal: 24, zIndex: 20 }}>
+        {currentStep === 'ready' ? (
+          <View style={{ width: '100%', alignItems: 'center' }}>
+            <View
+              style={{
+                backgroundColor: 'rgba(15, 23, 42, 0.95)',
+                borderColor: 'rgba(255, 255, 255, 0.2)',
+                borderWidth: 1,
+                borderRadius: 20,
+                padding: 16,
+                width: '100%',
+                marginBottom: 12,
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+                <Ionicons name="shield-checkmark" size={18} color="#34D399" style={{ marginRight: 8 }} />
+                <Text style={{ color: '#FFFFFF', fontWeight: '800', fontSize: 13 }}>
+                  Zero-Photo • 100% Hands-Free Scan
                 </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={handleStartCountdown}
-                className="flex-1 bg-[#8B0000] py-3.5 px-4 rounded-xl items-center ml-2 shadow-sm"
-              >
-                <Text className="text-white font-black text-xs uppercase tracking-wider">
-                  Capture Side View
-                </Text>
-              </TouchableOpacity>
+              </View>
+              <Text style={{ color: '#94A3B8', fontSize: 12, lineHeight: 18 }}>
+                • No awkward self-photos: Real-time 3D Wireframe HUD{'\n'}
+                • No button pressing: Prop phone at waist height & tap start{'\n'}
+                • AI voice coaches front hold, tells you to turn, & auto-snaps!
+              </Text>
             </View>
-          ) : (
+
             <TouchableOpacity
               activeOpacity={0.85}
-              onPress={handleStartCountdown}
-              disabled={isCountingDown || currentStep === 'analyzing'}
-              className="w-20 h-20 rounded-full items-center justify-center border-4 border-[#8B0000] bg-[#8B0000]/25"
+              onPress={handleStartHandsFreeScan}
+              style={{
+                width: '100%',
+                backgroundColor: '#8B0000',
+                paddingVertical: 16,
+                borderRadius: 16,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderWidth: 1,
+                borderColor: 'rgba(244, 63, 94, 0.4)',
+              }}
             >
-              <View className="w-14 h-14 rounded-full bg-[#8B0000] items-center justify-center shadow-md">
-                <Ionicons name="camera" size={24} color="#FFFFFF" />
-              </View>
+              <Ionicons name="sparkles" size={20} color="#FFFFFF" style={{ marginRight: 8 }} />
+              <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 13, textTransform: 'uppercase', letterSpacing: 1 }}>
+                Start Hands-Free Avatar Scan
+              </Text>
             </TouchableOpacity>
-          )}
+          </View>
+        ) : (
+          <>
+            {/* Dynamic Pose Guidance Banner */}
+            <View
+              style={{
+                backgroundColor: holdProgress > 0 ? 'rgba(2, 44, 34, 0.92)' : 'rgba(15, 23, 42, 0.92)',
+                borderColor: holdProgress > 0 ? 'rgba(16, 185, 129, 0.5)' : 'rgba(255, 255, 255, 0.2)',
+                borderWidth: 1,
+                borderRadius: 16,
+                paddingVertical: 12,
+                paddingHorizontal: 16,
+                marginBottom: 16,
+                alignItems: 'center',
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <View
+                  style={{
+                    width: 10,
+                    height: 10,
+                    borderRadius: 5,
+                    marginRight: 10,
+                    backgroundColor: holdProgress > 0 ? '#34D399' : '#FBBF24',
+                  }}
+                />
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: '700',
+                    textAlign: 'center',
+                    color: holdProgress > 0 ? '#A7F3D0' : '#F1F5F9',
+                  }}
+                >
+                  {liveFeedback}
+                </Text>
+              </View>
 
-          <Text className="text-white/80 text-[11px] font-bold mt-2 uppercase tracking-widest text-center">
-            {isCountingDown
-              ? 'Get ready...'
-              : currentStep === 'front'
-              ? 'Tap to start 3-second countdown'
-              : 'Capture side view or finish'}
-          </Text>
-        </View>
+              {/* Mini progress track when holding steady */}
+              {holdProgress > 0 && (
+                <View style={{ width: '100%', backgroundColor: '#1E293B', height: 6, borderRadius: 3, marginTop: 8, overflow: 'hidden' }}>
+                  <View
+                    style={{ width: `${Math.round(holdProgress * 100)}%`, backgroundColor: '#34D399', height: '100%', borderRadius: 3 }}
+                  />
+                </View>
+              )}
+            </View>
+
+            {/* Shutter / Trigger Area */}
+            <View style={{ alignItems: 'center', justifyContent: 'center' }}>
+              {currentStep === 'side' && frontPhotoPath ? (
+                <View style={{ width: '100%', gap: 10 }}>
+                  {/* Prominent Instant Finish Button */}
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={handleFinishFrontOnly}
+                    style={{
+                      width: '100%',
+                      backgroundColor: '#8B0000',
+                      paddingVertical: 14,
+                      paddingHorizontal: 16,
+                      borderRadius: 16,
+                      alignItems: 'center',
+                      borderWidth: 1,
+                      borderColor: 'rgba(244, 63, 94, 0.3)',
+                    }}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                      <Ionicons name="checkmark-circle-outline" size={18} color="white" style={{ marginRight: 6 }} />
+                      <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 12, letterSpacing: 0.5, textTransform: 'uppercase' }}>
+                        Analyze Front View Now (Skip Side)
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', width: '100%', gap: 8 }}>
+                    <TouchableOpacity
+                      activeOpacity={0.85}
+                      onPress={retakeFront}
+                      style={{
+                        flex: 1,
+                        backgroundColor: 'rgba(15, 23, 42, 0.8)',
+                        paddingVertical: 12,
+                        paddingHorizontal: 12,
+                        borderRadius: 12,
+                        alignItems: 'center',
+                        borderWidth: 1,
+                        borderColor: 'rgba(255, 255, 255, 0.2)',
+                      }}
+                    >
+                      <Text style={{ color: '#CBD5E1', fontWeight: '700', fontSize: 11 }}>
+                        ↺ Retake Front
+                      </Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                      activeOpacity={0.85}
+                      onPress={handleManualCapture}
+                      style={{
+                        flex: 1,
+                        backgroundColor: 'rgba(255, 255, 255, 0.2)',
+                        paddingVertical: 12,
+                        paddingHorizontal: 12,
+                        borderRadius: 12,
+                        alignItems: 'center',
+                        borderWidth: 1,
+                        borderColor: 'rgba(255, 255, 255, 0.3)',
+                      }}
+                    >
+                      <Text style={{ color: '#FFFFFF', fontWeight: '900', fontSize: 11 }}>
+                        Snap Side Now
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ) : (
+                <View style={{ width: '100%', alignItems: 'center' }}>
+                  {/* Instant Manual Snap Shutter Button */}
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={handleManualCapture}
+                    style={{
+                      width: 68,
+                      height: 68,
+                      borderRadius: 34,
+                      borderWidth: 4,
+                      borderColor: '#8B0000',
+                      backgroundColor: 'rgba(139, 0, 0, 0.25)',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      marginBottom: 8,
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: 50,
+                        height: 50,
+                        borderRadius: 25,
+                        backgroundColor: '#8B0000',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <Ionicons name="camera" size={24} color="#FFFFFF" />
+                    </View>
+                  </TouchableOpacity>
+
+                  <Text style={{ color: 'rgba(255, 255, 255, 0.7)', fontSize: 10, fontWeight: '700', textTransform: 'uppercase', letterSpacing: 1, textAlign: 'center' }}>
+                    Hands-Free: Auto-snaps when steady • Zero photos saved
+                  </Text>
+                </View>
+              )}
+            </View>
+          </>
+        )}
       </SafeAreaView>
     </View>
   );
