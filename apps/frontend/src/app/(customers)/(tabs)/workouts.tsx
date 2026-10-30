@@ -89,17 +89,20 @@ export default function WorkoutsTabScreen() {
       let doneCount = 0;
       prescribed.forEach((pex: any) => {
         const pexName = (pex.name || '').trim().toLowerCase();
-        // Check if executed in any session
-        const inSession = daySessions.some((s) =>
-          (s.exercises || []).some((e: any) => (e.exerciseName || '').trim().toLowerCase() === pexName)
-        );
-        // Check if all sets manually checked
         const setsRequired = pex.sets || 3;
         const allSetsChecked = Array.from({ length: setsRequired }).every(
           (_, sIdx) => !!completedSets[`${pex.id}-${sIdx}`]
         );
+        const targetTotalReps = setsRequired * (pex.reps || 10);
+        const fullRepsInSession = daySessions.some((s) =>
+          (s.exercises || []).some(
+            (e: any) =>
+              (e.exerciseName || '').trim().toLowerCase() === pexName &&
+              (e.repsCompleted || 0) >= targetTotalReps * 0.8
+          )
+        );
 
-        if (inSession || allSetsChecked) {
+        if (allSetsChecked || fullRepsInSession) {
           doneCount++;
         }
       });
@@ -797,11 +800,18 @@ export default function WorkoutsTabScreen() {
                   return WEEKDAY_NAMES[sDate.getDay()] === selectedDayKey;
                 });
                 const exName = (exercise.name || '').trim().toLowerCase();
-                const inSession = daySessions.some((s) =>
-                  (s.exercises || []).some((e: any) => (e.exerciseName || '').trim().toLowerCase() === exName)
-                );
+                const totalSetsCount = exercise.setList.length;
                 const numCompleted = exercise.setList.filter((_: any, sIdx: number) => !!completedSets[`${exercise.id}-${sIdx}`]).length;
-                const isExerciseFinished = inSession || (numCompleted === exercise.setList.length && exercise.setList.length > 0);
+                const allSetsDone = numCompleted === totalSetsCount && totalSetsCount > 0;
+                const targetTotalReps = (exercise.sets || 4) * (exercise.reps || 10);
+                const fullRepsInSession = daySessions.some((s) =>
+                  (s.exercises || []).some(
+                    (e: any) =>
+                      (e.exerciseName || '').trim().toLowerCase() === exName &&
+                      (e.repsCompleted || 0) >= targetTotalReps * 0.8
+                  )
+                );
+                const isExerciseFinished = allSetsDone || (numCompleted === 0 && fullRepsInSession);
                 const nextUncompletedIndex = exercise.setList.findIndex((_: any, sIdx: number) => !completedSets[`${exercise.id}-${sIdx}`]);
                 const activeSetIndex = nextUncompletedIndex !== -1 ? nextUncompletedIndex : 0;
                 const details = safeGetExerciseDetail(exercise.name || exercise.id);
@@ -1047,7 +1057,9 @@ export default function WorkoutsTabScreen() {
                           <Text className={`font-black text-xs uppercase tracking-wider ${
                             isExerciseFinished ? 'text-emerald-800' : 'text-white'
                           }`}>
-                            {isExerciseFinished ? 'Re-do Set with AI Camera' : `Launch Set ${activeSetIndex + 1} with AI Camera`}
+                            {isExerciseFinished 
+                              ? 'All Sets Completed · Tap to Redo' 
+                              : `Launch Set ${activeSetIndex + 1} of ${exercise.sets} with AI Camera`}
                           </Text>
                           <Ionicons 
                             name="chevron-forward" 

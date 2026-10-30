@@ -244,6 +244,16 @@ export default function WorkoutTrackingScreen() {
     }, [defaultRestSecs]);
 
     const [currentSetIndex, setCurrentSetIndex] = useState(initialSetIndex);
+
+    useEffect(() => {
+        if (paramSetIndex !== undefined) {
+            const parsed = parseInt(paramSetIndex, 10);
+            if (!isNaN(parsed) && parsed !== currentSetIndex) {
+                setCurrentSetIndex(parsed);
+                setIsSetCompleted(false);
+            }
+        }
+    }, [paramSetIndex]);
     const [setBaseReps, setSetBaseReps] = useState(0);
     const [isSetCompleted, setIsSetCompleted] = useState(false);
     const [totalSessionReps, setTotalSessionReps] = useState(0);
