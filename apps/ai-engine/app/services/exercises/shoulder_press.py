@@ -21,6 +21,7 @@ DISPLAY_NAME = "Dumbbell Shoulder Press"
 FEEDBACK_MESSAGES = {
     "good_form": "Good form! Keep it up!",
     "idling": "Bring dumbbells to shoulders and press overhead!",
+    "lazy_idling": "Start shoulder press now!",
     "uneven_press": "Press both arms evenly together!",
     "elbows_too_low": "Don't drop your elbows below chest level!",
     "incomplete_rep": "Press all the way up to full lockout!",
@@ -35,6 +36,7 @@ FEEDBACK_MESSAGES = {
 FEEDBACK_COLORS = {
     "good_form": (0, 255, 0),        # Green
     "idling": (150, 150, 150),       # Gray
+    "lazy_idling": (0, 255, 0),       # Green
     "uneven_press": (0, 165, 255),    # Orange
     "elbows_too_low": (0, 0, 255),   # Red
     "incomplete_rep": (0, 255, 255), # Yellow
@@ -66,6 +68,7 @@ def analyze_form(pose_landmarks, state, current_prediction):
         state["override_frames"] = 0
         state["was_pressing"] = False
         state["both_arms_warning"] = False
+        state["good_form_start"] = None
 
     if len(pose_landmarks) <= 16:
         return state, "not_ready"
@@ -150,8 +153,8 @@ def analyze_form(pose_landmarks, state, current_prediction):
     elbows_bent = (l_elbow_angle < 110.0) and (r_elbow_angle < 110.0)
 
     # Hands fully extended overhead
-    both_overhead = (lw.y < nose.y - 0.02) and (rw.y < nose.y - 0.02)
-    both_locked_out = (l_elbow_angle > 145.0) and (r_elbow_angle > 145.0)
+    both_overhead = (lw.y < nose.y - 0.01) and (rw.y < nose.y - 0.01)
+    both_locked_out = (l_elbow_angle > 140.0) and (r_elbow_angle > 140.0)
 
     # Transition to DOWN (Ready to press)
     if wrists_at_shoulders and elbows_bent:
@@ -167,8 +170,8 @@ def analyze_form(pose_landmarks, state, current_prediction):
             state["last_error"] = None
             state["was_pressing"] = False
 
-    # Detect user initiating an upward press
-    if state["stage"] == "down" and avg_wrist_y < avg_shoulder_y - 0.05:
+    # Detect user actively pressing upward past head level (wrists above nose)
+    if state["stage"] == "down" and (lw.y < nose.y and rw.y < nose.y):
         state["was_pressing"] = True
 
     # Transition to UP (Overhead Lockout Trigger)
@@ -196,23 +199,34 @@ def analyze_form(pose_landmarks, state, current_prediction):
             state["stage"] = "up"
             state["was_pressing"] = False
 
-    # Half Rep Warning: Pressed up partially but reversed back down before reaching lockout
+    # Half Rep Warning: Pressed up past head but reversed back down to shoulders without locking out
     elif state.get("was_pressing") and wrists_at_shoulders and not both_overhead and state["stage"] == "down":
         state["override_error"] = "incomplete_rep"
-        state["override_frames"] = 30
+        state["override_frames"] = 15
         state["was_pressing"] = False
         print("  >> Bad rep ignored! (Incomplete lockout)", flush=True)
 
     # 5. Determine Final Verdict for Voice HUD
     if active_errors:
+        state["good_form_start"] = None
         final_prediction = active_errors[0]
     elif state.get("override_frames", 0) > 0:
+        state["good_form_start"] = None
         state["override_frames"] -= 1
         final_prediction = state["override_error"]
     elif state["stage"] == "idle":
+        state["good_form_start"] = None
         final_prediction = "idling"
     else:
         final_prediction = "good_form"
+        # If in ready position (stage == "down" at shoulders) and waiting
+        if state["stage"] == "down" and not state.get("was_pressing"):
+            if state.get("good_form_start") is None:
+                state["good_form_start"] = time.time()
+            elif time.time() - state["good_form_start"] >= 3.0:
+                final_prediction = "lazy_idling"
+        else:
+            state["good_form_start"] = None
 
     return state, final_prediction
 

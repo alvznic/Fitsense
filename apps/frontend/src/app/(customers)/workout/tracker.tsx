@@ -118,6 +118,28 @@ const TRAINED_VIOLATIONS_MAP: Record<string, TrainedViolationInfo> = {
         feedback: 'Slow down your reps!',
     },
 
+    // Dumbbell Shoulder Press (shoulder_press.py)
+    uneven_press: {
+        title: 'Uneven Press',
+        feedback: 'Press both arms evenly together!',
+    },
+    elbows_too_low: {
+        title: 'Elbows Dropped Too Low',
+        feedback: "Don't drop your elbows below chest level!",
+    },
+    incomplete_press: {
+        title: 'Incomplete Lockout',
+        feedback: 'Press all the way up to full lockout!',
+    },
+    back_arched: {
+        title: 'Arched Lower Back',
+        feedback: "Keep your core tight! Don't arch your back.",
+    },
+    elbows_flared: {
+        title: 'Flared Elbows',
+        feedback: 'Keep your elbows slightly in front of you.',
+    },
+
     // Bodyweight Squats (bodyweight_squats.py)
     knees_caving: {
         title: 'Knees Caving In',
@@ -511,7 +533,7 @@ export default function WorkoutTrackingScreen() {
                         const existing = sessionViolationsRef.current.get(normalized);
                         sessionViolationsRef.current.set(normalized, {
                             count: (existing?.count || 0) + 1,
-                            feedback: trained?.feedback || feedbackText,
+                            feedback: feedbackText || trained?.feedback,
                         });
                     }
                 });

@@ -134,6 +134,11 @@ export const HUD: React.FC<HUDProps> = ({
                 return;
             }
 
+            // If the user has already begun performing reps, don't repeat initial idling tutorial prompts
+            if ((rawLabel === 'idling' || rawLabel === 'lazy_idling') && (data?.reps || 0) > 0) {
+                return;
+            }
+
             let textToSpeak = "";
             if (data.feedbacks && data.feedbacks.length > 0) {
                 textToSpeak = data.feedbacks[0];
