@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, Alert, StatusBar, DeviceEventEmitter } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, Alert, StatusBar, DeviceEventEmitter, Modal, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,6 +10,28 @@ import { getCompletedSets, toggleSetCompleted, clearCompletedSets } from '../../
 import { getExerciseDetails, fetchReferenceVideos, subscribeReferenceVideos, ExerciseDetail } from '../../../services/exerciseCatalog';
 import { ExerciseDetailModal } from '../../../components/workout/ExerciseDetailModal';
 import { resolveExerciseWeight } from '../../../services/exerciseWeight';
+
+const INJURY_LIST = [
+  { id: 'None', label: 'None / Full Health', desc: 'No active pain or movement restrictions' },
+  { id: 'Lower Back', label: 'Lower Back', desc: 'Protects lumbar spine and avoids heavy axial loading' },
+  { id: 'Knees', label: 'Knees', desc: 'Avoids deep knee flexion strain and high impact' },
+  { id: 'Shoulders', label: 'Shoulders', desc: 'Substitutes painful overhead presses & rotator cuff strain' },
+  { id: 'Wrists', label: 'Wrists', desc: 'Favors neutral wrist positions over heavy hyperextension' },
+  { id: 'Neck', label: 'Neck / Cervical', desc: 'Avoids cervical spinal stress and trap overload' },
+  { id: 'Elbows', label: 'Elbows', desc: 'Gentle tendon volume for tennis/golfer elbow' },
+  { id: 'Hips', label: 'Hips', desc: 'Protects hip flexors, groin, and pelvic stabilizers' },
+  { id: 'Ankles', label: 'Ankles', desc: 'Emphasizes stable, grounded athletic bases' },
+];
+
+const WEEK_DAYS_LIST = [
+  { key: 'Monday', label: 'Monday', short: 'Mon' },
+  { key: 'Tuesday', label: 'Tuesday', short: 'Tue' },
+  { key: 'Wednesday', label: 'Wednesday', short: 'Wed' },
+  { key: 'Thursday', label: 'Thursday', short: 'Thu' },
+  { key: 'Friday', label: 'Friday', short: 'Fri' },
+  { key: 'Saturday', label: 'Saturday', short: 'Sat' },
+  { key: 'Sunday', label: 'Sunday', short: 'Sun' },
+];
 
 export default function WorkoutsTabScreen() {
   const router = useRouter();
@@ -26,6 +48,17 @@ export default function WorkoutsTabScreen() {
 
   // Available training days from the user's profile
   const [availableDays, setAvailableDays] = useState<string[]>([]);
+
+  // User profile data & injuries for quick routine adaptation
+  const [userProfileData, setUserProfileData] = useState<any>(null);
+  const [userInjuries, setUserInjuries] = useState<string[]>(['None']);
+
+  // Routine Hub Modal & Quick Adjusters State
+  const [isRoutineModalVisible, setIsRoutineModalVisible] = useState(false);
+  const [routineModalView, setRoutineModalView] = useState<'menu' | 'schedule' | 'injuries'>('menu');
+  const [tempSelectedDays, setTempSelectedDays] = useState<string[]>([]);
+  const [tempSelectedInjuries, setTempSelectedInjuries] = useState<string[]>([]);
+  const [isSavingPreferences, setIsSavingPreferences] = useState(false);
   
   // Exercise expansion state
   const [expandedIndex, setExpandedIndex] = useState<number>(0);
@@ -210,10 +243,17 @@ export default function WorkoutsTabScreen() {
         setWeekSessions(sessionsRes.data);
       }
 
-      // Use the profile's availableDays as the source of truth
-      const profileDays: string[] = profileRes.data?.availableDays || [];
-      if (profileDays.length > 0) {
-        setAvailableDays(profileDays);
+      if (profileRes.data) {
+        setUserProfileData(profileRes.data);
+        const profileDays: string[] = profileRes.data?.availableDays || [];
+        if (profileDays.length > 0) {
+          setAvailableDays(profileDays);
+        }
+        if (Array.isArray(profileRes.data?.injuries) && profileRes.data.injuries.length > 0) {
+          setUserInjuries(profileRes.data.injuries);
+        } else {
+          setUserInjuries(['None']);
+        }
       }
     } catch (error) {
       console.error('Error fetching plans:', error);
@@ -280,6 +320,127 @@ export default function WorkoutsTabScreen() {
         }
       ]
     );
+  };
+
+  const handleOpenRoutineMenu = () => {
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    } catch {}
+    setRoutineModalView('menu');
+    setIsRoutineModalVisible(true);
+  };
+
+  const handleSaveSchedule = async () => {
+    if (tempSelectedDays.length === 0) {
+      Alert.alert("Schedule Selection", "Please select at least 1 training day.");
+      return;
+    }
+    try {
+      setIsSavingPreferences(true);
+      try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch {}
+
+      // Preserve all locked past and completed days to safeguard data integrity
+      const DAY_ORDER: Record<string, number> = {
+        monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6, sunday: 7
+      };
+      const currentDayNum = new Date().getDay();
+      const todayIso = currentDayNum === 0 ? 7 : currentDayNum;
+      
+      const lockedDaysToKeep = availableDays.filter((d) => {
+        const dIso = DAY_ORDER[d.toLowerCase()] ?? 8;
+        const isPast = dIso < todayIso;
+        const isDone = dayCompletionStatus.completed.includes(d.toLowerCase());
+        return isPast || isDone;
+      });
+
+      const finalDays = Array.from(new Set([...tempSelectedDays, ...lockedDaysToKeep]));
+
+      const payload = {
+        ...(userProfileData || {}),
+        availableDays: finalDays,
+        commitmentDays: finalDays.length,
+        injuries: userInjuries.length > 0 ? userInjuries : ['None'],
+      };
+      await api.post('/auth/onboarding', payload);
+
+      const genRes = await api.post('/workouts/generate');
+      let updatedPlans: any[] = [];
+      if (Array.isArray(genRes.data)) {
+        updatedPlans = genRes.data;
+      } else if (genRes.data?.data && Array.isArray(genRes.data.data)) {
+        updatedPlans = genRes.data.data;
+      }
+
+      setAvailableDays(finalDays);
+      if (updatedPlans.length > 0) {
+        setWeeklyPlans(updatedPlans);
+      }
+
+      if (!finalDays.some(d => d.toLowerCase() === selectedDay.toLowerCase())) {
+        setSelectedDay(finalDays[0] || 'Monday');
+      }
+
+      DeviceEventEmitter.emit('WORKOUTS_UPDATED', {
+        availableDays: tempSelectedDays,
+        plans: updatedPlans,
+        targetDay: tempSelectedDays[0],
+      });
+
+      try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch {}
+      setIsRoutineModalVisible(false);
+      setRoutineModalView('menu');
+      await fetchPlans();
+    } catch (error) {
+      console.error("Failed to update training schedule:", error);
+      Alert.alert("Update Failed", "Could not update training schedule. Please try again.");
+    } finally {
+      setIsSavingPreferences(false);
+    }
+  };
+
+  const handleSaveInjuries = async () => {
+    try {
+      setIsSavingPreferences(true);
+      try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch {}
+
+      const finalInjuries = tempSelectedInjuries.length === 0 ? ['None'] : tempSelectedInjuries;
+
+      const payload = {
+        ...(userProfileData || {}),
+        availableDays: availableDays,
+        injuries: finalInjuries,
+      };
+      await api.post('/auth/onboarding', payload);
+
+      const genRes = await api.post('/workouts/generate');
+      let updatedPlans: any[] = [];
+      if (Array.isArray(genRes.data)) {
+        updatedPlans = genRes.data;
+      } else if (genRes.data?.data && Array.isArray(genRes.data.data)) {
+        updatedPlans = genRes.data.data;
+      }
+
+      setUserInjuries(finalInjuries);
+      if (updatedPlans.length > 0) {
+        setWeeklyPlans(updatedPlans);
+      }
+
+      DeviceEventEmitter.emit('WORKOUTS_UPDATED', {
+        availableDays: availableDays,
+        plans: updatedPlans,
+        targetDay: selectedDay,
+      });
+
+      try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch {}
+      setIsRoutineModalVisible(false);
+      setRoutineModalView('menu');
+      await fetchPlans();
+    } catch (error) {
+      console.error("Failed to update injuries:", error);
+      Alert.alert("Update Failed", "Could not update injury protections. Please try again.");
+    } finally {
+      setIsSavingPreferences(false);
+    }
   };
 
   const toggleSet = async (key: string) => {
@@ -429,61 +590,76 @@ export default function WorkoutsTabScreen() {
 
       {/* Top Header */}
       <View className="px-6 pt-3 pb-2 bg-[#F8FAFC]">
-        <View className="flex-row items-center justify-between mb-1">
-          <Text className="text-slate-400 text-[11px] font-black tracking-widest uppercase">
-            AI WORKOUT ROUTINE
-          </Text>
-          {weeklyProgramName ? (
-            <View className="bg-rose-50 px-2.5 py-0.5 rounded-full border border-rose-200/70">
-              <Text className="text-[#E61E4D] text-[10px] font-black uppercase tracking-wider">
-                {weeklyProgramName}
-              </Text>
-            </View>
-          ) : null}
-        </View>
-        
-        <View className="flex-row justify-between items-center mb-1">
-          <View className="flex-1 mr-2">
-            <Text className="text-3xl font-black text-slate-900 tracking-tight" numberOfLines={1}>
-              {weeklyProgramName || 'Weekly Schedule'}
+        {/* Eyebrow & Action Menu Button Row */}
+        <View className="flex-row items-center justify-between mb-1.5">
+          <View className="flex-row items-center">
+            <View className="w-2 h-2 rounded-full bg-[#E61E4D] mr-2" />
+            <Text className="text-slate-400 text-[11px] font-black tracking-widest uppercase">
+              AI WORKOUT PLAN
             </Text>
           </View>
 
-          <View className="flex-row items-center">
-            <TouchableOpacity 
-              activeOpacity={0.8}
-              onPress={handleResetChecklist}
-              className="bg-white border border-slate-200 px-3 py-1.5 rounded-full flex-row items-center mr-2"
-            >
-              <Ionicons name="checkmark-circle-outline" size={14} color="#64748B" style={{ marginRight: 3 }} />
-              <Text className="text-slate-600 font-extrabold text-xs">Clear</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity 
-              activeOpacity={0.8}
-              onPress={handleRegenerate}
-              disabled={isGenerating}
-              className="bg-white border border-slate-200 px-3.5 py-1.5 rounded-full flex-row items-center"
-            >
-              {isGenerating ? (
-                <ActivityIndicator size="small" color="#E61E4D" />
-              ) : (
-                <>
-                  <Ionicons name="refresh" size={14} color="#E61E4D" style={{ marginRight: 4 }} />
-                  <Text className="text-[#E61E4D] font-extrabold text-xs">Reset</Text>
-                </>
-              )}
-            </TouchableOpacity>
-          </View>
+          {/* Sleek 3-Dots Action Menu Button */}
+          <TouchableOpacity 
+            activeOpacity={0.75}
+            onPress={handleOpenRoutineMenu}
+            disabled={isGenerating}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            className="w-9 h-9 rounded-full bg-white border border-slate-200/90 items-center justify-center shadow-xs"
+          >
+            {isGenerating ? (
+              <ActivityIndicator size="small" color="#E61E4D" />
+            ) : (
+              <Ionicons name="ellipsis-horizontal" size={18} color="#475569" />
+            )}
+          </TouchableOpacity>
         </View>
 
-        {/* Training days info - dynamic from profile */}
-        <Text className="text-slate-400 text-xs font-semibold mt-0.5">
-          Training days:{' '}
-          <Text className="text-[#E61E4D] font-bold">
-            {availableDays.length > 0 ? availableDays.join(' · ') : 'Loading...'}
-          </Text>
+        {/* Weekly Plan Name: 100% Full-Width, Unclipped & Breathable */}
+        <Text className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight leading-tight">
+          {weeklyProgramName || 'Weekly Workout Schedule'}
         </Text>
+
+        {/* Interactive Schedule & Quick Adjust Pill Strip */}
+        <View className="flex-row items-center mt-2 flex-wrap gap-2">
+          <TouchableOpacity
+            activeOpacity={0.75}
+            onPress={() => {
+              setTempSelectedDays([...availableDays]);
+              setRoutineModalView('schedule');
+              setIsRoutineModalVisible(true);
+            }}
+            className="flex-row items-center bg-white px-3 py-1 rounded-full border border-slate-200/90 shadow-xs"
+          >
+            <Ionicons name="calendar-outline" size={12} color="#E61E4D" style={{ marginRight: 5 }} />
+            <Text className="text-slate-500 text-xs font-semibold">
+              Schedule:{' '}
+              <Text className="text-slate-800 font-bold">
+                {availableDays.length > 0 ? availableDays.join(' · ') : 'Configure Days'}
+              </Text>
+            </Text>
+            <Ionicons name="pencil" size={10} color="#94A3B8" style={{ marginLeft: 6 }} />
+          </TouchableOpacity>
+
+          {/* Quick Injury Tag indicator if any */}
+          {userInjuries.length > 0 && !userInjuries.includes('None') && (
+            <TouchableOpacity
+              activeOpacity={0.75}
+              onPress={() => {
+                setTempSelectedInjuries([...userInjuries]);
+                setRoutineModalView('injuries');
+                setIsRoutineModalVisible(true);
+              }}
+              className="flex-row items-center bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200 shadow-xs"
+            >
+              <Ionicons name="shield-checkmark" size={12} color="#D97706" style={{ marginRight: 4 }} />
+              <Text className="text-amber-800 text-[11px] font-extrabold">
+                {userInjuries.length} Joint {userInjuries.length === 1 ? 'Protection' : 'Protections'}
+              </Text>
+              <Ionicons name="pencil" size={10} color="#D97706" style={{ marginLeft: 5 }} />
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
 
       <ScrollView 
@@ -1087,6 +1263,423 @@ export default function WorkoutsTabScreen() {
           onLaunchTracker={handleLaunchTrackerFromModal}
         />
       ) : null}
+
+      {/* Routine & AI Controls Modal */}
+      <Modal
+        visible={isRoutineModalVisible}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => {
+          if (routineModalView !== 'menu') {
+            setRoutineModalView('menu');
+          } else {
+            setIsRoutineModalVisible(false);
+          }
+        }}
+      >
+        <KeyboardAvoidingView 
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          className="flex-1 justify-end bg-slate-950/60"
+        >
+          <TouchableOpacity 
+            activeOpacity={1} 
+            onPress={() => setIsRoutineModalVisible(false)}
+            className="flex-1"
+          />
+
+          <View className="bg-white rounded-t-[32px] px-6 pt-3 pb-9 max-h-[88%] shadow-2xl">
+            {/* Grab Handle */}
+            <View className="w-12 h-1.5 rounded-full bg-slate-200 self-center mb-3" />
+
+            {/* View 1: Main Routine Menu */}
+            {routineModalView === 'menu' && (
+              <View>
+                <View className="flex-row items-center justify-between mb-4">
+                  <View>
+                    <Text className="text-slate-900 font-black text-xl">Routine Options</Text>
+                    <Text className="text-slate-400 text-xs font-medium mt-0.5">
+                      Personalize schedule, protect joints, or reset
+                    </Text>
+                  </View>
+                  <TouchableOpacity 
+                    activeOpacity={0.7}
+                    onPress={() => setIsRoutineModalVisible(false)}
+                    className="w-8 h-8 rounded-full bg-slate-100 items-center justify-center"
+                  >
+                    <Ionicons name="close" size={18} color="#64748B" />
+                  </TouchableOpacity>
+                </View>
+
+                <View className="gap-2.5">
+                  {/* Adjust Schedule Card */}
+                  <TouchableOpacity
+                    activeOpacity={0.75}
+                    onPress={() => {
+                      setTempSelectedDays([...availableDays]);
+                      setRoutineModalView('schedule');
+                    }}
+                    className="flex-row items-center justify-between p-4 rounded-2xl bg-slate-50 border border-slate-200/70"
+                  >
+                    <View className="flex-row items-center flex-1 mr-2">
+                      <View className="w-11 h-11 rounded-2xl bg-rose-50 border border-rose-100 items-center justify-center mr-3.5">
+                        <Ionicons name="calendar" size={20} color="#E61E4D" />
+                      </View>
+                      <View className="flex-1">
+                        <Text className="text-slate-900 font-extrabold text-sm">Adjust Training Days</Text>
+                        <Text className="text-slate-500 font-medium text-xs mt-0.5" numberOfLines={1}>
+                          {availableDays.length > 0 ? availableDays.join(' · ') : 'Configure days'}
+                        </Text>
+                      </View>
+                    </View>
+                    <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
+                  </TouchableOpacity>
+
+                  {/* Injuries & Joint Care Card */}
+                  <TouchableOpacity
+                    activeOpacity={0.75}
+                    onPress={() => {
+                      setTempSelectedInjuries([...userInjuries]);
+                      setRoutineModalView('injuries');
+                    }}
+                    className="flex-row items-center justify-between p-4 rounded-2xl bg-slate-50 border border-slate-200/70"
+                  >
+                    <View className="flex-row items-center flex-1 mr-2">
+                      <View className="w-11 h-11 rounded-2xl bg-amber-50 border border-amber-100 items-center justify-center mr-3.5">
+                        <Ionicons name="shield-checkmark" size={20} color="#D97706" />
+                      </View>
+                      <View className="flex-1">
+                        <Text className="text-slate-900 font-extrabold text-sm">Injuries & Joint Care</Text>
+                        <Text className="text-slate-500 font-medium text-xs mt-0.5" numberOfLines={1}>
+                          {userInjuries.length > 0 && !userInjuries.includes('None')
+                            ? userInjuries.join(', ')
+                            : 'No active injuries · Tap to adjust'}
+                        </Text>
+                      </View>
+                    </View>
+                    <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
+                  </TouchableOpacity>
+
+                  {/* Regenerate AI Plan Card */}
+                  <TouchableOpacity
+                    activeOpacity={0.75}
+                    onPress={() => {
+                      setIsRoutineModalVisible(false);
+                      setTimeout(() => handleRegenerate(), 200);
+                    }}
+                    className="flex-row items-center justify-between p-4 rounded-2xl bg-slate-50 border border-slate-200/70"
+                  >
+                    <View className="flex-row items-center flex-1 mr-2">
+                      <View className="w-11 h-11 rounded-2xl bg-cyan-50 border border-cyan-100 items-center justify-center mr-3.5">
+                        <Ionicons name="sparkles" size={19} color="#00A3BF" />
+                      </View>
+                      <View className="flex-1">
+                        <Text className="text-slate-900 font-extrabold text-sm">Regenerate AI Plan</Text>
+                        <Text className="text-slate-500 font-medium text-xs mt-0.5">
+                          Build fresh routines tailored to your profile
+                        </Text>
+                      </View>
+                    </View>
+                    <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
+                  </TouchableOpacity>
+
+                  {/* Reset Today's Checklist Card */}
+                  <TouchableOpacity
+                    activeOpacity={0.75}
+                    onPress={() => {
+                      setIsRoutineModalVisible(false);
+                      setTimeout(() => handleResetChecklist(), 200);
+                    }}
+                    className="flex-row items-center justify-between p-4 rounded-2xl bg-slate-50 border border-slate-200/70"
+                  >
+                    <View className="flex-row items-center flex-1 mr-2">
+                      <View className="w-11 h-11 rounded-2xl bg-slate-100 border border-slate-200 items-center justify-center mr-3.5">
+                        <Ionicons name="refresh-circle-outline" size={20} color="#475569" />
+                      </View>
+                      <View className="flex-1">
+                        <Text className="text-slate-900 font-extrabold text-sm">Reset Today's Checklist</Text>
+                        <Text className="text-slate-500 font-medium text-xs mt-0.5">
+                          Uncheck all completed sets to restart today
+                        </Text>
+                      </View>
+                    </View>
+                    <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
+                  </TouchableOpacity>
+                </View>
+              </View>
+            )}
+
+            {/* View 2: Training Days Rescheduler */}
+            {routineModalView === 'schedule' && (
+              <View>
+                <View className="flex-row items-center justify-between mb-2">
+                  <TouchableOpacity 
+                    onPress={() => setRoutineModalView('menu')}
+                    className="flex-row items-center py-1 pr-2"
+                  >
+                    <Ionicons name="chevron-back" size={18} color="#E61E4D" style={{ marginRight: 2 }} />
+                    <Text className="text-[#E61E4D] font-extrabold text-xs">Back</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity 
+                    onPress={() => setIsRoutineModalVisible(false)}
+                    className="w-8 h-8 rounded-full bg-slate-100 items-center justify-center"
+                  >
+                    <Ionicons name="close" size={18} color="#64748B" />
+                  </TouchableOpacity>
+                </View>
+
+                <Text className="text-slate-900 font-black text-xl">Select Training Days</Text>
+                <Text className="text-slate-400 text-xs font-medium mt-1 mb-3.5 leading-4">
+                  Select your available workout days. Upcoming AI routines will automatically re-align to this schedule.
+                </Text>
+
+                <ScrollView className="max-h-[290px] mb-4" showsVerticalScrollIndicator={false}>
+                  <View className="gap-2">
+                    {WEEK_DAYS_LIST.map((item) => {
+                      const isSelected = tempSelectedDays.some(d => d.toLowerCase() === item.key.toLowerCase());
+                      const DAY_ORDER: Record<string, number> = {
+                        monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6, sunday: 7
+                      };
+                      const currentDayNum = new Date().getDay();
+                      const todayIso = currentDayNum === 0 ? 7 : currentDayNum;
+                      const itemIso = DAY_ORDER[item.key.toLowerCase()] ?? 8;
+                      const isPastDay = itemIso < todayIso;
+                      const isCompletedDay = dayCompletionStatus.completed.includes(item.key.toLowerCase());
+                      const isLocked = isPastDay || isCompletedDay;
+
+                      const handlePressDay = () => {
+                        if (isLocked) {
+                          try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning); } catch {}
+                          Alert.alert(
+                            "Day Locked",
+                            isCompletedDay
+                              ? "Completed workouts are preserved and cannot be unselected from your schedule."
+                              : "Past days cannot be modified to protect your workout history."
+                          );
+                          return;
+                        }
+
+                        try { Haptics.selectionAsync(); } catch {}
+                        setTempSelectedDays(prev => {
+                          const exists = prev.some(d => d.toLowerCase() === item.key.toLowerCase());
+                          if (exists) {
+                            return prev.filter(d => d.toLowerCase() !== item.key.toLowerCase());
+                          } else {
+                            return [...prev, item.key];
+                          }
+                        });
+                      };
+
+                      return (
+                        <TouchableOpacity
+                          key={item.key}
+                          activeOpacity={isLocked ? 0.9 : 0.8}
+                          onPress={handlePressDay}
+                          className={`flex-row items-center justify-between p-3.5 rounded-2xl border ${
+                            isLocked
+                              ? isSelected 
+                                ? 'bg-slate-100/90 border-slate-200' 
+                                : 'bg-slate-50 border-slate-200/60 opacity-60'
+                              : isSelected 
+                                ? 'bg-rose-50/80 border-[#E61E4D]' 
+                                : 'bg-slate-50 border-slate-200/80'
+                          }`}
+                        >
+                          <View className="flex-row items-center flex-1 mr-2">
+                            <View 
+                              className={`w-6 h-6 rounded-full items-center justify-center mr-3 border ${
+                                isLocked
+                                  ? isSelected 
+                                    ? 'bg-slate-400 border-slate-400' 
+                                    : 'bg-slate-200 border-slate-300'
+                                  : isSelected 
+                                    ? 'bg-[#E61E4D] border-[#E61E4D]' 
+                                    : 'bg-white border-slate-300'
+                              }`}
+                            >
+                              {isLocked ? (
+                                <Ionicons name="lock-closed" size={11} color="#FFFFFF" />
+                              ) : isSelected ? (
+                                <Ionicons name="checkmark" size={14} color="#FFFFFF" />
+                              ) : null}
+                            </View>
+
+                            <View className="flex-1">
+                              <Text className={`font-extrabold text-sm ${
+                                isLocked 
+                                  ? 'text-slate-600' 
+                                  : isSelected 
+                                    ? 'text-slate-900' 
+                                    : 'text-slate-600'
+                              }`}>
+                                {item.label}
+                              </Text>
+                              {isLocked && (
+                                <Text className="text-slate-400 font-semibold text-[10px] mt-0.5">
+                                  {isCompletedDay ? 'Completed routine · History protected' : 'Past day · History protected'}
+                                </Text>
+                              )}
+                            </View>
+                          </View>
+
+                          <View className={`px-2.5 py-0.5 rounded-full flex-row items-center ${
+                            isLocked
+                              ? isSelected 
+                                ? 'bg-slate-200/70' 
+                                : 'bg-slate-200/40'
+                              : isSelected 
+                                ? 'bg-[#FFF1F2]' 
+                                : 'bg-slate-200/60'
+                          }`}>
+                            {isLocked && (
+                              <Ionicons name="lock-closed" size={9} color="#64748B" style={{ marginRight: 3 }} />
+                            )}
+                            <Text className={`font-black text-[10px] uppercase tracking-wider ${
+                              isLocked
+                                ? 'text-slate-500'
+                                : isSelected 
+                                  ? 'text-[#E61E4D]' 
+                                  : 'text-slate-500'
+                            }`}>
+                              {isLocked 
+                                ? (isSelected ? 'LOCKED' : 'PAST REST') 
+                                : (isSelected ? 'TRAINING DAY' : 'REST')}
+                            </Text>
+                          </View>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </ScrollView>
+
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  disabled={isSavingPreferences}
+                  onPress={handleSaveSchedule}
+                  className="w-full bg-[#E61E4D] py-4 rounded-2xl items-center justify-center flex-row shadow-md shadow-rose-500/25"
+                >
+                  {isSavingPreferences ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <>
+                      <Ionicons name="checkmark-sharp" size={17} color="#FFFFFF" style={{ marginRight: 6 }} />
+                      <Text className="text-white font-black text-xs uppercase tracking-wider">
+                        Save & Adapt Schedule ({tempSelectedDays.length} Days)
+                      </Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {/* View 3: Injuries & Joint Limitations */}
+            {routineModalView === 'injuries' && (
+              <View>
+                <View className="flex-row items-center justify-between mb-2">
+                  <TouchableOpacity 
+                    onPress={() => setRoutineModalView('menu')}
+                    className="flex-row items-center py-1 pr-2"
+                  >
+                    <Ionicons name="chevron-back" size={18} color="#E61E4D" style={{ marginRight: 2 }} />
+                    <Text className="text-[#E61E4D] font-extrabold text-xs">Back</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity 
+                    onPress={() => setIsRoutineModalVisible(false)}
+                    className="w-8 h-8 rounded-full bg-slate-100 items-center justify-center"
+                  >
+                    <Ionicons name="close" size={18} color="#64748B" />
+                  </TouchableOpacity>
+                </View>
+
+                <Text className="text-slate-900 font-black text-xl">Injuries & Limitations</Text>
+                <Text className="text-slate-400 text-xs font-medium mt-1 mb-3.5 leading-4">
+                  Flag any painful joints or injuries. The AI will remove aggravating exercises and substitute joint-friendly movements.
+                </Text>
+
+                <ScrollView className="max-h-[290px] mb-4" showsVerticalScrollIndicator={false}>
+                  <View className="gap-2">
+                    {INJURY_LIST.map((item) => {
+                      const isSelected = item.id === 'None'
+                        ? tempSelectedInjuries.includes('None') || tempSelectedInjuries.length === 0
+                        : tempSelectedInjuries.some(i => i.toLowerCase() === item.id.toLowerCase());
+
+                      return (
+                        <TouchableOpacity
+                          key={item.id}
+                          activeOpacity={0.8}
+                          onPress={() => {
+                            try { Haptics.selectionAsync(); } catch {}
+                            if (item.id === 'None') {
+                              setTempSelectedInjuries(['None']);
+                            } else {
+                              setTempSelectedInjuries(prev => {
+                                const withoutNone = prev.filter(i => i !== 'None');
+                                const exists = withoutNone.some(i => i.toLowerCase() === item.id.toLowerCase());
+                                const updated = exists
+                                  ? withoutNone.filter(i => i.toLowerCase() !== item.id.toLowerCase())
+                                  : [...withoutNone, item.id];
+                                return updated.length === 0 ? ['None'] : updated;
+                              });
+                            }
+                          }}
+                          className={`p-3.5 rounded-2xl border ${
+                            isSelected 
+                              ? 'bg-rose-50/80 border-[#E61E4D]' 
+                              : 'bg-slate-50 border-slate-200/80'
+                          }`}
+                        >
+                          <View className="flex-row items-center justify-between">
+                            <View className="flex-row items-center flex-1 mr-2">
+                              <View 
+                                className={`w-6 h-6 rounded-full items-center justify-center mr-3 border ${
+                                  isSelected ? 'bg-[#E61E4D] border-[#E61E4D]' : 'bg-white border-slate-300'
+                                }`}
+                              >
+                                {isSelected && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
+                              </View>
+                              <View className="flex-1">
+                                <Text className={`font-extrabold text-sm ${isSelected ? 'text-slate-900' : 'text-slate-700'}`}>
+                                  {item.label}
+                                </Text>
+                                <Text className="text-slate-500 font-medium text-xs mt-0.5 leading-4">
+                                  {item.desc}
+                                </Text>
+                              </View>
+                            </View>
+
+                            {isSelected && item.id !== 'None' && (
+                              <View className="bg-[#FFF1F2] px-2 py-0.5 rounded-md border border-[#FECDD3]">
+                                <Text className="text-[#E61E4D] font-extrabold text-[10px]">PROTECTED</Text>
+                              </View>
+                            )}
+                          </View>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </ScrollView>
+
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  disabled={isSavingPreferences}
+                  onPress={handleSaveInjuries}
+                  className="w-full bg-[#E61E4D] py-4 rounded-2xl items-center justify-center flex-row shadow-md shadow-rose-500/25"
+                >
+                  {isSavingPreferences ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <>
+                      <Ionicons name="shield-checkmark" size={17} color="#FFFFFF" style={{ marginRight: 6 }} />
+                      <Text className="text-white font-black text-xs uppercase tracking-wider">
+                        Save & Adapt AI Protection
+                      </Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              </View>
+            )}
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </SafeAreaView>
   );
 }
