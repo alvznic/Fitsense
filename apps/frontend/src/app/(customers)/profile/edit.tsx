@@ -328,7 +328,7 @@ export default function EditProfileScreen() {
       // Await workout routine generation so remaining days (e.g. Sunday) are generated before navigating back
       let updatedPlans: any[] = [];
       try {
-        const genRes = await api.post('/workouts/generate');
+        const genRes = await api.post('/workouts/generate', { forceRegenerate: true });
         if (Array.isArray(genRes.data)) {
           updatedPlans = genRes.data;
         } else if (genRes.data?.data && Array.isArray(genRes.data.data)) {

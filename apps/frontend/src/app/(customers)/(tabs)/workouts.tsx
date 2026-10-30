@@ -72,6 +72,13 @@ export default function WorkoutsTabScreen() {
   const [, setRefVideosTick] = useState<number>(0);
   const [completedWeekDays, setCompletedWeekDays] = useState<string[]>([]);
 
+  // 1-Tap Exercise Swapper State
+  const [isSwapModalVisible, setIsSwapModalVisible] = useState(false);
+  const [selectedExerciseForSwap, setSelectedExerciseForSwap] = useState<any>(null);
+  const [swapAlternatives, setSwapAlternatives] = useState<any[]>([]);
+  const [isLoadingAlternatives, setIsLoadingAlternatives] = useState(false);
+  const [isSwappingExercise, setIsSwappingExercise] = useState(false);
+
   // Full 7-day schedule starting on Sunday - no hardcoded training flags
   const DAYS = [
     { key: 'Sunday', label: 'SUN' },
@@ -462,6 +469,13 @@ export default function WorkoutsTabScreen() {
       setIsRoutineModalVisible(false);
       setRoutineModalView('menu');
       await fetchPlans();
+
+      if (!finalInjuries.includes('None')) {
+        Alert.alert(
+          "Routines Adapted",
+          `Your workouts for today and remaining days have been automatically adapted to avoid ${finalInjuries.join(', ')} strain.`
+        );
+      }
     } catch (error: any) {
       console.error("Failed to update injuries:", error?.response?.data || error);
       const msg = error?.response?.data?.message;
@@ -560,6 +574,57 @@ export default function WorkoutsTabScreen() {
         restSecs: String(match?.restSecs || match?.restTime || 60),
       }
     });
+  };
+
+  const openSwapModal = async (exercise: any) => {
+    try {
+      Haptics.selectionAsync();
+    } catch {}
+    setSelectedExerciseForSwap(exercise);
+    setIsSwapModalVisible(true);
+    setIsLoadingAlternatives(true);
+    setSwapAlternatives([]);
+    try {
+      const res = await api.get(`/workouts/exercises/${exercise.id}/alternatives`);
+      if (res.data?.alternatives) {
+        setSwapAlternatives(res.data.alternatives);
+      }
+    } catch (err) {
+      console.error('Failed to fetch exercise alternatives:', err);
+    } finally {
+      setIsLoadingAlternatives(false);
+    }
+  };
+
+  const handleSelectSwap = async (alt: any) => {
+    if (!selectedExerciseForSwap) return;
+    try {
+      setIsSwappingExercise(true);
+      try {
+        Haptics.selectionAsync();
+      } catch {}
+      const res = await api.post(`/workouts/exercises/${selectedExerciseForSwap.id}/swap`, {
+        newExerciseName: alt.name,
+        targetWeight: alt.targetWeight,
+      });
+
+      if (res.data?.data) {
+        const updatedPlan = res.data.data;
+        setWeeklyPlans((prev) =>
+          prev.map((p) => (p.id === updatedPlan.id ? { ...p, exercises: updatedPlan.exercises } : p))
+        );
+      }
+      try {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } catch {}
+      setIsSwapModalVisible(false);
+      Alert.alert('Exercise Swapped', `Replaced with ${alt.name}. Your routine has been updated.`);
+    } catch (err: any) {
+      console.error('Failed to swap exercise:', err);
+      Alert.alert('Swap Failed', err?.response?.data?.message || 'Could not swap exercise. Please try again.');
+    } finally {
+      setIsSwappingExercise(false);
+    }
   };
 
   const getModelId = (name: string) => {
@@ -963,6 +1028,37 @@ export default function WorkoutsTabScreen() {
                   </Text>
                 ) : null}
 
+                {/* Joint Protection Active Banner */}
+                {userInjuries.length > 0 && !userInjuries.includes('None') && (
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => {
+                      setTempSelectedInjuries([...userInjuries]);
+                      setRoutineModalView('injuries');
+                      setIsRoutineModalVisible(true);
+                    }}
+                    className="bg-amber-50/90 border border-amber-200/90 rounded-2xl p-3 mt-3 flex-row items-center justify-between"
+                  >
+                    <View className="flex-row items-center flex-1 mr-2">
+                      <View className="w-7 h-7 rounded-full bg-amber-100 items-center justify-center mr-2.5">
+                        <Ionicons name="shield-checkmark" size={16} color="#D97706" />
+                      </View>
+                      <View className="flex-1">
+                        <Text className="text-amber-950 text-xs font-extrabold">
+                          Joint Protection Active
+                        </Text>
+                        <Text className="text-amber-700 text-[11px] font-medium mt-0.5" numberOfLines={1}>
+                          Adapted to avoid {userInjuries.join(', ')} strain
+                        </Text>
+                      </View>
+                    </View>
+                    <View className="bg-amber-200/80 px-2 py-0.5 rounded-full flex-row items-center">
+                      <Text className="text-amber-900 font-black text-[10px]">EDIT</Text>
+                      <Ionicons name="chevron-forward" size={10} color="#78350F" style={{ marginLeft: 1 }} />
+                    </View>
+                  </TouchableOpacity>
+                )}
+
                 {/* Program & Target Footer Strip */}
                 <View className="flex-row items-center justify-between mt-3.5 pt-3 border-t border-slate-100 flex-wrap gap-2">
                   <View className="flex-row items-center flex-1 min-w-[130px]">
@@ -1102,8 +1198,18 @@ export default function WorkoutsTabScreen() {
                         </View>
                       </TouchableOpacity>
 
-                      {/* Right Action Icons: Dedicated "Guide" Button + Chevron */}
+                      {/* Right Action Icons: Dedicated "Swap" & "Guide" Buttons + Chevron */}
                       <View className="flex-row items-center gap-1.5">
+                        <TouchableOpacity
+                          activeOpacity={0.8}
+                          onPress={() => openSwapModal(exercise)}
+                          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                          className="bg-amber-50 border border-amber-200/90 px-2.5 py-1.5 rounded-xl flex-row items-center"
+                        >
+                          <Ionicons name="swap-horizontal" size={13} color="#D97706" style={{ marginRight: 3 }} />
+                          <Text className="text-amber-800 font-extrabold text-xs">Swap</Text>
+                        </TouchableOpacity>
+
                         <TouchableOpacity
                           activeOpacity={0.8}
                           onPress={() => openExerciseDetails(exercise)}
@@ -1706,6 +1812,165 @@ export default function WorkoutsTabScreen() {
                 </TouchableOpacity>
               </View>
             )}
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* 1-Tap Exercise Swapper Modal */}
+      <Modal
+        visible={isSwapModalVisible}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => setIsSwapModalVisible(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          className="flex-1 justify-end bg-slate-950/60"
+        >
+          <TouchableOpacity
+            activeOpacity={1}
+            onPress={() => setIsSwapModalVisible(false)}
+            className="flex-1"
+          />
+
+          <View className="bg-white rounded-t-[32px] px-6 pt-3 pb-9 max-h-[85%] shadow-2xl">
+            {/* Grab Handle */}
+            <View className="w-12 h-1.5 rounded-full bg-slate-200 self-center mb-3" />
+
+            {/* Modal Header */}
+            <View className="flex-row items-center justify-between mb-3">
+              <View>
+                <Text className="text-slate-900 font-black text-xl">Swap Exercise</Text>
+                <Text className="text-slate-400 text-xs font-medium mt-0.5">
+                  Select a joint-safe, equipment-matched alternative
+                </Text>
+              </View>
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={() => setIsSwapModalVisible(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 items-center justify-center"
+              >
+                <Ionicons name="close" size={18} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+
+            {/* Current Exercise Banner */}
+            {selectedExerciseForSwap && (
+              <View className="bg-slate-50 border border-slate-200/90 rounded-2xl p-3.5 mb-3.5 flex-row items-center justify-between">
+                <View className="flex-row items-center flex-1 mr-2">
+                  <View className="w-10 h-10 rounded-xl bg-slate-200 items-center justify-center mr-3 overflow-hidden">
+                    <Image
+                      source={{ uri: safeGetExerciseDetail(selectedExerciseForSwap.name).imageUrl }}
+                      style={{ width: 40, height: 40 }}
+                      contentFit="cover"
+                    />
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-slate-400 font-bold text-[10px] uppercase tracking-wider">
+                      Replacing Current Exercise
+                    </Text>
+                    <Text className="text-slate-900 font-extrabold text-sm" numberOfLines={1}>
+                      {selectedExerciseForSwap.name}
+                    </Text>
+                    <Text className="text-slate-500 font-medium text-xs mt-0.5">
+                      {selectedExerciseForSwap.sets} sets × {selectedExerciseForSwap.reps || 10} reps
+                    </Text>
+                  </View>
+                </View>
+                <View className="bg-slate-200/80 px-2.5 py-1 rounded-full">
+                  <Text className="text-slate-700 font-bold text-[10px]">CURRENT</Text>
+                </View>
+              </View>
+            )}
+
+            {/* Alternatives List */}
+            <Text className="text-slate-400 text-[11px] font-black uppercase tracking-wider mb-2">
+              RECOMMENDED ALTERNATIVES
+            </Text>
+
+            {isLoadingAlternatives ? (
+              <View className="py-12 items-center justify-center">
+                <ActivityIndicator size="large" color="#E61E4D" />
+                <Text className="text-slate-500 font-bold text-xs mt-3">
+                  Screening biomechanically safe movements...
+                </Text>
+              </View>
+            ) : swapAlternatives.length === 0 ? (
+              <View className="py-10 items-center justify-center bg-slate-50 rounded-2xl border border-slate-200/70 p-4 mb-4">
+                <Ionicons name="shield-checkmark" size={28} color="#94A3B8" />
+                <Text className="text-slate-700 font-extrabold text-sm mt-2 text-center">
+                  No Additional Alternatives Found
+                </Text>
+                <Text className="text-slate-400 font-medium text-xs text-center mt-1">
+                  All other movements are contraindicated by your active injuries or equipment setup.
+                </Text>
+              </View>
+            ) : (
+              <ScrollView className="max-h-[320px] mb-4" showsVerticalScrollIndicator={false}>
+                <View className="gap-2.5">
+                  {swapAlternatives.map((alt, idx) => {
+                    const detail = safeGetExerciseDetail(alt.name);
+                    return (
+                      <TouchableOpacity
+                        key={idx}
+                        activeOpacity={0.8}
+                        disabled={isSwappingExercise}
+                        onPress={() => handleSelectSwap(alt)}
+                        className="bg-white p-3.5 rounded-2xl border border-slate-200/80 flex-row items-center justify-between shadow-sm"
+                      >
+                        <View className="flex-row items-center flex-1 mr-3">
+                          <View className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 items-center justify-center mr-3 overflow-hidden">
+                            <Image
+                              source={{ uri: detail.imageUrl }}
+                              style={{ width: 48, height: 48 }}
+                              contentFit="cover"
+                            />
+                          </View>
+                          <View className="flex-1">
+                            <Text className="text-slate-900 font-extrabold text-sm" numberOfLines={1}>
+                              {alt.name}
+                            </Text>
+                            <Text className="text-slate-500 font-medium text-xs mt-0.5" numberOfLines={1}>
+                              {alt.equipment} · {alt.primaryMuscles}
+                            </Text>
+                            <View className="flex-row items-center gap-1.5 mt-1.5 flex-wrap">
+                              <View className="bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                                <Text className="text-emerald-700 font-bold text-[10px]">
+                                  {alt.reason}
+                                </Text>
+                              </View>
+                              {alt.targetWeight && alt.targetWeight !== 'Bodyweight' && (
+                                <View className="bg-slate-100 border border-slate-200/80 px-2 py-0.5 rounded-md">
+                                  <Text className="text-slate-700 font-bold text-[10px]">
+                                    {alt.targetWeight}
+                                  </Text>
+                                </View>
+                              )}
+                            </View>
+                          </View>
+                        </View>
+
+                        <View className="bg-amber-500 px-3 py-2 rounded-xl flex-row items-center">
+                          <Ionicons name="swap-horizontal" size={13} color="#FFFFFF" style={{ marginRight: 3 }} />
+                          <Text className="text-white font-black text-xs">SWAP</Text>
+                        </View>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </ScrollView>
+            )}
+
+            {/* Cancel Button */}
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => setIsSwapModalVisible(false)}
+              className="w-full bg-slate-100 py-3.5 rounded-2xl items-center justify-center mt-1"
+            >
+              <Text className="text-slate-700 font-extrabold text-xs uppercase tracking-wider">
+                Cancel
+              </Text>
+            </TouchableOpacity>
           </View>
         </KeyboardAvoidingView>
       </Modal>

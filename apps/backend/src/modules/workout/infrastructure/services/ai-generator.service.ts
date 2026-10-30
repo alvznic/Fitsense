@@ -167,6 +167,167 @@ export class AiGeneratorService {
     };
   }
 
+  /**
+   * Biomechanical Contraindication Engine:
+   * Maps anatomical joint stress for all cataloged movements.
+   * Strips out contraindicated exercises before LLM prompt construction.
+   */
+  getExerciseContraindications(name: string): string[] {
+    const clean = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const tags: string[] = [];
+
+    // Knees: Squats, lunges, all deadlifts (including Romanian Deadlifts), ballistic jumping/cardio
+    if (
+      clean.includes('squat') ||
+      clean.includes('lunge') ||
+      clean.includes('deadlift') ||
+      clean.includes('burpee') ||
+      clean.includes('highknee') ||
+      clean.includes('jumpingjack') ||
+      clean.includes('mountainclimber') ||
+      clean.includes('swing')
+    ) {
+      tags.push('knees');
+    }
+
+    // Shoulders: Overhead presses, bench presses, push-ups, lateral raises, pullovers, burpees, pike push-ups
+    if (
+      clean.includes('overhead') ||
+      clean.includes('shoulderpress') ||
+      clean.includes('benchpress') ||
+      clean.includes('pushup') ||
+      clean.includes('lateralraise') ||
+      clean.includes('pullover') ||
+      clean.includes('burpee') ||
+      clean.includes('mountainclimber') ||
+      clean.includes('jumpingjack')
+    ) {
+      tags.push('shoulders');
+    }
+
+    // Lower Back: Deadlifts, Romanian Deadlifts, back squats, bent over rows, swings, russian twists
+    if (
+      clean.includes('deadlift') ||
+      clean.includes('backsquat') ||
+      clean.includes('bentoverrow') ||
+      clean.includes('swing') ||
+      clean.includes('russiantwist') ||
+      clean.includes('burpee')
+    ) {
+      tags.push('lower back');
+    }
+
+    // Wrists: Push-ups, burpees, mountain climbers, pike push-ups, heavy barbell presses
+    if (
+      clean.includes('pushup') ||
+      clean.includes('burpee') ||
+      clean.includes('mountainclimber') ||
+      clean.includes('barbellbenchpress') ||
+      clean.includes('barbelloverheadpress')
+    ) {
+      tags.push('wrists');
+    }
+
+    // Elbows: Heavy pressing movements
+    if (
+      clean.includes('benchpress') ||
+      clean.includes('overheadpress') ||
+      clean.includes('shoulderpress') ||
+      clean.includes('pikepushup') ||
+      clean.includes('pushup')
+    ) {
+      tags.push('elbows');
+    }
+
+    // Neck: Barbell back squat, bicycle crunch, pike push-ups
+    if (
+      clean.includes('backsquat') ||
+      clean.includes('bicyclecrunch') ||
+      clean.includes('pikepushup') ||
+      clean.includes('overheadpress')
+    ) {
+      tags.push('neck');
+    }
+
+    // Hips: Squats, lunges, deadlifts, kettlebell swings, mountain climbers, bicycle crunch, leg raises
+    if (
+      clean.includes('squat') ||
+      clean.includes('lunge') ||
+      clean.includes('deadlift') ||
+      clean.includes('swing') ||
+      clean.includes('mountainclimber') ||
+      clean.includes('bicyclecrunch') ||
+      clean.includes('legraise')
+    ) {
+      tags.push('hips');
+    }
+
+    // Ankles: Burpees, jumping jacks, high knees, mountain climbers, calf raises
+    if (
+      clean.includes('burpee') ||
+      clean.includes('jumpingjack') ||
+      clean.includes('highknee') ||
+      clean.includes('mountainclimber') ||
+      clean.includes('calfraises')
+    ) {
+      tags.push('ankles');
+    }
+
+    // Chest: Bench presses, push-ups, pullover
+    if (
+      clean.includes('benchpress') ||
+      clean.includes('pushup') ||
+      clean.includes('pullover')
+    ) {
+      tags.push('chest');
+    }
+
+    return tags;
+  }
+
+  /**
+   * Deterministic sports-science target weight calculator based on user bodyweight,
+   * fitness level, gender, and exercise movement mechanics.
+   */
+  calculateTargetWeight(customerProfile: any, exerciseName: string): string {
+    const fitnessLevel = customerProfile.fitnessLevel || 3;
+    const rawWeight = customerProfile.weight || 70;
+    const weightUnit = (customerProfile.weightUnit || 'kg').toLowerCase();
+    const gender = customerProfile.gender || 'Any';
+
+    const userWeightKg = Math.round(weightUnit === 'lbs' ? rawWeight * 0.453592 : rawWeight);
+    const fitnessFactor = 0.8 + ((fitnessLevel - 1) * 0.12);
+    const genderFactor = (gender || '').toLowerCase() === 'female' ? 0.72 : 1.0;
+    const multiplier = fitnessFactor * genderFactor;
+
+    const dbIsoKg = Math.max(2, Math.round(userWeightKg * 0.06 * multiplier));
+    const dbCmpKg = Math.max(6, Math.round(userWeightKg * 0.16 * multiplier));
+    const bbCmpKg = Math.max(20, Math.round(userWeightKg * 0.65 * multiplier));
+    const kbCmpKg = Math.max(8, Math.round(userWeightKg * 0.18 * multiplier));
+
+    const clean = exerciseName.toLowerCase();
+    if (clean.includes('band')) {
+      return 'Medium Band';
+    }
+    if (clean.includes('barbell')) {
+      return `${bbCmpKg} kg (${Math.round(bbCmpKg * 2.2)} lbs)`;
+    }
+    if (clean.includes('kettlebell') || clean.includes('goblet')) {
+      if (clean.includes('twist')) {
+        const twKg = Math.max(4, Math.round(kbCmpKg * 0.6));
+        return `${twKg} kg (${Math.round(twKg * 2.2)} lbs)`;
+      }
+      return `${kbCmpKg} kg (${Math.round(kbCmpKg * 2.2)} lbs)`;
+    }
+    if (clean.includes('dumbbell')) {
+      if (clean.includes('curl') || clean.includes('raise')) {
+        return `${dbIsoKg} kg (${Math.round(dbIsoKg * 2.2)} lbs)`;
+      }
+      return `${dbCmpKg} kg (${Math.round(dbCmpKg * 2.2)} lbs)`;
+    }
+    return 'Bodyweight';
+  }
+
   async generateWorkoutPlan(customerProfile: any): Promise<any> {
     this.logger.log(`Generating workout plan for customer ${customerProfile.id}`);
 
@@ -206,7 +367,29 @@ export class AiGeneratorService {
 
     // Fetch dynamic database catalog (AI-trackable active exercises)
     const dbCatalog = await this.getDatabaseExercises();
-    const formattedCatalog = dbCatalog
+
+    // Industry Standard Pillar 1: Biomechanical Pre-Filtering
+    // Exclude any contraindicated exercises BEFORE Gemini sees the catalog.
+    const activeInjuriesList = (customerProfile.injuries || [])
+      .map((i: string) => i.trim().toLowerCase())
+      .filter((i: string) => i && i !== 'none');
+
+    let safeCatalog = dbCatalog;
+    if (activeInjuriesList.length > 0) {
+      const filtered = dbCatalog.filter((ex) => {
+        const contra = this.getExerciseContraindications(ex.name);
+        return !activeInjuriesList.some((inj: string) => contra.includes(inj));
+      });
+      if (filtered.length >= 6) {
+        safeCatalog = filtered;
+        this.logger.log(`Joint Protection Active: Filtered catalog from ${dbCatalog.length} to ${safeCatalog.length} exercises for injuries: [${activeInjuriesList.join(', ')}]`);
+      } else {
+        this.logger.warn(`Severely constrained exercise pool (${filtered.length} left). Using available safe exercises.`);
+        safeCatalog = filtered.length > 0 ? filtered : dbCatalog;
+      }
+    }
+
+    const formattedCatalog = safeCatalog
       .map(
         (e) =>
           `- "${e.name}" [Equipment: ${e.equipment} | Movement: ${e.movementType} | Category: ${e.category}${e.primaryMuscles ? ` | Focus: ${e.primaryMuscles}` : ''}]`
@@ -247,14 +430,21 @@ ${formattedCatalog}
       - Bodyweight Movements (e.g. Push-Ups, Squats, Calf Raises, Planks, Crunches, Burpees, Jumping Jacks, High Knees): Output 'Bodyweight'.
       CRITICAL: NEVER output 'Bodyweight' or null for a Dumbbell, Barbell, or Kettlebell exercise!
       
-      ${injuries.toLowerCase().includes('knee') ? "CRITICAL INJURY RULE: The user has a Knee injury. You MUST absolutely AVOID recommending ANY Squats, Lunges, or high-impact cardio. Furthermore, AVOID Leg Raises and Bicycle Crunches. Stick strictly to Planks, Crunches, Russian Twists, Glute Bridges, and Upper Body." : ""}
-      ${injuries.toLowerCase().includes('lower back') ? "CRITICAL INJURY RULE: The user has a Lower Back injury. You MUST absolutely AVOID recommending Deadlifts, Barbell Back Squats, or heavy bent-over rows. Focus on supported exercises and core stability." : ""}
-      ${injuries.toLowerCase().includes('shoulder') ? "CRITICAL INJURY RULE: The user has a Shoulder injury. You MUST absolutely AVOID recommending ANY exercises that put load or pressure on the shoulder joint. This means NO Overhead Presses, NO Bench Presses, NO Bodyweight Push-Ups, NO Pike Push Ups, NO Dumbbell Lateral Raises, NO Rows. The ONLY acceptable upper body exercises are Dumbbell Bicep Curls. Focus STRICTLY on Lower Body and Core exercises." : ""}
-      ${injuries.toLowerCase().includes('neck') ? "CRITICAL INJURY RULE: The user has a Neck injury. You MUST absolutely AVOID Barbell Back Squats and Crunches." : ""}
-      ${injuries.toLowerCase().includes('chest') ? "CRITICAL INJURY RULE: The user has a Chest injury. You MUST absolutely AVOID Bench Presses (all variants), Bodyweight Push-Ups, and Pike Push Ups." : ""}
-      ${injuries.toLowerCase().includes('elbow') ? "CRITICAL INJURY RULE: The user has an Elbow injury. You MUST absolutely AVOID Overhead Presses, Bench Presses (all variants), and Rows (all variants)." : ""}
-      ${injuries.toLowerCase().includes('oblique') || injuries.toLowerCase().includes('abs') ? "CRITICAL INJURY RULE: The user has an Abdominal/Oblique injury. You MUST absolutely AVOID Bicycle Crunches, Hanging Leg Raises, Russian Twists, Heavy Squats, and Heavy Deadlifts." : ""}
-      ${injuries.toLowerCase().includes('hip') ? "CRITICAL INJURY RULE: The user has a Hip injury. You MUST absolutely AVOID Squats (all variants), Lunges (all variants), Deadlifts (all variants), Kettlebell Swings, and Mountain Climbers." : ""}
+      CRITICAL SPLIT INTEGRITY RULES (MANDATORY):
+      1. UPPER BODY ROUTINES MUST ONLY CONTAIN UPPER BODY EXERCISES (Chest, Back, Arms, Shoulders) and safe Core. NEVER substitute Lower Body movements (like Deadlifts, Squats, Glute Bridges, Lateral Walks) into an Upper Body routine!
+      2. LOWER BODY ROUTINES MUST ONLY CONTAIN LOWER BODY EXERCISES (Quads, Hamstrings, Glutes, Calves) and safe Core. NEVER substitute Upper Body movements into a Lower Body routine!
+      3. If injuries limit an area (e.g. Shoulder injury on an Upper Body day), you MUST use ONLY the safe Upper Body exercises provided in the catalog above (such as Banded Face Pulls, Banded Pull Aparts, Dumbbell Rows, Dumbbell Bicep Curls, Resistance Band Bicep Curls) plus safe Core. Do NOT inject leg exercises on an Upper Body day!
+
+      ${injuries.toLowerCase().includes('knee') ? "CRITICAL INJURY RULE: The user has a Knee injury. You MUST strictly AVOID ALL Squats, Lunges, Deadlifts (including Romanian Deadlifts), and jumping cardio. For Lower Body days, stick strictly to Banded Glute Bridges, Banded Lateral Walks, and Bodyweight Calf Raises. Use safe Upper Body and Core exercises." : ""}
+      ${injuries.toLowerCase().includes('lower back') ? "CRITICAL INJURY RULE: The user has a Lower Back injury. You MUST strictly AVOID Deadlifts, Romanian Deadlifts, Barbell Back Squats, Bent-Over Rows, and Swings. Focus on supported exercises (e.g. Dumbbell Bench Press, Dumbbell Rows, Glute Bridges, Calf Raises, Bicep Curls) and core stability." : ""}
+      ${injuries.toLowerCase().includes('shoulder') ? "CRITICAL INJURY RULE: The user has a Shoulder injury. You MUST strictly AVOID all overhead presses, bench presses, push-ups, and lateral raises. For Upper Body days, maintain Split Integrity by using safe horizontal pulls and arm isolation: Banded Face Pulls, Banded Pull Aparts, Dumbbell Rows, Dumbbell Bicep Curls, and Resistance Band Bicep Curls. NEVER place leg exercises on an Upper Body day!" : ""}
+      ${injuries.toLowerCase().includes('neck') ? "CRITICAL INJURY RULE: The user has a Neck injury. You MUST strictly AVOID Barbell Back Squats, Pike Push Ups, and Bicycle Crunches." : ""}
+      ${injuries.toLowerCase().includes('chest') ? "CRITICAL INJURY RULE: The user has a Chest injury. You MUST strictly AVOID Bench Presses (all variants), Bodyweight Push-Ups, and Pike Push Ups." : ""}
+      ${injuries.toLowerCase().includes('elbow') ? "CRITICAL INJURY RULE: The user has an Elbow injury. You MUST strictly AVOID Overhead Presses, Bench Presses (all variants), and Pike Push Ups." : ""}
+      ${injuries.toLowerCase().includes('oblique') || injuries.toLowerCase().includes('abs') ? "CRITICAL INJURY RULE: The user has an Abdominal/Oblique injury. You MUST strictly AVOID Bicycle Crunches, Hanging Leg Raises, Russian Twists, Heavy Squats, and Heavy Deadlifts." : ""}
+      ${injuries.toLowerCase().includes('hip') ? "CRITICAL INJURY RULE: The user has a Hip injury. You MUST strictly AVOID Squats (all variants), Lunges (all variants), Deadlifts (all variants), Kettlebell Swings, and Mountain Climbers." : ""}
+      ${injuries.toLowerCase().includes('wrist') ? "CRITICAL INJURY RULE: The user has a Wrist injury. You MUST strictly AVOID floor palm hyperextension movements like Bodyweight Push-Ups, Burpees, Mountain Climbers, and Pike Push Ups." : ""}
+      ${injuries.toLowerCase().includes('ankle') ? "CRITICAL INJURY RULE: The user has an Ankle injury. You MUST strictly AVOID high-impact jumping and running movements like Burpees, Jumping Jacks, High Knees, and Calf Raises." : ""}
 
       WEEKLY PROGRAM TITLE RULE:
       You MUST provide an inspiring, sports-science title for the entire weekly training program ('programName') that reflects the user's primary goal and target areas (e.g., 'Full-Body Hypertrophy Split', 'Push/Pull/Legs Strength Phase', 'Metabolic Definition & Core').

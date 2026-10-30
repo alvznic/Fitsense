@@ -1,15 +1,17 @@
-import { Controller, Post, Get, UseGuards, Request, Body } from '@nestjs/common';
+import { Controller, Post, Get, UseGuards, Request, Body, Param, NotFoundException } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { GeneratePlanUseCase } from '../../application/use-cases/generate-plan.usecase';
 import { PrismaService } from '../../../../database/prisma.service';
-
 import { GeneratePlanDto } from '../../application/dto/generate-plan.dto';
+import { SwapExerciseDto } from '../../application/dto/swap-exercise.dto';
+import { AiGeneratorService } from '../../infrastructure/services/ai-generator.service';
 
 @Controller('workouts')
 export class WorkoutController {
   constructor(
     private readonly generatePlanUseCase: GeneratePlanUseCase,
-    private readonly prisma: PrismaService
+    private readonly prisma: PrismaService,
+    private readonly aiGeneratorService: AiGeneratorService,
   ) {}
 
   @UseGuards(AuthGuard('jwt'))
@@ -116,6 +118,153 @@ export class WorkoutController {
     });
     
     return sessions;
+  }
+
+  @UseGuards(AuthGuard('jwt'))
+  @Get('exercises/:exerciseId/alternatives')
+  async getExerciseAlternatives(@Request() req: any, @Param('exerciseId') exerciseIdParam: string) {
+    const customer = await this.prisma.customers.findFirst({
+      where: { userid: req.user.userId },
+    });
+    if (!customer) throw new NotFoundException('Customer profile not found');
+
+    const exerciseId = parseInt(exerciseIdParam, 10);
+    const exercise = await this.prisma.workoutExercise.findUnique({
+      where: { id: exerciseId },
+      include: {
+        workoutPlan: {
+          include: { exercises: true },
+        },
+      },
+    });
+
+    if (!exercise || exercise.workoutPlan.customerId !== customer.id) {
+      throw new NotFoundException('Exercise not found in user plan');
+    }
+
+    const currentPlan = exercise.workoutPlan;
+    const existingExerciseNames = new Set(
+      currentPlan.exercises.map((e) => e.name.trim().toLowerCase())
+    );
+
+    const activeInjuries = (customer.injuries || [])
+      .map((i: string) => i.trim().toLowerCase())
+      .filter((i: string) => i && i !== 'none');
+
+    const userEquipment = (customer.equipment || []).map((e: string) => e.trim().toLowerCase());
+    const isFullGym = userEquipment.length === 0 || userEquipment.some((e: string) => e.includes('gym') || e.includes('all'));
+
+    const catalog = await this.aiGeneratorService.getDatabaseExercises();
+
+    // Determine current exercise movement characteristics
+    const currentClean = exercise.name.toLowerCase();
+    const isCurrentLower = currentClean.includes('squat') || currentClean.includes('lunge') || currentClean.includes('deadlift') || currentClean.includes('bridge') || currentClean.includes('calf');
+    const isCurrentCore = currentClean.includes('crunch') || currentClean.includes('twist') || currentClean.includes('plank') || currentClean.includes('leg raise');
+    const isCurrentCardio = currentClean.includes('burpee') || currentClean.includes('jack') || currentClean.includes('high knee') || currentClean.includes('climber');
+    const currentCategory = isCurrentCardio ? 'Cardio' : isCurrentCore ? 'Core' : isCurrentLower ? 'Lower Body' : 'Upper Body';
+
+    const safeAlternatives = catalog.filter((candidate) => {
+      const candidateClean = candidate.name.toLowerCase();
+      // Skip if it's the exact same exercise
+      if (candidateClean === currentClean) return false;
+      // Skip if already in the routine
+      if (existingExerciseNames.has(candidateClean)) return false;
+
+      // Contraindication check
+      const candidateContra = this.aiGeneratorService.getExerciseContraindications(candidate.name);
+      if (activeInjuries.some((inj: string) => candidateContra.includes(inj))) {
+        return false;
+      }
+
+      // Equipment check
+      if (!isFullGym) {
+        const eqClean = candidate.equipment.toLowerCase();
+        if (eqClean === 'barbell' && !userEquipment.some((e: string) => e.includes('barbell'))) return false;
+        if (eqClean === 'dumbbells' && !userEquipment.some((e: string) => e.includes('dumbbell'))) return false;
+        if (eqClean === 'kettlebell' && !userEquipment.some((e: string) => e.includes('kettlebell'))) return false;
+        if (eqClean === 'resistance bands' && !userEquipment.some((e: string) => e.includes('band'))) return false;
+      }
+
+      return true;
+    });
+
+    // Score and rank alternatives:
+    // 1. Same anatomical category (Upper with Upper, Lower with Lower) - Split Integrity!
+    // 2. Same equipment preference
+    const ranked = safeAlternatives.map((candidate) => {
+      let score = 0;
+      if (candidate.category === currentCategory) score += 10;
+      if (candidate.equipment.toLowerCase() === exercise.name.toLowerCase()) score += 2;
+
+      const targetWeight = this.aiGeneratorService.calculateTargetWeight(customer, candidate.name);
+      const isJointSafe = activeInjuries.length > 0;
+
+      return {
+        name: candidate.name,
+        category: candidate.category,
+        equipment: candidate.equipment,
+        movementType: candidate.movementType,
+        primaryMuscles: candidate.primaryMuscles || candidate.category,
+        targetWeight,
+        reason: isJointSafe ? `🛡️ Joint-safe for ${activeInjuries.join(', ')}` : `Matches ${candidate.equipment}`,
+        score,
+      };
+    });
+
+    ranked.sort((a, b) => b.score - a.score);
+
+    return {
+      currentExercise: {
+        id: exercise.id,
+        name: exercise.name,
+        targetWeight: exercise.targetWeight,
+        category: currentCategory,
+      },
+      alternatives: ranked.slice(0, 5),
+    };
+  }
+
+  @UseGuards(AuthGuard('jwt'))
+  @Post('exercises/:exerciseId/swap')
+  async swapExercise(
+    @Request() req: any,
+    @Param('exerciseId') exerciseIdParam: string,
+    @Body() body: SwapExerciseDto
+  ) {
+    const customer = await this.prisma.customers.findFirst({
+      where: { userid: req.user.userId },
+    });
+    if (!customer) throw new NotFoundException('Customer profile not found');
+
+    const exerciseId = parseInt(exerciseIdParam, 10);
+    const exercise = await this.prisma.workoutExercise.findUnique({
+      where: { id: exerciseId },
+      include: { workoutPlan: true },
+    });
+
+    if (!exercise || exercise.workoutPlan.customerId !== customer.id) {
+      throw new NotFoundException('Exercise not found in user plan');
+    }
+
+    const calculatedWeight = this.aiGeneratorService.calculateTargetWeight(customer, body.newExerciseName);
+
+    await this.prisma.workoutExercise.update({
+      where: { id: exerciseId },
+      data: {
+        name: body.newExerciseName,
+        targetWeight: body.targetWeight || calculatedWeight,
+      },
+    });
+
+    const updatedPlan = await this.prisma.workoutPlan.findUnique({
+      where: { id: exercise.workoutPlanId },
+      include: { exercises: { orderBy: { order: 'asc' } } },
+    });
+
+    return {
+      message: 'Exercise swapped successfully',
+      data: updatedPlan,
+    };
   }
 
   @UseGuards(AuthGuard('jwt'))
