@@ -150,6 +150,11 @@ export class GeneratePlanUseCase {
             where: { id: customer.id },
             data: { currentProgramName: programName },
           });
+          // Ensure all preserved days for this customer in DB match the new weekly program name
+          await tx.workoutPlan.updateMany({
+            where: { customerId: customer.id },
+            data: { programName: programName },
+          });
         }
 
         const createdList = [];

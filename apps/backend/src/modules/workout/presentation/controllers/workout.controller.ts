@@ -50,7 +50,7 @@ export class WorkoutController {
       }
       if (!seen.has(dayKey)) {
         seen.add(dayKey);
-        (plan as any).programName = plan.programName || customer.currentProgramName || null;
+        (plan as any).programName = customer.currentProgramName || plan.programName || null;
         uniquePlans.push(plan);
       }
     }

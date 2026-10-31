@@ -909,7 +909,13 @@ export default function WorkoutsTabScreen() {
   // Strictly match the workout plan by the selected day
   const currentPlan = weeklyPlans.find(p => p.day?.trim().toLowerCase() === selectedDay.trim().toLowerCase());
   const hasPlanForDay = Boolean(currentPlan && currentPlan.exercises && currentPlan.exercises.length > 0);
-  const weeklyProgramName = weeklyPlans.find((p: any) => p.programName)?.programName || '';
+
+  // Priority: 1. User profile's active currentProgramName, 2. Plan's programName, 3. Fallback
+  const weeklyProgramName =
+    userProfileData?.currentProgramName ||
+    weeklyPlans.find((p: any) => p.programName)?.programName ||
+    weeklyPlans[0]?.programName ||
+    'Full-Body Strength & Conditioning Split';
 
   // A day is a rest day if the user did NOT mark it as available in their profile
   const isTrainingDaySelected =

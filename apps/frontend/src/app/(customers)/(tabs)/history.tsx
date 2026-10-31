@@ -213,7 +213,11 @@ export default function HistoryScreen() {
     const athleteName = (firstName || lastName) ? `${firstName} ${lastName}`.trim() : (profile?.email?.split('@')[0] || 'Athlete');
     const fitnessLevel = profile?.fitnessLevel || 'Intermediate';
     const goal = profile?.goal || 'Strength & Conditioning';
-    const programName = profile?.currentProgramName || workoutPlans[0]?.programName || 'Full-Body Strength & Conditioning Split';
+    const programName =
+      profile?.currentProgramName ||
+      workoutPlans.find((p: any) => p.programName)?.programName ||
+      workoutPlans[0]?.programName ||
+      'Full-Body Strength & Conditioning Split';
 
     return {
       athleteName,
@@ -484,10 +488,12 @@ export default function HistoryScreen() {
       const weekDurationMins = daysPerformance.reduce((acc, d) => acc + d.totalDurationMins, 0);
       const weekEnergyKcal = daysPerformance.reduce((acc, d) => acc + d.totalEnergyKcal, 0);
       const isCurrentWeek = wGroup.weekKey === currentWeekBounds.weekKey;
+      const sessionProgram = wGroup.sessions.find((s: any) => s.workoutPlan?.programName)?.workoutPlan?.programName;
+      const resolvedProgramName = isCurrentWeek ? programName : (sessionProgram || programName);
 
       return {
         id: `week-${wGroup.weekKey}`,
-        name: programName,
+        name: resolvedProgramName,
         weekRange: wGroup.weekLabel,
         status: isCurrentWeek ? ('Active' as const) : ('Completed' as const),
         totalDays: daysPerformance.length,
