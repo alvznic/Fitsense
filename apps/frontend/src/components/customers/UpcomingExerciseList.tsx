@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { UpcomingExercise } from '../../types/dashboard';
 import { getExerciseImage } from '../../utils/exerciseImages';
-import { estimateExerciseBurn } from '../../services/exerciseCalorie';
+import { estimateExerciseBurn, estimateExerciseDuration } from '../../services/exerciseCalorie';
 
 interface Props {
   exercises?: UpcomingExercise[];
@@ -249,6 +249,13 @@ export const UpcomingExerciseList: React.FC<Props> = ({ exercises, isLoading, is
                   <Ionicons name="flame" size={10} color="#EA580C" style={{ marginRight: 2.5 }} />
                   <Text className="text-orange-700 text-[10px] font-extrabold">
                     ~{estimateExerciseBurn(exercise.title, exercise.sets, exercise.reps).totalKcal} kcal
+                  </Text>
+                </View>
+                {/* Estimated Completion Time */}
+                <View className="bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-lg flex-row items-center">
+                  <Ionicons name="time-outline" size={10} color="#2563EB" style={{ marginRight: 2.5 }} />
+                  <Text className="text-blue-700 text-[10px] font-extrabold">
+                    ~{estimateExerciseDuration(exercise.title, exercise.sets, exercise.reps, (exercise as any).restSecs || 60).formattedText}
                   </Text>
                 </View>
                 {!!exercise.weight && (

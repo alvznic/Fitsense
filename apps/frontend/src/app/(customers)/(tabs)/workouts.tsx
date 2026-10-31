@@ -10,7 +10,7 @@ import { getCompletedSets, toggleSetCompleted, clearCompletedSets } from '../../
 import { getExerciseDetails, fetchReferenceVideos, subscribeReferenceVideos, ExerciseDetail, EXERCISE_CATALOG } from '../../../services/exerciseCatalog';
 import { ExerciseDetailModal } from '../../../components/workout/ExerciseDetailModal';
 import { resolveExerciseWeight } from '../../../services/exerciseWeight';
-import { estimateExerciseBurn } from '../../../services/exerciseCalorie';
+import { estimateExerciseBurn, estimateExerciseDuration } from '../../../services/exerciseCalorie';
 
 const INJURY_LIST = [
   { id: 'None', label: 'None / Full Health', desc: 'No active pain or movement restrictions' },
@@ -941,6 +941,7 @@ export default function WorkoutsTabScreen() {
         const detail = safeGetExerciseDetail(ex.name);
         const resolvedWeight = resolveExerciseWeight(ex.name, ex.targetWeight || ex.weight);
         const burn = estimateExerciseBurn(ex.name, ex.sets || 4, ex.reps || 15);
+        const duration = estimateExerciseDuration(ex.name, ex.sets || 4, ex.reps || 15, ex.restSecs || ex.restTime || 60);
         return {
           id: ex.id || idx + 1,
           name: ex.name,
@@ -951,6 +952,7 @@ export default function WorkoutsTabScreen() {
           modelId: detail.modelId || getModelId(ex.name),
           detail,
           burn,
+          duration,
           setList: Array.from({ length: ex.sets || 4 }).map((_, i) => ({
             setNumber: String(i + 1).padStart(2, '0'),
             target: `${ex.reps || 15} reps`,
@@ -959,6 +961,72 @@ export default function WorkoutsTabScreen() {
         };
       })
     : [];
+
+  // Day Routine Metrics: Total Calories, Estimated Time Completion, Sets Done/Total, and Completed Exercises
+  const dayRoutineSummary = useMemo(() => {
+    if (!exercises || exercises.length === 0) {
+      return { totalKcal: 0, totalMinutes: 0, totalSets: 0, completedSetsCount: 0, completedExercisesCount: 0 };
+    }
+    const totalKcal = exercises.reduce((acc: number, e: any) => acc + (e.burn?.totalKcal || 0), 0);
+    const totalSeconds = exercises.reduce((acc: number, e: any) => acc + (e.duration?.totalSeconds || 0), 0) + Math.max(0, exercises.length - 1) * 60;
+    const totalMinutes = Math.max(10, Math.round(totalSeconds / 60));
+    const totalSets = exercises.reduce((acc: number, e: any) => acc + (e.sets || 4), 0);
+
+    const selectedDayKey = (selectedDay || '').toLowerCase();
+    const plan = weeklyPlans.find((p) => (p.day || '').trim().toLowerCase() === selectedDayKey);
+    const daySessions = weekSessions.filter((s) => {
+      if (!s.completedAt) return false;
+      if (s.workoutPlanId && plan?.id && s.workoutPlanId === plan.id) return true;
+      if (s.workoutPlan?.day && s.workoutPlan.day.trim().toLowerCase() === selectedDayKey) return true;
+      const sDate = new Date(s.completedAt);
+      const WEEKDAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+      return WEEKDAY_NAMES[sDate.getDay()] === selectedDayKey;
+    });
+
+    let completedCount = 0;
+    let completedSetsTotal = 0;
+
+    for (const exercise of exercises) {
+      const exName = (exercise.name || '').trim().toLowerCase();
+      const totalSetsCount = exercise.setList ? exercise.setList.length : (exercise.sets || 4);
+      const targetTotalReps = totalSetsCount * (exercise.reps || 10);
+      const fullRepsInSession = daySessions.some((s) =>
+        (s.exercises || []).some(
+          (e: any) =>
+            (e.exerciseName || '').trim().toLowerCase() === exName &&
+            (e.repsCompleted || 0) >= targetTotalReps * 0.8
+        )
+      );
+
+      const checkIsSetDone = (sIdx: number): boolean => {
+        const explicit = completedSets[`${exercise.id}-${sIdx}`];
+        if (explicit === false) return false;
+        if (explicit === true) return true;
+        if (completedSets[`${exercise.name}-${sIdx}`] === true) return true;
+        if (exercise.modelId && completedSets[`${exercise.modelId}-${sIdx}`] === true) return true;
+        return fullRepsInSession;
+      };
+
+      const numCompletedSets = Array.from({ length: totalSetsCount }).filter((_, sIdx) => checkIsSetDone(sIdx)).length;
+      completedSetsTotal += numCompletedSets;
+
+      // Strictly count ONLY when all sets of that exercise are completed
+      if (numCompletedSets === totalSetsCount && totalSetsCount > 0) {
+        completedCount++;
+      } else if (numCompletedSets === 0 && fullRepsInSession) {
+        completedCount++;
+        completedSetsTotal += totalSetsCount;
+      }
+    }
+
+    return {
+      totalKcal,
+      totalMinutes,
+      totalSets,
+      completedSetsCount: completedSetsTotal,
+      completedExercisesCount: completedCount,
+    };
+  }, [exercises, selectedDay, weeklyPlans, weekSessions, completedSets]);
 
   const weeklyExerciseStats = useMemo(() => {
     let done = 0;
@@ -1395,10 +1463,33 @@ export default function WorkoutsTabScreen() {
                     </Text>
                   </View>
 
-                  <View className="bg-slate-100 px-2.5 py-1 rounded-full flex-row items-center">
-                    <Ionicons name="layers-outline" size={11} color="#64748B" style={{ marginRight: 3 }} />
-                    <Text className="text-slate-600 text-[10px] font-extrabold">
-                      {exercises.length} {exercises.length === 1 ? 'Movement' : 'Movements'}
+                  <View className={`px-2.5 py-1 rounded-full flex-row items-center ${
+                    dayRoutineSummary.completedExercisesCount === exercises.length && exercises.length > 0
+                      ? 'bg-emerald-50 border border-emerald-200'
+                      : dayRoutineSummary.completedExercisesCount > 0
+                        ? 'bg-amber-50 border border-amber-200'
+                        : 'bg-slate-100'
+                  }`}>
+                    <Ionicons 
+                      name={dayRoutineSummary.completedExercisesCount === exercises.length && exercises.length > 0 ? "checkmark-circle" : "layers-outline"} 
+                      size={11} 
+                      color={
+                        dayRoutineSummary.completedExercisesCount === exercises.length && exercises.length > 0
+                          ? "#059669"
+                          : dayRoutineSummary.completedExercisesCount > 0
+                            ? "#D97706"
+                            : "#64748B"
+                      } 
+                      style={{ marginRight: 3.5 }} 
+                    />
+                    <Text className={`text-[10px] font-extrabold ${
+                      dayRoutineSummary.completedExercisesCount === exercises.length && exercises.length > 0
+                        ? 'text-emerald-700'
+                        : dayRoutineSummary.completedExercisesCount > 0
+                          ? 'text-amber-800'
+                          : 'text-slate-600'
+                    }`}>
+                      {dayRoutineSummary.completedExercisesCount}/{exercises.length} Exercises Done
                     </Text>
                   </View>
                 </View>
@@ -1446,19 +1537,54 @@ export default function WorkoutsTabScreen() {
                   </TouchableOpacity>
                 )}
 
-                {/* Program & Target Footer Strip */}
+                {/* Daily Routine Metrics Strip: Estimated Completion Time, Total Kcals & Sets Done/Total */}
                 <View className="flex-row items-center justify-between mt-3.5 pt-3 border-t border-slate-100 flex-wrap gap-2">
-                  <View className="flex-row items-center flex-1 min-w-[130px]">
-                    <Ionicons name="trophy-outline" size={12} color="#94A3B8" style={{ marginRight: 4 }} />
-                    <Text className="text-slate-500 text-[11px] font-bold" numberOfLines={1}>
-                      {weeklyProgramName || 'FitSense AI Routine'}
-                    </Text>
+                  <View className="flex-row items-center flex-wrap gap-2">
+                    {/* Estimated Time Completion */}
+                    <View className="bg-blue-50/90 border border-blue-200/70 px-2.5 py-1 rounded-lg flex-row items-center">
+                      <Ionicons name="time-outline" size={12} color="#2563EB" style={{ marginRight: 4 }} />
+                      <Text className="text-blue-700 font-extrabold text-[11px]">
+                        ~{dayRoutineSummary.totalMinutes} mins
+                      </Text>
+                    </View>
+
+                    {/* Estimated Calorie Burn (Kcals) */}
+                    <View className="bg-orange-50/90 border border-orange-200/70 px-2.5 py-1 rounded-lg flex-row items-center">
+                      <Ionicons name="flame" size={12} color="#EA580C" style={{ marginRight: 3.5 }} />
+                      <Text className="text-orange-700 font-extrabold text-[11px]">
+                        ~{dayRoutineSummary.totalKcal} kcal
+                      </Text>
+                    </View>
                   </View>
 
-                  <View className="bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200/60 flex-row items-center">
-                    <Ionicons name="flame-outline" size={11} color="#EA580C" style={{ marginRight: 3 }} />
-                    <Text className="text-slate-600 text-[10px] font-mono font-bold">
-                      {exercises.reduce((acc: number, e: any) => acc + (e.sets || 3), 0)} Sets Target
+                  {/* Sets Completed / Total Sets (e.g. 1/18 Sets) */}
+                  <View className={`px-2.5 py-1 rounded-lg border flex-row items-center ${
+                    dayRoutineSummary.completedSetsCount === dayRoutineSummary.totalSets && dayRoutineSummary.totalSets > 0
+                      ? 'bg-emerald-50 border-emerald-200'
+                      : dayRoutineSummary.completedSetsCount > 0
+                        ? 'bg-amber-50 border-amber-200'
+                        : 'bg-slate-50 border-slate-200/60'
+                  }`}>
+                    <Ionicons 
+                      name={dayRoutineSummary.completedSetsCount === dayRoutineSummary.totalSets && dayRoutineSummary.totalSets > 0 ? "checkmark-circle" : "barbell-outline"} 
+                      size={12} 
+                      color={
+                        dayRoutineSummary.completedSetsCount === dayRoutineSummary.totalSets && dayRoutineSummary.totalSets > 0
+                          ? "#059669"
+                          : dayRoutineSummary.completedSetsCount > 0
+                            ? "#D97706"
+                            : "#475569"
+                      } 
+                      style={{ marginRight: 4 }} 
+                    />
+                    <Text className={`text-[11px] font-extrabold ${
+                      dayRoutineSummary.completedSetsCount === dayRoutineSummary.totalSets && dayRoutineSummary.totalSets > 0
+                        ? 'text-emerald-700'
+                        : dayRoutineSummary.completedSetsCount > 0
+                          ? 'text-amber-800'
+                          : 'text-slate-700'
+                    }`}>
+                      {dayRoutineSummary.completedSetsCount}/{dayRoutineSummary.totalSets} Sets
                     </Text>
                   </View>
                 </View>
@@ -1591,7 +1717,7 @@ export default function WorkoutsTabScreen() {
                       </TouchableOpacity>
                     </View>
 
-                    {/* Pro Telemetry Data Strip: Sets × Reps, Target Weight, Equipment, Calorie Burn & Rest Timer */}
+                    {/* Pro Telemetry Data Strip: Sets × Reps, Target Weight, Equipment, Calorie Burn, Est. Duration & Rest Timer */}
                     <View className="flex-row items-center flex-wrap gap-1.5 mt-3 pt-2.5 border-t border-slate-100">
                       {/* Sets & Reps Badge */}
                       <View className="flex-row items-center bg-[#FFF1F2] border border-[#FECDD3] px-2.5 py-1 rounded-lg">
@@ -1606,6 +1732,14 @@ export default function WorkoutsTabScreen() {
                         <Ionicons name="flame" size={11} color="#EA580C" style={{ marginRight: 3.5 }} />
                         <Text className="text-orange-700 font-extrabold text-[11px]">
                           ~{exercise.burn?.totalKcal || 35} kcal
+                        </Text>
+                      </View>
+
+                      {/* Estimated Time to Finish Badge (based on sets and rest) */}
+                      <View className="flex-row items-center bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-lg">
+                        <Ionicons name="time-outline" size={11} color="#2563EB" style={{ marginRight: 3.5 }} />
+                        <Text className="text-blue-700 font-extrabold text-[11px]">
+                          ~{exercise.duration?.formattedText || '5 mins'}
                         </Text>
                       </View>
 

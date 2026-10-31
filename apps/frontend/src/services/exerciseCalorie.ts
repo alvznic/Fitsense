@@ -91,3 +91,51 @@ export const estimateExerciseBurn = (
     category,
   };
 };
+
+/**
+ * Computes realistic duration estimate for resistance training and conditioning exercises
+ * based on rep tempo, number of sets, and required inter-set rest intervals.
+ */
+export interface ExerciseTimeEstimate {
+  totalSeconds: number;
+  workSeconds: number;
+  restSeconds: number;
+  minutes: number;
+  formattedText: string;
+}
+
+export const estimateExerciseDuration = (
+  exerciseName = '',
+  sets = 4,
+  reps: number | string = 12,
+  restSecs = 60
+): ExerciseTimeEstimate => {
+  const name = (exerciseName || '').toLowerCase().trim();
+  const parsedSets = typeof sets === 'number' && sets > 0 ? sets : 4;
+  const parsedReps = typeof reps === 'number' ? reps : parseInt(String(reps), 10) || 12;
+  const parsedRest = typeof restSecs === 'number' && restSecs > 0 ? restSecs : 60;
+
+  // Work time per set
+  let workSecsPerSet = 40;
+  if (name.includes('plank') || name.includes('hold')) {
+    workSecsPerSet = Math.max(30, parsedReps);
+  } else {
+    // Standard cadence: ~3.5 seconds per repetition (eccentric + concentric + brief pause)
+    workSecsPerSet = Math.min(90, Math.max(20, Math.round(parsedReps * 3.5)));
+  }
+
+  const totalWorkSecs = parsedSets * workSecsPerSet;
+  // Between-set rest intervals (rests occur between sets)
+  const totalRestSecs = Math.max(0, parsedSets - 1) * parsedRest;
+  const totalSeconds = totalWorkSecs + totalRestSecs;
+  const minutes = Math.max(1, Math.round(totalSeconds / 60));
+
+  return {
+    totalSeconds,
+    workSeconds: totalWorkSecs,
+    restSeconds: totalRestSecs,
+    minutes,
+    formattedText: minutes === 1 ? '1 min' : `${minutes} mins`,
+  };
+};
+
