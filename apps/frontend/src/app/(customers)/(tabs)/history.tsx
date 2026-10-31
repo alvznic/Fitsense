@@ -13,6 +13,63 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { api } from '../../../services/api';
+import { resolveExerciseWeight } from '../../../services/exerciseWeight';
+
+export interface MuscleGroupVolume {
+  group: 'Chest' | 'Back' | 'Shoulders' | 'Arms' | 'Legs' | 'Core';
+  sets: number;
+  percentage: number;
+  color: string;
+}
+
+const MUSCLE_GROUP_COLORS: Record<string, string> = {
+  Chest: '#E11D48',
+  Back: '#2563EB',
+  Shoulders: '#D97706',
+  Arms: '#7C3AED',
+  Legs: '#059669',
+  Core: '#0891B2',
+};
+
+export function getMuscleGroup(exerciseName: string): 'Chest' | 'Back' | 'Shoulders' | 'Arms' | 'Legs' | 'Core' {
+  const norm = (exerciseName || '').toLowerCase();
+  if (norm.includes('bench') || norm.includes('chest') || norm.includes('push-up') || norm.includes('pushup') || norm.includes('fly')) {
+    return 'Chest';
+  }
+  if (norm.includes('pull-up') || norm.includes('pullup') || norm.includes('lat') || norm.includes('row') || norm.includes('deadlift')) {
+    return 'Back';
+  }
+  if (norm.includes('shoulder') || norm.includes('lateral raise') || norm.includes('overhead press') || norm.includes('military') || norm.includes('delt')) {
+    return 'Shoulders';
+  }
+  if (norm.includes('curl') || norm.includes('bicep') || norm.includes('tricep') || norm.includes('dip') || norm.includes('skull')) {
+    return 'Arms';
+  }
+  if (norm.includes('squat') || norm.includes('lunge') || norm.includes('leg') || norm.includes('calf') || norm.includes('hamstring') || norm.includes('quad')) {
+    return 'Legs';
+  }
+  if (norm.includes('plank') || norm.includes('crunch') || norm.includes('core') || norm.includes('ab') || norm.includes('climber') || norm.includes('twist')) {
+    return 'Core';
+  }
+  return 'Arms';
+}
+
+export function parseExerciseWeightKg(weightStr: string = '', exerciseName: string = ''): number {
+  const match = weightStr.match(/(\d+(?:\.\d+)?)\s*kg/i);
+  if (match) {
+    return parseFloat(match[1]);
+  }
+  const clean = (exerciseName || '').toLowerCase();
+  if (clean.includes('squat')) return 40;
+  if (clean.includes('push-up') || clean.includes('pushup')) return 30;
+  if (clean.includes('pull-up') || clean.includes('pullup')) return 45;
+  if (clean.includes('curl')) return 10;
+  if (clean.includes('press')) return 12;
+  if (clean.includes('raise')) return 6;
+  if (clean.includes('lunge')) return 20;
+  if (clean.includes('plank')) return 0;
+  return 10;
+}
 
 const MOVEMENT_BIOMECHANICS_MAP: Record<string, { mastered: string; proficient: string; needsFocus: string }> = {
   'dumbbell lateral raises': {
@@ -140,6 +197,8 @@ export interface MobileWeeklyCard {
   averageAccuracy: number;
   totalDurationMins: number;
   totalEnergyKcal: number;
+  totalSetsDone?: number;
+  muscleDistribution?: MuscleGroupVolume[];
   days: MobileDayPerformance[];
 }
 
@@ -507,6 +566,26 @@ export default function HistoryScreen() {
       const sessionProgram = wGroup.sessions.find((s: any) => s.workoutPlan?.programName)?.workoutPlan?.programName;
       const resolvedProgramName = isCurrentWeek ? programName : (sessionProgram || programName);
 
+      // Calculate Muscle Group Volume Distribution and Total Sets for this week
+      const muscleMap = new Map<string, number>();
+
+      for (const d of daysPerformance) {
+        for (const ex of d.exercisesDone) {
+          const mGroup = getMuscleGroup(ex.name);
+          muscleMap.set(mGroup, (muscleMap.get(mGroup) || 0) + ex.sets);
+        }
+      }
+
+      const totalWeekSets = Array.from(muscleMap.values()).reduce((a, b) => a + b, 0);
+      const muscleDistribution: MuscleGroupVolume[] = Array.from(muscleMap.entries())
+        .map(([group, sets]) => ({
+          group: group as any,
+          sets,
+          percentage: totalWeekSets > 0 ? Math.round((sets / totalWeekSets) * 100) : 0,
+          color: MUSCLE_GROUP_COLORS[group] || '#64748B',
+        }))
+        .sort((a, b) => b.sets - a.sets);
+
       return {
         id: `week-${wGroup.weekKey}`,
         name: resolvedProgramName,
@@ -518,12 +597,99 @@ export default function HistoryScreen() {
         averageAccuracy: weekAvgAccuracy,
         totalDurationMins: weekDurationMins,
         totalEnergyKcal: weekEnergyKcal,
+        totalSetsDone: totalWeekSets,
+        muscleDistribution,
         days: daysPerformance,
       };
     });
 
     // 3. Overall cumulative metrics across all weeks
     const totalSessions = sessions.length;
+    let totalCompletedExercises = 0;
+    let totalPrescribedExercises = 0;
+    let totalCompletedSets = 0;
+    let totalPrescribedSets = 0;
+
+    for (const s of sessions) {
+      let pCount = 0;
+      let cCount = 0;
+      let pSets = 0;
+      let cSets = 0;
+
+      const matchedPlan =
+        workoutPlans.find((p: any) => p.id === s.workoutPlanId) ||
+        s.workoutPlan ||
+        workoutPlans.find(
+          (p: any) => p.name && (s.name || '').toLowerCase().includes(p.name.toLowerCase())
+        );
+
+      const pExercises: any[] = matchedPlan?.exercises || [];
+      const sExercises: any[] = s.exercises || [];
+
+      if (pExercises.length > 0) {
+        pCount = pExercises.length;
+        pSets = pExercises.reduce((acc: number, pe: any) => acc + (pe.sets || 3), 0);
+
+        const exMap = new Map<string, number>();
+        for (const ex of sExercises) {
+          const name = (ex.exerciseName || '').trim().toLowerCase();
+          exMap.set(name, (exMap.get(name) || 0) + (ex.sets || 1));
+        }
+
+        const executedNames = new Set(sExercises.map((e: any) => (e.exerciseName || '').trim().toLowerCase()));
+        const donePrescribed = pExercises.filter((pex: any) =>
+          executedNames.has((pex.name || '').trim().toLowerCase())
+        ).length;
+        cCount = Math.max(donePrescribed, sExercises.length);
+        if (cCount > pCount) {
+          pCount = cCount;
+        }
+
+        for (const pex of pExercises) {
+          const name = (pex.name || '').trim().toLowerCase();
+          const targetSets = pex.sets || 3;
+          const executedSets = exMap.get(name) || 0;
+          cSets += targetSets ? Math.min(executedSets, targetSets) : executedSets;
+        }
+
+        for (const [name, executedSets] of exMap.entries()) {
+          const inPlan = pExercises.some((pex: any) => (pex.name || '').trim().toLowerCase() === name);
+          if (!inPlan) {
+            cSets += executedSets;
+            pSets += executedSets;
+          }
+        }
+        if (cSets > pSets) pSets = cSets;
+      } else {
+        cCount = sExercises.length;
+        pCount = sExercises.length;
+        cSets = sExercises.reduce((acc: number, ex: any) => acc + (ex.sets || 1), 0);
+        pSets = cSets;
+      }
+
+      totalCompletedExercises += cCount;
+      totalPrescribedExercises += pCount;
+      totalCompletedSets += cSets;
+      totalPrescribedSets += pSets;
+    }
+
+    if (totalPrescribedExercises === 0 && workoutPlans.length > 0) {
+      totalPrescribedExercises = workoutPlans.reduce((acc: number, p: any) => acc + (p.exercises?.length || 0), 0);
+    }
+
+    if (totalPrescribedSets === 0 && workoutPlans.length > 0) {
+      totalPrescribedSets = workoutPlans.reduce((acc: number, p: any) => {
+        const pExs: any[] = p.exercises || [];
+        return acc + pExs.reduce((sAcc: number, pe: any) => sAcc + (pe.sets || 3), 0);
+      }, 0);
+    }
+
+    if (totalCompletedSets === 0 && totalCompletedExercises > 0) {
+      totalCompletedSets = totalCompletedExercises;
+      totalPrescribedSets = totalPrescribedExercises;
+    }
+
+    const totalExercisesDone = totalCompletedExercises;
     const avgAccuracy = totalSessions > 0
       ? Math.round(sessions.reduce((acc, s) => acc + (s.averageAccuracy || 85), 0) / totalSessions)
       : 0;
@@ -560,13 +726,40 @@ export default function HistoryScreen() {
       };
     });
 
+    // Consistency streak: count consecutive weekly cards with active sessions
+    let consistencyStreak = 0;
+    for (const w of weeklyCards) {
+      if (w.activeSessionsCount > 0) {
+        consistencyStreak += 1;
+      } else {
+        break;
+      }
+    }
+
+    // Week-over-week progression delta (comparing most recent active week vs prior active week)
+    const activeWeeks = weeklyCards.filter((w) => w.activeSessionsCount > 0);
+    let accuracyDeltaPct: number | null = null;
+
+    if (activeWeeks.length >= 2) {
+      const currentW = activeWeeks[0];
+      const prevW = activeWeeks[1];
+      accuracyDeltaPct = currentW.averageAccuracy - prevW.averageAccuracy;
+    }
+
     return {
       weeklyCards,
       exerciseMastery,
       totalSessions,
+      totalExercisesDone,
+      totalCompletedExercises,
+      totalPrescribedExercises,
+      totalCompletedSets,
+      totalPrescribedSets,
       avgAccuracy,
       totalDurationMins,
       totalEnergyKcal,
+      consistencyStreak: Math.max(1, consistencyStreak),
+      accuracyDeltaPct,
     };
   }, [sessions, workoutPlans, athleteInfo]);
 
@@ -674,10 +867,18 @@ export default function HistoryScreen() {
         const repsCompleted = targetTotalReps ? Math.min(stats.reps, targetTotalReps) : stats.reps;
         const isTargetReached = targetSets ? stats.sets >= targetSets : true;
 
+        const formDiagnostic =
+          accuracyScore >= 90
+            ? 'Flawless Form · 0 Violations'
+            : accuracyScore >= 75
+            ? 'Proficient · Minor Deviation'
+            : 'Form Breakdown Detected';
+
         return {
           exerciseName,
           repsCompleted,
           sets,
+          formDiagnostic,
           isTargetReached,
           accuracyScore,
           feedbackCue,
@@ -967,45 +1168,45 @@ export default function HistoryScreen() {
 
                 <View className="flex-1 min-w-[135px] bg-slate-50 rounded-2xl p-3 border border-slate-100">
                   <View className="flex-row items-center gap-1.5 mb-1">
-                    <Ionicons name="barbell-outline" size={13} color="#64748B" />
-                    <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
-                      Total Sessions
+                    <Ionicons name="layers-outline" size={13} color="#8B0000" />
+                    <Text numberOfLines={1} className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
+                      Prescribed Sets
                     </Text>
                   </View>
-                  <Text className="text-slate-900 font-black text-lg">
-                    {weeklyData.totalSessions} Done
+                  <Text numberOfLines={1} className="text-slate-900 font-black text-lg">
+                    {weeklyData.totalCompletedSets} / {weeklyData.totalPrescribedSets}
                   </Text>
-                  <Text className="text-slate-500 text-[10px] font-semibold mt-0.5">
-                    Completed workouts
+                  <Text numberOfLines={1} className="text-slate-500 text-[10px] font-semibold mt-0.5">
+                    {weeklyData.totalCompletedSets} sets completed
                   </Text>
                 </View>
 
                 <View className="flex-1 min-w-[135px] bg-slate-50 rounded-2xl p-3 border border-slate-100">
                   <View className="flex-row items-center gap-1.5 mb-1">
                     <Ionicons name="sparkles" size={13} color="#059669" />
-                    <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
+                    <Text numberOfLines={1} className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
                       Form Precision
                     </Text>
                   </View>
-                  <Text className="text-slate-900 font-black text-lg">
+                  <Text numberOfLines={1} className="text-slate-900 font-black text-lg">
                     {weeklyData.avgAccuracy}%
                   </Text>
-                  <Text className="text-emerald-700 text-[10px] font-bold mt-0.5">
+                  <Text numberOfLines={1} className="text-emerald-700 text-[10px] font-bold mt-0.5">
                     Lifetime Score
                   </Text>
                 </View>
 
                 <View className="flex-1 min-w-[135px] bg-slate-50 rounded-2xl p-3 border border-slate-100">
                   <View className="flex-row items-center gap-1.5 mb-1">
-                    <Ionicons name="flame-outline" size={13} color="#EA580C" />
-                    <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
-                      Total Volume
+                    <Ionicons name="flame-outline" size={13} color="#E61E4D" />
+                    <Text numberOfLines={1} className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
+                      Total Energy
                     </Text>
                   </View>
-                  <Text className="text-slate-900 font-black text-lg">
-                    {weeklyData.totalEnergyKcal} kcal
+                  <Text numberOfLines={1} className="text-slate-900 font-black text-lg">
+                    {weeklyData.totalEnergyKcal.toLocaleString()} kcal
                   </Text>
-                  <Text className="text-slate-500 text-[10px] font-semibold mt-0.5">
+                  <Text numberOfLines={1} className="text-slate-500 text-[10px] font-semibold mt-0.5">
                     {weeklyData.totalDurationMins}m trained
                   </Text>
                 </View>
@@ -1201,21 +1402,19 @@ export default function HistoryScreen() {
                       onPress={() => handleCardToggle(card.id)}
                       className="mt-3.5 pt-2.5 border-t border-slate-100 flex-row items-center justify-between"
                     >
-                      <View className="flex-row items-center">
+                      <View className="flex-row items-center flex-1 min-w-0 mr-2">
                         <Ionicons
-                          name={isExpanded ? 'eye-off-outline' : 'eye-outline'}
+                          name={isExpanded ? 'chevron-up-circle-outline' : 'chevron-down-circle-outline'}
                           size={14}
                           color="#8B0000"
                           style={{ marginRight: 6 }}
                         />
-                        <Text className="text-xs font-bold text-[#8B0000]">
-                          {isExpanded
-                            ? 'Tap Card to Collapse'
-                            : "Tap Card to View Each Day's Performed Workouts"}
+                        <Text numberOfLines={1} className="text-xs font-bold text-[#8B0000] flex-1">
+                          {isExpanded ? 'Tap to collapse details' : 'Tap to view daily details'}
                         </Text>
                       </View>
 
-                      <Text className="text-[10px] font-bold text-slate-400">
+                      <Text numberOfLines={1} className="text-[10px] font-bold text-slate-400 shrink-0">
                         Week: {card.weekRange}
                       </Text>
                     </TouchableOpacity>
@@ -1227,6 +1426,57 @@ export default function HistoryScreen() {
                       style={{ backgroundColor: 'rgba(248, 250, 252, 0.7)' }}
                       className="border-t border-slate-200 p-4 gap-4"
                     >
+                      {/* Muscle Group Set Distribution (When this week has performed sets) */}
+                      {card.muscleDistribution && card.muscleDistribution.length > 0 && (
+                        <View className="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-2xs">
+                          <View className="flex-row items-center justify-between mb-2">
+                            <View className="flex-row items-center flex-1 min-w-0 mr-2">
+                              <Ionicons name="pie-chart-outline" size={13} color="#8B0000" style={{ marginRight: 5 }} />
+                              <Text numberOfLines={1} className="text-[10px] font-black uppercase text-slate-900 tracking-wider flex-1">
+                                Muscle Group Distribution
+                              </Text>
+                            </View>
+                            <Text numberOfLines={1} className="text-[10px] font-mono font-bold text-slate-500 shrink-0">
+                              {card.totalSetsDone ? `${card.totalSetsDone} Sets Done` : 'Set Balance'}
+                            </Text>
+                          </View>
+
+                          {/* Multi-segmented distribution bar */}
+                          <View className="h-2 rounded-full overflow-hidden flex-row bg-slate-100 mb-2.5">
+                            {card.muscleDistribution.map((item, idx) => (
+                              <View
+                                key={idx}
+                                style={{
+                                  width: `${item.percentage}%`,
+                                  backgroundColor: item.color,
+                                }}
+                                className="h-full"
+                              />
+                            ))}
+                          </View>
+
+                          {/* Distribution pills */}
+                          <View className="flex-row flex-wrap gap-1.5">
+                            {card.muscleDistribution.map((item, idx) => (
+                              <View
+                                key={idx}
+                                className="flex-row items-center px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200/80"
+                              >
+                                <View
+                                  style={{ backgroundColor: item.color }}
+                                  className="w-1.5 h-1.5 rounded-full mr-1.5"
+                                />
+                                <Text className="text-[10px] font-bold text-slate-700">
+                                  {item.group}:{' '}
+                                  <Text className="font-mono text-slate-900 font-black">
+                                    {item.sets}s ({item.percentage}%)
+                                  </Text>
+                                </Text>
+                              </View>
+                            ))}
+                          </View>
+                        </View>
+                      )}
                       {/* Day Filter Pills */}
                       <View
                         style={{
@@ -1430,16 +1680,16 @@ export default function HistoryScreen() {
                               {/* Workouts Performed on this Day during this week */}
                               <View className="mt-3 pt-1">
                                 <View className="flex-row items-center justify-between mb-2">
-                                  <View className="flex-row items-center">
+                                  <View className="flex-row items-center flex-1 min-w-0 mr-2">
                                     <Ionicons name="checkmark-circle" size={14} color="#10B981" style={{ marginRight: 5 }} />
-                                    <Text className="text-[11px] font-black uppercase tracking-wider text-slate-800">
+                                    <Text numberOfLines={1} className="text-[11px] font-black uppercase tracking-wider text-slate-800 flex-1">
                                       Workouts Performed ({d.exercisesDone.length})
                                     </Text>
                                   </View>
 
                                   {hasSessionsInWeek && (
-                                    <Text className="text-[10px] font-mono text-slate-400 font-bold">
-                                      {d.sessionsCount} Session{d.sessionsCount > 1 ? 's' : ''} in {card.weekRange}
+                                    <Text numberOfLines={1} className="text-[10px] font-mono text-slate-400 font-bold shrink-0">
+                                      {d.sessionsCount} {d.sessionsCount === 1 ? 'Session' : 'Sessions'}
                                     </Text>
                                   )}
                                 </View>
@@ -1600,7 +1850,7 @@ export default function HistoryScreen() {
                                           </View>
 
                                           <Text className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                                            Target Volume
+                                            Prescribed Target
                                           </Text>
                                         </View>
                                       </View>
@@ -1645,9 +1895,9 @@ export default function HistoryScreen() {
                       className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200 mb-2.5"
                     >
                       <View className="flex-row items-center justify-between mb-1.5">
-                        <Text className="font-black text-slate-900 text-sm">{item.name}</Text>
+                        <Text numberOfLines={1} className="font-black text-slate-900 text-sm flex-1 min-w-0 mr-2">{item.name}</Text>
                         <View
-                          className={`px-2 py-0.5 rounded-md ${
+                          className={`px-2 py-0.5 rounded-md shrink-0 ${
                             item.status === 'Mastered'
                               ? 'bg-emerald-100 border border-emerald-300'
                               : item.status === 'Proficient'
@@ -1939,6 +2189,13 @@ export default function HistoryScreen() {
                           </View>
 
                           <View className="flex-row items-center">
+                            <Ionicons name="fitness-outline" size={12} color="#64748B" style={{ marginRight: 4 }} />
+                            <Text className="text-slate-600 text-[11px] font-bold font-mono">
+                              {workout.exercises.length} {workout.exercises.length === 1 ? 'exercise' : 'exercises'}
+                            </Text>
+                          </View>
+
+                          <View className="flex-row items-center">
                             <Ionicons name="sparkles" size={11} color="#059669" style={{ marginRight: 4 }} />
                             <Text className="text-emerald-700 text-[11px] font-black font-mono">
                               {workout.averageAccuracy}% Form
@@ -2032,10 +2289,12 @@ export default function HistoryScreen() {
 
                             {/* Row 2: Sets & Reps Pill + Target Status */}
                             <View className="flex-row items-center justify-between pt-2 border-t border-slate-100 mb-1">
-                              <View className="bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200">
-                                <Text className="text-slate-700 font-mono text-[11px] font-bold">
-                                  {ex.sets} sets · {ex.repsCompleted} reps
-                                </Text>
+                              <View className="flex-row items-center gap-1.5 flex-wrap">
+                                <View className="bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200">
+                                  <Text className="text-slate-700 font-mono text-[11px] font-bold">
+                                    {ex.sets} sets · {ex.repsCompleted} reps
+                                  </Text>
+                                </View>
                               </View>
 
                               {ex.isTargetReached ? (
@@ -2053,6 +2312,49 @@ export default function HistoryScreen() {
                                   </Text>
                                 </View>
                               )}
+                            </View>
+
+                            {/* Biomechanical Camera Diagnostic Pill */}
+                            <View className="mt-1 flex-row items-center">
+                              <View
+                                className={`px-2 py-0.5 rounded-md flex-row items-center ${
+                                  ex.accuracyScore >= 90
+                                    ? 'bg-emerald-50 border border-emerald-200'
+                                    : ex.accuracyScore >= 75
+                                    ? 'bg-amber-50 border border-amber-200'
+                                    : 'bg-rose-50 border border-rose-200'
+                                }`}
+                              >
+                                <Ionicons
+                                  name={
+                                    ex.accuracyScore >= 90
+                                      ? 'shield-checkmark'
+                                      : ex.accuracyScore >= 75
+                                      ? 'alert-circle-outline'
+                                      : 'warning-outline'
+                                  }
+                                  size={11}
+                                  color={
+                                    ex.accuracyScore >= 90
+                                      ? '#059669'
+                                      : ex.accuracyScore >= 75
+                                      ? '#D97706'
+                                      : '#E11D48'
+                                  }
+                                  style={{ marginRight: 4 }}
+                                />
+                                <Text
+                                  className={`text-[9px] font-black uppercase tracking-wider ${
+                                    ex.accuracyScore >= 90
+                                      ? 'text-emerald-800'
+                                      : ex.accuracyScore >= 75
+                                      ? 'text-amber-800'
+                                      : 'text-rose-800'
+                                  }`}
+                                >
+                                  {ex.formDiagnostic}
+                                </Text>
+                              </View>
                             </View>
 
                             {/* Form Feedback Cue */}
