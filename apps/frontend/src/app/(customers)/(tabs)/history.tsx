@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   View,
   Text,
@@ -160,6 +160,10 @@ export default function HistoryScreen() {
   // Activity Feed states
   const [selectedActivityDate, setSelectedActivityDate] = useState<string | null>(null);
   const [expandedWorkoutDate, setExpandedWorkoutDate] = useState<string | null>(null);
+
+  // Dedicated scroll refs for smooth, un-conflicted tab switching
+  const activityScrollRef = useRef<ScrollView>(null);
+  const weeklyScrollRef = useRef<ScrollView>(null);
 
   const fetchData = async () => {
     try {
@@ -777,6 +781,7 @@ export default function HistoryScreen() {
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
               setActiveTab('activity');
+              activityScrollRef.current?.scrollTo({ y: 0, animated: false });
             }}
             style={{
               flex: 1,
@@ -819,6 +824,7 @@ export default function HistoryScreen() {
             onPress={() => {
               Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
               setActiveTab('weekly');
+              weeklyScrollRef.current?.scrollTo({ y: 0, animated: false });
             }}
             style={{
               flex: 1,
@@ -859,8 +865,13 @@ export default function HistoryScreen() {
       </View>
 
       <ScrollView
+        key={activeTab}
+        ref={activeTab === 'activity' ? activityScrollRef : weeklyScrollRef}
         className="flex-1 px-5"
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        removeClippedSubviews={false}
+        nestedScrollEnabled={true}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#8B0000" />
         }
@@ -1831,16 +1842,18 @@ export default function HistoryScreen() {
                 return (
                   <View
                     key={workout.dateStr}
-                    className="bg-white rounded-[26px] p-5 mb-2.5 border border-slate-100 shadow-sm"
+                    className={`bg-white rounded-[26px] mb-3 border shadow-sm overflow-hidden ${
+                      isExpanded ? 'border-[#8B0000] border-2' : 'border-slate-200'
+                    }`}
                   >
-                    {/* Header Row */}
+                    {/* Header Row: Full width tappable area */}
                     <TouchableOpacity
-                      activeOpacity={0.8}
+                      activeOpacity={0.7}
                       onPress={() => {
                         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-                        setExpandedWorkoutDate(isExpanded ? null : workout.dateStr);
+                        setExpandedWorkoutDate((prev) => (prev === workout.dateStr ? null : workout.dateStr));
                       }}
-                      className="flex-row items-center justify-between"
+                      className="p-5 flex-row items-center justify-between"
                     >
                       <View className="flex-1 mr-3">
                         <View className="flex-row items-center gap-2 mb-1 flex-wrap">
@@ -1906,9 +1919,37 @@ export default function HistoryScreen() {
                       </View>
                     </TouchableOpacity>
 
+                    {/* Bottom Prompt / Bar: Also Tappable to Toggle Card */}
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                        setExpandedWorkoutDate((prev) => (prev === workout.dateStr ? null : workout.dateStr));
+                      }}
+                      className="px-5 py-2.5 border-t border-slate-100 flex-row items-center justify-between bg-slate-50/60"
+                    >
+                      <View className="flex-row items-center">
+                        <Ionicons
+                          name={isExpanded ? 'chevron-up-circle' : 'chevron-down-circle'}
+                          size={13}
+                          color="#8B0000"
+                          style={{ marginRight: 6 }}
+                        />
+                        <Text className="text-xs font-bold text-[#8B0000]">
+                          {isExpanded
+                            ? 'Tap to Collapse Exercises'
+                            : 'Tap to View Executed Exercises'}
+                        </Text>
+                      </View>
+
+                      <Text className="text-[10px] font-bold text-slate-400">
+                        {workout.exercises.length} Movement{workout.exercises.length === 1 ? '' : 's'}
+                      </Text>
+                    </TouchableOpacity>
+
                     {/* Expanded Exercises Telemetry */}
                     {isExpanded && (
-                      <View className="mt-4 pt-3.5 border-t border-slate-100 gap-2">
+                      <View className="px-5 pb-5 pt-3 border-t border-slate-100 gap-2 bg-slate-50/30">
                         <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider mb-0.5">
                           EXERCISES EXECUTED ({workout.exercises.length})
                         </Text>
@@ -1916,7 +1957,7 @@ export default function HistoryScreen() {
                         {workout.exercises.map((ex, exIdx) => (
                           <View
                             key={exIdx}
-                            className="p-3 bg-slate-50 rounded-2xl border border-slate-100 mb-1"
+                            className="p-3 bg-white rounded-2xl border border-slate-200/80 mb-1"
                           >
                             <View className="flex-row items-center justify-between mb-1">
                               <View className="flex-row items-center flex-1 pr-2">
@@ -1941,7 +1982,7 @@ export default function HistoryScreen() {
                             </View>
 
                             {/* Form Feedback Cue */}
-                            <View className="bg-white p-2 rounded-xl border border-slate-100 mt-1 flex-row items-start">
+                            <View className="bg-slate-50 p-2 rounded-xl border border-slate-100 mt-1 flex-row items-start">
                               <Ionicons name="bulb-outline" size={12} color="#8B0000" style={{ marginRight: 5, marginTop: 1 }} />
                               <Text className="text-slate-600 text-[11px] font-medium flex-1 leading-4">
                                 {ex.feedbackCue}
