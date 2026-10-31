@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { api } from '../../../services/api';
-import { getCompletedSets, toggleSetCompleted, clearCompletedSets } from '../../../services/workoutChecklist';
+import { getCompletedSets, toggleSetCompleted } from '../../../services/workoutChecklist';
 import { getExerciseDetails, fetchReferenceVideos, subscribeReferenceVideos, ExerciseDetail, EXERCISE_CATALOG } from '../../../services/exerciseCatalog';
 import { ExerciseDetailModal } from '../../../components/workout/ExerciseDetailModal';
 import { resolveExerciseWeight } from '../../../services/exerciseWeight';
@@ -323,24 +323,6 @@ export default function WorkoutsTabScreen() {
             } finally {
               setIsGenerating(false);
             }
-          }
-        }
-      ]
-    );
-  };
-
-  const handleResetChecklist = () => {
-    Alert.alert(
-      "Reset Checklist",
-      "Do you want to reset all completed set checkmarks for today's routine?",
-      [
-        { text: "Cancel", style: "cancel" },
-        { 
-          text: "Reset", 
-          style: "destructive",
-          onPress: async () => {
-            await clearCompletedSets();
-            setCompletedSets({});
           }
         }
       ]
@@ -2035,7 +2017,7 @@ export default function WorkoutsTabScreen() {
                   <View>
                     <Text className="text-slate-900 font-black text-xl">Routine Options</Text>
                     <Text className="text-slate-400 text-xs font-medium mt-0.5">
-                      Personalize schedule, protect joints, or reset
+                      Personalize schedule or protect joints
                     </Text>
                   </View>
                   <TouchableOpacity 
@@ -2113,29 +2095,6 @@ export default function WorkoutsTabScreen() {
                         <Text className="text-slate-900 font-extrabold text-sm">Regenerate AI Plan</Text>
                         <Text className="text-slate-500 font-medium text-xs mt-0.5">
                           Build fresh routines tailored to your profile
-                        </Text>
-                      </View>
-                    </View>
-                    <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
-                  </TouchableOpacity>
-
-                  {/* Reset Today's Checklist Card */}
-                  <TouchableOpacity
-                    activeOpacity={0.75}
-                    onPress={() => {
-                      setIsRoutineModalVisible(false);
-                      setTimeout(() => handleResetChecklist(), 200);
-                    }}
-                    className="flex-row items-center justify-between p-4 rounded-2xl bg-slate-50 border border-slate-200/70"
-                  >
-                    <View className="flex-row items-center flex-1 mr-2">
-                      <View className="w-11 h-11 rounded-2xl bg-slate-100 border border-slate-200 items-center justify-center mr-3.5">
-                        <Ionicons name="refresh-circle-outline" size={20} color="#475569" />
-                      </View>
-                      <View className="flex-1">
-                        <Text className="text-slate-900 font-extrabold text-sm">Reset Today's Checklist</Text>
-                        <Text className="text-slate-500 font-medium text-xs mt-0.5">
-                          Uncheck all completed sets to restart today
                         </Text>
                       </View>
                     </View>
