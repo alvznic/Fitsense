@@ -115,6 +115,7 @@ export interface MobileDayPerformance {
     name: string;
     sets: number;
     reps: number;
+    isTargetReached?: boolean;
     avgAccuracy: number;
     lastPerformedDate?: string;
   }>;
@@ -439,14 +440,6 @@ export default function HistoryScreen() {
             }
           }
 
-          d.exercisesDone = Array.from(exAgg.entries()).map(([name, val]) => ({
-            name,
-            sets: val.sets,
-            reps: val.reps,
-            avgAccuracy: Math.round(val.accuracies.reduce((a, b) => a + b, 0) / val.accuracies.length),
-            lastPerformedDate: val.lastDate,
-          }));
-
           if (d.prescribedExercises.length === 0) {
             const sessionWithPlan = sList.find((s) => s.workoutPlan?.exercises && s.workoutPlan.exercises.length > 0);
             if (sessionWithPlan) {
@@ -459,6 +452,29 @@ export default function HistoryScreen() {
               }));
             }
           }
+
+          d.exercisesDone = Array.from(exAgg.entries()).map(([name, val]) => {
+            const matchedPex = d.prescribedExercises.find(
+              (p) => p.name.trim().toLowerCase() === name.trim().toLowerCase()
+            );
+            const targetSets = matchedPex?.sets || null;
+            const targetReps = matchedPex?.reps || null;
+            const targetTotalReps = targetSets && targetReps ? targetSets * targetReps : null;
+
+            // Option 2 (Strict Hard Cap): cap sets & reps to prescribed volume
+            const cappedSets = targetSets ? Math.min(val.sets, targetSets) : val.sets;
+            const cappedReps = targetTotalReps ? Math.min(val.reps, targetTotalReps) : val.reps;
+            const isTargetReached = targetSets ? val.sets >= targetSets : true;
+
+            return {
+              name,
+              sets: cappedSets,
+              reps: cappedReps,
+              isTargetReached,
+              avgAccuracy: Math.round(val.accuracies.reduce((a, b) => a + b, 0) / val.accuracies.length),
+              lastPerformedDate: val.lastDate,
+            };
+          });
 
           const executedNames = new Set(d.exercisesDone.map((e) => e.name.toLowerCase()));
           for (const pex of d.prescribedExercises) {
@@ -646,10 +662,23 @@ export default function HistoryScreen() {
             accuracyScore >= 90 ? mapEntry.mastered : accuracyScore >= 75 ? mapEntry.proficient : mapEntry.needsFocus;
         }
 
+        const matchedPex = prescribedExercises.find(
+          (pex: any) => (pex.name || pex.exerciseName || '').trim().toLowerCase() === exerciseName.toLowerCase()
+        );
+        const targetSets = matchedPex?.sets || null;
+        const targetReps = matchedPex?.reps || null;
+        const targetTotalReps = targetSets && targetReps ? targetSets * targetReps : null;
+
+        // Option 2 (Strict Hard Cap): cap sets & reps to prescribed volume
+        const sets = targetSets ? Math.min(stats.sets, targetSets) : stats.sets;
+        const repsCompleted = targetTotalReps ? Math.min(stats.reps, targetTotalReps) : stats.reps;
+        const isTargetReached = targetSets ? stats.sets >= targetSets : true;
+
         return {
           exerciseName,
-          repsCompleted: stats.reps,
-          sets: stats.sets,
+          repsCompleted,
+          sets,
+          isTargetReached,
           accuracyScore,
           feedbackCue,
         };
@@ -1068,7 +1097,7 @@ export default function HistoryScreen() {
 
                       {/* Scores Row */}
                       <View className="flex-row items-center justify-between mt-3.5 pt-3 border-t border-slate-100">
-                        <View className="flex-row items-center gap-2">
+                        <View className="flex-row items-center gap-2 flex-wrap flex-1 mr-2">
                           {hasSessions ? (
                             <>
                               <View
@@ -1334,7 +1363,7 @@ export default function HistoryScreen() {
                               {/* Day Header */}
                               <View className="pb-3 border-b border-slate-100">
                                 <View className="flex-row items-center justify-between mb-1.5">
-                                  <View className="flex-row items-center gap-1.5">
+                                  <View className="flex-row items-center gap-1.5 flex-wrap flex-1 mr-2">
                                     <View className="bg-[#8B0000] px-2.5 py-0.5 rounded-md">
                                       <Text className="text-white text-[10px] font-black uppercase">
                                         {d.day} Split
@@ -1471,7 +1500,9 @@ export default function HistoryScreen() {
                                               color="#10B981"
                                               style={{ marginRight: 3 }}
                                             />
-                                            <Text className="text-[10px] font-bold text-emerald-700">Executed</Text>
+                                            <Text className="text-[10px] font-bold text-emerald-700">
+                                              {ex.isTargetReached ? 'Target Reached' : 'Executed'}
+                                            </Text>
                                           </View>
                                         </View>
                                       </View>
@@ -1749,48 +1780,48 @@ export default function HistoryScreen() {
             </View>
 
             {/* 2. ATHLETE ACTIVITY SUMMARY STATS */}
-            <View className="flex-row gap-2.5 mb-1">
-              <View className="flex-1 bg-white rounded-[22px] p-3.5 border border-slate-100 shadow-sm">
+            <View className="flex-row gap-2 mb-1">
+              <View className="flex-1 bg-white rounded-[22px] p-3 border border-slate-100 shadow-sm min-w-0">
                 <View className="flex-row items-center gap-1.5 mb-1">
                   <Ionicons name="barbell-outline" size={13} color="#8B0000" />
-                  <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
+                  <Text numberOfLines={1} className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
                     Workouts
                   </Text>
                 </View>
-                <Text className="text-slate-900 text-xl font-black tracking-tight">
+                <Text numberOfLines={1} className="text-slate-900 text-xl font-black tracking-tight">
                   {activitySummary.totalWorkouts}
                 </Text>
-                <Text className="text-slate-400 text-[10px] font-medium mt-0.5">
+                <Text numberOfLines={1} className="text-slate-400 text-[10px] font-medium mt-0.5">
                   Logged sessions
                 </Text>
               </View>
 
-              <View className="flex-1 bg-white rounded-[22px] p-3.5 border border-slate-100 shadow-sm">
+              <View className="flex-1 bg-white rounded-[22px] p-3 border border-slate-100 shadow-sm min-w-0">
                 <View className="flex-row items-center gap-1.5 mb-1">
                   <Ionicons name="time-outline" size={13} color="#64748B" />
-                  <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
+                  <Text numberOfLines={1} className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
                     Total Time
                   </Text>
                 </View>
-                <Text className="text-slate-900 text-xl font-black tracking-tight">
+                <Text numberOfLines={1} className="text-slate-900 text-xl font-black tracking-tight">
                   {activitySummary.timeDisplay}
                 </Text>
-                <Text className="text-slate-400 text-[10px] font-medium mt-0.5">
+                <Text numberOfLines={1} className="text-slate-400 text-[10px] font-medium mt-0.5">
                   Camera guided
                 </Text>
               </View>
 
-              <View className="flex-1 bg-white rounded-[22px] p-3.5 border border-slate-100 shadow-sm">
+              <View className="flex-1 bg-white rounded-[22px] p-3 border border-slate-100 shadow-sm min-w-0">
                 <View className="flex-row items-center gap-1.5 mb-1">
                   <Ionicons name="sparkles" size={13} color="#059669" />
-                  <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
+                  <Text numberOfLines={1} className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
                     Precision
                   </Text>
                 </View>
-                <Text className="text-slate-900 text-xl font-black tracking-tight">
+                <Text numberOfLines={1} className="text-slate-900 text-xl font-black tracking-tight">
                   {activitySummary.avgAccuracy}%
                 </Text>
-                <Text className="text-emerald-700 text-[10px] font-bold mt-0.5">
+                <Text numberOfLines={1} className="text-emerald-700 text-[10px] font-bold mt-0.5">
                   Posture score
                 </Text>
               </View>
@@ -1892,7 +1923,7 @@ export default function HistoryScreen() {
                         </Text>
 
                         {/* Quick Metrics Chips */}
-                        <View className="flex-row items-center gap-3 mt-2">
+                        <View className="flex-row items-center gap-3 mt-2 flex-wrap">
                           <View className="flex-row items-center">
                             <Ionicons name="time-outline" size={12} color="#64748B" style={{ marginRight: 4 }} />
                             <Text className="text-slate-600 text-[11px] font-bold font-mono">
@@ -1963,28 +1994,65 @@ export default function HistoryScreen() {
                         {workout.exercises.map((ex, exIdx) => (
                           <View
                             key={exIdx}
-                            className="p-3 bg-white rounded-2xl border border-slate-200/80 mb-1"
+                            className="p-3 bg-white rounded-2xl border border-slate-200/80 mb-2 shadow-xs"
                           >
-                            <View className="flex-row items-center justify-between mb-1">
-                              <View className="flex-row items-center flex-1 pr-2">
+                            {/* Row 1: Exercise Name & Form Score Badge */}
+                            <View className="flex-row items-center justify-between mb-2">
+                              <View className="flex-row items-center flex-1 mr-2">
                                 <View className="w-5 h-5 rounded-full bg-emerald-500 items-center justify-center mr-2">
                                   <Text className="text-white text-[10px] font-black">✓</Text>
                                 </View>
-                                <Text className="text-slate-900 font-extrabold text-xs" numberOfLines={1}>
+                                <Text className="text-slate-900 font-extrabold text-xs flex-1 leading-snug">
                                   {ex.exerciseName}
                                 </Text>
                               </View>
 
-                              <View className="flex-row items-center gap-2">
-                                <Text className="text-slate-500 font-mono text-[11px] font-bold">
-                                  {ex.sets} set{ex.sets > 1 ? 's' : ''} · {ex.repsCompleted} reps
+                              <View
+                                className={`px-2 py-0.5 rounded-md border ${
+                                  ex.accuracyScore >= 90
+                                    ? 'bg-emerald-50 border-emerald-300'
+                                    : ex.accuracyScore >= 75
+                                    ? 'bg-amber-50 border-amber-300'
+                                    : 'bg-rose-50 border-rose-300'
+                                }`}
+                              >
+                                <Text
+                                  className={`text-[10px] font-mono font-black ${
+                                    ex.accuracyScore >= 90
+                                      ? 'text-emerald-900'
+                                      : ex.accuracyScore >= 75
+                                      ? 'text-amber-900'
+                                      : 'text-rose-900'
+                                  }`}
+                                >
+                                  {ex.accuracyScore}% Form
                                 </Text>
-                                <View className="bg-emerald-100 px-2 py-0.5 rounded-md">
-                                  <Text className="text-emerald-900 font-black text-[10px]">
-                                    {ex.accuracyScore}% Form
+                              </View>
+                            </View>
+
+                            {/* Row 2: Sets & Reps Pill + Target Status */}
+                            <View className="flex-row items-center justify-between pt-2 border-t border-slate-100 mb-1">
+                              <View className="bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200">
+                                <Text className="text-slate-700 font-mono text-[11px] font-bold">
+                                  {ex.sets} sets · {ex.repsCompleted} reps
+                                </Text>
+                              </View>
+
+                              {ex.isTargetReached ? (
+                                <View className="bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg flex-row items-center">
+                                  <Ionicons name="checkmark-circle" size={12} color="#10B981" style={{ marginRight: 3 }} />
+                                  <Text className="text-emerald-800 font-black text-[10px]">
+                                    Target Reached
                                   </Text>
                                 </View>
-                              </View>
+                              ) : (
+                                <View className="bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg flex-row items-center">
+                                  <Ionicons name="checkmark-circle-outline" size={12} color="#64748B" style={{ marginRight: 3 }} />
+                                  <Text className="text-slate-600 font-bold text-[10px]">
+                                    Executed
+                                  </Text>
+                                </View>
+                              )}
                             </View>
 
                             {/* Form Feedback Cue */}

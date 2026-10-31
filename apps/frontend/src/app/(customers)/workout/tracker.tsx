@@ -322,10 +322,11 @@ export default function WorkoutTrackingScreen() {
         detectedList.sort((a, b) => b.count - a.count);
 
         const energyKcal = Math.max(1, Math.floor(durationSecs * 0.15));
+        const cappedReps = (totalSets && targetReps) ? Math.min(reps, totalSets * targetReps) : reps;
 
         return {
             exerciseName: displayName,
-            totalReps: reps,
+            totalReps: cappedReps,
             setsCompleted: Math.min(totalSets, currentSetIndex + 1),
             targetSets: totalSets,
             durationSecs,
