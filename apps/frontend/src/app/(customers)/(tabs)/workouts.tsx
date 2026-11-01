@@ -950,8 +950,8 @@ export default function WorkoutsTabScreen() {
       return { totalKcal: 0, totalMinutes: 0, totalSets: 0, completedSetsCount: 0, completedExercisesCount: 0 };
     }
     const totalKcal = exercises.reduce((acc: number, e: any) => acc + (e.burn?.totalKcal || 0), 0);
-    const totalSeconds = exercises.reduce((acc: number, e: any) => acc + (e.duration?.totalSeconds || 0), 0) + Math.max(0, exercises.length - 1) * 60;
-    const totalMinutes = Math.max(10, Math.round(totalSeconds / 60));
+    const totalMinutes = exercises.reduce((acc: number, e: any) => acc + (e.duration?.minutes || 0), 0);
+    const totalSeconds = exercises.reduce((acc: number, e: any) => acc + (e.duration?.totalSeconds || 0), 0);
     const totalSets = exercises.reduce((acc: number, e: any) => acc + (e.sets || 4), 0);
 
     const selectedDayKey = (selectedDay || '').toLowerCase();

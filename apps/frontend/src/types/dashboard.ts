@@ -22,10 +22,12 @@ export interface UpcomingExercise {
   title: string;
   sets: number;
   reps: number | string;
+  restSecs?: number;
   weight?: string;
   category: string; // e.g. 'Strength Phase', 'Vertical Push'
   imageUrl: string;
   estimatedKcal?: number;
+  estimatedDurationMins?: number;
 }
 
 export interface RecommendedWorkout {

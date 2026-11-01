@@ -186,3 +186,78 @@ export const estimateExerciseDuration = (
   };
 };
 
+/**
+ * Computes duration expenditure for an exercise based strictly on the sets completed.
+ * If all sets are completed, returns the full totalPrescribedMinutes.
+ * If only partial sets are completed (e.g. 1 out of 3 sets), computes strictly the time
+ * for what was performed (e.g. 1m out of 4m).
+ * If 0 sets are completed, returns 0m.
+ */
+export interface CompletedDurationEstimate {
+  completedSeconds: number;
+  completedMinutes: number;
+  totalPrescribedSeconds: number;
+  totalPrescribedMinutes: number;
+  formattedCompletedText: string;
+  formattedPrescribedText: string;
+}
+
+export const estimateCompletedDuration = (
+  exerciseName = '',
+  completedSets = 0,
+  targetSets: number | null = null,
+  targetReps: number | string | null = null,
+  restSecs = 60
+): CompletedDurationEstimate => {
+  const tSets = targetSets && targetSets > 0 ? targetSets : (completedSets > 0 ? completedSets : 3);
+  const tReps = targetReps && Number(targetReps) > 0 ? targetReps : 12;
+  const fullDuration = estimateExerciseDuration(exerciseName, tSets, tReps, restSecs);
+
+  if (completedSets <= 0) {
+    return {
+      completedSeconds: 0,
+      completedMinutes: 0,
+      totalPrescribedSeconds: fullDuration.totalSeconds,
+      totalPrescribedMinutes: fullDuration.minutes,
+      formattedCompletedText: '0m',
+      formattedPrescribedText: fullDuration.formattedText,
+    };
+  }
+
+  if (targetSets && completedSets >= targetSets) {
+    return {
+      completedSeconds: fullDuration.totalSeconds,
+      completedMinutes: fullDuration.minutes,
+      totalPrescribedSeconds: fullDuration.totalSeconds,
+      totalPrescribedMinutes: fullDuration.minutes,
+      formattedCompletedText: `${fullDuration.minutes}m`,
+      formattedPrescribedText: fullDuration.formattedText,
+    };
+  }
+
+  // Work time per completed set + inter-set rest intervals
+  const name = (exerciseName || '').toLowerCase().trim();
+  const parsedReps = typeof tReps === 'number' ? tReps : parseInt(String(tReps), 10) || 12;
+  const parsedRest = typeof restSecs === 'number' && restSecs > 0 ? restSecs : 60;
+  let workSecsPerSet = 40;
+  if (name.includes('plank') || name.includes('hold')) {
+    workSecsPerSet = Math.max(30, parsedReps);
+  } else {
+    workSecsPerSet = Math.min(90, Math.max(20, Math.round(parsedReps * 3.5)));
+  }
+
+  const workSecs = completedSets * workSecsPerSet;
+  const restDuration = Math.max(0, completedSets - 1) * parsedRest;
+  const completedSeconds = workSecs + restDuration;
+  const completedMinutes = Math.max(1, Math.round(completedSeconds / 60));
+
+  return {
+    completedSeconds,
+    completedMinutes,
+    totalPrescribedSeconds: fullDuration.totalSeconds,
+    totalPrescribedMinutes: fullDuration.minutes,
+    formattedCompletedText: `${completedMinutes}m`,
+    formattedPrescribedText: fullDuration.formattedText,
+  };
+};
+

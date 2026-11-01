@@ -14,7 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { api } from '../../../services/api';
 import { resolveExerciseWeight } from '../../../services/exerciseWeight';
-import { estimateCompletedBurn } from '../../../services/exerciseCalorie';
+import { estimateCompletedBurn, estimateCompletedDuration } from '../../../services/exerciseCalorie';
 
 export interface MuscleGroupVolume {
   group: 'Chest' | 'Back' | 'Shoulders' | 'Arms' | 'Legs' | 'Core';
@@ -178,6 +178,9 @@ export interface MobileDayPerformance {
     lastPerformedDate?: string;
     completedKcal?: number;
     totalPrescribedKcal?: number;
+    completedDurationMinutes?: number;
+    completedDurationSeconds?: number;
+    totalPrescribedDurationMinutes?: number;
   }>;
   prescribedExercises: Array<{
     name: string;
@@ -187,6 +190,9 @@ export interface MobileDayPerformance {
     executed: boolean;
     completedKcal?: number;
     totalPrescribedKcal?: number;
+    completedDurationMinutes?: number;
+    completedDurationSeconds?: number;
+    totalPrescribedDurationMinutes?: number;
   }>;
   completedExercisesCount?: number;
   totalPrescribedExercisesCount?: number;
@@ -465,20 +471,33 @@ export default function HistoryScreen() {
         }
 
         let sessionCalculatedKcal = 0;
+        let sessionCalculatedMins = 0;
+        let sessionCalculatedSecs = 0;
         if (Array.isArray(s.exercises) && s.exercises.length > 0) {
-          sessionCalculatedKcal = s.exercises.reduce((sum: number, ex: any) => {
-            const est = estimateCompletedBurn(
+          for (const ex of s.exercises) {
+            const burnEst = estimateCompletedBurn(
               ex.exerciseName || '',
               ex.sets || 1,
               ex.targetSets || null,
               ex.repsCompleted || 12
             );
-            return sum + est.completedKcal;
-          }, 0);
+            sessionCalculatedKcal += burnEst.completedKcal;
+
+            const durEst = estimateCompletedDuration(
+              ex.exerciseName || '',
+              ex.sets || 1,
+              ex.targetSets || null,
+              ex.repsCompleted || 12
+            );
+            sessionCalculatedMins += durEst.completedMinutes;
+            sessionCalculatedSecs += durEst.completedSeconds;
+          }
         }
 
-        const durationMins = Math.round((s.durationSecs || 0) / 60) || 15;
-        const energyKcal = sessionCalculatedKcal > 0 ? sessionCalculatedKcal : (s.energyKcal || 45);
+        const durationMins = sessionCalculatedMins > 0
+          ? sessionCalculatedMins
+          : (s.durationSecs && s.durationSecs > 0 ? Math.max(1, Math.round(s.durationSecs / 60)) : 0);
+        const energyKcal = sessionCalculatedKcal > 0 ? sessionCalculatedKcal : (s.energyKcal || 0);
         const sessionDate = s.completedAt ? s.completedAt.split('T')[0] : '';
 
         dayObj.sessions.push({
@@ -548,6 +567,7 @@ export default function HistoryScreen() {
             const isTargetReached = targetSets ? val.sets >= targetSets : true;
 
             const burn = estimateCompletedBurn(name, cappedSets, targetSets, targetReps);
+            const duration = estimateCompletedDuration(name, cappedSets, targetSets, targetReps);
 
             return {
               name,
@@ -558,6 +578,9 @@ export default function HistoryScreen() {
               lastPerformedDate: val.lastDate,
               completedKcal: burn.completedKcal,
               totalPrescribedKcal: burn.totalPrescribedKcal,
+              completedDurationMinutes: duration.completedMinutes,
+              completedDurationSeconds: duration.completedSeconds,
+              totalPrescribedDurationMinutes: duration.totalPrescribedMinutes,
             };
           });
 
@@ -575,14 +598,32 @@ export default function HistoryScreen() {
               targetSets,
               targetReps
             );
+            const duration = estimateCompletedDuration(
+              pex.name,
+              matchedDone ? matchedDone.sets : 0,
+              targetSets,
+              targetReps
+            );
             pex.completedKcal = burn.completedKcal;
             pex.totalPrescribedKcal = burn.totalPrescribedKcal;
+            pex.completedDurationMinutes = duration.completedMinutes;
+            pex.completedDurationSeconds = duration.completedSeconds;
+            pex.totalPrescribedDurationMinutes = duration.totalPrescribedMinutes;
           }
 
           // Exact completed burn sum across exercises executed today
           const dayCalculatedKcal = d.exercisesDone.reduce((acc, ex) => acc + (ex.completedKcal || 0), 0);
           if (dayCalculatedKcal > 0) {
             d.totalEnergyKcal = dayCalculatedKcal;
+          }
+
+          // Exact completed duration sum across exercises executed today
+          const dayCalculatedDurationMins = d.exercisesDone.reduce(
+            (acc, ex) => acc + (ex.completedDurationMinutes || 0),
+            0
+          );
+          if (dayCalculatedDurationMins > 0) {
+            d.totalDurationMins = dayCalculatedDurationMins;
           }
 
           const executedCount = d.prescribedExercises.filter((p) => p.executed).length;
@@ -886,11 +927,9 @@ export default function HistoryScreen() {
 
       // Consolidate exercises executed
       const exerciseMap = new Map<string, { reps: number; sets: number; totalAccuracy: number; count: number }>();
-      let totalDurationSecs = 0;
       let totalAccuracySum = 0;
 
       daySessions.forEach((s) => {
-        totalDurationSecs += s.durationSecs || 0;
         totalAccuracySum += s.averageAccuracy || 0;
 
         (s.exercises || []).forEach((ex: any) => {
@@ -928,6 +967,7 @@ export default function HistoryScreen() {
         const isTargetReached = targetSets ? stats.sets >= targetSets : true;
 
         const burn = estimateCompletedBurn(exerciseName, sets, targetSets, targetReps);
+        const duration = estimateCompletedDuration(exerciseName, sets, targetSets, targetReps);
 
         const formDiagnostic =
           accuracyScore >= 90
@@ -946,6 +986,9 @@ export default function HistoryScreen() {
           feedbackCue,
           completedKcal: burn.completedKcal,
           totalPrescribedKcal: burn.totalPrescribedKcal,
+          completedDurationMinutes: duration.completedMinutes,
+          completedDurationSeconds: duration.completedSeconds,
+          totalPrescribedDurationMinutes: duration.totalPrescribedMinutes,
         };
       });
 
@@ -953,6 +996,21 @@ export default function HistoryScreen() {
       const totalEnergyKcal = dayCalculatedKcal > 0
         ? dayCalculatedKcal
         : daySessions.reduce((acc, s) => acc + (s.energyKcal || 0), 0);
+
+      const dayCalculatedDurationMins = exercises.reduce(
+        (sum, ex) => sum + (ex.completedDurationMinutes || 0),
+        0
+      );
+      const dayCalculatedDurationSecs = exercises.reduce(
+        (sum, ex) => sum + (ex.completedDurationSeconds || 0),
+        0
+      );
+      const totalDurationSecs = dayCalculatedDurationSecs > 0
+        ? dayCalculatedDurationSecs
+        : daySessions.reduce((acc, s) => acc + (s.durationSecs || 0), 0);
+      const totalDurationMins = dayCalculatedDurationMins > 0
+        ? dayCalculatedDurationMins
+        : Math.round(totalDurationSecs / 60);
 
       const executedNames = new Set(exercises.map((e) => e.exerciseName.toLowerCase()));
       const completedCount = prescribedExercises.filter((pex: any) =>
@@ -967,6 +1025,7 @@ export default function HistoryScreen() {
         weekdayName,
         planName,
         totalDurationSecs,
+        totalDurationMins,
         totalEnergyKcal,
         averageAccuracy,
         exercises,
@@ -1010,13 +1069,16 @@ export default function HistoryScreen() {
     });
   }, [groupedWorkouts]);
 
-  // Overall athlete activity metrics
+  // Overall athlete activity metrics strictly based on completed workouts
   const activitySummary = useMemo(() => {
     const totalWorkouts = groupedWorkouts.length;
-    const totalSecs = sessions.reduce((acc, s) => acc + (s.durationSecs || 0), 0);
-    const totalHours = Math.floor(totalSecs / 3600);
-    const totalMins = Math.round((totalSecs % 3600) / 60);
-    const timeDisplay = totalHours > 0 ? `${totalHours}h ${totalMins}m` : `${totalMins}m`;
+    const totalMins = groupedWorkouts.reduce(
+      (acc, gw) => acc + (gw.totalDurationMins || Math.round((gw.totalDurationSecs || 0) / 60)),
+      0
+    );
+    const totalHours = Math.floor(totalMins / 60);
+    const remMins = totalMins % 60;
+    const timeDisplay = totalHours > 0 ? `${totalHours}h ${remMins}m` : `${remMins}m`;
 
     const totalAccuracy = sessions.reduce((acc, s) => acc + (s.averageAccuracy || 0), 0);
     const avgAccuracy = sessions.length > 0 ? Math.round(totalAccuracy / sessions.length) : 0;
@@ -1911,6 +1973,13 @@ export default function HistoryScreen() {
                                                 {ex.completedKcal ?? 0} kcal
                                               </Text>
                                             </View>
+
+                                            <View className="bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200 flex-row items-center">
+                                              <Ionicons name="time-outline" size={11} color="#2563EB" style={{ marginRight: 3 }} />
+                                              <Text className="text-blue-700 font-mono text-[11px] font-black">
+                                                {ex.completedDurationMinutes ?? 0}m
+                                              </Text>
+                                            </View>
                                           </View>
 
                                           <View
@@ -2049,6 +2118,26 @@ export default function HistoryScreen() {
                                                 }`}
                                               >
                                                 {pex.executed ? `${pex.completedKcal || 0} kcal` : '0 kcal'}
+                                              </Text>
+                                            </View>
+
+                                            <View
+                                              className={`px-2.5 py-1 rounded-lg border flex-row items-center ${
+                                                pex.executed ? 'bg-blue-50 border-blue-200' : 'bg-slate-50 border-slate-200'
+                                              }`}
+                                            >
+                                              <Ionicons
+                                                name={pex.executed ? 'time' : 'time-outline'}
+                                                size={11}
+                                                color={pex.executed ? '#2563EB' : '#94A3B8'}
+                                                style={{ marginRight: 3 }}
+                                              />
+                                              <Text
+                                                className={`font-mono text-[11px] ${
+                                                  pex.executed ? 'text-blue-700 font-black' : 'text-slate-500 font-bold'
+                                                }`}
+                                              >
+                                                {pex.executed ? `${pex.completedDurationMinutes || 0}m` : '0m'}
                                               </Text>
                                             </View>
                                           </View>
@@ -2390,7 +2479,7 @@ export default function HistoryScreen() {
                           <View className="flex-row items-center">
                             <Ionicons name="time-outline" size={12} color="#64748B" style={{ marginRight: 4 }} />
                             <Text className="text-slate-600 text-[11px] font-bold font-mono">
-                              {Math.round(workout.totalDurationSecs / 60)}m
+                              {workout.totalDurationMins ?? Math.round(workout.totalDurationSecs / 60)}m
                             </Text>
                           </View>
 
@@ -2513,6 +2602,13 @@ export default function HistoryScreen() {
                                   <Ionicons name="flame" size={11} color="#E11D48" style={{ marginRight: 3 }} />
                                   <Text className="text-rose-700 font-mono text-[11px] font-black">
                                     {ex.completedKcal} kcal
+                                  </Text>
+                                </View>
+
+                                <View className="bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200 flex-row items-center">
+                                  <Ionicons name="time-outline" size={11} color="#2563EB" style={{ marginRight: 3 }} />
+                                  <Text className="text-blue-700 font-mono text-[11px] font-black">
+                                    {ex.completedDurationMinutes ?? 0}m
                                   </Text>
                                 </View>
                               </View>

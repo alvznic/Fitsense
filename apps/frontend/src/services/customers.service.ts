@@ -213,12 +213,11 @@ export const getDashboardData = async (): Promise<DashboardData> => {
       (sum: number, ex: any) => sum + estimateExerciseBurn(ex.name, ex.sets || 4, ex.reps || 15).totalKcal,
       0
     );
-    const totalExerciseSeconds = todayPlanExercises.reduce(
+    const todayPlanMins = todayPlanExercises.reduce(
       (sum: number, ex: any) =>
-        sum + estimateExerciseDuration(ex.name, ex.sets || 4, ex.reps || 15, ex.restSecs || ex.restTime || 60).totalSeconds,
+        sum + estimateExerciseDuration(ex.name, ex.sets || 4, ex.reps || 15, ex.restSecs || ex.restTime || 60).minutes,
       0
-    ) + Math.max(0, todayPlanExercises.length - 1) * 60;
-    const todayPlanMins = Math.max(10, Math.round(totalExerciseSeconds / 60));
+    );
 
     return {
       totalWeeklyBurn: burn.total,
@@ -249,26 +248,41 @@ export const getDashboardData = async (): Promise<DashboardData> => {
         nextWorkoutTitle: nextWorkoutPlan?.name,
       },
       // 3. Render specific AI exercises for today's workout
-      upcomingExercises: !isRestDay && todayPlan ? todayPlanExercises.map((ex: any) => ({
-        id: ex.id.toString(),
-        title: ex.name,
-        sets: ex.sets || 4,
-        reps: ex.reps || 15,
-        weight: resolveExerciseWeight(ex.name, ex.targetWeight || ex.weight),
-        category: ex.notes || 'AI Recommendation',
-        imageUrl: getExerciseImage(ex.name),
-        estimatedKcal: estimateExerciseBurn(ex.name, ex.sets || 4, ex.reps || 15).totalKcal,
-      })) : [],
+      upcomingExercises: !isRestDay && todayPlan ? todayPlanExercises.map((ex: any) => {
+        const restSecs = ex.restSecs || ex.restTime || 60;
+        const dur = estimateExerciseDuration(ex.name, ex.sets || 4, ex.reps || 15, restSecs);
+        return {
+          id: ex.id.toString(),
+          title: ex.name,
+          sets: ex.sets || 4,
+          reps: ex.reps || 15,
+          restSecs,
+          weight: resolveExerciseWeight(ex.name, ex.targetWeight || ex.weight),
+          category: ex.notes || 'AI Recommendation',
+          imageUrl: getExerciseImage(ex.name),
+          estimatedKcal: estimateExerciseBurn(ex.name, ex.sets || 4, ex.reps || 15).totalKcal,
+          estimatedDurationMins: dur.minutes,
+        };
+      }) : [],
       // 4. Render the week's AI plans as recommended workouts
-      recommendedWorkouts: plans.map((p: any, idx: number) => ({
-        id: p.id.toString(),
-        title: p.name,
-        level: p.day || 'AI Plan',
-        durationMins: 0,
-        exerciseCount: (p.exercises || []).length,
-        focus: p.description || '',
-        imageUrl: getWorkoutImage(p.name, idx),
-      }))
+      recommendedWorkouts: plans.map((p: any, idx: number) => {
+        const pExs = p.exercises || [];
+        const pMins = pExs.reduce(
+          (sum: number, ex: any) =>
+            sum + estimateExerciseDuration(ex.name, ex.sets || 4, ex.reps || 15, ex.restSecs || ex.restTime || 60).minutes,
+          0
+        );
+
+        return {
+          id: p.id.toString(),
+          title: p.name,
+          level: p.day || 'AI Plan',
+          durationMins: pMins,
+          exerciseCount: pExs.length,
+          focus: p.description || '',
+          imageUrl: getWorkoutImage(p.name, idx),
+        };
+      })
     };
   } catch (error) {
     console.error('Error fetching dashboard data:', error);

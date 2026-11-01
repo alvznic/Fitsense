@@ -81,7 +81,7 @@ export const NextSessionCard: React.FC<Props> = ({ session, isLoading }) => {
   if (!session) return null;
 
   const isRestDay = session.isRestDay || session.id === 'no-session';
-  const duration = session.durationMins || 45;
+  const duration = isRestDay ? 0 : (session.durationMins ?? 45);
   const intensity = session.intensity || (isRestDay ? 'Low' : 'Intermediate');
   const calories = isRestDay ? 0 : (session.estimatedKcal ?? Math.round(duration * 7.1));
   const category = resolveCategory(session.title, session.focus, isRestDay);
