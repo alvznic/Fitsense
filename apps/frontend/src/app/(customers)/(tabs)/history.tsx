@@ -183,6 +183,8 @@ export interface MobileDayPerformance {
     targetWeight?: string | null;
     executed: boolean;
   }>;
+  completedExercisesCount?: number;
+  totalPrescribedExercisesCount?: number;
   sessions: any[];
 }
 
@@ -198,6 +200,8 @@ export interface MobileWeeklyCard {
   totalDurationMins: number;
   totalEnergyKcal: number;
   totalSetsDone?: number;
+  completedExercisesCount?: number;
+  totalPrescribedExercisesCount?: number;
   muscleDistribution?: MuscleGroupVolume[];
   days: MobileDayPerformance[];
 }
@@ -545,6 +549,14 @@ export default function HistoryScreen() {
             d.prescribedExercises.length > 0
               ? Math.round((executedCount / d.prescribedExercises.length) * 100)
               : 100;
+
+          // Count exercises where all sets were completed
+          d.completedExercisesCount = d.exercisesDone.filter((e) => e.isTargetReached).length;
+          d.totalPrescribedExercisesCount =
+            d.prescribedExercises.length > 0 ? d.prescribedExercises.length : d.exercisesDone.length;
+        } else {
+          d.completedExercisesCount = 0;
+          d.totalPrescribedExercisesCount = d.prescribedExercises.length;
         }
 
         return d;
@@ -586,6 +598,9 @@ export default function HistoryScreen() {
         }))
         .sort((a, b) => b.sets - a.sets);
 
+      const weekCompletedExercises = daysPerformance.reduce((acc, d) => acc + (d.completedExercisesCount || 0), 0);
+      const weekPrescribedExercises = daysPerformance.reduce((acc, d) => acc + (d.totalPrescribedExercisesCount || 0), 0);
+
       return {
         id: `week-${wGroup.weekKey}`,
         name: resolvedProgramName,
@@ -598,6 +613,8 @@ export default function HistoryScreen() {
         totalDurationMins: weekDurationMins,
         totalEnergyKcal: weekEnergyKcal,
         totalSetsDone: totalWeekSets,
+        completedExercisesCount: weekCompletedExercises,
+        totalPrescribedExercisesCount: weekPrescribedExercises,
         muscleDistribution,
         days: daysPerformance,
       };
@@ -1168,16 +1185,16 @@ export default function HistoryScreen() {
 
                 <View className="flex-1 min-w-[135px] bg-slate-50 rounded-2xl p-3 border border-slate-100">
                   <View className="flex-row items-center gap-1.5 mb-1">
-                    <Ionicons name="layers-outline" size={13} color="#8B0000" />
+                    <Ionicons name="barbell-outline" size={13} color="#8B0000" />
                     <Text numberOfLines={1} className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
-                      Prescribed Sets
+                      Sessions & Exercises
                     </Text>
                   </View>
                   <Text numberOfLines={1} className="text-slate-900 font-black text-lg">
-                    {weeklyData.totalCompletedSets} / {weeklyData.totalPrescribedSets}
+                    {weeklyData.totalSessions} Sessions
                   </Text>
                   <Text numberOfLines={1} className="text-slate-500 text-[10px] font-semibold mt-0.5">
-                    {weeklyData.totalCompletedSets} sets completed
+                    {weeklyData.totalExercisesDone} overall exercises
                   </Text>
                 </View>
 
@@ -1256,83 +1273,33 @@ export default function HistoryScreen() {
                       activeOpacity={0.85}
                       onPress={() => handleCardToggle(card.id)}
                     >
-                      {/* Badges Row */}
-                      <View className="flex-row items-center flex-wrap gap-1.5 mb-2.5">
-                        <View className="bg-[#8B0000] px-2.5 py-0.5 rounded-md">
-                          <Text className="text-white text-[10px] font-black tracking-wide uppercase">
-                            WEEKLY PLAN
-                          </Text>
-                        </View>
-
-                        <View className="bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200 flex-row items-center">
-                          <Ionicons name="calendar" size={10} color="#8B0000" style={{ marginRight: 4 }} />
-                          <Text className="text-slate-800 text-[10px] font-bold">
-                            Week: {card.weekRange}
-                          </Text>
-                        </View>
-
-                        {card.status === 'Active' ? (
-                          <View className="bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 flex-row items-center">
-                            <View className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1" />
-                            <Text className="text-emerald-800 text-[10px] font-extrabold">
-                              Active Week
+                      {/* Badges & Toggle Row */}
+                      <View className="flex-row items-center justify-between mb-2.5">
+                        <View className="flex-row items-center flex-wrap gap-1.5 flex-1 mr-2">
+                          <View className="bg-[#8B0000] px-2.5 py-0.5 rounded-md">
+                            <Text className="text-white text-[10px] font-black tracking-wide uppercase">
+                              WEEKLY PLAN
                             </Text>
                           </View>
-                        ) : (
-                          <View className="bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
-                            <Text className="text-slate-600 text-[10px] font-bold">
-                              Completed Week
+
+                          <View className="bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200 flex-row items-center">
+                            <Ionicons name="calendar" size={10} color="#8B0000" style={{ marginRight: 4 }} />
+                            <Text className="text-slate-800 text-[10px] font-bold">
+                              Week: {card.weekRange}
                             </Text>
                           </View>
-                        )}
-                      </View>
 
-                      {/* Program Title & Stats */}
-                      <Text className="text-xl font-black text-slate-900 tracking-tight mb-1">
-                        {card.name}
-                      </Text>
-
-                      <Text className="text-xs text-slate-500 font-medium">
-                        {card.scheduledCount} Prescribed Days · {daysWithWorkouts} Days Trained · {card.totalDurationMins} mins · {card.totalEnergyKcal} kcal
-                      </Text>
-
-                      {/* Scores Row */}
-                      <View className="flex-row items-center justify-between mt-3.5 pt-3 border-t border-slate-100">
-                        <View className="flex-row items-center gap-2 flex-wrap flex-1 mr-2">
-                          {hasSessions ? (
-                            <>
-                              <View
-                                className={`px-2.5 py-1 rounded-xl border ${
-                                  card.averageAccuracy >= 90
-                                    ? 'bg-emerald-50 border-emerald-200'
-                                    : card.averageAccuracy >= 75
-                                    ? 'bg-amber-50 border-amber-200'
-                                    : 'bg-rose-50 border-rose-200'
-                                }`}
-                              >
-                                <Text
-                                  className={`text-xs font-black ${
-                                    card.averageAccuracy >= 90
-                                      ? 'text-emerald-700'
-                                      : card.averageAccuracy >= 75
-                                      ? 'text-amber-700'
-                                      : 'text-rose-700'
-                                  }`}
-                                >
-                                  {card.averageAccuracy}% Form Precision
-                                </Text>
-                              </View>
-
-                              <View className="bg-emerald-50 px-2.5 py-1 rounded-xl border border-emerald-200">
-                                <Text className="text-emerald-800 text-xs font-bold">
-                                  ✓ {card.activeSessionsCount} Sessions
-                                </Text>
-                              </View>
-                            </>
+                          {card.status === 'Active' ? (
+                            <View className="bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 flex-row items-center">
+                              <View className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1" />
+                              <Text className="text-emerald-800 text-[10px] font-extrabold">
+                                Active Week
+                              </Text>
+                            </View>
                           ) : (
-                            <View className="bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-200">
-                              <Text className="text-amber-800 text-xs font-bold">
-                                ⏳ Scheduled Split Routines
+                            <View className="bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                              <Text className="text-slate-600 text-[10px] font-bold">
+                                Completed Week
                               </Text>
                             </View>
                           )}
@@ -1343,6 +1310,99 @@ export default function HistoryScreen() {
                           size={22}
                           color="#8B0000"
                         />
+                      </View>
+
+                      {/* Program Title & Stats */}
+                      <Text className="text-xl font-black text-slate-900 tracking-tight mb-1">
+                        {card.name}
+                      </Text>
+
+                      <Text className="text-xs text-slate-500 font-medium leading-relaxed">
+                        {card.scheduledCount} Prescribed Days · {daysWithWorkouts} Days Trained · {card.totalDurationMins}m · {card.totalEnergyKcal} kcal
+                      </Text>
+
+                      {/* Scores Row: Full width wrap without chevron collision */}
+                      <View className="flex-row items-center flex-wrap gap-1.5 mt-3.5 pt-3 border-t border-slate-100">
+                        {hasSessions ? (
+                          <>
+                            <View
+                              className={`px-2.5 py-1 rounded-xl border shrink-0 ${
+                                card.averageAccuracy >= 90
+                                  ? 'bg-emerald-50 border-emerald-200'
+                                  : card.averageAccuracy >= 75
+                                  ? 'bg-amber-50 border-amber-200'
+                                  : 'bg-rose-50 border-rose-200'
+                              }`}
+                            >
+                              <Text
+                                className={`text-xs font-black ${
+                                  card.averageAccuracy >= 90
+                                    ? 'text-emerald-700'
+                                    : card.averageAccuracy >= 75
+                                    ? 'text-amber-700'
+                                    : 'text-rose-700'
+                                }`}
+                              >
+                                {card.averageAccuracy}% Form
+                              </Text>
+                            </View>
+
+                            <View className="bg-emerald-50 px-2.5 py-1 rounded-xl border border-emerald-200 shrink-0">
+                              <Text className="text-emerald-800 text-xs font-bold">
+                                ✓ {card.activeSessionsCount} {card.activeSessionsCount === 1 ? 'Session' : 'Sessions'}
+                              </Text>
+                            </View>
+
+                            {(card.totalPrescribedExercisesCount || 0) > 0 ? (
+                              <View
+                                className={`px-2.5 py-1 rounded-xl border flex-row items-center shrink-0 ${
+                                  (card.completedExercisesCount || 0) >= (card.totalPrescribedExercisesCount || 0)
+                                    ? 'bg-emerald-50 border-emerald-200'
+                                    : 'bg-amber-50 border-amber-200'
+                                }`}
+                              >
+                                <Ionicons
+                                  name={
+                                    (card.completedExercisesCount || 0) >= (card.totalPrescribedExercisesCount || 0)
+                                      ? 'checkmark-done-circle'
+                                      : 'barbell-outline'
+                                  }
+                                  size={12}
+                                  color={
+                                    (card.completedExercisesCount || 0) >= (card.totalPrescribedExercisesCount || 0)
+                                      ? '#059669'
+                                      : '#D97706'
+                                  }
+                                  style={{ marginRight: 4 }}
+                                />
+                                <Text
+                                  className={`text-xs font-black ${
+                                    (card.completedExercisesCount || 0) >= (card.totalPrescribedExercisesCount || 0)
+                                      ? 'text-emerald-800'
+                                      : 'text-amber-800'
+                                  }`}
+                                >
+                                  {(card.completedExercisesCount || 0) >= (card.totalPrescribedExercisesCount || 0)
+                                    ? `✓ ${card.completedExercisesCount}/${card.totalPrescribedExercisesCount} Done`
+                                    : `${card.completedExercisesCount}/${card.totalPrescribedExercisesCount} Done`}
+                                </Text>
+                              </View>
+                            ) : (card.completedExercisesCount || 0) > 0 ? (
+                              <View className="bg-emerald-50 px-2.5 py-1 rounded-xl border border-emerald-200 flex-row items-center shrink-0">
+                                <Ionicons name="checkmark-done-circle" size={12} color="#059669" style={{ marginRight: 4 }} />
+                                <Text className="text-emerald-800 text-xs font-black">
+                                  ✓ {card.completedExercisesCount} Done
+                                </Text>
+                              </View>
+                            ) : null}
+                          </>
+                        ) : (
+                          <View className="bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-200 shrink-0">
+                            <Text className="text-amber-800 text-xs font-bold">
+                              ⏳ Scheduled Split Routines
+                            </Text>
+                          </View>
+                        )}
                       </View>
                     </TouchableOpacity>
 
@@ -1375,18 +1435,40 @@ export default function HistoryScreen() {
                               </View>
                               <Text
                                 numberOfLines={1}
-                                className="text-xs font-semibold text-slate-700 max-w-[160px] mr-2"
+                                className="text-xs font-semibold text-slate-700 max-w-[150px] mr-2"
                               >
                                 {d.planName}
                               </Text>
                               {hasSess ? (
-                                <View className="bg-emerald-200 px-1.5 py-0.5 rounded-md">
-                                  <Text className="text-[10px] font-black text-emerald-900 font-mono">
-                                    ✓ {d.sessionsCount}
-                                  </Text>
+                                <View className="flex-row items-center gap-1 shrink-0">
+                                  {(d.totalPrescribedExercisesCount || 0) > 0 ? (
+                                    <View
+                                      className={`px-1.5 py-0.5 rounded-md ${
+                                        (d.completedExercisesCount || 0) >= (d.totalPrescribedExercisesCount || 0)
+                                          ? 'bg-emerald-200'
+                                          : 'bg-amber-100'
+                                      }`}
+                                    >
+                                      <Text
+                                        className={`text-[10px] font-black font-mono ${
+                                          (d.completedExercisesCount || 0) >= (d.totalPrescribedExercisesCount || 0)
+                                            ? 'text-emerald-950'
+                                            : 'text-amber-900'
+                                        }`}
+                                      >
+                                        ✓ {d.completedExercisesCount}/{d.totalPrescribedExercisesCount}
+                                      </Text>
+                                    </View>
+                                  ) : (
+                                    <View className="bg-emerald-200 px-1.5 py-0.5 rounded-md">
+                                      <Text className="text-[10px] font-black text-emerald-900 font-mono">
+                                        ✓ {d.sessionsCount}
+                                      </Text>
+                                    </View>
+                                  )}
                                 </View>
                               ) : (
-                                <View className="bg-slate-200/70 px-1.5 py-0.5 rounded-md">
+                                <View className="bg-slate-200/70 px-1.5 py-0.5 rounded-md shrink-0">
                                   <Text className="text-[10px] font-mono font-bold text-slate-500">0</Text>
                                 </View>
                               )}
@@ -1612,7 +1694,8 @@ export default function HistoryScreen() {
                             >
                               {/* Day Header */}
                               <View className="pb-3 border-b border-slate-100">
-                                <View className="flex-row items-center justify-between mb-1.5">
+                                {/* Row 1: Split Type & Form Score Badges */}
+                                <View className="flex-row items-center justify-between mb-2">
                                   <View className="flex-row items-center gap-1.5 flex-wrap flex-1 mr-2">
                                     <View className="bg-[#8B0000] px-2.5 py-0.5 rounded-md">
                                       <Text className="text-white text-[10px] font-black uppercase">
@@ -1635,42 +1718,68 @@ export default function HistoryScreen() {
                                     )}
                                   </View>
 
-                                  {hasSessionsInWeek ? (
-                                    <View
-                                      className={`px-2 py-0.5 rounded-md border ${
-                                        d.averageAccuracy >= 90
-                                          ? 'bg-emerald-50 border-emerald-200'
-                                          : d.averageAccuracy >= 75
-                                          ? 'bg-amber-50 border-amber-200'
-                                          : 'bg-rose-50 border-rose-200'
-                                      }`}
-                                    >
-                                      <Text
-                                        className={`text-[10px] font-black ${
-                                          d.averageAccuracy >= 90
-                                            ? 'text-emerald-700'
-                                            : d.averageAccuracy >= 75
-                                            ? 'text-amber-700'
-                                            : 'text-rose-700'
+                                  <View className="flex-row items-center gap-1.5 shrink-0">
+                                    {hasSessionsInWeek && (d.totalPrescribedExercisesCount || 0) > 0 && (
+                                      <View
+                                        className={`px-2 py-0.5 rounded-md border shrink-0 ${
+                                          (d.completedExercisesCount || 0) >= (d.totalPrescribedExercisesCount || 0)
+                                            ? 'bg-emerald-50 border-emerald-200'
+                                            : 'bg-amber-50 border-amber-200'
                                         }`}
                                       >
-                                        {d.averageAccuracy}% Form
-                                      </Text>
-                                    </View>
-                                  ) : (
-                                    <View className="bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
-                                      <Text className="text-amber-800 text-[10px] font-bold">
-                                        ⏳ Scheduled
-                                      </Text>
-                                    </View>
-                                  )}
+                                        <Text
+                                          className={`text-[10px] font-mono font-black ${
+                                            (d.completedExercisesCount || 0) >= (d.totalPrescribedExercisesCount || 0)
+                                              ? 'text-emerald-800'
+                                              : 'text-amber-800'
+                                          }`}
+                                        >
+                                          {(d.completedExercisesCount || 0) >= (d.totalPrescribedExercisesCount || 0)
+                                            ? `✓ ${d.completedExercisesCount}/${d.totalPrescribedExercisesCount} Done`
+                                            : `${d.completedExercisesCount}/${d.totalPrescribedExercisesCount} Done`}
+                                        </Text>
+                                      </View>
+                                    )}
+
+                                    {hasSessionsInWeek ? (
+                                      <View
+                                        className={`px-2 py-0.5 rounded-md border shrink-0 ${
+                                          d.averageAccuracy >= 90
+                                            ? 'bg-emerald-50 border-emerald-200'
+                                            : d.averageAccuracy >= 75
+                                            ? 'bg-amber-50 border-amber-200'
+                                            : 'bg-rose-50 border-rose-200'
+                                        }`}
+                                      >
+                                        <Text
+                                          className={`text-[10px] font-black ${
+                                            d.averageAccuracy >= 90
+                                              ? 'text-emerald-700'
+                                              : d.averageAccuracy >= 75
+                                              ? 'text-amber-700'
+                                              : 'text-rose-700'
+                                          }`}
+                                        >
+                                          {d.averageAccuracy}% Form
+                                        </Text>
+                                      </View>
+                                    ) : (
+                                      <View className="bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200 shrink-0">
+                                        <Text className="text-amber-800 text-[10px] font-bold">
+                                          ⏳ Scheduled
+                                        </Text>
+                                      </View>
+                                    )}
+                                  </View>
                                 </View>
 
-                                <Text className="text-base font-black text-slate-900 tracking-tight leading-snug">
+                                {/* Row 2: Workout Plan Name */}
+                                <Text className="text-base font-black text-slate-900 tracking-tight leading-snug mb-1">
                                   {d.planName}
                                 </Text>
 
-                                <Text className="text-[11px] text-slate-400 font-medium mt-0.5">
+                                {/* Row 3: Telemetry Subtitle (Dedicated full width, zero collision) */}
+                                <Text className="text-[11px] text-slate-400 font-medium">
                                   {hasSessionsInWeek
                                     ? `Completed on ${d.lastCompletedDate} · ${d.totalDurationMins}m · ${d.totalEnergyKcal} kcal`
                                     : 'Scheduled weekly split routine · Awaiting session'}
@@ -1771,16 +1880,18 @@ export default function HistoryScreen() {
                               {d.prescribedExercises.length > 0 && (
                                 <View className="mt-3.5 pt-3 border-t border-slate-100">
                                   <View className="flex-row items-center justify-between mb-2.5">
-                                    <View className="flex-row items-center">
-                                      <Ionicons name="barbell-outline" size={14} color="#8B0000" style={{ marginRight: 5 }} />
-                                      <Text className="text-[11px] font-black uppercase tracking-wider text-slate-800">
-                                        Prescribed Blueprint ({d.prescribedExercises.length} Movements)
+                                    <View className="flex-row items-center flex-1 min-w-0 mr-2">
+                                      <Ionicons name="barbell-outline" size={13} color="#8B0000" style={{ marginRight: 5 }} />
+                                      <Text numberOfLines={1} className="text-[11px] font-black uppercase tracking-wider text-slate-800 flex-1">
+                                        Prescribed Blueprint ({d.prescribedExercises.length})
                                       </Text>
                                     </View>
 
-                                    <Text className="text-[10px] font-bold text-emerald-700">
-                                      {d.prescribedExercises.filter((p) => p.executed).length}/{d.prescribedExercises.length} Done
-                                    </Text>
+                                    <View className="bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 shrink-0">
+                                      <Text className="text-[10px] font-mono font-black text-emerald-800">
+                                        {d.prescribedExercises.filter((p) => p.executed).length}/{d.prescribedExercises.length} Done
+                                      </Text>
+                                    </View>
                                   </View>
 
                                   <View className="gap-2.5">
