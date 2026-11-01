@@ -16,7 +16,7 @@ export const estimateExerciseBurn = (
   const name = (exerciseName || '').toLowerCase().trim();
   const parsedReps = typeof reps === 'number' ? reps : parseInt(String(reps), 10) || 12;
 
-  let kcalPerSet = 8;
+  let kcalPerSet = 12;
   let category: ExerciseBurnEstimate['category'] = 'Upper Compound';
 
   // 1. High-metabolic calisthenics / plyometric / full body cardio
@@ -26,7 +26,7 @@ export const estimateExerciseBurn = (
     name.includes('high knee') ||
     name.includes('mountain climber')
   ) {
-    kcalPerSet = 12;
+    kcalPerSet = 15;
     category = 'High Intensity';
   }
   // 2. Heavy lower body compound movements (Quads, Glutes, Hamstrings, Spinal Erectors)
@@ -38,7 +38,7 @@ export const estimateExerciseBurn = (
     name.includes('romanian deadlift') ||
     name.includes('goblet squat')
   ) {
-    kcalPerSet = 10;
+    kcalPerSet = 14;
     category = 'Heavy Compound';
   }
   // 3. Multi-joint upper body compound (Chest, Upper Back, Lats, Shoulders)
@@ -54,7 +54,7 @@ export const estimateExerciseBurn = (
     name.includes('shoulder press') ||
     name.includes('dip')
   ) {
-    kcalPerSet = 7.5;
+    kcalPerSet = 13;
     category = 'Upper Compound';
   }
   // 4. Core, trunk stabilizers, and abdominal training
@@ -64,7 +64,7 @@ export const estimateExerciseBurn = (
     name.includes('russian twist') ||
     name.includes('leg raise')
   ) {
-    kcalPerSet = 5;
+    kcalPerSet = 9;
     category = 'Core';
   }
   // 5. Small isolation muscle groups (Biceps, Triceps, Delts, Calves)
@@ -75,7 +75,7 @@ export const estimateExerciseBurn = (
     name.includes('calf raise') ||
     name.includes('face pull')
   ) {
-    kcalPerSet = 4.5;
+    kcalPerSet = 13;
     category = 'Isolation';
   }
 
@@ -89,6 +89,53 @@ export const estimateExerciseBurn = (
     totalKcal,
     kcalPerSet: calibratedPerSet,
     category,
+  };
+};
+
+/**
+ * Computes calorie expenditure for an exercise based strictly on the sets completed.
+ * If all sets are completed, returns the full totalPrescribedKcal.
+ * If only partial sets are completed (e.g. 1 out of 3 sets), computes strictly the kcal
+ * for what was performed (e.g. 13 kcal out of 39 kcal).
+ */
+export interface CompletedBurnEstimate {
+  completedKcal: number;
+  totalPrescribedKcal: number;
+  kcalPerSet: number;
+}
+
+export const estimateCompletedBurn = (
+  exerciseName = '',
+  completedSets = 0,
+  targetSets: number | null = null,
+  targetReps: number | string | null = null
+): CompletedBurnEstimate => {
+  const tSets = targetSets && targetSets > 0 ? targetSets : (completedSets > 0 ? completedSets : 3);
+  const tReps = targetReps && Number(targetReps) > 0 ? targetReps : 12;
+  const burn = estimateExerciseBurn(exerciseName, tSets, tReps);
+
+  if (completedSets <= 0) {
+    return {
+      completedKcal: 0,
+      totalPrescribedKcal: burn.totalKcal,
+      kcalPerSet: burn.kcalPerSet,
+    };
+  }
+
+  if (targetSets && completedSets >= targetSets) {
+    return {
+      completedKcal: burn.totalKcal,
+      totalPrescribedKcal: burn.totalKcal,
+      kcalPerSet: burn.kcalPerSet,
+    };
+  }
+
+  // Exactly proportional to completed sets
+  const completedKcal = Math.max(1, Math.round(completedSets * burn.kcalPerSet));
+  return {
+    completedKcal,
+    totalPrescribedKcal: burn.totalKcal,
+    kcalPerSet: burn.kcalPerSet,
   };
 };
 

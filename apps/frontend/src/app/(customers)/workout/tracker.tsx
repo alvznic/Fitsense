@@ -12,6 +12,7 @@ import { HUD } from '../../../components/HUD';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { markSetCompleted } from '../../../services/workoutChecklist';
+import { estimateCompletedBurn } from '../../../services/exerciseCalorie';
 
 // Helper to get exercise details from ID
 const getExerciseMeta = (id: string) => {
@@ -321,13 +322,15 @@ export default function WorkoutTrackingScreen() {
         });
         detectedList.sort((a, b) => b.count - a.count);
 
-        const energyKcal = Math.max(1, Math.floor(durationSecs * 0.15));
+        const setsCompleted = Math.min(totalSets, currentSetIndex + 1);
         const cappedReps = (totalSets && targetReps) ? Math.min(reps, totalSets * targetReps) : reps;
+        const burnEstimate = estimateCompletedBurn(displayName, setsCompleted, totalSets, targetReps);
+        const energyKcal = burnEstimate.completedKcal;
 
         return {
             exerciseName: displayName,
             totalReps: cappedReps,
-            setsCompleted: Math.min(totalSets, currentSetIndex + 1),
+            setsCompleted,
             targetSets: totalSets,
             durationSecs,
             energyKcal,

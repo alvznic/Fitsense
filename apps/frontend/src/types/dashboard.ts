@@ -10,6 +10,7 @@ export interface NextSession {
   exerciseCount: number;
   totalSets: number;
   durationMins?: number;
+  estimatedKcal?: number;
   intensity?: 'Low' | 'Medium' | 'High';
   isRestDay: boolean;
   nextWorkoutDay?: string;
@@ -24,6 +25,7 @@ export interface UpcomingExercise {
   weight?: string;
   category: string; // e.g. 'Strength Phase', 'Vertical Push'
   imageUrl: string;
+  estimatedKcal?: number;
 }
 
 export interface RecommendedWorkout {

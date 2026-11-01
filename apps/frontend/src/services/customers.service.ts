@@ -1,6 +1,7 @@
 import { api } from './api';
 import { DashboardData } from '../types/dashboard';
 import { resolveExerciseWeight } from './exerciseWeight';
+import { estimateExerciseBurn, estimateExerciseDuration, estimateCompletedBurn } from './exerciseCalorie';
 
 const EXERCISE_IMAGES: Record<string, string> = {
   // Bodyweight
@@ -99,7 +100,23 @@ const summarizeWeeklyBurn = (sessions: any[]) => {
   for (const s of sessions) {
     if (!s?.completedAt) continue;
     const completed = new Date(s.completedAt);
-    const kcal = Number(s.energyKcal) || 0;
+    let kcal = Number(s.energyKcal) || 0;
+
+    // Recalculate from completed exercises if available to ensure exact completed burn
+    if (Array.isArray(s.exercises) && s.exercises.length > 0) {
+      const calculatedKcal = s.exercises.reduce((sum: number, ex: any) => {
+        const est = estimateCompletedBurn(
+          ex.exerciseName || '',
+          ex.sets || 1,
+          ex.targetSets || null,
+          ex.repsCompleted || 12
+        );
+        return sum + est.completedKcal;
+      }, 0);
+      if (calculatedKcal > 0) {
+        kcal = calculatedKcal;
+      }
+    }
 
     if (completed >= thisWeekStart && completed < nextWeekStart) {
       perDay[completed.getDay()].kcal += kcal;
@@ -191,6 +208,18 @@ export const getDashboardData = async (): Promise<DashboardData> => {
 
     const isRestDay = !isTodayTrainingDay || !todayPlan;
 
+    const todayPlanExercises = todayPlan?.exercises || [];
+    const todayPlanKcal = todayPlanExercises.reduce(
+      (sum: number, ex: any) => sum + estimateExerciseBurn(ex.name, ex.sets || 4, ex.reps || 15).totalKcal,
+      0
+    );
+    const totalExerciseSeconds = todayPlanExercises.reduce(
+      (sum: number, ex: any) =>
+        sum + estimateExerciseDuration(ex.name, ex.sets || 4, ex.reps || 15, ex.restSecs || ex.restTime || 60).totalSeconds,
+      0
+    ) + Math.max(0, todayPlanExercises.length - 1) * 60;
+    const todayPlanMins = Math.max(10, Math.round(totalExerciseSeconds / 60));
+
     return {
       totalWeeklyBurn: burn.total,
       weeklyBurnPercentage: burn.percentage,
@@ -200,9 +229,10 @@ export const getDashboardData = async (): Promise<DashboardData> => {
         id: todayPlan.id.toString(),
         title: todayPlan.name,
         focus: todayPlan.description || 'Build foundational strength and core stability.',
-        exerciseCount: (todayPlan.exercises || []).length,
-        totalSets: (todayPlan.exercises || []).reduce((sum: number, ex: any) => sum + (Number(ex.sets) || 0), 0),
-        durationMins: 45,
+        exerciseCount: todayPlanExercises.length,
+        totalSets: todayPlanExercises.reduce((sum: number, ex: any) => sum + (Number(ex.sets) || 4), 0),
+        durationMins: todayPlanMins,
+        estimatedKcal: todayPlanKcal,
         intensity: 'Medium',
         isRestDay: false,
       } : {
@@ -212,20 +242,22 @@ export const getDashboardData = async (): Promise<DashboardData> => {
         exerciseCount: 0,
         totalSets: 0,
         durationMins: 0,
+        estimatedKcal: 0,
         intensity: 'Low',
         isRestDay: true,
         nextWorkoutDay: nextWorkoutDay,
         nextWorkoutTitle: nextWorkoutPlan?.name,
       },
       // 3. Render specific AI exercises for today's workout
-      upcomingExercises: !isRestDay && todayPlan ? (todayPlan.exercises || []).map((ex: any) => ({
+      upcomingExercises: !isRestDay && todayPlan ? todayPlanExercises.map((ex: any) => ({
         id: ex.id.toString(),
         title: ex.name,
-        sets: ex.sets,
-        reps: ex.reps || 0,
+        sets: ex.sets || 4,
+        reps: ex.reps || 15,
         weight: resolveExerciseWeight(ex.name, ex.targetWeight || ex.weight),
         category: ex.notes || 'AI Recommendation',
         imageUrl: getExerciseImage(ex.name),
+        estimatedKcal: estimateExerciseBurn(ex.name, ex.sets || 4, ex.reps || 15).totalKcal,
       })) : [],
       // 4. Render the week's AI plans as recommended workouts
       recommendedWorkouts: plans.map((p: any, idx: number) => ({
