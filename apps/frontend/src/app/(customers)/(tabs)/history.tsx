@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { api } from '../../../services/api';
 import { resolveExerciseWeight } from '../../../services/exerciseWeight';
+import { estimateCompletedBurn } from '../../../services/exerciseCalorie';
 
 export interface MuscleGroupVolume {
   group: 'Chest' | 'Back' | 'Shoulders' | 'Arms' | 'Legs' | 'Core';
@@ -175,6 +176,8 @@ export interface MobileDayPerformance {
     isTargetReached?: boolean;
     avgAccuracy: number;
     lastPerformedDate?: string;
+    completedKcal?: number;
+    totalPrescribedKcal?: number;
   }>;
   prescribedExercises: Array<{
     name: string;
@@ -182,6 +185,8 @@ export interface MobileDayPerformance {
     reps?: number | null;
     targetWeight?: string | null;
     executed: boolean;
+    completedKcal?: number;
+    totalPrescribedKcal?: number;
   }>;
   completedExercisesCount?: number;
   totalPrescribedExercisesCount?: number;
@@ -459,8 +464,21 @@ export default function HistoryScreen() {
           }));
         }
 
+        let sessionCalculatedKcal = 0;
+        if (Array.isArray(s.exercises) && s.exercises.length > 0) {
+          sessionCalculatedKcal = s.exercises.reduce((sum: number, ex: any) => {
+            const est = estimateCompletedBurn(
+              ex.exerciseName || '',
+              ex.sets || 1,
+              ex.targetSets || null,
+              ex.repsCompleted || 12
+            );
+            return sum + est.completedKcal;
+          }, 0);
+        }
+
         const durationMins = Math.round((s.durationSecs || 0) / 60) || 15;
-        const energyKcal = s.energyKcal || 45;
+        const energyKcal = sessionCalculatedKcal > 0 ? sessionCalculatedKcal : (s.energyKcal || 45);
         const sessionDate = s.completedAt ? s.completedAt.split('T')[0] : '';
 
         dayObj.sessions.push({
@@ -529,6 +547,8 @@ export default function HistoryScreen() {
             const cappedReps = targetTotalReps ? Math.min(val.reps, targetTotalReps) : val.reps;
             const isTargetReached = targetSets ? val.sets >= targetSets : true;
 
+            const burn = estimateCompletedBurn(name, cappedSets, targetSets, targetReps);
+
             return {
               name,
               sets: cappedSets,
@@ -536,12 +556,33 @@ export default function HistoryScreen() {
               isTargetReached,
               avgAccuracy: Math.round(val.accuracies.reduce((a, b) => a + b, 0) / val.accuracies.length),
               lastPerformedDate: val.lastDate,
+              completedKcal: burn.completedKcal,
+              totalPrescribedKcal: burn.totalPrescribedKcal,
             };
           });
 
           const executedNames = new Set(d.exercisesDone.map((e) => e.name.toLowerCase()));
           for (const pex of d.prescribedExercises) {
-            pex.executed = executedNames.has(pex.name.toLowerCase());
+            const matchedDone = d.exercisesDone.find(
+              (e) => e.name.trim().toLowerCase() === pex.name.trim().toLowerCase()
+            );
+            pex.executed = !!matchedDone;
+            const targetSets = pex.sets || 3;
+            const targetReps = pex.reps || 12;
+            const burn = estimateCompletedBurn(
+              pex.name,
+              matchedDone ? matchedDone.sets : 0,
+              targetSets,
+              targetReps
+            );
+            pex.completedKcal = burn.completedKcal;
+            pex.totalPrescribedKcal = burn.totalPrescribedKcal;
+          }
+
+          // Exact completed burn sum across exercises executed today
+          const dayCalculatedKcal = d.exercisesDone.reduce((acc, ex) => acc + (ex.completedKcal || 0), 0);
+          if (dayCalculatedKcal > 0) {
+            d.totalEnergyKcal = dayCalculatedKcal;
           }
 
           const executedCount = d.prescribedExercises.filter((p) => p.executed).length;
@@ -733,6 +774,9 @@ export default function HistoryScreen() {
             : 'Form breakdown detected under fatigue. Maintain strict posture and controlled repetitions.';
       }
 
+      const avgReps = data.totalSets > 0 && data.totalReps > 0 ? Math.round(data.totalReps / data.totalSets) : 12;
+      const masteryBurn = estimateCompletedBurn(name, data.totalSets, null, avgReps);
+
       return {
         name,
         totalSets: data.totalSets,
@@ -740,6 +784,7 @@ export default function HistoryScreen() {
         avgAccuracy: exAvgAcc,
         status,
         suggestedProgression,
+        totalKcal: masteryBurn.completedKcal,
       };
     });
 
@@ -842,12 +887,10 @@ export default function HistoryScreen() {
       // Consolidate exercises executed
       const exerciseMap = new Map<string, { reps: number; sets: number; totalAccuracy: number; count: number }>();
       let totalDurationSecs = 0;
-      let totalEnergyKcal = 0;
       let totalAccuracySum = 0;
 
       daySessions.forEach((s) => {
         totalDurationSecs += s.durationSecs || 0;
-        totalEnergyKcal += s.energyKcal || 0;
         totalAccuracySum += s.averageAccuracy || 0;
 
         (s.exercises || []).forEach((ex: any) => {
@@ -884,6 +927,8 @@ export default function HistoryScreen() {
         const repsCompleted = targetTotalReps ? Math.min(stats.reps, targetTotalReps) : stats.reps;
         const isTargetReached = targetSets ? stats.sets >= targetSets : true;
 
+        const burn = estimateCompletedBurn(exerciseName, sets, targetSets, targetReps);
+
         const formDiagnostic =
           accuracyScore >= 90
             ? 'Flawless Form · 0 Violations'
@@ -899,8 +944,15 @@ export default function HistoryScreen() {
           isTargetReached,
           accuracyScore,
           feedbackCue,
+          completedKcal: burn.completedKcal,
+          totalPrescribedKcal: burn.totalPrescribedKcal,
         };
       });
+
+      const dayCalculatedKcal = exercises.reduce((sum, ex) => sum + ex.completedKcal, 0);
+      const totalEnergyKcal = dayCalculatedKcal > 0
+        ? dayCalculatedKcal
+        : daySessions.reduce((acc, s) => acc + (s.energyKcal || 0), 0);
 
       const executedNames = new Set(exercises.map((e) => e.exerciseName.toLowerCase()));
       const completedCount = prescribedExercises.filter((pex: any) =>
@@ -1846,10 +1898,19 @@ export default function HistoryScreen() {
                                         </View>
 
                                         <View className="flex-row items-center justify-between mt-2 pt-2 border-t border-slate-100">
-                                          <View className="bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200">
-                                            <Text className="text-[11px] font-mono font-bold text-slate-800">
-                                              {ex.sets} sets · {ex.reps} reps
-                                            </Text>
+                                          <View className="flex-row items-center gap-1.5 flex-wrap">
+                                            <View className="bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200">
+                                              <Text className="text-[11px] font-mono font-bold text-slate-800">
+                                                {ex.sets} sets · {ex.reps} reps
+                                              </Text>
+                                            </View>
+
+                                            <View className="bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200 flex-row items-center">
+                                              <Ionicons name="flame" size={11} color="#E11D48" style={{ marginRight: 3 }} />
+                                              <Text className="text-rose-700 font-mono text-[11px] font-black">
+                                                {ex.completedKcal ?? 0} kcal
+                                              </Text>
+                                            </View>
                                           </View>
 
                                           <View className="flex-row items-center">
@@ -1948,16 +2009,38 @@ export default function HistoryScreen() {
 
                                         {/* Bottom Row: Prescription Details with generous spacing */}
                                         <View className="flex-row items-center justify-between mt-2 pl-8.5 pt-2 border-t border-slate-100">
-                                          <View className="bg-white px-2.5 py-1 rounded-lg border border-slate-200 flex-row items-center">
-                                            <Ionicons
-                                              name="barbell-outline"
-                                              size={12}
-                                              color="#64748B"
-                                              style={{ marginRight: 4 }}
-                                            />
-                                            <Text className="text-[11px] font-mono font-bold text-slate-700">
-                                              {pex.sets || 3} sets × {pex.reps || 10} reps
-                                            </Text>
+                                          <View className="flex-row items-center gap-1.5 flex-wrap">
+                                            <View className="bg-white px-2.5 py-1 rounded-lg border border-slate-200 flex-row items-center">
+                                              <Ionicons
+                                                name="barbell-outline"
+                                                size={12}
+                                                color="#64748B"
+                                                style={{ marginRight: 4 }}
+                                              />
+                                              <Text className="text-[11px] font-mono font-bold text-slate-700">
+                                                {pex.sets || 3} sets × {pex.reps || 10} reps
+                                              </Text>
+                                            </View>
+
+                                            <View
+                                              className={`px-2.5 py-1 rounded-lg border flex-row items-center ${
+                                                pex.executed ? 'bg-rose-50 border-rose-200' : 'bg-slate-50 border-slate-200'
+                                              }`}
+                                            >
+                                              <Ionicons
+                                                name={pex.executed ? 'flame' : 'flame-outline'}
+                                                size={11}
+                                                color={pex.executed ? '#E11D48' : '#94A3B8'}
+                                                style={{ marginRight: 3 }}
+                                              />
+                                              <Text
+                                                className={`font-mono text-[11px] ${
+                                                  pex.executed ? 'text-rose-700 font-black' : 'text-slate-500 font-bold'
+                                                }`}
+                                              >
+                                                {pex.executed ? `${pex.completedKcal || 0} kcal` : '0 kcal'}
+                                              </Text>
+                                            </View>
                                           </View>
 
                                           <Text className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
@@ -2030,10 +2113,17 @@ export default function HistoryScreen() {
                         </View>
                       </View>
 
-                      <View className="flex-row items-center gap-2 mb-2">
+                      <View className="flex-row items-center gap-2 mb-2 flex-wrap">
                         <Text className="text-[11px] font-mono font-bold text-slate-600">
                           {item.totalSets} sets · {item.totalReps} reps
                         </Text>
+                        <Text className="text-slate-300">·</Text>
+                        <View className="flex-row items-center">
+                          <Ionicons name="flame" size={11} color="#E11D48" style={{ marginRight: 2 }} />
+                          <Text className="text-[11px] font-mono font-black text-rose-700">
+                            {item.totalKcal} kcal
+                          </Text>
+                        </View>
                         <Text className="text-slate-300">·</Text>
                         <Text className="text-[11px] font-mono font-bold text-emerald-700">
                           {item.avgAccuracy}% camera precision
@@ -2404,6 +2494,13 @@ export default function HistoryScreen() {
                                 <View className="bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200">
                                   <Text className="text-slate-700 font-mono text-[11px] font-bold">
                                     {ex.sets} sets · {ex.repsCompleted} reps
+                                  </Text>
+                                </View>
+
+                                <View className="bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200 flex-row items-center">
+                                  <Ionicons name="flame" size={11} color="#E11D48" style={{ marginRight: 3 }} />
+                                  <Text className="text-rose-700 font-mono text-[11px] font-black">
+                                    {ex.completedKcal} kcal
                                   </Text>
                                 </View>
                               </View>
