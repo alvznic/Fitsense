@@ -196,6 +196,8 @@ export interface MobileDayPerformance {
   }>;
   completedExercisesCount?: number;
   totalPrescribedExercisesCount?: number;
+  completedSetsCount?: number;
+  totalPrescribedSetsCount?: number;
   sessions: any[];
 }
 
@@ -207,6 +209,8 @@ export interface MobileWeeklyCard {
   totalDays: number;
   scheduledCount: number;
   activeSessionsCount: number;
+  totalCompletedSets?: number;
+  totalPrescribedSets?: number;
   averageAccuracy: number;
   totalDurationMins: number;
   totalEnergyKcal: number;
@@ -367,12 +371,18 @@ export default function HistoryScreen() {
       (a, b) => b.startMonday.getTime() - a.startMonday.getTime()
     );
 
-    // 2. Build a MobileWeeklyCard for EACH week performed
-    const weeklyCards: MobileWeeklyCard[] = sortedWeekGroups.map((wGroup) => {
+    // Only retain the CURRENT ACTIVE WEEK for all users (delete other historical weekly plans)
+    const activeWeekGroups = sortedWeekGroups.filter(
+      (wGroup) => wGroup.weekKey === currentWeekBounds.weekKey
+    );
+
+    // 2. Build a MobileWeeklyCard for the active week
+    const weeklyCards: MobileWeeklyCard[] = activeWeekGroups.map((wGroup) => {
       const daysMap = new Map<string, MobileDayPerformance>();
 
-      // Pre-seed scheduled days from user's workout plans
-      if (workoutPlans && workoutPlans.length > 0) {
+      // Pre-seed scheduled days from user's workout plans ONLY for the current active week
+      const isCurrentWeek = wGroup.weekKey === currentWeekBounds.weekKey;
+      if (isCurrentWeek && workoutPlans && workoutPlans.length > 0) {
         for (const p of workoutPlans) {
           const rawDay = p.day ? p.day.trim() : '';
           if (!rawDay) continue;
@@ -394,6 +404,10 @@ export default function HistoryScreen() {
             programName: p.programName || programName,
             isScheduled: true,
             sessionsCount: 0,
+            completedSetsCount: 0,
+            totalPrescribedSetsCount: 0,
+            completedExercisesCount: 0,
+            totalPrescribedExercisesCount: 0,
             lastCompletedDate: 'Awaiting session',
             averageAccuracy: 0,
             complianceRate: 0,
@@ -443,6 +457,10 @@ export default function HistoryScreen() {
             programName,
             isScheduled: false,
             sessionsCount: 0,
+            completedSetsCount: 0,
+            totalPrescribedSetsCount: 0,
+            completedExercisesCount: 0,
+            totalPrescribedExercisesCount: 0,
             lastCompletedDate: s.completedAt ? s.completedAt.split('T')[0] : 'Completed',
             averageAccuracy: 0,
             complianceRate: 0,
@@ -632,11 +650,31 @@ export default function HistoryScreen() {
               ? Math.round((executedCount / d.prescribedExercises.length) * 100)
               : 100;
 
-          // Count exercises where all sets were completed
-          d.completedExercisesCount = d.exercisesDone.filter((e) => e.isTargetReached).length;
-          d.totalPrescribedExercisesCount =
-            d.prescribedExercises.length > 0 ? d.prescribedExercises.length : d.exercisesDone.length;
+          if (d.exercisesDone.length > 0) {
+            d.completedSetsCount = d.exercisesDone.reduce((acc, ex) => acc + (ex.sets || 0), 0);
+            d.totalPrescribedSetsCount = d.exercisesDone.reduce((acc, ex) => {
+              const matchedPex = d.prescribedExercises.find(
+                (p) => p.name.trim().toLowerCase() === ex.name.trim().toLowerCase()
+              );
+              return acc + (matchedPex?.sets || 3);
+            }, 0);
+            d.totalPrescribedExercisesCount = d.exercisesDone.length;
+            d.completedExercisesCount = d.exercisesDone.filter((ex) => {
+              const matchedPex = d.prescribedExercises.find(
+                (p) => p.name.trim().toLowerCase() === ex.name.trim().toLowerCase()
+              );
+              const target = matchedPex?.sets || 3;
+              return ex.sets >= target;
+            }).length;
+          } else {
+            d.completedSetsCount = 0;
+            d.totalPrescribedSetsCount = d.prescribedExercises.reduce((acc, p) => acc + (p.sets || 3), 0);
+            d.completedExercisesCount = 0;
+            d.totalPrescribedExercisesCount = d.prescribedExercises.length;
+          }
         } else {
+          d.completedSetsCount = 0;
+          d.totalPrescribedSetsCount = d.prescribedExercises.reduce((acc, p) => acc + (p.sets || 3), 0);
           d.completedExercisesCount = 0;
           d.totalPrescribedExercisesCount = d.prescribedExercises.length;
         }
@@ -656,7 +694,6 @@ export default function HistoryScreen() {
         : 0;
       const weekDurationMins = daysPerformance.reduce((acc, d) => acc + d.totalDurationMins, 0);
       const weekEnergyKcal = daysPerformance.reduce((acc, d) => acc + d.totalEnergyKcal, 0);
-      const isCurrentWeek = wGroup.weekKey === currentWeekBounds.weekKey;
       const sessionProgram = wGroup.sessions.find((s: any) => s.workoutPlan?.programName)?.workoutPlan?.programName;
       const resolvedProgramName = isCurrentWeek ? programName : (sessionProgram || programName);
 
@@ -680,8 +717,16 @@ export default function HistoryScreen() {
         }))
         .sort((a, b) => b.sets - a.sets);
 
-      const weekCompletedExercises = daysPerformance.reduce((acc, d) => acc + (d.completedExercisesCount || 0), 0);
-      const weekPrescribedExercises = daysPerformance.reduce((acc, d) => acc + (d.totalPrescribedExercisesCount || 0), 0);
+      const activeDays = daysPerformance.filter((d) => d.sessionsCount > 0);
+      const weekCompletedSets = activeDays.reduce((acc, d) => acc + (d.completedSetsCount || 0), 0);
+      const weekPrescribedSets = activeDays.length > 0
+        ? activeDays.reduce((acc, d) => acc + (d.totalPrescribedSetsCount || 0), 0)
+        : daysPerformance.reduce((acc, d) => acc + (d.totalPrescribedSetsCount || 0), 0);
+
+      const weekCompletedExercises = activeDays.reduce((acc, d) => acc + (d.completedExercisesCount || 0), 0);
+      const weekPrescribedExercises = activeDays.length > 0
+        ? activeDays.reduce((acc, d) => acc + (d.totalPrescribedExercisesCount || 0), 0)
+        : daysPerformance.reduce((acc, d) => acc + (d.totalPrescribedExercisesCount || 0), 0);
 
       return {
         id: `week-${wGroup.weekKey}`,
@@ -695,6 +740,8 @@ export default function HistoryScreen() {
         totalDurationMins: weekDurationMins,
         totalEnergyKcal: weekEnergyKcal,
         totalSetsDone: totalWeekSets,
+        totalCompletedSets: weekCompletedSets,
+        totalPrescribedSets: weekPrescribedSets,
         completedExercisesCount: weekCompletedExercises,
         totalPrescribedExercisesCount: weekPrescribedExercises,
         muscleDistribution,
@@ -702,92 +749,12 @@ export default function HistoryScreen() {
       };
     });
 
-    // 3. Overall cumulative metrics across all weeks
+    // 3. Overall cumulative metrics strictly summing across all weekly cards performed
     const totalSessions = sessions.length;
-    let totalCompletedExercises = 0;
-    let totalPrescribedExercises = 0;
-    let totalCompletedSets = 0;
-    let totalPrescribedSets = 0;
-
-    for (const s of sessions) {
-      let pCount = 0;
-      let cCount = 0;
-      let pSets = 0;
-      let cSets = 0;
-
-      const matchedPlan =
-        workoutPlans.find((p: any) => p.id === s.workoutPlanId) ||
-        s.workoutPlan ||
-        workoutPlans.find(
-          (p: any) => p.name && (s.name || '').toLowerCase().includes(p.name.toLowerCase())
-        );
-
-      const pExercises: any[] = matchedPlan?.exercises || [];
-      const sExercises: any[] = s.exercises || [];
-
-      if (pExercises.length > 0) {
-        pCount = pExercises.length;
-        pSets = pExercises.reduce((acc: number, pe: any) => acc + (pe.sets || 3), 0);
-
-        const exMap = new Map<string, number>();
-        for (const ex of sExercises) {
-          const name = (ex.exerciseName || '').trim().toLowerCase();
-          exMap.set(name, (exMap.get(name) || 0) + (ex.sets || 1));
-        }
-
-        const executedNames = new Set(sExercises.map((e: any) => (e.exerciseName || '').trim().toLowerCase()));
-        const donePrescribed = pExercises.filter((pex: any) =>
-          executedNames.has((pex.name || '').trim().toLowerCase())
-        ).length;
-        cCount = Math.max(donePrescribed, sExercises.length);
-        if (cCount > pCount) {
-          pCount = cCount;
-        }
-
-        for (const pex of pExercises) {
-          const name = (pex.name || '').trim().toLowerCase();
-          const targetSets = pex.sets || 3;
-          const executedSets = exMap.get(name) || 0;
-          cSets += targetSets ? Math.min(executedSets, targetSets) : executedSets;
-        }
-
-        for (const [name, executedSets] of exMap.entries()) {
-          const inPlan = pExercises.some((pex: any) => (pex.name || '').trim().toLowerCase() === name);
-          if (!inPlan) {
-            cSets += executedSets;
-            pSets += executedSets;
-          }
-        }
-        if (cSets > pSets) pSets = cSets;
-      } else {
-        cCount = sExercises.length;
-        pCount = sExercises.length;
-        cSets = sExercises.reduce((acc: number, ex: any) => acc + (ex.sets || 1), 0);
-        pSets = cSets;
-      }
-
-      totalCompletedExercises += cCount;
-      totalPrescribedExercises += pCount;
-      totalCompletedSets += cSets;
-      totalPrescribedSets += pSets;
-    }
-
-    if (totalPrescribedExercises === 0 && workoutPlans.length > 0) {
-      totalPrescribedExercises = workoutPlans.reduce((acc: number, p: any) => acc + (p.exercises?.length || 0), 0);
-    }
-
-    if (totalPrescribedSets === 0 && workoutPlans.length > 0) {
-      totalPrescribedSets = workoutPlans.reduce((acc: number, p: any) => {
-        const pExs: any[] = p.exercises || [];
-        return acc + pExs.reduce((sAcc: number, pe: any) => sAcc + (pe.sets || 3), 0);
-      }, 0);
-    }
-
-    if (totalCompletedSets === 0 && totalCompletedExercises > 0) {
-      totalCompletedSets = totalCompletedExercises;
-      totalPrescribedSets = totalPrescribedExercises;
-    }
-
+    const totalCompletedSets = weeklyCards.reduce((acc, w) => acc + (w.totalCompletedSets || 0), 0);
+    const totalPrescribedSets = weeklyCards.reduce((acc, w) => acc + (w.totalPrescribedSets || 0), 0);
+    const totalCompletedExercises = weeklyCards.reduce((acc, w) => acc + (w.completedExercisesCount || 0), 0);
+    const totalPrescribedExercises = weeklyCards.reduce((acc, w) => acc + (w.totalPrescribedExercisesCount || 0), 0);
     const totalExercisesDone = totalCompletedExercises;
     const avgAccuracy = totalSessions > 0
       ? Math.round(sessions.reduce((acc, s) => acc + (s.averageAccuracy || 85), 0) / totalSessions)
@@ -1301,14 +1268,14 @@ export default function HistoryScreen() {
                   <View className="flex-row items-center gap-1.5 mb-1">
                     <Ionicons name="barbell-outline" size={13} color="#8B0000" />
                     <Text numberOfLines={1} className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
-                      Sessions & Exercises
+                      Sets Volume
                     </Text>
                   </View>
                   <Text numberOfLines={1} className="text-slate-900 font-black text-lg">
-                    {weeklyData.totalSessions} Sessions
+                    {weeklyData.totalCompletedSets} / {weeklyData.totalPrescribedSets} Sets
                   </Text>
                   <Text numberOfLines={1} className="text-slate-500 text-[10px] font-semibold mt-0.5">
-                    {weeklyData.totalExercisesDone} overall exercises
+                    {weeklyData.totalCompletedSets} Completed · {Math.max(0, weeklyData.totalPrescribedSets - weeklyData.totalCompletedSets)} Incomplete Exercise Sets ({weeklyData.totalSessions} Sessions)
                   </Text>
                 </View>
 
@@ -1432,7 +1399,7 @@ export default function HistoryScreen() {
                       </Text>
 
                       <Text className="text-xs text-slate-500 font-medium leading-relaxed">
-                        {card.scheduledCount} Prescribed Days · {daysWithWorkouts} Days Trained · {card.totalDurationMins}m · {card.totalEnergyKcal} kcal
+                        {card.scheduledCount} Prescribed Days · {daysWithWorkouts} Days Trained · {card.totalCompletedSets}/{card.totalPrescribedSets} Sets · {card.totalDurationMins}m · {card.totalEnergyKcal} kcal
                       </Text>
 
                       {/* Scores Row: Full width wrap without chevron collision */}
@@ -1463,7 +1430,7 @@ export default function HistoryScreen() {
 
                             <View className="bg-emerald-50 px-2.5 py-1 rounded-xl border border-emerald-200 shrink-0">
                               <Text className="text-emerald-800 text-xs font-bold">
-                                ✓ {card.activeSessionsCount} {card.activeSessionsCount === 1 ? 'Session' : 'Sessions'}
+                                ✓ {card.totalCompletedSets} / {card.totalPrescribedSets} Sets
                               </Text>
                             </View>
 
@@ -1555,35 +1522,17 @@ export default function HistoryScreen() {
                               </Text>
                               {hasSess ? (
                                 <View className="flex-row items-center gap-1 shrink-0">
-                                  {(d.totalPrescribedExercisesCount || 0) > 0 ? (
-                                    <View
-                                      className={`px-1.5 py-0.5 rounded-md ${
-                                        (d.completedExercisesCount || 0) >= (d.totalPrescribedExercisesCount || 0)
-                                          ? 'bg-emerald-200'
-                                          : 'bg-amber-100'
-                                      }`}
-                                    >
-                                      <Text
-                                        className={`text-[10px] font-black font-mono ${
-                                          (d.completedExercisesCount || 0) >= (d.totalPrescribedExercisesCount || 0)
-                                            ? 'text-emerald-950'
-                                            : 'text-amber-900'
-                                        }`}
-                                      >
-                                        ✓ {d.completedExercisesCount}/{d.totalPrescribedExercisesCount}
-                                      </Text>
-                                    </View>
-                                  ) : (
-                                    <View className="bg-emerald-200 px-1.5 py-0.5 rounded-md">
-                                      <Text className="text-[10px] font-black text-emerald-900 font-mono">
-                                        ✓ {d.sessionsCount}
-                                      </Text>
-                                    </View>
-                                  )}
+                                  <View className="bg-emerald-200 px-1.5 py-0.5 rounded-md">
+                                    <Text className="text-[10px] font-black text-emerald-900 font-mono">
+                                      ✓ {d.completedSetsCount}/{d.totalPrescribedSetsCount}s
+                                    </Text>
+                                  </View>
                                 </View>
                               ) : (
                                 <View className="bg-slate-200/70 px-1.5 py-0.5 rounded-md shrink-0">
-                                  <Text className="text-[10px] font-mono font-bold text-slate-500">0</Text>
+                                  <Text className="text-[10px] font-mono font-bold text-slate-500">
+                                    0/{d.totalPrescribedSetsCount}s
+                                  </Text>
                                 </View>
                               )}
                             </TouchableOpacity>
@@ -1762,7 +1711,7 @@ export default function HistoryScreen() {
                                         isDayActive ? 'text-emerald-950' : 'text-emerald-700'
                                       }`}
                                     >
-                                      ✓ {day.sessionsCount}
+                                      ✓ {day.completedSetsCount}/{day.totalPrescribedSetsCount}s
                                     </Text>
                                   </View>
                                 ) : (
@@ -1781,7 +1730,7 @@ export default function HistoryScreen() {
                                         isDayActive ? 'text-white' : 'text-slate-400'
                                       }`}
                                     >
-                                      0
+                                      0/{day.totalPrescribedSetsCount}s
                                     </Text>
                                   </View>
                                 )}
@@ -1833,24 +1782,22 @@ export default function HistoryScreen() {
                                   </View>
 
                                   <View className="flex-row items-center gap-1.5 shrink-0">
-                                    {hasSessionsInWeek && (d.totalPrescribedExercisesCount || 0) > 0 && (
+                                    {hasSessionsInWeek && (d.totalPrescribedSetsCount || 0) > 0 && (
                                       <View
                                         className={`px-2 py-0.5 rounded-md border shrink-0 ${
-                                          (d.completedExercisesCount || 0) >= (d.totalPrescribedExercisesCount || 0)
+                                          (d.completedSetsCount || 0) >= (d.totalPrescribedSetsCount || 0)
                                             ? 'bg-emerald-50 border-emerald-200'
                                             : 'bg-amber-50 border-amber-200'
                                         }`}
                                       >
                                         <Text
                                           className={`text-[10px] font-mono font-black ${
-                                            (d.completedExercisesCount || 0) >= (d.totalPrescribedExercisesCount || 0)
+                                            (d.completedSetsCount || 0) >= (d.totalPrescribedSetsCount || 0)
                                               ? 'text-emerald-800'
                                               : 'text-amber-800'
                                           }`}
                                         >
-                                          {(d.completedExercisesCount || 0) >= (d.totalPrescribedExercisesCount || 0)
-                                            ? `✓ ${d.completedExercisesCount}/${d.totalPrescribedExercisesCount} Done`
-                                            : `${d.completedExercisesCount}/${d.totalPrescribedExercisesCount} Done`}
+                                          {(d.completedSetsCount || 0) >= (d.totalPrescribedSetsCount || 0) && (d.totalPrescribedSetsCount || 0) > 0 ? '✓ ' : ''}{d.completedSetsCount || 0}/{d.totalPrescribedSetsCount || 0} Sets Done ({d.completedExercisesCount || 0} of {d.totalPrescribedExercisesCount || 0} Exercises Completed)
                                         </Text>
                                       </View>
                                     )}
@@ -1912,7 +1859,7 @@ export default function HistoryScreen() {
 
                                   {hasSessionsInWeek && (
                                     <Text numberOfLines={1} className="text-[10px] font-mono text-slate-400 font-bold shrink-0">
-                                      {d.sessionsCount} {d.sessionsCount === 1 ? 'Session' : 'Sessions'}
+                                      {d.completedSetsCount} / {d.totalPrescribedSetsCount} Sets Done ({d.sessionsCount} Logs)
                                     </Text>
                                   )}
                                 </View>
@@ -2539,7 +2486,7 @@ export default function HistoryScreen() {
                       </View>
 
                       <Text className="text-[10px] font-bold text-slate-400">
-                        {workout.exercises.length} Movement{workout.exercises.length === 1 ? '' : 's'}
+                        {workout.exercises.length} Exercise{workout.exercises.length === 1 ? '' : 's'}
                       </Text>
                     </TouchableOpacity>
 

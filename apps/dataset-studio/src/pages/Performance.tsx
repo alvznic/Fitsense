@@ -47,6 +47,9 @@ export interface PrescribedExercise {
   sets: number;
   reps?: number | null;
   targetWeight?: string | null;
+  executed?: boolean;
+  isFullyCompleted?: boolean;
+  setsCompleted?: number;
   completedKcal?: number;
   totalPrescribedKcal?: number;
   completedDurationMinutes?: number;
@@ -220,6 +223,10 @@ export interface AthleteDayPerformance {
   programName?: string;
   isScheduled: boolean;
   sessionsCount: number;
+  completedSetsCount: number;
+  totalPrescribedSetsCount: number;
+  completedExercisesCount: number;
+  totalPrescribedExercisesCount: number;
   lastCompletedDate: string;
   averageAccuracy: number;
   complianceRate: number;
@@ -245,6 +252,8 @@ export interface AthleteDayPerformance {
     reps?: number | null;
     targetWeight?: string | null;
     executed: boolean;
+    isFullyCompleted?: boolean;
+    setsCompleted?: number;
     completedKcal?: number;
     totalPrescribedKcal?: number;
     completedDurationMinutes?: number;
@@ -281,6 +290,10 @@ export interface WeeklyProgramCard {
   totalDays: number;
   scheduledCount: number;
   activeSessionsCount: number;
+  totalCompletedSets: number;
+  totalPrescribedSets: number;
+  totalCompletedExercises: number;
+  totalPrescribedExercises: number;
   averageAccuracy: number;
   totalDurationMins: number;
   totalEnergyKcal: number;
@@ -295,6 +308,10 @@ export interface AthleteProgressSummary {
   goal: string;
   programName: string;
   totalSessions: number;
+  totalCompletedSets: number;
+  totalPrescribedSets: number;
+  totalCompletedExercises: number;
+  totalPrescribedExercises: number;
   averageAccuracy: number;
   totalDurationMins: number;
   totalEnergyKcal: number;
@@ -692,6 +709,10 @@ export const Performance: React.FC = () => {
             programName,
             isScheduled: true,
             sessionsCount: 0,
+            completedSetsCount: 0,
+            totalPrescribedSetsCount: 0,
+            completedExercisesCount: 0,
+            totalPrescribedExercisesCount: 0,
             lastCompletedDate: 'Awaiting first session',
             averageAccuracy: 0,
             complianceRate: 0,
@@ -778,6 +799,10 @@ export const Performance: React.FC = () => {
             programName,
             isScheduled: false,
             sessionsCount: 0,
+            completedSetsCount: 0,
+            totalPrescribedSetsCount: 0,
+            completedExercisesCount: 0,
+            totalPrescribedExercisesCount: 0,
             lastCompletedDate: s.date || 'Awaiting first session',
             averageAccuracy: 0,
             complianceRate: 0,
@@ -949,18 +974,23 @@ export const Performance: React.FC = () => {
             const matchedDone = d.exercisesDone.find(
               (e) => e.name.trim().toLowerCase() === pex.name.trim().toLowerCase()
             );
-            pex.executed = !!matchedDone;
             const targetSets = pex.sets || 3;
             const targetReps = pex.reps || 12;
+            const setsDone = matchedDone ? matchedDone.sets : 0;
+
+            pex.setsCompleted = setsDone;
+            pex.isFullyCompleted = setsDone >= targetSets && targetSets > 0;
+            pex.executed = setsDone > 0;
+
             const burn = estimateCompletedBurn(
               pex.name,
-              matchedDone ? matchedDone.sets : 0,
+              setsDone,
               targetSets,
               targetReps
             );
             const duration = estimateCompletedDuration(
               pex.name,
-              matchedDone ? matchedDone.sets : 0,
+              setsDone,
               targetSets,
               targetReps
             );
@@ -986,6 +1016,29 @@ export const Performance: React.FC = () => {
             d.totalDurationMins = dayCalculatedDurationMins;
           }
 
+          if (d.exercisesDone.length > 0) {
+            d.completedSetsCount = d.exercisesDone.reduce((acc, ex) => acc + (ex.sets || 0), 0);
+            d.totalPrescribedSetsCount = d.exercisesDone.reduce((acc, ex) => {
+              const matchedPex = d.prescribedExercises.find(
+                (p) => p.name.trim().toLowerCase() === ex.name.trim().toLowerCase()
+              );
+              return acc + (matchedPex?.sets || 3);
+            }, 0);
+            d.totalPrescribedExercisesCount = d.exercisesDone.length;
+            d.completedExercisesCount = d.exercisesDone.filter((ex) => {
+              const matchedPex = d.prescribedExercises.find(
+                (p) => p.name.trim().toLowerCase() === ex.name.trim().toLowerCase()
+              );
+              const target = matchedPex?.sets || 3;
+              return ex.sets >= target;
+            }).length;
+          } else {
+            d.completedSetsCount = 0;
+            d.totalPrescribedSetsCount = d.prescribedExercises.reduce((acc, p) => acc + (p.sets || 3), 0);
+            d.completedExercisesCount = 0;
+            d.totalPrescribedExercisesCount = d.prescribedExercises.length;
+          }
+
           const executedCount = d.prescribedExercises.filter((p) => p.executed).length;
           d.complianceRate =
             d.prescribedExercises.length > 0
@@ -994,11 +1047,19 @@ export const Performance: React.FC = () => {
         } else {
           d.totalDurationMins = 0;
           d.totalEnergyKcal = 0;
+          d.completedSetsCount = 0;
+          d.totalPrescribedSetsCount = d.prescribedExercises.reduce((acc, p) => acc + (p.sets || 3), 0);
+          d.completedExercisesCount = 0;
+          d.totalPrescribedExercisesCount = d.prescribedExercises.length;
           for (const pex of d.prescribedExercises) {
             pex.executed = false;
+            pex.isFullyCompleted = false;
+            pex.setsCompleted = 0;
             pex.completedKcal = 0;
+            pex.totalPrescribedKcal = estimateCompletedBurn(pex.name, 0, pex.sets || 3, pex.reps || 12).totalPrescribedKcal;
             pex.completedDurationMinutes = 0;
             pex.completedDurationSeconds = 0;
+            pex.totalPrescribedDurationMinutes = estimateCompletedDuration(pex.name, 0, pex.sets || 3, pex.reps || 12).totalPrescribedMinutes;
           }
         }
 
@@ -1104,12 +1165,18 @@ export const Performance: React.FC = () => {
         (a, b) => b.startMonday.getTime() - a.startMonday.getTime()
       );
 
-      // Build a WeeklyProgramCard for EACH week performed
-      const weeklyCards: WeeklyProgramCard[] = sortedWeekGroups.map((wGroup) => {
+      // Only retain the CURRENT ACTIVE WEEK for all users (delete other historical weekly plans)
+      const activeWeekGroups = sortedWeekGroups.filter(
+        (wGroup) => wGroup.weekKey === currentWeekBounds.weekKey
+      );
+
+      // Build a WeeklyProgramCard ONLY for the active week
+      const weeklyCards: WeeklyProgramCard[] = activeWeekGroups.map((wGroup) => {
         const weekDaysMap = new Map<string, AthleteDayPerformance>();
 
-        // Pre-seed scheduled days from athlete's program
-        if (athleteInfo && athleteInfo.days.length > 0) {
+        // Pre-seed scheduled days from athlete's program ONLY for the current active week
+        const isCurrentWeek = wGroup.weekKey === currentWeekBounds.weekKey;
+        if (isCurrentWeek && athleteInfo && athleteInfo.days.length > 0) {
           for (const d of athleteInfo.days) {
             const dayName = d.day.charAt(0).toUpperCase() + d.day.slice(1).toLowerCase();
             const prescribedExercises =
@@ -1130,6 +1197,10 @@ export const Performance: React.FC = () => {
               programName,
               isScheduled: true,
               sessionsCount: 0,
+              completedSetsCount: 0,
+              totalPrescribedSetsCount: 0,
+              completedExercisesCount: 0,
+              totalPrescribedExercisesCount: 0,
               lastCompletedDate: 'Awaiting first session',
               averageAccuracy: 0,
               complianceRate: 0,
@@ -1180,6 +1251,10 @@ export const Performance: React.FC = () => {
               programName,
               isScheduled: false,
               sessionsCount: 0,
+              completedSetsCount: 0,
+              totalPrescribedSetsCount: 0,
+              completedExercisesCount: 0,
+              totalPrescribedExercisesCount: 0,
               lastCompletedDate: s.date || 'Awaiting first session',
               averageAccuracy: 0,
               complianceRate: 0,
@@ -1288,18 +1363,23 @@ export const Performance: React.FC = () => {
               const matchedDone = d.exercisesDone.find(
                 (e) => e.name.trim().toLowerCase() === pex.name.trim().toLowerCase()
               );
-              pex.executed = !!matchedDone;
               const targetSets = pex.sets || 3;
               const targetReps = pex.reps || 12;
+              const setsDone = matchedDone ? matchedDone.sets : 0;
+
+              pex.setsCompleted = setsDone;
+              pex.isFullyCompleted = setsDone >= targetSets && targetSets > 0;
+              pex.executed = setsDone > 0;
+
               const burn = estimateCompletedBurn(
                 pex.name,
-                matchedDone ? matchedDone.sets : 0,
+                setsDone,
                 targetSets,
                 targetReps
               );
               const duration = estimateCompletedDuration(
                 pex.name,
-                matchedDone ? matchedDone.sets : 0,
+                setsDone,
                 targetSets,
                 targetReps
               );
@@ -1325,6 +1405,29 @@ export const Performance: React.FC = () => {
               d.totalDurationMins = dayCalculatedDurationMins;
             }
 
+            if (d.exercisesDone.length > 0) {
+              d.completedSetsCount = d.exercisesDone.reduce((acc, ex) => acc + (ex.sets || 0), 0);
+              d.totalPrescribedSetsCount = d.exercisesDone.reduce((acc, ex) => {
+                const matchedPex = d.prescribedExercises.find(
+                  (p) => p.name.trim().toLowerCase() === ex.name.trim().toLowerCase()
+                );
+                return acc + (matchedPex?.sets || 3);
+              }, 0);
+              d.totalPrescribedExercisesCount = d.exercisesDone.length;
+              d.completedExercisesCount = d.exercisesDone.filter((ex) => {
+                const matchedPex = d.prescribedExercises.find(
+                  (p) => p.name.trim().toLowerCase() === ex.name.trim().toLowerCase()
+                );
+                const target = matchedPex?.sets || 3;
+                return ex.sets >= target;
+              }).length;
+            } else {
+              d.completedSetsCount = 0;
+              d.totalPrescribedSetsCount = d.prescribedExercises.reduce((acc, p) => acc + (p.sets || 3), 0);
+              d.completedExercisesCount = 0;
+              d.totalPrescribedExercisesCount = d.prescribedExercises.length;
+            }
+
             const executedCount = d.prescribedExercises.filter((p) => p.executed).length;
             d.complianceRate =
               d.prescribedExercises.length > 0
@@ -1333,11 +1436,19 @@ export const Performance: React.FC = () => {
           } else {
             d.totalDurationMins = 0;
             d.totalEnergyKcal = 0;
+            d.completedSetsCount = 0;
+            d.totalPrescribedSetsCount = d.prescribedExercises.reduce((acc, p) => acc + (p.sets || 3), 0);
+            d.completedExercisesCount = 0;
+            d.totalPrescribedExercisesCount = d.prescribedExercises.length;
             for (const pex of d.prescribedExercises) {
               pex.executed = false;
+              pex.isFullyCompleted = false;
+              pex.setsCompleted = 0;
               pex.completedKcal = 0;
+              pex.totalPrescribedKcal = estimateCompletedBurn(pex.name, 0, pex.sets || 3, pex.reps || 12).totalPrescribedKcal;
               pex.completedDurationMinutes = 0;
               pex.completedDurationSeconds = 0;
+              pex.totalPrescribedDurationMinutes = estimateCompletedDuration(pex.name, 0, pex.sets || 3, pex.reps || 12).totalPrescribedMinutes;
             }
           }
 
@@ -1356,7 +1467,17 @@ export const Performance: React.FC = () => {
           : 0;
         const weekDurationMins = weekDaysPerformance.reduce((acc, d) => acc + d.totalDurationMins, 0);
         const weekEnergyKcal = weekDaysPerformance.reduce((acc, d) => acc + d.totalEnergyKcal, 0);
-        const isCurrentWeek = wGroup.weekKey === currentWeekBounds.weekKey;
+
+        const activeDays = weekDaysPerformance.filter((d) => d.sessionsCount > 0);
+        const weekCompletedSets = activeDays.reduce((acc, d) => acc + (d.completedSetsCount || 0), 0);
+        const weekPrescribedSets = activeDays.length > 0
+          ? activeDays.reduce((acc, d) => acc + (d.totalPrescribedSetsCount || 0), 0)
+          : weekDaysPerformance.reduce((acc, d) => acc + (d.totalPrescribedSetsCount || 0), 0);
+
+        const weekCompletedExercises = activeDays.reduce((acc, d) => acc + (d.completedExercisesCount || 0), 0);
+        const weekPrescribedExercises = activeDays.length > 0
+          ? activeDays.reduce((acc, d) => acc + (d.totalPrescribedExercisesCount || 0), 0)
+          : weekDaysPerformance.reduce((acc, d) => acc + (d.totalPrescribedExercisesCount || 0), 0);
 
         return {
           id: `weekly-${athleteName.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${wGroup.weekKey}`,
@@ -1369,6 +1490,10 @@ export const Performance: React.FC = () => {
           totalDays: weekDaysPerformance.length,
           scheduledCount: weekDaysPerformance.filter((d) => d.isScheduled).length,
           activeSessionsCount: weekSessions.length,
+          totalCompletedSets: weekCompletedSets,
+          totalPrescribedSets: weekPrescribedSets,
+          totalCompletedExercises: weekCompletedExercises,
+          totalPrescribedExercises: weekPrescribedExercises,
           averageAccuracy: weekAvgAccuracy,
           totalDurationMins: weekDurationMins,
           totalEnergyKcal: weekEnergyKcal,
@@ -1376,8 +1501,13 @@ export const Performance: React.FC = () => {
         };
       });
 
-      const lifetimeCalculatedKcal = daysPerformance.reduce((acc, d) => acc + d.totalEnergyKcal, 0);
-      const lifetimeCalculatedDurationMins = daysPerformance.reduce((acc, d) => acc + d.totalDurationMins, 0);
+      // Cumulative lifetime metrics strictly summing across all weekly training program cards
+      const totalCompletedSets = weeklyCards.reduce((acc, w) => acc + (w.totalCompletedSets || 0), 0);
+      const totalPrescribedSets = weeklyCards.reduce((acc, w) => acc + (w.totalPrescribedSets || 0), 0);
+      const totalCompletedExercises = weeklyCards.reduce((acc, w) => acc + (w.totalCompletedExercises || 0), 0);
+      const totalPrescribedExercises = weeklyCards.reduce((acc, w) => acc + (w.totalPrescribedExercises || 0), 0);
+      const lifetimeCalculatedKcal = weeklyCards.reduce((acc, w) => acc + (w.totalEnergyKcal || 0), 0);
+      const lifetimeCalculatedDurationMins = weeklyCards.reduce((acc, w) => acc + (w.totalDurationMins || 0), 0);
 
       summaries.push({
         athleteName,
@@ -1387,6 +1517,10 @@ export const Performance: React.FC = () => {
         goal: first.goal || 'Strength & Conditioning',
         programName,
         totalSessions,
+        totalCompletedSets,
+        totalPrescribedSets,
+        totalCompletedExercises,
+        totalPrescribedExercises,
         averageAccuracy: avgAccuracy,
         totalDurationMins: lifetimeCalculatedDurationMins > 0 ? lifetimeCalculatedDurationMins : totalDurationMins,
         totalEnergyKcal: lifetimeCalculatedKcal > 0 ? lifetimeCalculatedKcal : totalEnergyKcal,
@@ -1581,7 +1715,7 @@ export const Performance: React.FC = () => {
                         )}
                         title={a.programName}
                       >
-                        {a.programName || `${a.totalSessions} Sessions`}
+                        {a.programName || `${a.totalCompletedSets}/${a.totalPrescribedSets} Sets`}
                       </p>
                     </div>
                   </button>
@@ -1638,13 +1772,15 @@ export const Performance: React.FC = () => {
 
                 <div className="bg-white rounded-2xl border border-zinc-200/80 p-5 shadow-sm space-y-1">
                   <div className="flex items-center justify-between">
-                    <p className="text-[11px] font-bold uppercase text-zinc-400 tracking-wider">Total Sessions</p>
+                    <p className="text-[11px] font-bold uppercase text-zinc-400 tracking-wider">Sets Volume</p>
                     <ActivityIcon className="w-4 h-4 text-[#8B0000]" />
                   </div>
                   <h3 className="text-2xl font-extrabold text-zinc-900">
-                    {selectedAthlete.totalSessions} Completed
+                    {selectedAthlete.totalCompletedSets} / {selectedAthlete.totalPrescribedSets} Sets
                   </h3>
-                  <p className="text-xs text-zinc-500 font-medium">Recorded with AI camera tracking</p>
+                  <p className="text-xs text-zinc-500 font-medium">
+                    {selectedAthlete.totalCompletedSets} Completed Exercise Sets · {Math.max(0, selectedAthlete.totalPrescribedSets - selectedAthlete.totalCompletedSets)} Incomplete Sets ({selectedAthlete.totalSessions} Sessions Logged)
+                  </p>
                 </div>
 
                 <div className="bg-white rounded-2xl border border-zinc-200/80 p-5 shadow-sm space-y-1">
@@ -1681,7 +1817,7 @@ export const Performance: React.FC = () => {
                         Athlete Weekly Plans & Programs
                       </h3>
                       <span className="text-xs font-mono font-bold text-[#8B0000] bg-rose-50 px-2.5 py-0.5 rounded-full border border-rose-200/80">
-                        {selectedAthlete.weeklyCards.length} Weekly Plan{selectedAthlete.weeklyCards.length > 1 ? 's' : ''}
+                        Active Weekly Plan
                       </span>
                     </div>
                     <p className="text-xs text-zinc-500 mt-0.5">
@@ -1720,7 +1856,7 @@ export const Performance: React.FC = () => {
                             <div className="space-y-1.5">
                               <div className="flex items-center gap-2 flex-wrap">
                                 <span className="px-2.5 py-0.5 rounded-lg bg-[#8B0000] text-white text-xs font-black tracking-wide">
-                                  WEEKLY PLAN
+                                  ACTIVE WEEKLY PLAN
                                 </span>
                                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-zinc-100 text-zinc-800 text-xs font-bold border border-zinc-200">
                                   <Calendar className="w-3.5 h-3.5 text-[#8B0000]" />
@@ -1736,7 +1872,7 @@ export const Performance: React.FC = () => {
                                 {card.name}
                               </h4>
                               <p className="text-xs text-zinc-500">
-                                {card.scheduledCount} Prescribed Days · {card.days.filter((d) => d.sessionsCount > 0).length} Days Trained · {card.totalDurationMins} minutes · {card.totalEnergyKcal} kcal expended
+                                {card.scheduledCount} Prescribed Days · {card.days.filter((d) => d.sessionsCount > 0).length} Days Trained · {card.totalCompletedSets} Completed Exercise Sets · {Math.max(0, card.totalPrescribedSets - card.totalCompletedSets)} Incomplete Exercise Sets · {card.totalDurationMins}m · {card.totalEnergyKcal} kcal
                               </p>
                             </div>
 
@@ -1754,9 +1890,17 @@ export const Performance: React.FC = () => {
                               >
                                 {card.averageAccuracy}% Form Precision
                               </span>
-                              <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-lg border border-emerald-200">
-                                ✓ {card.activeSessionsCount} Sessions Completed
-                              </span>
+                              <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                                <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-xl border border-emerald-200">
+                                  {card.totalCompletedSets >= card.totalPrescribedSets && card.totalPrescribedSets > 0 ? '✓ ' : ''}
+                                  {card.totalCompletedSets} Completed Exercise Sets
+                                </span>
+                                {card.totalPrescribedSets > card.totalCompletedSets && (
+                                  <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-200">
+                                    {card.totalPrescribedSets - card.totalCompletedSets} Incomplete Exercise Sets
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           </div>
 
@@ -1787,11 +1931,11 @@ export const Performance: React.FC = () => {
                                   <span className="truncate max-w-[130px] font-medium">{d.planName}</span>
                                   {d.sessionsCount > 0 ? (
                                     <span className="px-1.5 py-0.2 rounded-md bg-emerald-200/80 text-emerald-900 text-[10px] font-mono font-extrabold">
-                                      ✓ {d.sessionsCount}
+                                      ✓ {d.completedSetsCount}/{d.totalPrescribedSetsCount}s
                                     </span>
                                   ) : (
                                     <span className="px-1.5 py-0.2 rounded-md bg-zinc-200 text-zinc-500 text-[10px] font-mono">
-                                      0
+                                      0/{d.totalPrescribedSetsCount}s
                                     </span>
                                   )}
                                 </button>
@@ -1890,7 +2034,7 @@ export const Performance: React.FC = () => {
                                               : 'bg-emerald-50 text-emerald-700 border border-emerald-200/70'
                                           )}
                                         >
-                                          ✓ {day.sessionsCount}
+                                          ✓ {day.completedSetsCount}/{day.totalPrescribedSetsCount}s
                                         </span>
                                       ) : (
                                         <span
@@ -1899,7 +2043,7 @@ export const Performance: React.FC = () => {
                                             isDayActive ? 'bg-white/20 text-white' : 'bg-zinc-100 text-zinc-400'
                                           )}
                                         >
-                                          0
+                                          0/{day.totalPrescribedSetsCount}s
                                         </span>
                                       )}
                                     </button>
@@ -1973,9 +2117,24 @@ export const Performance: React.FC = () => {
                                               >
                                                 {d.averageAccuracy}% Avg Form
                                               </span>
-                                              <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-lg border border-emerald-200">
-                                                ✓ {d.sessionsCount} Session{d.sessionsCount > 1 ? 's' : ''} Completed
-                                              </span>
+                                              <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                                                  <span
+                                                    className={cn(
+                                                      'text-xs font-bold px-2.5 py-1 rounded-xl border font-mono shadow-2xs',
+                                                      d.completedSetsCount > 0
+                                                        ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                                                        : 'text-zinc-600 bg-zinc-50 border-zinc-200'
+                                                    )}
+                                                  >
+                                                    {d.completedSetsCount >= d.totalPrescribedSetsCount && d.totalPrescribedSetsCount > 0 ? '✓ ' : ''}
+                                                    {d.completedSetsCount} Completed Exercise Sets
+                                                  </span>
+                                                  {d.totalPrescribedSetsCount > d.completedSetsCount && (
+                                                    <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-200 font-mono shadow-2xs">
+                                                      {d.totalPrescribedSetsCount - d.completedSetsCount} Incomplete Exercise Sets
+                                                    </span>
+                                                  )}
+                                                </div>
                                             </>
                                           ) : (
                                             <span className="text-xs font-bold text-amber-700 bg-amber-50 px-3 py-1 rounded-xl border border-amber-200">
@@ -1993,12 +2152,12 @@ export const Performance: React.FC = () => {
                                             <div className="flex items-center gap-2">
                                               <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                                               <h5 className="text-xs font-bold uppercase tracking-wider text-zinc-800">
-                                                Workouts Performed on {d.day} ({d.exercisesDone.length} Movement{d.exercisesDone.length !== 1 ? 's' : ''})
+                                                Workouts Performed on {d.day} ({d.exercisesDone.length} Exercise{d.exercisesDone.length !== 1 ? 's' : ''})
                                               </h5>
                                             </div>
                                             {hasSessions && (
                                               <span className="text-[11px] font-mono font-semibold text-zinc-500">
-                                                {d.sessionsCount} Session{d.sessionsCount > 1 ? 's' : ''} Logged
+                                                {d.completedSetsCount} / {d.totalPrescribedSetsCount} Sets Done ({d.sessionsCount} Camera Logs)
                                               </span>
                                             )}
                                           </div>
@@ -2067,11 +2226,11 @@ export const Performance: React.FC = () => {
                                             <div className="flex items-center gap-2">
                                               <Dumbbell className="w-4 h-4 text-[#8B0000]" />
                                               <h5 className="text-xs font-bold uppercase tracking-wider text-zinc-800">
-                                                Prescribed Routine Blueprint ({d.prescribedExercises.length} Target Movements)
+                                                Prescribed Routine Blueprint ({d.prescribedExercises.length} Target Exercises)
                                               </h5>
                                             </div>
                                             <span className="text-[11px] font-mono text-zinc-400">
-                                              {d.prescribedExercises.filter((p) => p.executed).length}/{d.prescribedExercises.length} Done
+                                              {d.prescribedExercises.filter((p) => p.isFullyCompleted).length}/{d.prescribedExercises.length} Fully Completed
                                             </span>
                                           </div>
 
@@ -2082,8 +2241,10 @@ export const Performance: React.FC = () => {
                                                   key={pIdx}
                                                   className={cn(
                                                     'p-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 transition-all',
-                                                    pex.executed
+                                                    pex.isFullyCompleted
                                                       ? 'bg-emerald-50/40 border-emerald-200 text-zinc-900 bg-white'
+                                                      : (pex.setsCompleted || 0) > 0
+                                                      ? 'bg-amber-50/30 border-amber-200 text-zinc-900 bg-white'
                                                       : 'bg-white border-zinc-200/70 text-zinc-600'
                                                   )}
                                                 >
@@ -2091,12 +2252,14 @@ export const Performance: React.FC = () => {
                                                     <span
                                                       className={cn(
                                                         'w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-bold flex-shrink-0',
-                                                        pex.executed
+                                                        pex.isFullyCompleted
                                                           ? 'bg-emerald-600 text-white'
+                                                          : (pex.setsCompleted || 0) > 0
+                                                          ? 'bg-amber-500 text-white'
                                                           : 'bg-zinc-200 text-zinc-600'
                                                       )}
                                                     >
-                                                      {pex.executed ? '✓' : pIdx + 1}
+                                                      {pex.isFullyCompleted ? '✓' : (pex.setsCompleted || 0) > 0 ? '◐' : pIdx + 1}
                                                     </span>
                                                     <span className="font-bold truncate text-xs">{pex.name}</span>
                                                   </div>
@@ -2128,13 +2291,17 @@ export const Performance: React.FC = () => {
                                                       <Clock className="w-3 h-3 text-blue-600" />
                                                       <span>{pex.executed ? `${pex.completedDurationMinutes || 0}m` : '0m'}</span>
                                                     </span>
-                                                    {pex.executed ? (
+                                                    {pex.isFullyCompleted ? (
                                                       <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">
-                                                        Completed
+                                                        Completed ({pex.setsCompleted}/{pex.sets} sets)
+                                                      </span>
+                                                    ) : (pex.setsCompleted || 0) > 0 ? (
+                                                      <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">
+                                                        In Progress ({pex.setsCompleted}/{pex.sets} sets)
                                                       </span>
                                                     ) : (
                                                       <span className="px-2 py-0.5 rounded bg-zinc-100 text-zinc-500 text-[10px] font-medium border border-zinc-200">
-                                                        Prescribed
+                                                        Prescribed ({pex.sets} sets)
                                                       </span>
                                                     )}
                                                   </div>
@@ -2197,7 +2364,7 @@ export const Performance: React.FC = () => {
                     </p>
                   </div>
                   <span className="text-xs font-mono font-bold text-zinc-500">
-                    {selectedAthlete.exerciseMastery.length} Recorded Movements
+                    {selectedAthlete.exerciseMastery.length} Recorded Exercises
                   </span>
                 </div>
 
@@ -2205,7 +2372,7 @@ export const Performance: React.FC = () => {
                   <table className="w-full text-left text-xs border-collapse">
                     <thead className="bg-zinc-50 text-zinc-500 font-bold uppercase tracking-wider border-b border-zinc-200 text-[10px]">
                       <tr>
-                        <th className="pl-6 py-3.5">Exercise Movement</th>
+                        <th className="pl-6 py-3.5">Exercise</th>
                         <th className="px-4 py-3.5">Sets Done</th>
                         <th className="px-4 py-3.5">Reps Done</th>
                         <th className="px-4 py-3.5">Camera Form Precision</th>
