@@ -1897,8 +1897,8 @@ export default function HistoryScreen() {
                                           </View>
                                         </View>
 
-                                        <View className="flex-row items-center justify-between mt-2 pt-2 border-t border-slate-100">
-                                          <View className="flex-row items-center gap-1.5 flex-wrap">
+                                        <View className="flex-row items-center justify-between mt-2.5 pt-2 border-t border-slate-100 flex-wrap gap-2">
+                                          <View className="flex-row items-center gap-1.5 flex-wrap flex-1 min-w-[170px]">
                                             <View className="bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200">
                                               <Text className="text-[11px] font-mono font-bold text-slate-800">
                                                 {ex.sets} sets · {ex.reps} reps
@@ -1913,14 +1913,24 @@ export default function HistoryScreen() {
                                             </View>
                                           </View>
 
-                                          <View className="flex-row items-center">
+                                          <View
+                                            className={`px-2 py-0.5 rounded-md flex-row items-center shrink-0 ${
+                                              ex.isTargetReached
+                                                ? 'bg-emerald-50 border border-emerald-200'
+                                                : 'bg-slate-50 border border-slate-200'
+                                            }`}
+                                          >
                                             <Ionicons
-                                              name="checkmark-circle"
-                                              size={13}
-                                              color="#10B981"
+                                              name={ex.isTargetReached ? 'checkmark-circle' : 'checkmark-circle-outline'}
+                                              size={12}
+                                              color={ex.isTargetReached ? '#059669' : '#64748B'}
                                               style={{ marginRight: 3 }}
                                             />
-                                            <Text className="text-[10px] font-bold text-emerald-700">
+                                            <Text
+                                              className={`text-[10px] font-bold ${
+                                                ex.isTargetReached ? 'text-emerald-800' : 'text-slate-600'
+                                              }`}
+                                            >
                                               {ex.isTargetReached ? 'Target Reached' : 'Executed'}
                                             </Text>
                                           </View>
@@ -2007,9 +2017,9 @@ export default function HistoryScreen() {
                                           </View>
                                         </View>
 
-                                        {/* Bottom Row: Prescription Details with generous spacing */}
-                                        <View className="flex-row items-center justify-between mt-2 pl-8.5 pt-2 border-t border-slate-100">
-                                          <View className="flex-row items-center gap-1.5 flex-wrap">
+                                        {/* Bottom Row: Prescription Details with generous spacing and zero overlap */}
+                                        <View className="flex-row items-center justify-between mt-2.5 pt-2 border-t border-slate-100 flex-wrap gap-2">
+                                          <View className="flex-row items-center gap-1.5 flex-wrap flex-1 min-w-[170px]">
                                             <View className="bg-white px-2.5 py-1 rounded-lg border border-slate-200 flex-row items-center">
                                               <Ionicons
                                                 name="barbell-outline"
@@ -2043,9 +2053,11 @@ export default function HistoryScreen() {
                                             </View>
                                           </View>
 
-                                          <Text className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                                            Prescribed Target
-                                          </Text>
+                                          <View className="bg-slate-100/90 px-2 py-0.5 rounded-md shrink-0">
+                                            <Text className="text-[9px] font-bold text-slate-500 uppercase tracking-wider">
+                                              Prescribed Target
+                                            </Text>
+                                          </View>
                                         </View>
                                       </View>
                                     ))}
@@ -2488,9 +2500,9 @@ export default function HistoryScreen() {
                               </View>
                             </View>
 
-                            {/* Row 2: Sets & Reps Pill + Target Status */}
-                            <View className="flex-row items-center justify-between pt-2 border-t border-slate-100 mb-1">
-                              <View className="flex-row items-center gap-1.5 flex-wrap">
+                            {/* Row 2: Sets & Reps Pill + Target Status with flexible wrapping */}
+                            <View className="flex-row items-center justify-between pt-2 border-t border-slate-100 mb-1 flex-wrap gap-2">
+                              <View className="flex-row items-center gap-1.5 flex-wrap flex-1 min-w-[170px]">
                                 <View className="bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200">
                                   <Text className="text-slate-700 font-mono text-[11px] font-bold">
                                     {ex.sets} sets · {ex.repsCompleted} reps
@@ -2506,14 +2518,14 @@ export default function HistoryScreen() {
                               </View>
 
                               {ex.isTargetReached ? (
-                                <View className="bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg flex-row items-center">
+                                <View className="bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg flex-row items-center shrink-0">
                                   <Ionicons name="checkmark-circle" size={12} color="#10B981" style={{ marginRight: 3 }} />
                                   <Text className="text-emerald-800 font-black text-[10px]">
                                     Target Reached
                                   </Text>
                                 </View>
                               ) : (
-                                <View className="bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg flex-row items-center">
+                                <View className="bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg flex-row items-center shrink-0">
                                   <Ionicons name="checkmark-circle-outline" size={12} color="#64748B" style={{ marginRight: 3 }} />
                                   <Text className="text-slate-600 font-bold text-[10px]">
                                     Executed
