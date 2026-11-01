@@ -1,0 +1,2461 @@
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  Camera,
+  Dumbbell,
+  ScanLine,
+  TrendingUp,
+  CheckCircle2,
+  ShieldCheck,
+  Smartphone,
+  Cpu,
+  Database,
+  Menu,
+  X,
+  ChevronRight,
+  ChevronDown,
+  Sliders,
+  Activity,
+  Play,
+  Pause,
+  Sun,
+  Moon,
+} from 'lucide-react';
+import logoLight from '../assets/logo-fitsense-light.png';
+import logoDark from '../assets/logo-fitsense.png';
+import ctaBannerImg from '../assets/cta-banner.jpg';
+import scanFrontImg from '../assets/scan-front.jpg';
+import scanSideImg from '../assets/scan-side.jpg';
+import scanBackImg from '../assets/scan-back.jpg';
+
+interface LandingPageProps {
+  onAdminLogin: () => void;
+}
+
+interface RevealBlockProps {
+  children: React.ReactNode;
+  className?: string;
+  delayMs?: number;
+  role?: string;
+  ariaLabel?: string;
+}
+
+const RevealBlock: React.FC<RevealBlockProps> = ({
+  children,
+  className = '',
+  delayMs = 0,
+  role,
+  ariaLabel,
+}) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [isVisible, setIsVisible] = useState<boolean>(
+    () => typeof window !== 'undefined' && typeof IntersectionObserver === 'undefined'
+  );
+
+  useEffect(() => {
+    const node = ref.current;
+    if (!node || typeof IntersectionObserver === 'undefined') return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            setIsVisible(true);
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.12, rootMargin: '0px 0px -40px 0px' }
+    );
+
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div
+      ref={ref}
+      role={role}
+      aria-label={ariaLabel}
+      style={{
+        transitionDelay: `${delayMs}ms`,
+        transitionDuration: '700ms',
+        transitionTimingFunction: 'cubic-bezier(0.16, 1, 0.3, 1)',
+      }}
+      className={`transition-all will-change-transform ${isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-7'
+        } ${className}`}
+    >
+      {children}
+    </div>
+  );
+};
+
+interface JointPoint {
+  x: number;
+  y: number;
+}
+
+interface TrackedExerciseSample {
+  id: string;
+  name: string;
+  jointCheck: string;
+  minAngle: number;
+  maxAngle: number;
+  targetAngleLabel: string;
+  liveCue: string;
+  muscles: string;
+  primaryJointIdx: number;
+  startPose: JointPoint[];
+  peakPose: JointPoint[];
+}
+
+const TRACKED_EXERCISE_SAMPLES: TrackedExerciseSample[] = [
+  {
+    id: 'shoulder_press',
+    name: 'Dumbbell Shoulder Press',
+    jointCheck: 'Shoulder-Elbow-Wrist alignment',
+    minAngle: 92,
+    maxAngle: 168,
+    targetAngleLabel: '168° overhead lockout',
+    liveCue: 'Hold stable starting posture at shoulder level, then press to full extension.',
+    muscles: 'Deltoids & Triceps',
+    primaryJointIdx: 4,
+    startPose: [
+      { x: 240, y: 48 },
+      { x: 204, y: 82 },
+      { x: 276, y: 82 },
+      { x: 166, y: 108 },
+      { x: 314, y: 108 },
+      { x: 172, y: 66 },
+      { x: 308, y: 66 },
+      { x: 218, y: 146 },
+      { x: 262, y: 146 },
+      { x: 214, y: 194 },
+      { x: 266, y: 194 },
+    ],
+    peakPose: [
+      { x: 240, y: 46 },
+      { x: 208, y: 76 },
+      { x: 272, y: 76 },
+      { x: 192, y: 44 },
+      { x: 288, y: 44 },
+      { x: 198, y: 16 },
+      { x: 282, y: 16 },
+      { x: 218, y: 146 },
+      { x: 262, y: 146 },
+      { x: 214, y: 194 },
+      { x: 266, y: 194 },
+    ],
+  },
+  {
+    id: 'squats',
+    name: 'Bodyweight Squats',
+    jointCheck: 'Hip-Knee-Ankle flexion depth',
+    minAngle: 170,
+    maxAngle: 88,
+    targetAngleLabel: '88° parallel crease',
+    liveCue: 'Keep chest upright and drive knees in line with toes through the ascent.',
+    muscles: 'Quads, Glutes & Core',
+    primaryJointIdx: 8,
+    startPose: [
+      { x: 240, y: 34 },
+      { x: 210, y: 66 },
+      { x: 270, y: 66 },
+      { x: 192, y: 102 },
+      { x: 288, y: 102 },
+      { x: 212, y: 96 },
+      { x: 268, y: 96 },
+      { x: 220, y: 126 },
+      { x: 260, y: 126 },
+      { x: 218, y: 164 },
+      { x: 262, y: 164 },
+    ],
+    peakPose: [
+      { x: 240, y: 68 },
+      { x: 208, y: 98 },
+      { x: 272, y: 98 },
+      { x: 188, y: 122 },
+      { x: 292, y: 122 },
+      { x: 214, y: 108 },
+      { x: 266, y: 108 },
+      { x: 204, y: 150 },
+      { x: 276, y: 150 },
+      { x: 190, y: 188 },
+      { x: 290, y: 188 },
+    ],
+  },
+  {
+    id: 'lateral_raises',
+    name: 'Dumbbell Lateral Raises',
+    jointCheck: 'Torso sway & arm elevation arc',
+    minAngle: 22,
+    maxAngle: 86,
+    targetAngleLabel: '86° shoulder-level peak',
+    liveCue: 'Maintain a slight elbow bend and raise weights smoothly without swinging the torso.',
+    muscles: 'Lateral Deltoids & Traps',
+    primaryJointIdx: 2,
+    startPose: [
+      { x: 240, y: 44 },
+      { x: 208, y: 78 },
+      { x: 272, y: 78 },
+      { x: 194, y: 118 },
+      { x: 286, y: 118 },
+      { x: 188, y: 152 },
+      { x: 292, y: 152 },
+      { x: 220, y: 146 },
+      { x: 260, y: 146 },
+      { x: 216, y: 194 },
+      { x: 264, y: 194 },
+    ],
+    peakPose: [
+      { x: 240, y: 44 },
+      { x: 206, y: 76 },
+      { x: 274, y: 76 },
+      { x: 162, y: 80 },
+      { x: 318, y: 80 },
+      { x: 126, y: 84 },
+      { x: 354, y: 84 },
+      { x: 220, y: 146 },
+      { x: 260, y: 146 },
+      { x: 216, y: 194 },
+      { x: 264, y: 194 },
+    ],
+  },
+];
+
+const SKELETON_EDGES: [number, number][] = [
+  [1, 2],
+  [1, 3],
+  [3, 5],
+  [2, 4],
+  [4, 6],
+  [1, 7],
+  [2, 8],
+  [7, 8],
+  [7, 9],
+  [8, 10],
+];
+
+const HERO_STRIP_INDICATORS = [
+  { icon: Camera, label: '33-Point Pose Tracking' },
+  { icon: Activity, label: 'Real-Time Form Cues' },
+  { icon: ScanLine, label: '3-Angle Body Scanner' },
+  { icon: Dumbbell, label: '7-Day Adaptive Splits' },
+  { icon: TrendingUp, label: 'Form Accuracy Logs' },
+  { icon: Database, label: 'Pose Dataset Studio' },
+];
+
+interface CapabilityCardData {
+  id: string;
+  indexLabel: string;
+  category: string;
+  heroValue: string;
+  heroUnit: string;
+  icon: React.ComponentType<{ className?: string }>;
+  title: string;
+  subtitle: string;
+  liveSummary: string;
+  specs: { label: string; value: string }[];
+  highlights: string[];
+}
+
+const CAPABILITY_CARDS: CapabilityCardData[] = [
+  {
+    id: 'form-correction',
+    indexLabel: '01',
+    category: 'AI Vision Engine',
+    heroValue: '33',
+    heroUnit: 'Pose Keypoints',
+    icon: Camera,
+    title: 'AI Form Correction',
+    subtitle:
+      'Real-time skeletal joint tracking through your mobile camera to verify posture and full range of motion.',
+    liveSummary:
+      'Continuously computes shoulder, elbow, hip, and knee angles at 30 FPS to confirm starting posture stability and reject partial or momentum-assisted reps.',
+    specs: [
+      { label: 'Posture Gate', value: '3.0s Lock' },
+      { label: 'Rep Check', value: 'Full ROM' },
+      { label: 'Feedback', value: 'Live Audio & HUD' },
+    ],
+    highlights: [
+      'Tracks shoulder, elbow, hip, and knee angles',
+      'Flags torso swinging and partial lockouts',
+      'Counts only biomechanically valid repetitions',
+      'Requires zero wearable sensors or extra hardware',
+    ],
+  },
+  {
+    id: 'workout-recommendations',
+    indexLabel: '02',
+    category: 'Adaptive Splits',
+    heroValue: '7-Day',
+    heroUnit: 'Dynamic Plan',
+    icon: Dumbbell,
+    title: 'Personalized Workouts',
+    subtitle:
+      'Weekly training schedules tailored to your primary fitness goal, experience level, and available gear.',
+    liveSummary:
+      'Generates balanced weekly push, pull, lower-body, and recovery sessions strictly around your selected equipment while protecting completed workout logs.',
+    specs: [
+      { label: 'Equipment', value: '5+ Gear Modes' },
+      { label: 'Pacing', value: 'Rest Timers' },
+      { label: 'History', value: 'Auto-Locked' },
+    ],
+    highlights: [
+      'Matches primary goal and training experience',
+      'Adapts to bodyweight, dumbbells, or barbells',
+      'Locks completed workout days on regeneration',
+      'Includes active recovery on non-training days',
+    ],
+  },
+  {
+    id: 'body-scanning',
+    indexLabel: '03',
+    category: 'Posture Analysis',
+    heroValue: '3-Angle',
+    heroUnit: 'Body Capture',
+    icon: ScanLine,
+    title: 'AI Body Scanning',
+    subtitle:
+      'Multi-angle front, side, and back posture scanning with automated somatotype frame assessment.',
+    liveSummary:
+      'Guides you through coronal, sagittal, and posterior full-body captures to evaluate bilateral symmetry, spinal alignment, and baseline training volume.',
+    specs: [
+      { label: 'Planes', value: 'Front · Side · Back' },
+      { label: 'Alignment', value: 'Spine & Hips' },
+      { label: 'Classification', value: 'Somatotype' },
+    ],
+    highlights: [
+      'Guided camera framing for 3 capture angles',
+      'Evaluates shoulder level and pelvic tilt',
+      'Identifies ectomorph, mesomorph, or endomorph traits',
+      'Calibrates baseline weekly training volume',
+    ],
+  },
+  {
+    id: 'progress-tracking',
+    indexLabel: '04',
+    category: 'Mastery Telemetry',
+    heroValue: '98%',
+    heroUnit: 'Precision Log',
+    icon: TrendingUp,
+    title: 'Progress Tracking',
+    subtitle:
+      'Post-set form accuracy scoring, weekly volume adherence, and real-time Admin Studio synchronization.',
+    liveSummary:
+      'Aggregates per-set joint accuracy scores and completed repetition volume into weekly mastery trends shared between your mobile app and the Admin Studio.',
+    specs: [
+      { label: 'Scoring', value: 'Form Accuracy %' },
+      { label: 'Checklist', value: 'Prescribed vs. Done' },
+      { label: 'Portal Sync', value: 'Admin Studio' },
+    ],
+    highlights: [
+      'Records form accuracy score after every set',
+      'Compares prescribed vs. completed weekly sets',
+      'Highlights movement patterns needing refinement',
+      'Syncs athlete telemetry with the Admin Studio',
+    ],
+  },
+];
+
+interface WorkflowStep {
+  number: string;
+  title: string;
+  summary: string;
+  userInputs: string[];
+  systemOutput: string;
+  screenPreviewTitle: string;
+  screenPreviewItems: { label: string; value: string }[];
+}
+
+const WORKFLOW_STEPS: WorkflowStep[] = [
+  {
+    number: '01',
+    title: 'Set Your Fitness Goals',
+    summary:
+      'Configure your training profile by selecting your primary objective, weekly training days, available equipment, and completing an optional 3-angle AI body scan.',
+    userInputs: [
+      'Primary goal: Muscle Building, Strength, Weight Loss, or Endurance',
+      'Equipment access: Bodyweight, Dumbbells, Barbell, Kettlebell, or Resistance Bands',
+      'Weekly availability: Choose your active training days and rest days',
+    ],
+    systemOutput:
+      'Calibrates baseline exercise difficulty, target repetition ranges, and somatotype recovery pacing.',
+    screenPreviewTitle: 'Athlete Onboarding & Scan Profile',
+    screenPreviewItems: [
+      { label: 'Selected Objective', value: 'Muscle Building & Posture Alignment' },
+      { label: 'Available Equipment', value: 'Dumbbells + Bodyweight' },
+      { label: 'Training Schedule', value: 'Mon · Tue · Thu · Fri · Sat' },
+      { label: 'Body Scan Assessment', value: 'Front, Side & Back Posture Captured' },
+    ],
+  },
+  {
+    number: '02',
+    title: 'Receive Personalized Workouts',
+    summary:
+      'Access a structured 7-day workout schedule where every training day includes prescribed movements, target sets and reps, rest timers, and instructor reference videos.',
+    userInputs: [
+      'Select any training day on the 7-day schedule ribbon',
+      'Inspect exercise form guides, primary muscle targets, and reference videos',
+      'Check off completed sets manually or launch the AI camera tracker',
+    ],
+    systemOutput:
+      'Generates balanced push, pull, lower-body, and core routines while protecting completed workout history.',
+    screenPreviewTitle: 'Daily Prescribed Routine',
+    screenPreviewItems: [
+      { label: '01. Dumbbell Shoulder Press', value: '4 sets × 12 reps · 60s rest' },
+      { label: '02. Dumbbell Lateral Raises', value: '3 sets × 15 reps · 45s rest' },
+      { label: '03. Bodyweight Push-Ups', value: '4 sets × 15 reps · 60s rest' },
+      { label: '04. Plank Core Hold', value: '3 sets × 45 secs · 45s rest' },
+    ],
+  },
+  {
+    number: '03',
+    title: 'Improve Your Exercise Form',
+    summary:
+      'Open the AI camera tracker during your set to detect 33 skeletal keypoints in real time, count valid repetitions automatically, and receive immediate posture corrections.',
+    userInputs: [
+      'Position your phone camera so your full movement range is visible',
+      'Hold starting form briefly to lock in posture calibration',
+      'Perform repetitions while monitoring live visual and audio form cues',
+    ],
+    systemOutput:
+      'Logs rep counts, flags incomplete lockouts or momentum swinging, and saves session form accuracy to your history.',
+    screenPreviewTitle: 'Live AI Camera Telemetry',
+    screenPreviewItems: [
+      { label: 'Pose Landmark Tracking', value: '33 Keypoints Active (MediaPipe)' },
+      { label: 'Repetition Validation', value: 'Full Range of Motion Required' },
+      { label: 'Real-Time Correction', value: 'Alerts on Torso Sway & Partial Reps' },
+      { label: 'Post-Set Summary', value: 'Form Accuracy % Saved to History' },
+    ],
+  },
+];
+
+const SCAN_ANGLES = [
+  {
+    key: 'Front View',
+    image: scanFrontImg,
+    check: 'Clavicle & Shoulder Symmetry',
+    finding: 'Balanced bilateral alignment · Mesomorph-leaning frame',
+  },
+  {
+    key: 'Side View',
+    image: scanSideImg,
+    check: 'Cervical & Lumbar Curvature',
+    finding: 'Neutral thoracic posture · Core stability focus assigned',
+  },
+  {
+    key: 'Back View',
+    image: scanBackImg,
+    check: 'Scapular & Hip Leveling',
+    finding: 'Even posterior chain balance · Upper-pull volume calibrated',
+  },
+];
+
+interface FaqItem {
+  id: string;
+  question: string;
+  answer: string;
+}
+
+const FAQ_ITEMS: FaqItem[] = [
+  {
+    id: 'faq-pose-tracking',
+    question: 'How does FitSense track my exercise form without wearable sensors?',
+    answer:
+      'FitSense uses your smartphone camera together with a 33-keypoint MediaPipe computer vision pipeline and trained exercise classifiers. During a set, it measures joint angles across your shoulders, elbows, hips, knees, and ankles in real time to verify starting posture, check full range of motion, and alert you when momentum swinging or partial repetitions occur.',
+  },
+  {
+    id: 'faq-equipment',
+    question: 'Do I need a full gym setup to receive personalized workouts?',
+    answer:
+      'No. During onboarding and in your profile settings, you specify the exact equipment you have available, including bodyweight only, dumbbells, barbells, kettlebells, or resistance bands. FitSense builds your 7-day routine strictly around your selected gear and available training days.',
+  },
+  {
+    id: 'faq-body-scan',
+    question: 'How does the 3-angle AI body scan work?',
+    answer:
+      'The mobile app guides you through capturing front, side, and back full-body posture frames. The scanner evaluates shoulder alignment, spinal curvature, and overall physique proportions to identify ectomorph, mesomorph, or endomorph tendencies, which informs your recommended workout split.',
+  },
+  {
+    id: 'faq-past-workouts',
+    question: 'What happens to my completed workouts if I regenerate my weekly AI plan?',
+    answer:
+      'FitSense protects your training history. Regenerating your routine updates only today and remaining upcoming days in the week while keeping completed days and logged sessions locked and intact.',
+  },
+  {
+    id: 'faq-admin-studio',
+    question: 'What is the role of the Web Admin & Dataset Studio?',
+    answer:
+      'While athletes use the FitSense mobile app for daily training and camera tracking, administrators and project evaluators use the web portal to manage the exercise catalog, assign instructor reference videos, inspect pose training datasets, and review athlete compliance and form accuracy trends.',
+  },
+];
+
+export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
+  const [theme, setTheme] = useState<'dark' | 'light'>(() => {
+    try {
+      return localStorage.getItem('fitsense_landing_theme') === 'light' ? 'light' : 'dark';
+    } catch {
+      return 'dark';
+    }
+  });
+  const isDark = theme === 'dark';
+
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activeNavSection, setActiveNavSection] = useState('home');
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [heroParallaxY, setHeroParallaxY] = useState(0);
+
+  const [selectedExerciseIdx, setSelectedExerciseIdx] = useState(0);
+  const [isHudMotionPlaying, setIsHudMotionPlaying] = useState(true);
+  const [simProgress, setSimProgress] = useState(0);
+  const [simRepCount, setSimRepCount] = useState(1);
+  const [heroTilt, setHeroTilt] = useState({ rotateX: 0, rotateY: 0 });
+
+  const [selectedScanAngleIdx, setSelectedScanAngleIdx] = useState(0);
+  const [isScanAutoPlaying, setIsScanAutoPlaying] = useState(true);
+  const [activeCapIdx, setActiveCapIdx] = useState(0);
+  const [isCapAutoPlaying, setIsCapAutoPlaying] = useState(true);
+  const [activeStepIdx, setActiveStepIdx] = useState(0);
+  const [isStepAutoPlaying, setIsStepAutoPlaying] = useState(true);
+  const [openFaqId, setOpenFaqId] = useState<string>(FAQ_ITEMS[0].id);
+
+  const toggleTheme = () => {
+    const nextTheme = isDark ? 'light' : 'dark';
+    setTheme(nextTheme);
+    try {
+      localStorage.setItem('fitsense_landing_theme', nextTheme);
+    } catch {
+      // Ignore storage errors when restricted
+    }
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && mobileMenuOpen) {
+        setMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [mobileMenuOpen]);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const scrollTop = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const pct = docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0;
+      setScrollProgress(pct);
+      setHeroParallaxY(Math.min(28, scrollTop * 0.05));
+
+      const sections = ['home', 'about', 'features', 'how-it-works', 'faq'];
+      for (let i = sections.length - 1; i >= 0; i--) {
+        const el = document.getElementById(sections[i]);
+        if (el) {
+          const rect = el.getBoundingClientRect();
+          if (rect.top <= 180) {
+            setActiveNavSection(sections[i]);
+            break;
+          }
+        }
+      }
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    handleScroll();
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  useEffect(() => {
+    if (!isHudMotionPlaying) return;
+
+    let animationFrameId: number;
+    let startTimestamp: number | null = null;
+    const cycleDurationMs = 3400;
+
+    const step = (timestamp: number) => {
+      if (startTimestamp === null) startTimestamp = timestamp;
+      const elapsed = timestamp - startTimestamp;
+      const cyclePos = (elapsed % cycleDurationMs) / cycleDurationMs;
+      const wave = 0.5 - 0.5 * Math.cos(cyclePos * Math.PI * 2);
+      setSimProgress(wave);
+
+      const currentRep = (Math.floor(elapsed / cycleDurationMs) % 12) + 1;
+      setSimRepCount(currentRep);
+
+      animationFrameId = window.requestAnimationFrame(step);
+    };
+
+    animationFrameId = window.requestAnimationFrame(step);
+    return () => window.cancelAnimationFrame(animationFrameId);
+  }, [isHudMotionPlaying, selectedExerciseIdx]);
+
+  useEffect(() => {
+    if (!isScanAutoPlaying) return;
+    const timer = window.setInterval(() => {
+      setSelectedScanAngleIdx((prev) => (prev + 1) % SCAN_ANGLES.length);
+    }, 6000);
+    return () => window.clearInterval(timer);
+  }, [isScanAutoPlaying, selectedScanAngleIdx]);
+
+  useEffect(() => {
+    if (!isCapAutoPlaying) return;
+    const timer = window.setInterval(() => {
+      setActiveCapIdx((prev) => (prev + 1) % CAPABILITY_CARDS.length);
+    }, 6000);
+    return () => window.clearInterval(timer);
+  }, [isCapAutoPlaying]);
+
+  useEffect(() => {
+    if (!isStepAutoPlaying) return;
+    const timer = window.setInterval(() => {
+      setActiveStepIdx((prev) => (prev + 1) % WORKFLOW_STEPS.length);
+    }, 6000);
+    return () => window.clearInterval(timer);
+  }, [isStepAutoPlaying]);
+
+  const scrollToSection = (
+    e: React.MouseEvent<HTMLAnchorElement | HTMLButtonElement>,
+    sectionId: string,
+    stepIdx?: number
+  ) => {
+    e.preventDefault();
+    setMobileMenuOpen(false);
+    setActiveNavSection(sectionId);
+    if (typeof stepIdx === 'number') {
+      setActiveStepIdx(stepIdx);
+      setIsStepAutoPlaying(false);
+    }
+    const el = document.getElementById(sectionId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      window.history.replaceState(null, '', `#${sectionId}`);
+    }
+  };
+
+  const handleAdminClick = (e: React.MouseEvent<HTMLAnchorElement | HTMLButtonElement>) => {
+    e.preventDefault();
+    setMobileMenuOpen(false);
+    onAdminLogin();
+  };
+
+  const handleHeroMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const xRatio = (e.clientX - rect.left) / rect.width - 0.5;
+    const yRatio = (e.clientY - rect.top) / rect.height - 0.5;
+    setHeroTilt({
+      rotateX: Number((-yRatio * 4).toFixed(2)),
+      rotateY: Number((xRatio * 5).toFixed(2)),
+    });
+  };
+
+  const handleHeroMouseLeave = () => {
+    setHeroTilt({ rotateX: 0, rotateY: 0 });
+  };
+
+  const activeSample = TRACKED_EXERCISE_SAMPLES[selectedExerciseIdx];
+  const activeStep = WORKFLOW_STEPS[activeStepIdx];
+  const activeScanAngle = SCAN_ANGLES[selectedScanAngleIdx];
+
+  const currentJoints: JointPoint[] = activeSample.startPose.map((pt, idx) => {
+    const peak = activeSample.peakPose[idx] || pt;
+    return {
+      x: pt.x + (peak.x - pt.x) * simProgress,
+      y: pt.y + (peak.y - pt.y) * simProgress,
+    };
+  });
+
+  const liveAngleValue = Math.round(
+    activeSample.minAngle + (activeSample.maxAngle - activeSample.minAngle) * simProgress
+  );
+
+  const repPhaseLabel =
+    simProgress < 0.25
+      ? 'Posture Locked'
+      : simProgress < 0.72
+        ? 'Concentric Drive'
+        : 'Lockout Verified';
+
+  const highlightedJoint =
+    currentJoints[activeSample.primaryJointIdx] || currentJoints[2] || { x: 240, y: 80 };
+
+  const activeLogo = isDark ? logoLight : logoDark;
+
+  return (
+    <div
+      className={`min-h-screen w-full overflow-x-hidden transition-colors duration-300 selection:bg-[#C8102E] selection:text-white ${isDark ? 'bg-[#0B0B0D] text-white' : 'bg-[#F8FAFC] text-[#0F172A]'
+        }`}
+      style={{ fontFamily: "'DM Sans', sans-serif" }}
+    >
+      <header className="sticky top-0 z-50 w-full px-3 sm:px-6 lg:px-8 pt-3 sm:pt-4 pointer-events-none">
+        <div
+          style={
+            isDark
+              ? {
+                background:
+                  'linear-gradient(135deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.035) 52%, rgba(200, 16, 46, 0.07) 100%)',
+                backdropFilter: 'blur(22px) saturate(180%)',
+                WebkitBackdropFilter: 'blur(22px) saturate(180%)',
+              }
+              : undefined
+          }
+          className={`pointer-events-auto max-w-6xl mx-auto rounded-2xl border transition-all duration-300 relative overflow-hidden ${isDark
+            ? 'bg-white/[0.04] border-white/20 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.6),inset_0_1px_1px_0_rgba(255,255,255,0.24),inset_0_-1px_1px_0_rgba(255,255,255,0.06)]'
+            : 'bg-white/85 backdrop-blur-xl border-slate-300/90 shadow-[0_10px_30px_-12px_rgba(15,23,42,0.12),inset_0_1px_0_0_rgba(255,255,255,0.8)]'
+            }`}
+        >
+          {isDark && (
+            <div
+              className="absolute top-0 inset-x-8 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent pointer-events-none"
+              aria-hidden="true"
+            />
+          )}
+
+          <div
+            className="absolute bottom-0 left-0 h-[2px] bg-[#C8102E] transition-all duration-150"
+            style={{ width: `${scrollProgress}%` }}
+            aria-hidden="true"
+          />
+
+          <div className="px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-4">
+            <a
+              href="#home"
+              onClick={(e) => scrollToSection(e, 'home')}
+              className="flex items-center gap-2.5 py-1.5 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C8102E]"
+              aria-label="FitSense Home"
+            >
+              <img
+                src={activeLogo}
+                alt="FitSense"
+                className="h-7 sm:h-8 w-auto object-contain"
+              />
+            </a>
+
+            <nav className="hidden md:flex items-center gap-1 lg:gap-2" aria-label="Primary Navigation">
+              {[
+                { label: 'Home', id: 'home' },
+                { label: 'About', id: 'about' },
+                { label: 'Features', id: 'features' },
+                { label: 'How It Works', id: 'how-it-works' },
+                { label: 'FAQ', id: 'faq' },
+              ].map((item) => {
+                const isCurrent = activeNavSection === item.id;
+                return (
+                  <a
+                    key={item.id}
+                    href={`#${item.id}`}
+                    onClick={(e) => scrollToSection(e, item.id)}
+                    className={`min-h-[38px] px-3.5 inline-flex items-center text-xs sm:text-sm font-medium rounded-xl transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E] ${isCurrent
+                      ? isDark
+                        ? 'text-white font-semibold bg-white/[0.11] border border-white/15 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.2)]'
+                        : 'text-[#0F172A] font-bold bg-slate-100'
+                      : isDark
+                        ? 'text-[#E4E4E7] hover:text-white hover:bg-white/[0.07]'
+                        : 'text-[#334155] hover:text-[#0F172A] hover:bg-slate-100/70'
+                      }`}
+                  >
+                    {item.label}
+                  </a>
+                );
+              })}
+            </nav>
+
+            <div className="hidden md:flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                aria-pressed={!isDark}
+                className={`w-[38px] h-[38px] rounded-xl inline-flex items-center justify-center border transition-all duration-200 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E] ${isDark
+                  ? 'bg-white/[0.07] hover:bg-white/[0.14] text-white border-white/20 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.2)]'
+                  : 'bg-slate-100 hover:bg-slate-200 text-[#0F172A] border-slate-300'
+                  }`}
+              >
+                {isDark ? (
+                  <Sun className="w-4 h-4 text-[#F59E0B]" />
+                ) : (
+                  <Moon className="w-4 h-4 text-[#C8102E]" />
+                )}
+              </button>
+
+              <a
+                href="#login"
+                onClick={handleAdminClick}
+                className={`group min-h-[38px] px-4 py-1.5 rounded-xl font-semibold text-xs tracking-wide inline-flex items-center gap-2 border transition-all duration-200 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E] ${isDark
+                  ? 'bg-[#C8102E]/25 hover:bg-[#C8102E] text-white border-[#EF4444]/55 hover:border-[#C8102E] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.25),0_0_20px_-6px_rgba(200,16,46,0.45)]'
+                  : 'bg-[#C8102E] hover:bg-[#a80d26] text-white border-[#C8102E] shadow-sm'
+                  }`}
+              >
+                <ShieldCheck
+                  className={`w-3.5 h-3.5 transition-colors ${isDark ? 'text-[#F87171] group-hover:text-white' : 'text-white'
+                    }`}
+                />
+                <span>Admin Login</span>
+              </a>
+            </div>
+
+            <div className="flex md:hidden items-center gap-2">
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                aria-pressed={!isDark}
+                className={`w-[40px] h-[40px] rounded-xl inline-flex items-center justify-center border cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E] ${isDark
+                  ? 'bg-white/[0.08] text-white border-white/20 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.2)]'
+                  : 'bg-slate-100 text-[#0F172A] border-slate-300'
+                  }`}
+              >
+                {isDark ? (
+                  <Sun className="w-4 h-4 text-[#F59E0B]" />
+                ) : (
+                  <Moon className="w-4 h-4 text-[#C8102E]" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                aria-expanded={mobileMenuOpen}
+                aria-controls="mobile-navigation-menu"
+                aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+                className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E] ${isDark
+                  ? 'bg-white/[0.08] hover:bg-white/[0.14] text-white border-white/20 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.2)]'
+                  : 'bg-slate-100 hover:bg-slate-200 text-[#0F172A] border-slate-300'
+                  }`}
+              >
+                {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+                <span>{mobileMenuOpen ? 'Close' : 'Menu'}</span>
+              </button>
+            </div>
+          </div>
+
+          {mobileMenuOpen && (
+            <nav
+              id="mobile-navigation-menu"
+              aria-label="Mobile Navigation"
+              className={`md:hidden border-t px-4 pt-2 pb-4 space-y-1.5 ${isDark ? 'bg-white/[0.04] border-white/15' : 'bg-white/95 border-slate-200'
+                }`}
+            >
+              {[
+                { label: 'Home', id: 'home' },
+                { label: 'About', id: 'about' },
+                { label: 'Features', id: 'features' },
+                { label: 'How It Works', id: 'how-it-works' },
+                { label: 'FAQ', id: 'faq' },
+              ].map((item) => (
+                <a
+                  key={item.id}
+                  href={`#${item.id}`}
+                  onClick={(e) => scrollToSection(e, item.id)}
+                  className={`min-h-[42px] px-3.5 py-2 rounded-xl flex items-center text-sm font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E] ${isDark
+                    ? 'text-[#E4E4E7] hover:text-white hover:bg-white/10'
+                    : 'text-[#334155] hover:text-[#0F172A] hover:bg-slate-100'
+                    }`}
+                >
+                  {item.label}
+                </a>
+              ))}
+              <div className="pt-1.5">
+                <a
+                  href="#login"
+                  onClick={handleAdminClick}
+                  className="min-h-[42px] w-full px-4 py-2 rounded-xl bg-[#C8102E] hover:bg-[#a80d26] text-white font-semibold text-sm flex items-center justify-center gap-2 border border-white/20 transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E]"
+                >
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>Admin Login</span>
+                </a>
+              </div>
+            </nav>
+          )}
+        </div>
+      </header>
+
+      <main>
+        <section
+          id="home"
+          className={`relative w-full overflow-hidden -mt-20 pt-28 sm:pt-32 pb-6 sm:pb-8 border-b transition-colors duration-300 ${isDark
+            ? 'bg-[#07070B] border-white/[0.08]'
+            : 'bg-[#F8FAFC] border-slate-200'
+            }`}
+        >
+          <div
+            className="absolute inset-0 pointer-events-none select-none"
+            aria-hidden="true"
+            style={{
+              backgroundImage: isDark
+                ? 'linear-gradient(to right, rgba(255, 255, 255, 0.065) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 255, 255, 0.065) 1px, transparent 1px)'
+                : 'linear-gradient(to right, rgba(15, 23, 42, 0.065) 1px, transparent 1px), linear-gradient(to bottom, rgba(15, 23, 42, 0.065) 1px, transparent 1px)',
+              backgroundSize: '56px 56px',
+              maskImage:
+                'radial-gradient(ellipse 80% 70% at 50% 34%, #000 30%, transparent 100%)',
+              WebkitMaskImage:
+                'radial-gradient(ellipse 80% 70% at 50% 34%, #000 30%, transparent 100%)',
+            }}
+          />
+
+          <div
+            className="absolute inset-0 pointer-events-none select-none"
+            aria-hidden="true"
+            style={{
+              background: isDark
+                ? 'radial-gradient(ellipse 62% 48% at 50% 28%, rgba(200, 16, 46, 0.24) 0%, rgba(200, 16, 46, 0.06) 48%, transparent 78%)'
+                : 'radial-gradient(ellipse 62% 48% at 50% 28%, rgba(200, 16, 46, 0.11) 0%, rgba(200, 16, 46, 0.03) 48%, transparent 78%)',
+            }}
+          />
+
+          <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+            <RevealBlock className="text-center max-w-3xl mx-auto flex flex-col items-center">
+              <div
+                className={`inline-flex items-center gap-2 px-4 py-1.5 rounded-full border text-xs font-mono font-bold uppercase tracking-wider mb-6 ${isDark
+                  ? 'bg-white/[0.04] border-white/15 text-[#F87171] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.12)]'
+                  : 'bg-white border-slate-300 text-[#C8102E] shadow-xs'
+                  }`}
+              >
+                <span className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse" />
+                <span>AI Vision Engine · 33 Pose Keypoints</span>
+              </div>
+
+              <h1
+                className={`text-4xl sm:text-6xl lg:text-[64px] font-extrabold tracking-tight leading-[1.08] ${isDark ? 'text-white' : 'text-[#0F172A]'
+                  }`}
+              >
+                Train <span className={isDark ? 'text-[#EF4444]' : 'text-[#C8102E]'}>Smarter.</span>{' '}
+                <span className="block sm:inline">
+                  Move <span className={isDark ? 'text-[#EF4444]' : 'text-[#C8102E]'}>Better.</span>
+                </span>
+              </h1>
+
+              <p
+                className={`text-sm sm:text-base lg:text-lg leading-relaxed max-w-2xl mt-5 ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
+                  }`}
+              >
+                Your AI-powered gym companion for personalized workouts, exercise form guidance, and smarter fitness progress.
+              </p>
+            </RevealBlock>
+
+            <RevealBlock className="mt-9 sm:mt-11 max-w-3xl mx-auto" delayMs={120}>
+              <div
+                onMouseMove={handleHeroMouseMove}
+                onMouseLeave={handleHeroMouseLeave}
+                style={{
+                  transform: `translateY(${-heroParallaxY * 0.5}px) perspective(1200px) rotateX(${heroTilt.rotateX * 0.6}deg) rotateY(${heroTilt.rotateY * 0.6}deg)`,
+                  transition: 'transform 220ms cubic-bezier(0.16, 1, 0.3, 1)',
+                }}
+                className={`relative rounded-2xl border overflow-hidden transition-colors duration-300 ${isDark
+                  ? 'bg-[#0C0C14]/90 border-white/15 shadow-[0_24px_60px_-15px_rgba(0,0,0,0.85),0_0_40px_-10px_rgba(200,16,46,0.22),inset_0_1px_0_0_rgba(255,255,255,0.12)]'
+                  : 'bg-white/95 border-slate-300 shadow-[0_20px_50px_-15px_rgba(15,23,42,0.14)]'
+                  }`}
+              >
+                <div
+                  className={`px-4 sm:px-5 py-3 border-b flex flex-wrap items-center justify-between gap-2 ${isDark
+                    ? 'bg-[#10101A] border-white/10'
+                    : 'bg-slate-50 border-slate-200'
+                    }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <Camera className={`w-4 h-4 ${isDark ? 'text-[#EF4444]' : 'text-[#C8102E]'}`} />
+                    <span
+                      className={`text-xs font-bold tracking-wide ${isDark ? 'text-white' : 'text-[#0F172A]'
+                        }`}
+                    >
+                      FitSense AI Vision HUD
+                    </span>
+                    <span
+                      className={`hidden sm:inline-block text-[11px] font-mono px-2 py-0.5 rounded ${isDark
+                        ? 'bg-white/[0.06] text-[#A1A1AA]'
+                        : 'bg-slate-200/80 text-[#475569]'
+                        }`}
+                    >
+                      {activeSample.jointCheck} · Target {activeSample.targetAngleLabel}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-[#C8102E] text-white">
+                      {repPhaseLabel}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setIsHudMotionPlaying((prev) => !prev)}
+                      aria-label={isHudMotionPlaying ? 'Pause pose simulation' : 'Play pose simulation'}
+                      className={`min-h-[32px] px-2.5 py-1 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 border cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E] ${isDark
+                        ? 'bg-white/10 hover:bg-white/15 text-white border-white/15'
+                        : 'bg-white hover:bg-slate-100 text-[#0F172A] border-slate-300'
+                        }`}
+                    >
+                      {isHudMotionPlaying ? (
+                        <>
+                          <Pause className="w-3 h-3" />
+                          <span>Pause</span>
+                        </>
+                      ) : (
+                        <>
+                          <Play className="w-3 h-3" />
+                          <span>Play</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <div
+                  className={`relative h-[220px] sm:h-[245px] w-full overflow-hidden transition-colors duration-300 ${isDark ? 'bg-[#08080E]' : 'bg-[#F1F5F9]'
+                    }`}
+                >
+                  <div
+                    className={`absolute top-3 left-3 sm:top-4 sm:left-4 z-10 border rounded-xl px-3.5 py-2 flex items-center gap-3 ${isDark
+                      ? 'bg-[#12121C]/95 border-white/15'
+                      : 'bg-white/95 border-slate-300 shadow-xs'
+                      }`}
+                  >
+                    <div>
+                      <span
+                        className={`block text-[10px] font-bold uppercase ${isDark ? 'text-[#A1A1AA]' : 'text-[#475569]'
+                          }`}
+                      >
+                        Rep Counter
+                      </span>
+                      <span
+                        className={`text-base sm:text-lg font-extrabold font-mono ${isDark ? 'text-white' : 'text-[#0F172A]'
+                          }`}
+                      >
+                        {String(simRepCount).padStart(2, '0')} / 12
+                      </span>
+                    </div>
+                    <div className={`h-7 w-px ${isDark ? 'bg-white/15' : 'bg-slate-300'}`} />
+                    <div>
+                      <span
+                        className={`block text-[10px] font-bold uppercase ${isDark ? 'text-[#A1A1AA]' : 'text-[#475569]'
+                          }`}
+                      >
+                        Joint Angle
+                      </span>
+                      <span
+                        className={`text-base sm:text-lg font-extrabold font-mono ${isDark ? 'text-[#EF4444]' : 'text-[#C8102E]'
+                          }`}
+                      >
+                        {liveAngleValue}°
+                      </span>
+                    </div>
+                  </div>
+
+                  <div
+                    className={`hidden sm:flex absolute top-4 right-4 z-10 border rounded-lg px-2.5 py-1.5 items-center gap-1.5 ${isDark
+                      ? 'bg-[#12121C]/95 border-white/10'
+                      : 'bg-white/95 border-slate-300 shadow-xs'
+                      }`}
+                  >
+                    <span className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse" />
+                    <span
+                      className={`text-[11px] font-mono font-semibold ${isDark ? 'text-[#D4D4D8]' : 'text-[#0F172A]'
+                        }`}
+                    >
+                      33 Keypoints Active
+                    </span>
+                  </div>
+
+                  <svg
+                    viewBox="0 0 440 215"
+                    className="w-full h-full pointer-events-none"
+                    aria-hidden="true"
+                  >
+                    <g
+                      stroke={isDark ? '#FFFFFF' : '#0F172A'}
+                      strokeOpacity={isDark ? '0.06' : '0.07'}
+                      strokeWidth="1"
+                    >
+                      <line x1="0" y1="55" x2="440" y2="55" />
+                      <line x1="0" y1="108" x2="440" y2="108" />
+                      <line x1="0" y1="160" x2="440" y2="160" />
+                      <line x1="140" y1="0" x2="140" y2="215" />
+                      <line x1="240" y1="0" x2="240" y2="215" />
+                      <line x1="340" y1="0" x2="340" y2="215" />
+                    </g>
+
+                    <circle
+                      cx="240"
+                      cy="112"
+                      r="76"
+                      fill="none"
+                      stroke="#C8102E"
+                      strokeOpacity={isDark ? '0.16' : '0.18'}
+                      strokeWidth="1"
+                      strokeDasharray="4 4"
+                    />
+                    <circle
+                      cx="240"
+                      cy="112"
+                      r="48"
+                      fill="none"
+                      stroke={isDark ? '#FFFFFF' : '#0F172A'}
+                      strokeOpacity={isDark ? '0.08' : '0.1'}
+                      strokeWidth="1"
+                    />
+
+                    <line
+                      x1="150"
+                      y1="198"
+                      x2="330"
+                      y2="198"
+                      stroke={isDark ? '#FFFFFF' : '#0F172A'}
+                      strokeOpacity={isDark ? '0.15' : '0.25'}
+                      strokeWidth="1.5"
+                      strokeDasharray="4 4"
+                    />
+
+                    <circle
+                      cx={highlightedJoint.x}
+                      cy={highlightedJoint.y}
+                      r="16"
+                      fill="none"
+                      stroke="#C8102E"
+                      strokeOpacity={isDark ? '0.45' : '0.55'}
+                      strokeWidth="1.8"
+                      strokeDasharray="3 3"
+                    />
+
+                    <g
+                      stroke={isDark ? '#EF4444' : '#C8102E'}
+                      strokeWidth="3.4"
+                      strokeLinecap="round"
+                      opacity="0.95"
+                    >
+                      {SKELETON_EDGES.map(([fromIdx, toIdx], edgeIdx) => {
+                        const p1 = currentJoints[fromIdx];
+                        const p2 = currentJoints[toIdx];
+                        if (!p1 || !p2) return null;
+                        return (
+                          <line
+                            key={edgeIdx}
+                            x1={p1.x}
+                            y1={p1.y}
+                            x2={p2.x}
+                            y2={p2.y}
+                          />
+                        );
+                      })}
+                    </g>
+
+                    {currentJoints.map((pt, idx) => (
+                      <circle
+                        key={idx}
+                        cx={pt.x}
+                        cy={pt.y}
+                        r={idx === 0 ? 6.5 : 5}
+                        fill="#FFFFFF"
+                        stroke={isDark ? '#C8102E' : '#0F172A'}
+                        strokeWidth="2.8"
+                      />
+                    ))}
+
+                    <g
+                      transform={`translate(${Math.min(375, highlightedJoint.x + 14)}, ${Math.max(
+                        24,
+                        highlightedJoint.y - 8
+                      )})`}
+                    >
+                      <rect
+                        x="0"
+                        y="-14"
+                        width="42"
+                        height="20"
+                        rx="4"
+                        fill={isDark ? '#14141C' : '#0F172A'}
+                        stroke="#C8102E"
+                        strokeOpacity="0.85"
+                        strokeWidth="1.2"
+                      />
+                      <text
+                        x="21"
+                        y="-1"
+                        textAnchor="middle"
+                        fill="#FFFFFF"
+                        fontSize="10"
+                        fontWeight="700"
+                        fontFamily="monospace"
+                      >
+                        {liveAngleValue}°
+                      </text>
+                    </g>
+                  </svg>
+
+                  <div
+                    className={`absolute bottom-3 inset-x-3 sm:inset-x-4 px-3.5 py-2 rounded-xl border backdrop-blur-md flex items-center justify-between gap-3 ${isDark
+                      ? 'bg-[#0D0D14]/90 border-white/10'
+                      : 'bg-white/90 border-slate-300'
+                      }`}
+                  >
+                    <p
+                      className={`text-xs font-medium truncate ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
+                        }`}
+                    >
+                      <span className={`font-bold ${isDark ? 'text-[#F87171]' : 'text-[#C8102E]'}`}>
+                        Form Cue:{' '}
+                      </span>
+                      <span className={isDark ? 'text-white' : 'text-[#0F172A]'}>
+                        {activeSample.liveCue}
+                      </span>
+                    </p>
+                    <div
+                      className={`hidden sm:block w-24 h-1.5 rounded-full overflow-hidden shrink-0 ${isDark ? 'bg-white/10' : 'bg-slate-200'
+                        }`}
+                    >
+                      <div
+                        className="h-full bg-[#C8102E] transition-all duration-75"
+                        style={{ width: `${Math.round(simProgress * 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div
+                  className={`p-3 sm:p-3.5 border-t flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 ${isDark
+                    ? 'bg-[#0E0E17] border-white/10'
+                    : 'bg-slate-50 border-slate-200'
+                    }`}
+                >
+                  <div
+                    className="flex flex-wrap items-center gap-1.5"
+                    role="group"
+                    aria-label="Sample tracked exercises"
+                  >
+                    {TRACKED_EXERCISE_SAMPLES.map((sample, idx) => {
+                      const isSelected = idx === selectedExerciseIdx;
+                      return (
+                        <button
+                          key={sample.id}
+                          type="button"
+                          onClick={() => setSelectedExerciseIdx(idx)}
+                          aria-pressed={isSelected}
+                          className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border transition-all duration-200 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E] ${isSelected
+                            ? isDark
+                              ? 'bg-[#C8102E]/25 text-white border-[#EF4444]/60 shadow-xs'
+                              : 'bg-red-50 text-[#991B1B] border-red-300 font-bold'
+                            : isDark
+                              ? 'bg-white/[0.04] text-[#D4D4D8] border-white/10 hover:text-white hover:border-white/25'
+                              : 'bg-white text-[#334155] border-slate-300 hover:text-[#0F172A]'
+                            }`}
+                        >
+                          <Dumbbell
+                            className={`w-3.5 h-3.5 ${isSelected
+                              ? isDark
+                                ? 'text-[#F87171]'
+                                : 'text-[#C8102E]'
+                              : isDark
+                                ? 'text-[#A1A1AA]'
+                                : 'text-[#475569]'
+                              }`}
+                          />
+                          <span>{sample.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 shrink-0">
+                    <a
+                      href="#features"
+                      onClick={(e) => scrollToSection(e, 'features')}
+                      className="min-h-[38px] px-4 py-1.5 rounded-xl bg-[#C8102E] hover:bg-[#a80d26] active:scale-[0.98] text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.25)] transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E]"
+                    >
+                      <span>Explore Features</span>
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </a>
+                  </div>
+                </div>
+              </div>
+            </RevealBlock>
+          </div>
+
+          <RevealBlock className="relative z-10 mt-12 sm:mt-16 w-full" delayMs={200}>
+            <div
+              className={`w-full py-4 sm:py-5 border-y transition-colors duration-300 ${isDark
+                ? 'bg-[#1B1B22] border-white/10'
+                : 'bg-[#E2E8F0]/80 border-slate-300/90'
+                }`}
+              aria-label="FitSense Capability Highlights"
+            >
+              <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div className="flex flex-wrap lg:flex-nowrap items-center justify-center lg:justify-between gap-x-4 gap-y-2.5 xl:gap-x-6">
+                  {HERO_STRIP_INDICATORS.map((item) => {
+                    const IconComponent = item.icon;
+                    return (
+                      <div
+                        key={item.label}
+                        className={`inline-flex items-center gap-2 whitespace-nowrap transition-colors ${isDark
+                          ? 'text-[#E4E4E7] hover:text-white'
+                          : 'text-[#1E293B] hover:text-[#0F172A]'
+                          }`}
+                      >
+                        <IconComponent
+                          className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${isDark ? 'text-[#EF4444]' : 'text-[#C8102E]'
+                            }`}
+                        />
+                        <span className="text-[11px] xl:text-xs font-extrabold uppercase tracking-wide">
+                          {item.label}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </RevealBlock>
+        </section>
+
+        <section
+          id="about"
+          className={`py-16 sm:py-20 lg:py-24 border-b transition-colors duration-300 ${isDark
+            ? 'bg-[#0B0B0D] border-white/[0.08]'
+            : 'bg-white border-slate-200'
+            }`}
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <RevealBlock className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
+              <div className="max-w-2xl">
+                <span
+                  className={`inline-flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider mb-2 ${isDark ? 'text-[#F87171]' : 'text-[#C8102E]'
+                    }`}
+                >
+                  <span className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse" />
+                  <span>Biomechanical Posture Scan · 0{selectedScanAngleIdx + 1} / 03</span>
+                </span>
+                <h2
+                  className={`text-3xl sm:text-4xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-[#0F172A]'
+                    }`}
+                >
+                  Why use <span className={isDark ? 'text-[#EF4444]' : 'text-[#C8102E]'}>FitSense?</span>
+                </h2>
+                <p
+                  className={`text-sm sm:text-base mt-2.5 leading-relaxed ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
+                    }`}
+                >
+                  Designed as an integrated AI fitness assistant and pose dataset studio, FitSense brings real-time biomechanical coaching to everyday strength training.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsScanAutoPlaying((prev) => !prev)}
+                className={`min-h-[40px] self-start md:self-auto px-3.5 py-2 rounded-lg text-xs font-bold border inline-flex items-center gap-2 cursor-pointer transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E] ${isDark
+                  ? 'bg-[#131318] hover:bg-[#1A1A22] text-white border-white/15'
+                  : 'bg-slate-100 hover:bg-slate-200 text-[#0F172A] border-slate-300'
+                  }`}
+              >
+                {isScanAutoPlaying ? (
+                  <>
+                    <Pause className={`w-3.5 h-3.5 ${isDark ? 'text-[#EF4444]' : 'text-[#C8102E]'}`} />
+                    <span>Auto-Advance On</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className={`w-3.5 h-3.5 ${isDark ? 'text-[#EF4444]' : 'text-[#C8102E]'}`} />
+                    <span>Resume Auto-Advance</span>
+                  </>
+                )}
+              </button>
+            </RevealBlock>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+              <RevealBlock className="lg:col-span-6">
+                <div
+                  className={`rounded-2xl border p-5 sm:p-6 relative overflow-hidden ${isDark
+                    ? 'bg-[#070709] border-white/10'
+                    : 'bg-slate-50 border-slate-200 shadow-md'
+                    }`}
+                >
+                  <div className="relative aspect-[16/10] rounded-xl overflow-hidden bg-black border border-white/10">
+                    <img
+                      key={activeScanAngle.key}
+                      src={activeScanAngle.image}
+                      alt={`FitSense ${activeScanAngle.key} posture and body scan analysis preview`}
+                      className="w-full h-full object-cover object-top brightness-95 contrast-110 transition-opacity duration-300"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
+                    <div
+                      className="absolute left-0 right-0 h-0.5 bg-[#EF4444] animate-scan-sweep pointer-events-none"
+                      aria-hidden="true"
+                    />
+                    <div className="absolute bottom-3 left-3 right-3 bg-[#0B0B0D]/95 border border-white/15 rounded-xl p-3.5">
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className="inline-flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-[#F87171]">
+                          <span className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse" />
+                          <span>{activeScanAngle.check}</span>
+                        </span>
+                        <span className="text-[11px] font-mono font-bold text-white bg-[#C8102E] px-2 py-0.5 rounded">
+                          {activeScanAngle.key}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#D4D4D8]">
+                        {activeScanAngle.finding}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-4 flex items-center gap-2" role="group" aria-label="Select body scan angle">
+                    {SCAN_ANGLES.map((angle, idx) => {
+                      const isSelected = idx === selectedScanAngleIdx;
+                      return (
+                        <button
+                          key={angle.key}
+                          type="button"
+                          onClick={() => setSelectedScanAngleIdx(idx)}
+                          aria-pressed={isSelected}
+                          className={`relative overflow-hidden min-h-[44px] flex-1 px-3 py-2 rounded-lg text-xs font-bold transition-all border cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E] ${isSelected
+                            ? 'bg-[#C8102E] text-white border-[#C8102E] shadow-sm'
+                            : isDark
+                              ? 'bg-[#121216] text-[#D4D4D8] border-white/10 hover:text-white hover:border-white/20'
+                              : 'bg-white text-[#0F172A] border-slate-300 hover:bg-slate-100'
+                            }`}
+                        >
+                          <span>{angle.key}</span>
+                          {isSelected && isScanAutoPlaying && (
+                            <span
+                              key={`scan-progress-${selectedScanAngleIdx}`}
+                              className="absolute bottom-0 left-0 h-1 bg-white/85 animate-step-progress"
+                              aria-hidden="true"
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </RevealBlock>
+
+              <div className="lg:col-span-6 space-y-7">
+                <RevealBlock delayMs={80} className="flex items-start gap-4">
+                  <div
+                    className={`w-11 h-11 rounded-xl border flex items-center justify-center flex-shrink-0 mt-0.5 ${isDark
+                      ? 'bg-[#16161C] border-[#C8102E]/40 text-[#EF4444]'
+                      : 'bg-red-50 border-red-200 text-[#C8102E]'
+                      }`}
+                  >
+                    <Camera className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3
+                      className={`text-lg sm:text-xl font-bold ${isDark ? 'text-white' : 'text-[#0F172A]'
+                        }`}
+                    >
+                      Real-Time Biomechanical Feedback
+                    </h3>
+                    <p
+                      className={`text-sm mt-1.5 leading-relaxed ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
+                        }`}
+                    >
+                      Monitors 33 skeletal keypoints through your phone camera to validate starting posture, measure joint lockout angles, and prevent momentum swinging during sets.
+                    </p>
+                  </div>
+                </RevealBlock>
+
+                <RevealBlock delayMs={160} className="flex items-start gap-4">
+                  <div
+                    className={`w-11 h-11 rounded-xl border flex items-center justify-center flex-shrink-0 mt-0.5 ${isDark
+                      ? 'bg-[#16161C] border-[#C8102E]/40 text-[#EF4444]'
+                      : 'bg-red-50 border-red-200 text-[#C8102E]'
+                      }`}
+                  >
+                    <Sliders className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3
+                      className={`text-lg sm:text-xl font-bold ${isDark ? 'text-white' : 'text-[#0F172A]'
+                        }`}
+                    >
+                      Equipment-Adaptive Programming
+                    </h3>
+                    <p
+                      className={`text-sm mt-1.5 leading-relaxed ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
+                        }`}
+                    >
+                      Builds personalized 7-day workout schedules around your available gear, fitness goals, and training days while keeping completed sessions safely locked.
+                    </p>
+                  </div>
+                </RevealBlock>
+
+                <RevealBlock delayMs={240} className="flex items-start gap-4">
+                  <div
+                    className={`w-11 h-11 rounded-xl border flex items-center justify-center flex-shrink-0 mt-0.5 ${isDark
+                      ? 'bg-[#16161C] border-[#C8102E]/40 text-[#EF4444]'
+                      : 'bg-red-50 border-red-200 text-[#C8102E]'
+                      }`}
+                  >
+                    <Cpu className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3
+                      className={`text-lg sm:text-xl font-bold ${isDark ? 'text-white' : 'text-[#0F172A]'
+                        }`}
+                    >
+                      Connected Mobile App & Admin Dataset Studio
+                    </h3>
+                    <p
+                      className={`text-sm mt-1.5 leading-relaxed ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
+                        }`}
+                    >
+                      Pairs the athlete mobile companion app with a web-based Admin Studio where instructors curate reference videos, manage pose datasets, and track athlete progress.
+                    </p>
+                  </div>
+                </RevealBlock>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section
+          id="features"
+          className={`py-16 sm:py-20 lg:py-24 border-b transition-colors duration-300 ${isDark
+            ? 'bg-[#0E0E12] border-white/[0.08]'
+            : 'bg-[#F8FAFC] border-slate-200'
+            }`}
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <RevealBlock className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
+              <div className="max-w-2xl">
+                <span
+                  className={`inline-flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider mb-2 ${isDark ? 'text-[#F87171]' : 'text-[#C8102E]'
+                    }`}
+                >
+                  <span className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse" />
+                  <span>Module Spotlight · {CAPABILITY_CARDS[activeCapIdx].indexLabel} / 04</span>
+                </span>
+                <h2
+                  className={`text-3xl sm:text-4xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-[#0F172A]'
+                    }`}
+                >
+                  Core <span className={isDark ? 'text-[#EF4444]' : 'text-[#C8102E]'}>Capabilities</span>
+                </h2>
+                <p
+                  className={`text-sm sm:text-base mt-2 ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
+                    }`}
+                >
+                  AI-assisted training modules built to guide every stage of your fitness progression
+                </p>
+              </div>
+
+              <div className="flex items-center gap-3 self-start md:self-auto">
+                <div className="flex items-center gap-1.5" role="tablist" aria-label="Capability Spotlight Selector">
+                  {CAPABILITY_CARDS.map((c, cIdx) => {
+                    const isCurrent = cIdx === activeCapIdx;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={isCurrent}
+                        aria-label={`Focus ${c.title}`}
+                        onClick={() => {
+                          setActiveCapIdx(cIdx);
+                          setIsCapAutoPlaying(false);
+                        }}
+                        className={`h-2.5 rounded-full transition-all duration-300 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E] ${isCurrent
+                          ? 'w-8 bg-[#C8102E]'
+                          : isDark
+                            ? 'w-2.5 bg-white/20 hover:bg-white/40'
+                            : 'w-2.5 bg-slate-300 hover:bg-slate-400'
+                          }`}
+                      />
+                    );
+                  })}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsCapAutoPlaying((prev) => !prev)}
+                  className={`min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-bold border inline-flex items-center gap-2 cursor-pointer transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E] ${isDark
+                    ? 'bg-[#131318] hover:bg-[#1A1A22] text-white border-white/15'
+                    : 'bg-white hover:bg-slate-100 text-[#0F172A] border-slate-300 shadow-xs'
+                    }`}
+                >
+                  {isCapAutoPlaying ? (
+                    <>
+                      <Pause className={`w-3.5 h-3.5 ${isDark ? 'text-[#EF4444]' : 'text-[#C8102E]'}`} />
+                      <span>Auto-Advance On</span>
+                    </>
+                  ) : (
+                    <>
+                      <Play className={`w-3.5 h-3.5 ${isDark ? 'text-[#EF4444]' : 'text-[#C8102E]'}`} />
+                      <span>Resume Auto-Advance</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </RevealBlock>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5 items-stretch">
+              {CAPABILITY_CARDS.map((card, idx) => {
+                const IconComponent = card.icon;
+                const isActive = idx === activeCapIdx;
+                return (
+                  <RevealBlock key={card.id} delayMs={idx * 80} className="h-full">
+                    <article
+                      onClick={() => {
+                        setActiveCapIdx(idx);
+                        setIsCapAutoPlaying(false);
+                      }}
+                      className={`group relative h-full rounded-2xl overflow-hidden flex flex-col justify-between transition-all duration-300 cursor-pointer ${isActive
+                        ? isDark
+                          ? 'bg-[#15151D] border-2 border-[#C8102E] -translate-y-1.5 shadow-[0_18px_38px_-14px_rgba(200,16,46,0.35)]'
+                          : 'bg-white border-2 border-[#C8102E] -translate-y-1.5 shadow-[0_18px_38px_-14px_rgba(200,16,46,0.22)]'
+                        : isDark
+                          ? 'bg-[#121217] border border-white/10 hover:border-white/25 hover:-translate-y-0.5'
+                          : 'bg-white border border-slate-200/90 shadow-xs hover:shadow-md hover:border-slate-300 hover:-translate-y-0.5'
+                        }`}
+                    >
+                      <div
+                        className={`relative h-1.5 w-full overflow-hidden ${isDark ? 'bg-white/[0.06]' : 'bg-slate-100'
+                          }`}
+                        aria-hidden="true"
+                      >
+                        {isActive && isCapAutoPlaying && (
+                          <div
+                            key={`cap-progress-${activeCapIdx}`}
+                            className="h-full bg-[#C8102E] animate-step-progress"
+                          />
+                        )}
+                        {isActive && !isCapAutoPlaying && (
+                          <div className="h-full w-full bg-[#C8102E]" />
+                        )}
+                      </div>
+
+                      <div className="p-6 flex-1 flex flex-col justify-between gap-5">
+                        <div>
+                          <div className="flex items-start justify-between gap-3 mb-5">
+                            <div
+                              className={`w-12 h-12 rounded-2xl border flex items-center justify-center transition-colors duration-300 ${isActive
+                                ? 'bg-[#C8102E] border-[#C8102E] text-white shadow-sm'
+                                : isDark
+                                  ? 'bg-[#1B1B24] border-white/10 text-[#EF4444]'
+                                  : 'bg-red-50 border-red-200 text-[#C8102E]'
+                                }`}
+                            >
+                              <IconComponent className="w-5 h-5" />
+                            </div>
+
+                            <div className="text-right">
+                              <span
+                                className={`block text-2xl font-extrabold leading-none tracking-tight ${isActive
+                                  ? isDark
+                                    ? 'text-[#F87171]'
+                                    : 'text-[#C8102E]'
+                                  : isDark
+                                    ? 'text-white'
+                                    : 'text-[#0F172A]'
+                                  }`}
+                              >
+                                {card.heroValue}
+                              </span>
+                              <span
+                                className={`block text-[11px] font-mono font-semibold uppercase tracking-wider mt-1 ${isDark ? 'text-[#A1A1AA]' : 'text-[#475569]'
+                                  }`}
+                              >
+                                {card.heroUnit}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="mb-1.5 flex items-center gap-2">
+                            <span
+                              className={`text-[11px] font-mono font-bold uppercase tracking-wider ${isActive
+                                ? isDark
+                                  ? 'text-[#F87171]'
+                                  : 'text-[#B91C1C]'
+                                : isDark
+                                  ? 'text-[#A1A1AA]'
+                                  : 'text-[#475569]'
+                                }`}
+                            >
+                              {card.indexLabel} · {card.category}
+                            </span>
+                          </div>
+
+                          <h3
+                            className={`text-xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-[#0F172A]'
+                              }`}
+                          >
+                            {card.title}
+                          </h3>
+                          <p
+                            className={`text-xs sm:text-[13px] mt-1.5 leading-relaxed ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
+                              }`}
+                          >
+                            {card.subtitle}
+                          </p>
+                        </div>
+
+                        <div className="space-y-4">
+                          <div
+                            className={`rounded-xl border divide-y ${isDark
+                              ? 'bg-[#0B0B0F] border-white/[0.08] divide-white/[0.06]'
+                              : 'bg-slate-50/90 border-slate-200/90 divide-slate-200/80'
+                              }`}
+                          >
+                            {card.specs.map((s) => (
+                              <div
+                                key={s.label}
+                                className="px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs"
+                              >
+                                <span
+                                  className={`font-medium ${isDark ? 'text-[#A1A1AA]' : 'text-[#475569]'
+                                    }`}
+                                >
+                                  {s.label}
+                                </span>
+                                <span
+                                  className={`font-mono font-bold ${isActive
+                                    ? isDark
+                                      ? 'text-[#F87171]'
+                                      : 'text-[#B91C1C]'
+                                    : isDark
+                                      ? 'text-white'
+                                      : 'text-[#0F172A]'
+                                    }`}
+                                >
+                                  {s.value}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+
+                          <div
+                            className={`pt-3 border-t flex items-center justify-between text-[11px] font-mono font-semibold ${isDark ? 'border-white/[0.08]' : 'border-slate-200'
+                              }`}
+                          >
+                            <span
+                              className={
+                                isActive
+                                  ? isDark
+                                    ? 'text-[#F87171]'
+                                    : 'text-[#B91C1C]'
+                                  : isDark
+                                    ? 'text-[#A1A1AA]'
+                                    : 'text-[#475569]'
+                              }
+                            >
+                              {isActive ? 'Active Spotlight' : `Module ${card.indexLabel}`}
+                            </span>
+                            <span
+                              className={`w-2 h-2 rounded-full transition-colors ${isActive
+                                ? 'bg-[#EF4444] animate-pulse'
+                                : isDark
+                                  ? 'bg-white/15'
+                                  : 'bg-slate-300'
+                                }`}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </article>
+                  </RevealBlock>
+                );
+              })}
+            </div>
+
+            <RevealBlock className="mt-6" delayMs={180}>
+              <div
+                className={`rounded-2xl border p-6 sm:p-7 transition-colors duration-300 ${isDark
+                  ? 'bg-[#121218] border-white/15'
+                  : 'bg-white border-slate-200/95 shadow-sm'
+                  }`}
+                role="region"
+                aria-live="polite"
+                aria-label="Active Capability Live Breakdown"
+              >
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                  <div className="lg:col-span-5 space-y-2">
+                    <div className="inline-flex items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-[#C8102E] text-white text-[11px] font-mono font-bold uppercase tracking-wider">
+                        <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                        <span>Spotlight {CAPABILITY_CARDS[activeCapIdx].indexLabel}</span>
+                      </span>
+                      <span
+                        className={`text-xs font-mono font-semibold uppercase tracking-wider ${isDark ? 'text-[#F87171]' : 'text-[#B91C1C]'
+                          }`}
+                      >
+                        {CAPABILITY_CARDS[activeCapIdx].category}
+                      </span>
+                    </div>
+                    <h3
+                      className={`text-lg sm:text-xl font-extrabold ${isDark ? 'text-white' : 'text-[#0F172A]'
+                        }`}
+                    >
+                      {CAPABILITY_CARDS[activeCapIdx].title}: Live System Behavior
+                    </h3>
+                    <p
+                      className={`text-xs sm:text-sm leading-relaxed ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
+                        }`}
+                    >
+                      {CAPABILITY_CARDS[activeCapIdx].liveSummary}
+                    </p>
+                  </div>
+
+                  <div className="lg:col-span-7">
+                    <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {CAPABILITY_CARDS[activeCapIdx].highlights.map((item, hIdx) => (
+                        <li
+                          key={hIdx}
+                          className={`p-3.5 rounded-xl border flex items-start gap-2.5 text-xs sm:text-[13px] leading-snug ${isDark
+                            ? 'bg-[#0B0B0F] border-white/[0.08] text-[#E4E4E7]'
+                            : 'bg-slate-50 border-slate-200 text-[#1E293B]'
+                            }`}
+                        >
+                          <CheckCircle2
+                            className={`w-4 h-4 mt-0.5 shrink-0 ${isDark ? 'text-[#EF4444]' : 'text-[#C8102E]'
+                              }`}
+                          />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </RevealBlock>
+          </div>
+        </section>
+
+        <section
+          id="how-it-works"
+          className={`py-16 sm:py-20 lg:py-24 border-b transition-colors duration-300 ${isDark
+            ? 'bg-[#0B0B0D] border-white/[0.08]'
+            : 'bg-white border-slate-200'
+            }`}
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <RevealBlock className="flex flex-col md:flex-row md:items-end justify-between mb-12 gap-4">
+              <div className="max-w-2xl">
+                <span
+                  className={`inline-flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider mb-2 ${isDark ? 'text-[#F87171]' : 'text-[#C8102E]'
+                    }`}
+                >
+                  <span className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse" />
+                  <span>Training Workflow · {activeStep.number} / 03</span>
+                </span>
+                <h2
+                  className={`text-3xl sm:text-4xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-[#0F172A]'
+                    }`}
+                >
+                  How FitSense <span className={isDark ? 'text-[#EF4444]' : 'text-[#C8102E]'}>Works</span>
+                </h2>
+                <p
+                  className={`text-sm sm:text-base mt-2.5 leading-relaxed ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
+                    }`}
+                >
+                  Follow the three-stage workflow from initial goal calibration to real-time camera form tracking on your mobile device.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setIsStepAutoPlaying((prev) => !prev)}
+                className={`min-h-[44px] self-start md:self-auto px-4 py-2.5 rounded-lg text-xs font-bold border inline-flex items-center gap-2 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E] ${isDark
+                  ? 'bg-[#131318] hover:bg-[#1A1A22] text-white border-white/15'
+                  : 'bg-slate-100 hover:bg-slate-200 text-[#0F172A] border-slate-300'
+                  }`}
+              >
+                {isStepAutoPlaying ? (
+                  <>
+                    <Pause className={`w-3.5 h-3.5 ${isDark ? 'text-[#EF4444]' : 'text-[#C8102E]'}`} />
+                    <span>Pause Auto-Advance</span>
+                  </>
+                ) : (
+                  <>
+                    <Play className={`w-3.5 h-3.5 ${isDark ? 'text-[#EF4444]' : 'text-[#C8102E]'}`} />
+                    <span>Resume Auto-Advance</span>
+                  </>
+                )}
+              </button>
+            </RevealBlock>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              <RevealBlock className="lg:col-span-5 space-y-3" role="tablist" ariaLabel="How FitSense Works Steps">
+                {WORKFLOW_STEPS.map((step, idx) => {
+                  const isActive = idx === activeStepIdx;
+                  return (
+                    <button
+                      key={step.number}
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      onClick={() => {
+                        setActiveStepIdx(idx);
+                        setIsStepAutoPlaying(false);
+                      }}
+                      className={`w-full text-left p-5 rounded-xl border transition-all duration-300 cursor-pointer relative overflow-hidden focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E] ${isActive
+                        ? isDark
+                          ? 'bg-[#131318] border-[#C8102E] shadow-lg translate-x-1'
+                          : 'bg-red-50/50 border-[#C8102E] shadow-md translate-x-1'
+                        : isDark
+                          ? 'bg-[#131318]/50 border-white/10 hover:bg-[#131318] hover:border-white/25'
+                          : 'bg-slate-50 border-slate-200 hover:bg-slate-100 hover:border-slate-300'
+                        }`}
+                    >
+                      {isActive && isStepAutoPlaying && (
+                        <div
+                          key={`progress-${activeStepIdx}`}
+                          className="absolute bottom-0 left-0 h-1 bg-[#C8102E] animate-step-progress"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span
+                          className={`text-xs font-mono font-bold px-2.5 py-0.5 rounded ${isActive
+                            ? 'bg-[#C8102E] text-white'
+                            : isDark
+                              ? 'bg-white/10 text-[#D4D4D8]'
+                              : 'bg-slate-200 text-[#334155]'
+                            }`}
+                        >
+                          STEP {step.number}
+                        </span>
+                        <span
+                          className={`text-xs font-semibold ${isDark ? 'text-[#A1A1AA]' : 'text-[#475569]'
+                            }`}
+                        >
+                          {isActive ? 'Active Stage' : 'Select Stage'}
+                        </span>
+                      </div>
+                      <h3
+                        className={`text-lg font-bold mt-2 ${isDark ? 'text-white' : 'text-[#0F172A]'
+                          }`}
+                      >
+                        {step.title}
+                      </h3>
+                      <p
+                        className={`text-xs sm:text-sm mt-1.5 leading-relaxed ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
+                          }`}
+                      >
+                        {step.summary}
+                      </p>
+                    </button>
+                  );
+                })}
+              </RevealBlock>
+
+              <RevealBlock className="lg:col-span-7" delayMs={140}>
+                <div
+                  className={`rounded-2xl border p-6 sm:p-8 ${isDark
+                    ? 'bg-[#131318] border-white/15'
+                    : 'bg-slate-50 border-slate-200 shadow-md'
+                    }`}
+                  role="tabpanel"
+                  aria-live="polite"
+                >
+                  <div
+                    className={`flex flex-wrap items-center justify-between gap-2 pb-4 border-b ${isDark ? 'border-white/10' : 'border-slate-200'
+                      }`}
+                  >
+                    <div>
+                      <span
+                        className={`inline-flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider ${isDark ? 'text-[#F87171]' : 'text-[#B91C1C]'
+                          }`}
+                      >
+                        <span className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse" />
+                        <span>Step {activeStep.number} Breakdown</span>
+                      </span>
+                      <h3
+                        className={`text-2xl font-extrabold mt-0.5 ${isDark ? 'text-white' : 'text-[#0F172A]'
+                          }`}
+                      >
+                        {activeStep.title}
+                      </h3>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsStepAutoPlaying(false);
+                          setActiveStepIdx((prev) =>
+                            prev === 0 ? WORKFLOW_STEPS.length - 1 : prev - 1
+                          );
+                        }}
+                        className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-semibold border cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E] ${isDark
+                          ? 'bg-white/10 hover:bg-white/15 text-white border-white/15'
+                          : 'bg-white hover:bg-slate-100 text-[#0F172A] border-slate-300'
+                          }`}
+                      >
+                        Previous
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsStepAutoPlaying(false);
+                          setActiveStepIdx((prev) =>
+                            prev === WORKFLOW_STEPS.length - 1 ? 0 : prev + 1
+                          );
+                        }}
+                        className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#C8102E] hover:bg-[#a80d26] text-xs font-semibold text-white border border-[#C8102E] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E]"
+                      >
+                        Next Step
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+                    <div>
+                      <h4
+                        className={`text-xs font-bold uppercase tracking-wider mb-3 ${isDark ? 'text-[#D4D4D8]' : 'text-[#475569]'
+                          }`}
+                      >
+                        What You Do in the App
+                      </h4>
+                      <ul className="space-y-2.5">
+                        {activeStep.userInputs.map((input, i) => (
+                          <li
+                            key={i}
+                            className={`flex items-start gap-2.5 text-sm ${isDark ? 'text-white' : 'text-[#0F172A]'
+                              }`}
+                          >
+                            <CheckCircle2
+                              className={`w-4 h-4 mt-0.5 flex-shrink-0 ${isDark ? 'text-[#EF4444]' : 'text-[#C8102E]'
+                                }`}
+                            />
+                            <span>{input}</span>
+                          </li>
+                        ))}
+                      </ul>
+
+                      <div
+                        className={`mt-5 p-4 rounded-xl border ${isDark
+                          ? 'bg-[#0B0B0D] border-white/10'
+                          : 'bg-white border-slate-200'
+                          }`}
+                      >
+                        <p
+                          className={`text-xs font-bold uppercase tracking-wider mb-1 ${isDark ? 'text-[#F87171]' : 'text-[#B91C1C]'
+                            }`}
+                        >
+                          How FitSense Responds
+                        </p>
+                        <p
+                          className={`text-xs sm:text-sm leading-relaxed ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
+                            }`}
+                        >
+                          {activeStep.systemOutput}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div
+                      className={`border rounded-xl p-4 sm:p-5 ${isDark
+                        ? 'bg-[#0B0B0D] border-white/10'
+                        : 'bg-white border-slate-200'
+                        }`}
+                    >
+                      <div
+                        className={`flex items-center justify-between pb-3 mb-3 border-b ${isDark ? 'border-white/10' : 'border-slate-200'
+                          }`}
+                      >
+                        <span
+                          className={`text-xs font-bold ${isDark ? 'text-white' : 'text-[#0F172A]'
+                            }`}
+                        >
+                          {activeStep.screenPreviewTitle}
+                        </span>
+                        <Smartphone className={`w-4 h-4 ${isDark ? 'text-[#EF4444]' : 'text-[#C8102E]'}`} />
+                      </div>
+                      <div className="space-y-2.5">
+                        {activeStep.screenPreviewItems.map((item, i) => (
+                          <div
+                            key={`${activeStep.number}-${i}`}
+                            className={`p-3 rounded-lg border transition-colors duration-200 hover:border-[#C8102E]/50 ${isDark
+                              ? 'bg-[#131318] border-white/10'
+                              : 'bg-slate-50 border-slate-200'
+                              }`}
+                          >
+                            <p
+                              className={`text-[11px] font-semibold ${isDark ? 'text-[#A1A1AA]' : 'text-[#475569]'
+                                }`}
+                            >
+                              {item.label}
+                            </p>
+                            <p
+                              className={`text-xs sm:text-sm font-bold mt-0.5 ${isDark ? 'text-white' : 'text-[#0F172A]'
+                                }`}
+                            >
+                              {item.value}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </RevealBlock>
+            </div>
+          </div>
+        </section>
+
+        <section
+          id="faq"
+          className={`relative py-16 sm:py-20 lg:py-24 border-b overflow-hidden transition-colors duration-300 ${isDark
+            ? 'bg-[#0E0E12] border-white/[0.08]'
+            : 'bg-[#F8FAFC] border-slate-200'
+            }`}
+        >
+          <div
+            className="hidden md:block absolute -left-16 top-16 w-40 h-72 rounded-3xl border-[10px] border-[#C8102E]/25 pointer-events-none select-none"
+            aria-hidden="true"
+          />
+          <div
+            className="hidden md:block absolute -right-16 bottom-12 w-44 h-44 rounded-full border-[10px] border-[#C8102E]/25 pointer-events-none select-none"
+            aria-hidden="true"
+          />
+
+          <div className="relative z-10 max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+            <RevealBlock className="text-center mb-12">
+              <div className="flex justify-center mb-2">
+                <span
+                  className={`inline-flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider ${isDark ? 'text-[#F87171]' : 'text-[#C8102E]'
+                    }`}
+                >
+                  <span className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse" />
+                  <span>Knowledge Base · 05 Topics</span>
+                </span>
+              </div>
+              <h2
+                className={`text-3xl sm:text-4xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-[#0F172A]'
+                  }`}
+              >
+                Frequently Asked <span className={isDark ? 'text-[#EF4444]' : 'text-[#C8102E]'}>Questions</span>
+              </h2>
+              <p
+                className={`text-sm sm:text-base mt-2.5 max-w-xl mx-auto ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
+                  }`}
+              >
+                Everything you need to know about FitSense camera pose tracking, personalized workouts, and the web admin studio.
+              </p>
+            </RevealBlock>
+
+            <div
+              className={`divide-y border-y ${isDark
+                ? 'divide-white/10 border-white/10'
+                : 'divide-slate-200 border-slate-200'
+                }`}
+            >
+              {FAQ_ITEMS.map((item, idx) => {
+                const isOpen = openFaqId === item.id;
+                return (
+                  <RevealBlock key={item.id} delayMs={idx * 60}>
+                    <div className="py-1">
+                      <button
+                        type="button"
+                        onClick={() => setOpenFaqId(isOpen ? '' : item.id)}
+                        aria-expanded={isOpen}
+                        aria-controls={`${item.id}-content`}
+                        className={`min-h-[56px] w-full py-4 px-2 flex items-center justify-between gap-4 text-left text-sm sm:text-base font-bold transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E] rounded-lg ${isDark
+                          ? 'text-white hover:text-[#F87171]'
+                          : 'text-[#0F172A] hover:text-[#C8102E]'
+                          }`}
+                      >
+                        <span>{item.question}</span>
+                        <ChevronDown
+                          className={`w-5 h-5 flex-shrink-0 transition-transform duration-300 ${isDark ? 'text-[#EF4444]' : 'text-[#C8102E]'
+                            } ${isOpen ? 'rotate-180' : 'rotate-0'}`}
+                        />
+                      </button>
+
+                      <div
+                        id={`${item.id}-content`}
+                        role="region"
+                        aria-labelledby={item.id}
+                        className={`grid transition-all duration-300 ease-in-out ${isOpen ? 'grid-rows-[1fr] opacity-100 pb-5 px-2' : 'grid-rows-[0fr] opacity-0'
+                          }`}
+                      >
+                        <div className="overflow-hidden">
+                          <p
+                            className={`text-xs sm:text-sm leading-relaxed ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
+                              }`}
+                          >
+                            {item.answer}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </RevealBlock>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        <section
+          className={`py-16 sm:py-20 lg:py-24 transition-colors duration-300 ${isDark ? 'bg-[#0B0B0D]' : 'bg-white'
+            }`}
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <RevealBlock
+              className={`rounded-2xl border overflow-hidden ${isDark
+                ? 'bg-[#131318] border-white/15'
+                : 'bg-white border-slate-300 shadow-xl'
+                }`}
+            >
+              <div className="grid grid-cols-1 lg:grid-cols-12">
+                <div className="lg:col-span-7 relative p-8 sm:p-10 lg:p-12 flex flex-col justify-between min-h-[320px] overflow-hidden bg-[#0B0B0D]">
+                  <img
+                    src={ctaBannerImg}
+                    alt="Athlete training with dumbbells in FitSense gym studio"
+                    className="absolute inset-0 w-full h-full object-cover object-[75%_22%] brightness-105 contrast-105"
+                  />
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      background:
+                        'linear-gradient(90deg, rgba(11,11,13,0.92) 0%, rgba(11,11,13,0.68) 42%, rgba(11,11,13,0.12) 72%, rgba(11,11,13,0) 100%)',
+                    }}
+                  />
+
+                  <div className="relative z-10 max-w-md space-y-4">
+                    <span className="inline-flex items-center gap-2 text-xs font-mono font-bold text-[#F87171] uppercase tracking-wider">
+                      <span className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse" />
+                      <span>FitSense Mobile Companion</span>
+                    </span>
+                    <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+                      Ready to Train <span className="text-[#EF4444]">Smarter?</span>
+                    </h2>
+                    <p className="text-sm sm:text-base text-[#E4E4E7] leading-relaxed">
+                      Launch personalized weekly routines, scan your body posture, and receive real-time repetition coaching through the FitSense mobile app.
+                    </p>
+                  </div>
+
+                  <div className="relative z-10 pt-6">
+                    <a
+                      href="#how-it-works"
+                      onClick={(e) => scrollToSection(e, 'how-it-works')}
+                      className="group inline-flex items-center gap-2 text-sm font-bold text-[#F87171] hover:text-white transition-colors min-h-[44px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EF4444] rounded px-1"
+                    >
+                      <span>Review the Mobile Training Workflow</span>
+                      <ChevronRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
+                    </a>
+                  </div>
+                </div>
+
+                <div
+                  className={`lg:col-span-5 border-t lg:border-t-0 lg:border-l p-8 sm:p-10 flex flex-col justify-between space-y-6 ${isDark
+                    ? 'bg-[#16161D] border-white/10'
+                    : 'bg-slate-50 border-slate-200'
+                    }`}
+                >
+                  <div>
+                    <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-[#C8102E]/15 border border-[#C8102E]/30 mb-3">
+                      <span className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse" />
+                      <span
+                        className={`text-[11px] font-mono font-bold uppercase tracking-wider ${isDark ? 'text-[#F87171]' : 'text-[#991B1B]'
+                          }`}
+                      >
+                        Mobile App Release Status
+                      </span>
+                    </div>
+                    <h3
+                      className={`text-lg sm:text-xl font-extrabold ${isDark ? 'text-white' : 'text-[#0F172A]'
+                        }`}
+                    >
+                      FitSense Is Coming Soon to Download
+                    </h3>
+                    <p
+                      className={`text-xs sm:text-sm mt-1.5 leading-relaxed ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
+                        }`}
+                    >
+                      The FitSense mobile app for Android and iOS is in final preparation. Soon you will be able to download it to your phone for live AI repetition counting, form cues, and 3-angle posture scanning.
+                    </p>
+
+                    <div className="grid grid-cols-2 gap-3 mt-5">
+                      <div
+                        className={`p-3 rounded-xl border ${isDark
+                          ? 'bg-[#0B0B0D] border-white/10'
+                          : 'bg-white border-slate-200'
+                          }`}
+                      >
+                        <span
+                          className={`text-[11px] font-semibold block ${isDark ? 'text-[#A1A1AA]' : 'text-[#475569]'
+                            }`}
+                        >
+                          Android Release
+                        </span>
+                        <span
+                          className={`text-xs font-bold mt-0.5 block ${isDark ? 'text-white' : 'text-[#0F172A]'
+                            }`}
+                        >
+                          APK & Google Play (Soon)
+                        </span>
+                      </div>
+                      <div
+                        className={`p-3 rounded-xl border ${isDark
+                          ? 'bg-[#0B0B0D] border-white/10'
+                          : 'bg-white border-slate-200'
+                          }`}
+                      >
+                        <span
+                          className={`text-[11px] font-semibold block ${isDark ? 'text-[#A1A1AA]' : 'text-[#475569]'
+                            }`}
+                        >
+                          iOS Release
+                        </span>
+                        <span
+                          className={`text-xs font-bold mt-0.5 block ${isDark ? 'text-white' : 'text-[#0F172A]'
+                            }`}
+                        >
+                          App Store Build (Soon)
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row gap-3">
+                    <div
+                      role="status"
+                      aria-label="FitSense mobile app is coming soon for download"
+                      className="min-h-[48px] flex-1 px-5 py-3 rounded-lg bg-[#C8102E] text-white font-bold text-sm inline-flex items-center justify-center gap-2.5 border border-[#C8102E] shadow-sm select-none"
+                    >
+                      <Smartphone className="w-4 h-4 shrink-0" />
+                      <span>Coming Soon for Download</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </RevealBlock>
+          </div>
+        </section>
+      </main>
+
+      <footer
+        className={`border-t pt-14 pb-10 transition-colors duration-300 ${isDark
+          ? 'bg-[#08080A] text-[#D4D4D8] border-white/10'
+          : 'bg-slate-100 text-[#334155] border-slate-200'
+          }`}
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div
+            className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-8 pb-10 border-b ${isDark ? 'border-white/10' : 'border-slate-300'
+              }`}
+          >
+            <div className="lg:col-span-4 space-y-3">
+              <a
+                href="#home"
+                onClick={(e) => scrollToSection(e, 'home')}
+                className="inline-block focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E] rounded"
+              >
+                <img
+                  src={activeLogo}
+                  alt="FitSense"
+                  className="h-8 w-auto object-contain"
+                />
+              </a>
+              <p
+                className={`text-xs sm:text-sm leading-relaxed max-w-sm ${isDark ? 'text-[#A1A1AA]' : 'text-[#475569]'
+                  }`}
+              >
+                AI-powered fitness assistant and pose dataset studio capstone project for personalized workout routines, body posture analysis, and real-time exercise form guidance.
+              </p>
+            </div>
+
+            <div className="lg:col-span-2 space-y-2.5">
+              <h3
+                className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-[#EF4444]' : 'text-[#C8102E]'
+                  }`}
+              >
+                Quick Links
+              </h3>
+              <ul className="space-y-1 text-xs sm:text-sm">
+                {[
+                  { label: 'Home', id: 'home' },
+                  { label: 'Why FitSense', id: 'about' },
+                  { label: 'Capabilities', id: 'features' },
+                  { label: 'How It Works', id: 'how-it-works' },
+                  { label: 'FAQ', id: 'faq' },
+                ].map((link) => (
+                  <li key={link.id}>
+                    <a
+                      href={`#${link.id}`}
+                      onClick={(e) => scrollToSection(e, link.id)}
+                      className={`min-h-[36px] inline-flex items-center transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E] rounded px-1 ${isDark
+                        ? 'text-[#D4D4D8] hover:text-white'
+                        : 'text-[#334155] hover:text-[#0F172A]'
+                        }`}
+                    >
+                      {link.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="lg:col-span-3 space-y-2.5">
+              <h3
+                className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-[#EF4444]' : 'text-[#C8102E]'
+                  }`}
+              >
+                Core Modules
+              </h3>
+              <ul
+                className={`space-y-2 text-xs sm:text-sm ${isDark ? 'text-[#A1A1AA]' : 'text-[#475569]'
+                  }`}
+              >
+                <li>AI Exercise Form Correction</li>
+                <li>Personalized 7-Day Workout Splits</li>
+                <li>3-Angle AI Body & Posture Scanner</li>
+                <li>Session Accuracy & Mastery Tracking</li>
+              </ul>
+            </div>
+
+            <div className="lg:col-span-3 space-y-3">
+              <h3
+                className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-[#EF4444]' : 'text-[#C8102E]'
+                  }`}
+              >
+                Training Setup & Gear
+              </h3>
+              <p
+                className={`text-xs leading-relaxed ${isDark ? 'text-[#A1A1AA]' : 'text-[#475569]'
+                  }`}
+              >
+                Train at home or in the gym using only your phone camera, with no wearable sensors required.
+              </p>
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                {['Bodyweight', 'Dumbbells', 'Barbells', 'Gym Machines'].map((gear) => (
+                  <span
+                    key={gear}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border ${isDark
+                      ? 'bg-[#14141A] text-[#D4D4D8] border-white/10'
+                      : 'bg-white text-[#334155] border-slate-300'
+                      }`}
+                  >
+                    {gear}
+                  </span>
+                ))}
+              </div>
+              <div className="pt-1">
+                <a
+                  href="#home"
+                  onClick={(e) => scrollToSection(e, 'home')}
+                  className={`group min-h-[38px] inline-flex items-center gap-1.5 text-xs font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E] rounded px-1 ${isDark
+                    ? 'text-[#F87171] hover:text-white'
+                    : 'text-[#C8102E] hover:text-[#0F172A]'
+                    }`}
+                >
+                  <Camera className="w-3.5 h-3.5" />
+                  <span>Try Live AI Vision HUD</span>
+                  <ChevronRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <div
+            className={`pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs ${isDark ? 'text-[#A1A1AA]' : 'text-[#475569]'
+              }`}
+          >
+            <p>© {new Date().getFullYear()} FitSense. All rights reserved.</p>
+            <img
+              src={activeLogo}
+              alt="FitSense"
+              className="h-5 w-auto object-contain opacity-90"
+            />
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+};

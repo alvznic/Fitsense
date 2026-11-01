@@ -46,3 +46,41 @@
   }
 }
 
+@keyframes scanSweep {
+  0% {
+    top: 8%;
+    opacity: 0.9;
+  }
+  50% {
+    top: 88%;
+    opacity: 1;
+  }
+  100% {
+    top: 8%;
+    opacity: 0.9;
+  }
+}
+
+@keyframes stepProgress {
+  0% {
+    width: 0%;
+  }
+  100% {
+    width: 100%;
+  }
+}
+
+.animate-scan-sweep {
+  animation: scanSweep 3.6s ease-in-out infinite;
+}
+
+.animate-step-progress {
+  animation: stepProgress 6s linear forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-scan-sweep,
+  .animate-step-progress {
+    animation: none !important;
+  }
+}
