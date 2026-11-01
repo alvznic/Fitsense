@@ -22,6 +22,10 @@ import {
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import axios from 'axios';
+import {
+  estimateCompletedBurn,
+  estimateCompletedDuration,
+} from '../utils/exerciseCalorie';
 
 const BACKEND_URL = import.meta.env.VITE_API_URL || 'https://fit-sense-mobile-app-vsvn.onrender.com';
 
@@ -31,6 +35,9 @@ export interface ExerciseTelemetry {
   exerciseName: string;
   repsCompleted: number;
   accuracyScore: number;
+  sets?: number;
+  targetSets?: number | null;
+  targetReps?: number | string | null;
   createdAt?: string;
 }
 
@@ -40,6 +47,11 @@ export interface PrescribedExercise {
   sets: number;
   reps?: number | null;
   targetWeight?: string | null;
+  completedKcal?: number;
+  totalPrescribedKcal?: number;
+  completedDurationMinutes?: number;
+  completedDurationSeconds?: number;
+  totalPrescribedDurationMinutes?: number;
 }
 
 function formatShortMonthDay(d: Date): string {
@@ -218,8 +230,14 @@ export interface AthleteDayPerformance {
     name: string;
     sets: number;
     reps: number;
+    isTargetReached?: boolean;
     avgAccuracy: number;
     lastPerformedDate?: string;
+    completedKcal?: number;
+    totalPrescribedKcal?: number;
+    completedDurationMinutes?: number;
+    completedDurationSeconds?: number;
+    totalPrescribedDurationMinutes?: number;
   }>;
   prescribedExercises: Array<{
     name: string;
@@ -227,6 +245,11 @@ export interface AthleteDayPerformance {
     reps?: number | null;
     targetWeight?: string | null;
     executed: boolean;
+    completedKcal?: number;
+    totalPrescribedKcal?: number;
+    completedDurationMinutes?: number;
+    completedDurationSeconds?: number;
+    totalPrescribedDurationMinutes?: number;
   }>;
   sessions: Array<{
     id: number;
@@ -240,6 +263,9 @@ export interface AthleteDayPerformance {
       exerciseName: string;
       repsCompleted: number;
       accuracyScore: number;
+      sets?: number;
+      targetSets?: number | null;
+      targetReps?: number | string | null;
     }>;
   }>;
 }
@@ -492,6 +518,34 @@ export const Performance: React.FC = () => {
           ? Math.min(100, Math.round((completedCount / prescribedCount) * 100))
           : 100);
 
+      let sessionCalculatedKcal = 0;
+      let sessionCalculatedMins = 0;
+      if (Array.isArray(exercises) && exercises.length > 0) {
+        for (const ex of exercises) {
+          const matchedPex = prescribedExercises.find(
+            (p: any) => (p.name || '').toLowerCase().trim() === (ex.exerciseName || '').toLowerCase().trim()
+          );
+          const tSets = ex.targetSets || matchedPex?.sets || null;
+          const tReps = ex.targetReps || matchedPex?.reps || ex.repsCompleted || 12;
+          const completedSets = ex.sets || 1;
+
+          const burnEst = estimateCompletedBurn(ex.exerciseName || '', completedSets, tSets, tReps);
+          sessionCalculatedKcal += burnEst.completedKcal;
+
+          const durEst = estimateCompletedDuration(ex.exerciseName || '', completedSets, tSets, tReps);
+          sessionCalculatedMins += durEst.completedMinutes;
+        }
+      }
+
+      const durationMins = sessionCalculatedMins > 0
+        ? sessionCalculatedMins
+        : (typeof item.durationMins === 'number' && item.durationMins > 0
+          ? item.durationMins
+          : (item.durationSecs && item.durationSecs > 0 ? Math.max(1, Math.round(item.durationSecs / 60)) : 0));
+      const energyKcal = sessionCalculatedKcal > 0
+        ? sessionCalculatedKcal
+        : (item.energyKcal || 0);
+
       return {
         id: item.id,
         customerId: item.customerId,
@@ -506,9 +560,9 @@ export const Performance: React.FC = () => {
         programName,
         status: 'Completed',
         accuracy: typeof item.accuracy === 'number' ? item.accuracy : 85,
-        durationMins: typeof item.durationMins === 'number' ? item.durationMins : Math.round((item.durationSecs || 0) / 60),
+        durationMins,
         durationSecs: item.durationSecs,
-        energyKcal: item.energyKcal || 0,
+        energyKcal,
         date: item.date || (item.completedAt ? item.completedAt.split('T')[0] : '2026-10-17'),
         time: item.time || '12:00 PM',
         completedAt: item.completedAt || new Date().toISOString(),
@@ -861,17 +915,75 @@ export const Performance: React.FC = () => {
             }
           }
 
-          d.exercisesDone = Array.from(exMap.entries()).map(([name, val]) => ({
-            name,
-            sets: val.sets,
-            reps: val.reps,
-            avgAccuracy: Math.round(val.accuracies.reduce((a, b) => a + b, 0) / val.accuracies.length),
-            lastPerformedDate: val.lastDate,
-          }));
+          d.exercisesDone = Array.from(exMap.entries()).map(([name, val]) => {
+            const matchedPex = d.prescribedExercises.find(
+              (p) => p.name.trim().toLowerCase() === name.trim().toLowerCase()
+            );
+            const targetSets = matchedPex?.sets || null;
+            const targetReps = matchedPex?.reps || null;
+            const targetTotalReps = targetSets && targetReps ? targetSets * targetReps : null;
 
-          const executedNames = new Set(d.exercisesDone.map((e) => e.name.toLowerCase()));
+            const cappedSets = targetSets ? Math.min(val.sets, targetSets) : val.sets;
+            const cappedReps = targetTotalReps ? Math.min(val.reps, targetTotalReps) : val.reps;
+            const isTargetReached = targetSets ? val.sets >= targetSets : true;
+
+            const burn = estimateCompletedBurn(name, cappedSets, targetSets, targetReps);
+            const duration = estimateCompletedDuration(name, cappedSets, targetSets, targetReps);
+
+            return {
+              name,
+              sets: cappedSets,
+              reps: cappedReps,
+              isTargetReached,
+              avgAccuracy: Math.round(val.accuracies.reduce((a, b) => a + b, 0) / val.accuracies.length),
+              lastPerformedDate: val.lastDate,
+              completedKcal: burn.completedKcal,
+              totalPrescribedKcal: burn.totalPrescribedKcal,
+              completedDurationMinutes: duration.completedMinutes,
+              completedDurationSeconds: duration.completedSeconds,
+              totalPrescribedDurationMinutes: duration.totalPrescribedMinutes,
+            };
+          });
+
           for (const pex of d.prescribedExercises) {
-            pex.executed = executedNames.has(pex.name.toLowerCase());
+            const matchedDone = d.exercisesDone.find(
+              (e) => e.name.trim().toLowerCase() === pex.name.trim().toLowerCase()
+            );
+            pex.executed = !!matchedDone;
+            const targetSets = pex.sets || 3;
+            const targetReps = pex.reps || 12;
+            const burn = estimateCompletedBurn(
+              pex.name,
+              matchedDone ? matchedDone.sets : 0,
+              targetSets,
+              targetReps
+            );
+            const duration = estimateCompletedDuration(
+              pex.name,
+              matchedDone ? matchedDone.sets : 0,
+              targetSets,
+              targetReps
+            );
+            pex.completedKcal = burn.completedKcal;
+            pex.totalPrescribedKcal = burn.totalPrescribedKcal;
+            pex.completedDurationMinutes = duration.completedMinutes;
+            pex.completedDurationSeconds = duration.completedSeconds;
+            pex.totalPrescribedDurationMinutes = duration.totalPrescribedMinutes;
+          }
+
+          // Exact completed burn sum across exercises executed on this day
+          const dayCalculatedKcal = d.exercisesDone.reduce((acc, ex) => acc + (ex.completedKcal || 0), 0);
+          if (dayCalculatedKcal > 0) {
+            d.totalEnergyKcal = dayCalculatedKcal;
+          }
+
+          // Exact completed duration sum across exercises executed on this day
+          const dayCalculatedDurationMins = d.exercisesDone.reduce(
+            (acc, ex) => acc + (ex.completedDurationMinutes || 0),
+            0
+          );
+          if (dayCalculatedDurationMins > 0) {
+            d.totalDurationMins = dayCalculatedDurationMins;
           }
 
           const executedCount = d.prescribedExercises.filter((p) => p.executed).length;
@@ -879,6 +991,15 @@ export const Performance: React.FC = () => {
             d.prescribedExercises.length > 0
               ? Math.round((executedCount / d.prescribedExercises.length) * 100)
               : 100;
+        } else {
+          d.totalDurationMins = 0;
+          d.totalEnergyKcal = 0;
+          for (const pex of d.prescribedExercises) {
+            pex.executed = false;
+            pex.completedKcal = 0;
+            pex.completedDurationMinutes = 0;
+            pex.completedDurationSeconds = 0;
+          }
         }
 
         return d;
@@ -1133,17 +1254,75 @@ export const Performance: React.FC = () => {
               }
             }
 
-            d.exercisesDone = Array.from(exMap.entries()).map(([name, val]) => ({
-              name,
-              sets: val.sets,
-              reps: val.reps,
-              avgAccuracy: Math.round(val.accuracies.reduce((a, b) => a + b, 0) / val.accuracies.length),
-              lastPerformedDate: val.lastDate,
-            }));
+            d.exercisesDone = Array.from(exMap.entries()).map(([name, val]) => {
+              const matchedPex = d.prescribedExercises.find(
+                (p) => p.name.trim().toLowerCase() === name.trim().toLowerCase()
+              );
+              const targetSets = matchedPex?.sets || null;
+              const targetReps = matchedPex?.reps || null;
+              const targetTotalReps = targetSets && targetReps ? targetSets * targetReps : null;
 
-            const executedNames = new Set(d.exercisesDone.map((e) => e.name.toLowerCase()));
+              const cappedSets = targetSets ? Math.min(val.sets, targetSets) : val.sets;
+              const cappedReps = targetTotalReps ? Math.min(val.reps, targetTotalReps) : val.reps;
+              const isTargetReached = targetSets ? val.sets >= targetSets : true;
+
+              const burn = estimateCompletedBurn(name, cappedSets, targetSets, targetReps);
+              const duration = estimateCompletedDuration(name, cappedSets, targetSets, targetReps);
+
+              return {
+                name,
+                sets: cappedSets,
+                reps: cappedReps,
+                isTargetReached,
+                avgAccuracy: Math.round(val.accuracies.reduce((a, b) => a + b, 0) / val.accuracies.length),
+                lastPerformedDate: val.lastDate,
+                completedKcal: burn.completedKcal,
+                totalPrescribedKcal: burn.totalPrescribedKcal,
+                completedDurationMinutes: duration.completedMinutes,
+                completedDurationSeconds: duration.completedSeconds,
+                totalPrescribedDurationMinutes: duration.totalPrescribedMinutes,
+              };
+            });
+
             for (const pex of d.prescribedExercises) {
-              pex.executed = executedNames.has(pex.name.toLowerCase());
+              const matchedDone = d.exercisesDone.find(
+                (e) => e.name.trim().toLowerCase() === pex.name.trim().toLowerCase()
+              );
+              pex.executed = !!matchedDone;
+              const targetSets = pex.sets || 3;
+              const targetReps = pex.reps || 12;
+              const burn = estimateCompletedBurn(
+                pex.name,
+                matchedDone ? matchedDone.sets : 0,
+                targetSets,
+                targetReps
+              );
+              const duration = estimateCompletedDuration(
+                pex.name,
+                matchedDone ? matchedDone.sets : 0,
+                targetSets,
+                targetReps
+              );
+              pex.completedKcal = burn.completedKcal;
+              pex.totalPrescribedKcal = burn.totalPrescribedKcal;
+              pex.completedDurationMinutes = duration.completedMinutes;
+              pex.completedDurationSeconds = duration.completedSeconds;
+              pex.totalPrescribedDurationMinutes = duration.totalPrescribedMinutes;
+            }
+
+            // Exact completed burn sum across exercises executed on this day
+            const dayCalculatedKcal = d.exercisesDone.reduce((acc, ex) => acc + (ex.completedKcal || 0), 0);
+            if (dayCalculatedKcal > 0) {
+              d.totalEnergyKcal = dayCalculatedKcal;
+            }
+
+            // Exact completed duration sum across exercises executed on this day
+            const dayCalculatedDurationMins = d.exercisesDone.reduce(
+              (acc, ex) => acc + (ex.completedDurationMinutes || 0),
+              0
+            );
+            if (dayCalculatedDurationMins > 0) {
+              d.totalDurationMins = dayCalculatedDurationMins;
             }
 
             const executedCount = d.prescribedExercises.filter((p) => p.executed).length;
@@ -1151,6 +1330,15 @@ export const Performance: React.FC = () => {
               d.prescribedExercises.length > 0
                 ? Math.round((executedCount / d.prescribedExercises.length) * 100)
                 : 100;
+          } else {
+            d.totalDurationMins = 0;
+            d.totalEnergyKcal = 0;
+            for (const pex of d.prescribedExercises) {
+              pex.executed = false;
+              pex.completedKcal = 0;
+              pex.completedDurationMinutes = 0;
+              pex.completedDurationSeconds = 0;
+            }
           }
 
           return d;
@@ -1188,6 +1376,9 @@ export const Performance: React.FC = () => {
         };
       });
 
+      const lifetimeCalculatedKcal = daysPerformance.reduce((acc, d) => acc + d.totalEnergyKcal, 0);
+      const lifetimeCalculatedDurationMins = daysPerformance.reduce((acc, d) => acc + d.totalDurationMins, 0);
+
       summaries.push({
         athleteName,
         email: first.email,
@@ -1197,8 +1388,8 @@ export const Performance: React.FC = () => {
         programName,
         totalSessions,
         averageAccuracy: avgAccuracy,
-        totalDurationMins,
-        totalEnergyKcal,
+        totalDurationMins: lifetimeCalculatedDurationMins > 0 ? lifetimeCalculatedDurationMins : totalDurationMins,
+        totalEnergyKcal: lifetimeCalculatedKcal > 0 ? lifetimeCalculatedKcal : totalEnergyKcal,
         daysPerformance,
         weeklyCards,
         plansGoneThrough,
@@ -1827,9 +2018,17 @@ export const Performance: React.FC = () => {
                                                       </p>
                                                     )}
                                                   </div>
-                                                  <div className="flex items-center gap-2 text-zinc-600 font-mono text-xs flex-shrink-0">
+                                                  <div className="flex items-center gap-1.5 flex-wrap font-mono text-xs flex-shrink-0">
                                                     <span className="bg-zinc-100 px-2.5 py-1 rounded-md border border-zinc-200 font-bold text-zinc-800">
                                                       {ex.sets} sets · {ex.reps} reps
+                                                    </span>
+                                                    <span className="inline-flex items-center gap-1 bg-rose-50 px-2.5 py-1 rounded-md border border-rose-200 text-rose-700 font-black text-xs">
+                                                      <Flame className="w-3.5 h-3.5 text-rose-500" />
+                                                      <span>{ex.completedKcal ?? 0} kcal</span>
+                                                    </span>
+                                                    <span className="inline-flex items-center gap-1 bg-blue-50 px-2.5 py-1 rounded-md border border-blue-200 text-blue-700 font-black text-xs">
+                                                      <Clock className="w-3.5 h-3.5 text-blue-600" />
+                                                      <span>{ex.completedDurationMinutes ?? 0}m</span>
                                                     </span>
                                                     <span
                                                       className={cn(
@@ -1843,6 +2042,11 @@ export const Performance: React.FC = () => {
                                                     >
                                                       {ex.avgAccuracy}% Form
                                                     </span>
+                                                    {ex.isTargetReached && (
+                                                      <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-bold text-[10px] border border-emerald-200">
+                                                        Target Reached
+                                                      </span>
+                                                    )}
                                                   </div>
                                                 </div>
                                               ))}
@@ -1896,12 +2100,34 @@ export const Performance: React.FC = () => {
                                                     </span>
                                                     <span className="font-bold truncate text-xs">{pex.name}</span>
                                                   </div>
-                                                  <div className="flex items-center gap-2 flex-shrink-0 font-mono text-[11px]">
+                                                  <div className="flex items-center gap-1.5 flex-wrap flex-shrink-0 font-mono text-[11px]">
                                                     {pex.sets && (
                                                       <span className="text-zinc-500">
                                                         {pex.sets} sets {pex.reps ? `× ${pex.reps} reps` : ''}
                                                       </span>
                                                     )}
+                                                    <span
+                                                      className={cn(
+                                                        'inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold',
+                                                        pex.executed
+                                                          ? 'bg-rose-50 border-rose-200 text-rose-700 font-black'
+                                                          : 'bg-zinc-50 border-zinc-200 text-zinc-500'
+                                                      )}
+                                                    >
+                                                      <Flame className="w-3 h-3 text-rose-500" />
+                                                      <span>{pex.executed ? `${pex.completedKcal || 0} kcal` : '0 kcal'}</span>
+                                                    </span>
+                                                    <span
+                                                      className={cn(
+                                                        'inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold',
+                                                        pex.executed
+                                                          ? 'bg-blue-50 border-blue-200 text-blue-700 font-black'
+                                                          : 'bg-zinc-50 border-zinc-200 text-zinc-500'
+                                                      )}
+                                                    >
+                                                      <Clock className="w-3 h-3 text-blue-600" />
+                                                      <span>{pex.executed ? `${pex.completedDurationMinutes || 0}m` : '0m'}</span>
+                                                    </span>
                                                     {pex.executed ? (
                                                       <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">
                                                         Completed
@@ -2400,39 +2626,58 @@ export const Performance: React.FC = () => {
 
                 {selectedSession.exercises && selectedSession.exercises.length > 0 ? (
                   <div className="space-y-2">
-                    {selectedSession.exercises.map((ex, idx) => (
-                      <div
-                        key={ex.id || idx}
-                        className="bg-white rounded-xl p-3.5 border border-zinc-200/90 shadow-2xs flex items-center justify-between gap-3 hover:border-zinc-300 transition-colors"
-                      >
-                        <div className="flex items-center gap-3">
-                          <span className="w-6 h-6 rounded-lg bg-zinc-100 text-zinc-700 font-bold text-xs flex items-center justify-center flex-shrink-0">
-                            {idx + 1}
-                          </span>
-                          <div>
-                            <h5 className="text-sm font-bold text-zinc-900">{ex.exerciseName}</h5>
-                            <p className="text-xs text-zinc-500 font-mono mt-0.5">
-                              {ex.repsCompleted} Reps Completed via AI Vision Tracking
-                            </p>
+                    {selectedSession.exercises.map((ex, idx) => {
+                      const matchedPex = (selectedSession.prescribedExercises || []).find(
+                        (p) => p.name.toLowerCase().trim() === ex.exerciseName.toLowerCase().trim()
+                      );
+                      const tSets = ex.targetSets || matchedPex?.sets || null;
+                      const tReps = ex.targetReps || matchedPex?.reps || ex.repsCompleted || 12;
+                      const completedSets = ex.sets || 1;
+                      const exBurn = estimateCompletedBurn(ex.exerciseName, completedSets, tSets, tReps);
+                      const exDur = estimateCompletedDuration(ex.exerciseName, completedSets, tSets, tReps);
+
+                      return (
+                        <div
+                          key={ex.id || idx}
+                          className="bg-white rounded-xl p-3.5 border border-zinc-200/90 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-zinc-300 transition-colors"
+                        >
+                          <div className="flex items-center gap-3">
+                            <span className="w-6 h-6 rounded-lg bg-zinc-100 text-zinc-700 font-bold text-xs flex items-center justify-center flex-shrink-0">
+                              {idx + 1}
+                            </span>
+                            <div>
+                              <h5 className="text-sm font-bold text-zinc-900">{ex.exerciseName}</h5>
+                              <p className="text-xs text-zinc-500 font-mono mt-0.5">
+                                {ex.repsCompleted} Reps Completed via AI Vision Tracking
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="inline-flex items-center gap-1 bg-rose-50 px-2 py-1 rounded-lg border border-rose-200 text-rose-700 font-black text-xs font-mono">
+                              <Flame className="w-3.5 h-3.5 text-rose-500" />
+                              <span>{exBurn.completedKcal} kcal</span>
+                            </span>
+                            <span className="inline-flex items-center gap-1 bg-blue-50 px-2 py-1 rounded-lg border border-blue-200 text-blue-700 font-black text-xs font-mono">
+                              <Clock className="w-3.5 h-3.5 text-blue-600" />
+                              <span>{exDur.completedMinutes}m</span>
+                            </span>
+                            <span
+                              className={cn(
+                                'text-xs font-extrabold px-2.5 py-1 rounded-lg border font-mono',
+                                ex.accuracyScore >= 90
+                                  ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                  : ex.accuracyScore >= 75
+                                  ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                  : 'bg-rose-50 text-rose-700 border-rose-200'
+                              )}
+                            >
+                              {ex.accuracyScore}% Form
+                            </span>
                           </div>
                         </div>
-
-                        <div className="flex items-center gap-3">
-                          <span
-                            className={cn(
-                              'text-xs font-extrabold px-2.5 py-1 rounded-lg border font-mono',
-                              ex.accuracyScore >= 90
-                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                : ex.accuracyScore >= 75
-                                ? 'bg-amber-50 text-amber-700 border-amber-200'
-                                : 'bg-rose-50 text-rose-700 border-rose-200'
-                            )}
-                          >
-                            {ex.accuracyScore}% Form
-                          </span>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 ) : (
                   <div className="p-6 bg-zinc-50 rounded-2xl border border-zinc-200/70 text-center text-xs text-zinc-500">
@@ -2449,9 +2694,14 @@ export const Performance: React.FC = () => {
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {selectedSession.prescribedExercises.map((pex, pIdx) => {
-                      const wasCompleted = (selectedSession.exercises || []).some(
-                        (e) => e.exerciseName.toLowerCase() === pex.name.toLowerCase()
+                      const matchedEx = (selectedSession.exercises || []).find(
+                        (e) => e.exerciseName.toLowerCase().trim() === pex.name.toLowerCase().trim()
                       );
+                      const wasCompleted = !!matchedEx;
+                      const tSets = pex.sets || 3;
+                      const tReps = pex.reps || 12;
+                      const pBurn = estimateCompletedBurn(pex.name, wasCompleted ? (matchedEx?.sets || 1) : 0, tSets, tReps);
+                      const pDur = estimateCompletedDuration(pex.name, wasCompleted ? (matchedEx?.sets || 1) : 0, tSets, tReps);
 
                       return (
                         <div
@@ -2471,9 +2721,29 @@ export const Performance: React.FC = () => {
                             )}
                             <span className="font-semibold truncate">{pex.name}</span>
                           </div>
-                          <span className="font-mono text-[11px] text-zinc-500 flex-shrink-0">
-                            {pex.sets}×{pex.reps || 10}
-                          </span>
+                          <div className="flex items-center gap-1.5 flex-wrap font-mono text-[11px] flex-shrink-0">
+                            <span className="text-zinc-500">
+                              {pex.sets}×{pex.reps || 10}
+                            </span>
+                            <span
+                              className={cn(
+                                'inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-bold',
+                                wasCompleted ? 'bg-rose-50 border-rose-200 text-rose-700 font-black' : 'bg-zinc-100 text-zinc-400 border-zinc-200'
+                              )}
+                            >
+                              <Flame className="w-3 h-3 text-rose-500" />
+                              <span>{wasCompleted ? `${pBurn.completedKcal} kcal` : '0 kcal'}</span>
+                            </span>
+                            <span
+                              className={cn(
+                                'inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-bold',
+                                wasCompleted ? 'bg-blue-50 border-blue-200 text-blue-700 font-black' : 'bg-zinc-100 text-zinc-400 border-zinc-200'
+                              )}
+                            >
+                              <Clock className="w-3 h-3 text-blue-600" />
+                              <span>{wasCompleted ? `${pDur.completedMinutes}m` : '0m'}</span>
+                            </span>
+                          </div>
                         </div>
                       );
                     })}
