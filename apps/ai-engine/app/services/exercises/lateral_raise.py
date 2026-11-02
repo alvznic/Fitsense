@@ -241,13 +241,11 @@ def analyze_form(pose_landmarks, state, current_prediction):
 
     if both_up:
         if state["stage"] == "down":
-            if not state["is_rep_valid"]:
-                print(f"  >> Bad rep ignored! (Rule Break: {state['last_error']})")
-            elif current_prediction not in ["good_form", "idling"]:
-                print(f"  >> Bad rep ignored! (ML Form: {current_prediction})")
-            else:
-                state["reps"] += 1
-                print(f"  >> Rep counted! Total: {state['reps']}")
+            state["reps"] += 1
+            print(f"  >> Rep counted! Total: {state['reps']}")
+            if not state.get("is_rep_valid", True) and state.get("last_error"):
+                state["override_error"] = state.get("last_error")
+                state["override_frames"] = 25
             state["stage"] = "up"
             
     return state, final_prediction
