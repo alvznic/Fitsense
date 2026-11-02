@@ -1,19 +1,17 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
+import type { FC } from 'react';
 import {
   CreditCard,
   Search,
-  Filter,
   RefreshCw,
   CheckCircle2,
   Clock,
   Sparkles,
-  Calendar,
   AlertCircle,
   ShieldCheck,
   TrendingUp,
   UserCheck,
   Zap,
-  ArrowUpRight,
   X,
   Loader2,
   Check,
@@ -40,7 +38,7 @@ interface SubscriptionsPageProps {
   onNavigate?: (page: string) => void;
 }
 
-export const Subscriptions: React.FC<SubscriptionsPageProps> = () => {
+export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavigate }) => {
   const [subscribers, setSubscribers] = useState<SubscriberItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -733,3 +731,4 @@ export const Subscriptions: React.FC<SubscriptionsPageProps> = () => {
     </div>
   );
 };
+
