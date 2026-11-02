@@ -189,13 +189,57 @@ export class WorkoutController {
       return true;
     });
 
+    // Infer current exercise equipment & biomechanical movement pattern
+    const isCurrentDumbbell = currentClean.includes('dumbbell') || currentClean.includes('bulgarian');
+    const isCurrentBarbell = currentClean.includes('barbell');
+    const isCurrentKettlebell = currentClean.includes('kettlebell') || currentClean.includes('goblet');
+    const isCurrentBand = currentClean.includes('band');
+
+    const isCurrentPull =
+      currentClean.includes('row') ||
+      currentClean.includes('shrug') ||
+      currentClean.includes('pull') ||
+      currentClean.includes('chin') ||
+      currentClean.includes('lat') ||
+      currentClean.includes('curl');
+    const isCurrentPush =
+      currentClean.includes('bench') ||
+      currentClean.includes('press') ||
+      currentClean.includes('push') ||
+      currentClean.includes('raise') ||
+      currentClean.includes('dip');
+
     // Score and rank alternatives:
-    // 1. Same anatomical category (Upper with Upper, Lower with Lower) - Split Integrity!
-    // 2. Same equipment preference
+    // 1. Same anatomical category (Upper with Upper, Lower with Lower) - Split Integrity! (+10)
+    // 2. Same movement pattern (Pull/Back with Pull/Back/Traps, Push with Push) (+15)
+    // 3. Same equipment preference (+5)
     const ranked = safeAlternatives.map((candidate) => {
+      const candidateClean = candidate.name.toLowerCase();
       let score = 0;
       if (candidate.category === currentCategory) score += 10;
-      if (candidate.equipment.toLowerCase() === exercise.name.toLowerCase()) score += 2;
+
+      const isCandidatePull =
+        candidateClean.includes('row') ||
+        candidateClean.includes('shrug') ||
+        candidateClean.includes('pull') ||
+        candidateClean.includes('chin') ||
+        candidateClean.includes('lat') ||
+        candidateClean.includes('curl');
+      const isCandidatePush =
+        candidateClean.includes('bench') ||
+        candidateClean.includes('press') ||
+        candidateClean.includes('push') ||
+        candidateClean.includes('raise') ||
+        candidateClean.includes('dip');
+
+      if (isCurrentPull && isCandidatePull) score += 15;
+      if (isCurrentPush && isCandidatePush) score += 15;
+
+      const candEq = candidate.equipment.toLowerCase();
+      if (isCurrentDumbbell && candEq.includes('dumbbell')) score += 5;
+      else if (isCurrentBarbell && candEq.includes('barbell')) score += 5;
+      else if (isCurrentKettlebell && candEq.includes('kettlebell')) score += 5;
+      else if (isCurrentBand && candEq.includes('band')) score += 5;
 
       const targetWeight = this.aiGeneratorService.calculateTargetWeight(customer, candidate.name);
       const isJointSafe = activeInjuries.length > 0;
@@ -221,7 +265,7 @@ export class WorkoutController {
         targetWeight: exercise.targetWeight,
         category: currentCategory,
       },
-      alternatives: ranked.slice(0, 5),
+      alternatives: ranked.slice(0, 10),
     };
   }
 

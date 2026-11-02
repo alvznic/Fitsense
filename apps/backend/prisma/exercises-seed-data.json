@@ -403,7 +403,7 @@
     "description": "Scapular elevation movement building neck thickness and upper trap hypertrophy.",
     "instructions": "Hold heavy dumbbells at sides. Elevate shoulders straight up toward ears, pause at the apex, then lower under control.",
     "formCues": [],
-    "hasAiTracking": false
+    "hasAiTracking": true
   },
   {
     "name": "Goblet Squats Kettlebell",

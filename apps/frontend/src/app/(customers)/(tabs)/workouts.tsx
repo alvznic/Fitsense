@@ -744,6 +744,25 @@ export default function WorkoutsTabScreen() {
       return true;
     });
 
+    const isCurrentDumbbell = currentClean.includes('dumbbell') || currentClean.includes('bulgarian');
+    const isCurrentBarbell = currentClean.includes('barbell');
+    const isCurrentKettlebell = currentClean.includes('kettlebell') || currentClean.includes('goblet');
+    const isCurrentBand = currentClean.includes('band');
+
+    const isCurrentPull =
+      currentClean.includes('row') ||
+      currentClean.includes('shrug') ||
+      currentClean.includes('pull') ||
+      currentClean.includes('chin') ||
+      currentClean.includes('lat') ||
+      currentClean.includes('curl');
+    const isCurrentPush =
+      currentClean.includes('bench') ||
+      currentClean.includes('press') ||
+      currentClean.includes('push') ||
+      currentClean.includes('raise') ||
+      currentClean.includes('dip');
+
     const ranked = safeList.map((item) => {
       const itemClean = item.name.toLowerCase();
       const isItemLower =
@@ -772,7 +791,29 @@ export default function WorkoutsTabScreen() {
 
       let score = 0;
       if (itemCat === currentCategory) score += 10;
-      if (item.equipment.toLowerCase() === (currentEx?.equipment || '').toLowerCase()) score += 2;
+
+      const isCandidatePull =
+        itemClean.includes('row') ||
+        itemClean.includes('shrug') ||
+        itemClean.includes('pull') ||
+        itemClean.includes('chin') ||
+        itemClean.includes('lat') ||
+        itemClean.includes('curl');
+      const isCandidatePush =
+        itemClean.includes('bench') ||
+        itemClean.includes('press') ||
+        itemClean.includes('push') ||
+        itemClean.includes('raise') ||
+        itemClean.includes('dip');
+
+      if (isCurrentPull && isCandidatePull) score += 15;
+      if (isCurrentPush && isCandidatePush) score += 15;
+
+      const candEq = (item.equipment || '').toLowerCase();
+      if (isCurrentDumbbell && candEq.includes('dumbbell')) score += 5;
+      else if (isCurrentBarbell && candEq.includes('barbell')) score += 5;
+      else if (isCurrentKettlebell && candEq.includes('kettlebell')) score += 5;
+      else if (isCurrentBand && candEq.includes('band')) score += 5;
 
       const isJointSafe = activeInjuriesList.length > 0;
       return {
@@ -788,7 +829,7 @@ export default function WorkoutsTabScreen() {
     });
 
     ranked.sort((a, b) => b.score - a.score);
-    return ranked.slice(0, 5);
+    return ranked.slice(0, 10);
   };
 
   const openSwapModal = async (exercise: any) => {
