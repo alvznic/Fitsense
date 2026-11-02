@@ -19,6 +19,9 @@ import {
   Pause,
   Sun,
   Moon,
+  CreditCard,
+  Clock,
+  Sparkles,
 } from 'lucide-react';
 import logoLight from '../assets/logo-fitsense-light.png';
 import logoDark from '../assets/logo-fitsense.png';
@@ -518,6 +521,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
   const [activeStepIdx, setActiveStepIdx] = useState(0);
   const [isStepAutoPlaying, setIsStepAutoPlaying] = useState(true);
   const [openFaqId, setOpenFaqId] = useState<string>(FAQ_ITEMS[0].id);
+  const [pricingBillingCycle, setPricingBillingCycle] = useState<'monthly' | 'yearly'>('yearly');
 
   const toggleTheme = () => {
     const nextTheme = isDark ? 'light' : 'dark';
@@ -547,7 +551,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
       setScrollProgress(pct);
       setHeroParallaxY(Math.min(28, scrollTop * 0.05));
 
-      const sections = ['home', 'about', 'features', 'how-it-works', 'faq'];
+      const sections = ['home', 'about', 'features', 'how-it-works', 'pricing', 'faq'];
       for (let i = sections.length - 1; i >= 0; i--) {
         const el = document.getElementById(sections[i]);
         if (el) {
@@ -736,6 +740,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                 { label: 'About', id: 'about' },
                 { label: 'Features', id: 'features' },
                 { label: 'How It Works', id: 'how-it-works' },
+                { label: 'Pricing', id: 'pricing' },
                 { label: 'FAQ', id: 'faq' },
               ].map((item) => {
                 const isCurrent = activeNavSection === item.id;
@@ -842,6 +847,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                 { label: 'About', id: 'about' },
                 { label: 'Features', id: 'features' },
                 { label: 'How It Works', id: 'how-it-works' },
+                { label: 'Pricing', id: 'pricing' },
                 { label: 'FAQ', id: 'faq' },
               ].map((item) => (
                 <a
@@ -2088,6 +2094,321 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
           </div>
         </section>
 
+        {/* -- PRICING & SUBSCRIPTIONS SECTION ----------------------------- */}
+        <section
+          id="pricing"
+          className={`relative py-16 sm:py-20 lg:py-24 border-b overflow-hidden transition-colors duration-300 ${isDark
+            ? 'bg-[#0B0B0E] border-white/[0.08]'
+            : 'bg-white border-slate-200'
+            }`}
+        >
+          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <RevealBlock className="text-center mb-12">
+              <div className="flex justify-center mb-2">
+                <span
+                  className={`inline-flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider ${isDark ? 'text-[#F87171]' : 'text-[#C8102E]'
+                    }`}
+                >
+                  <span className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse" />
+                  <span>Simple Transparent Pricing · All Access</span>
+                </span>
+              </div>
+              <h2
+                className={`text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-[#0F172A]'
+                  }`}
+              >
+                Start Free. <span className={isDark ? 'text-[#EF4444]' : 'text-[#C8102E]'}>Unlock Everything.</span>
+              </h2>
+              <p
+                className={`text-sm sm:text-base mt-3 max-w-2xl mx-auto ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
+                  }`}
+              >
+                Every subscription and free trial grants 100% unrestricted access to all AI tracking, custom workout plans, and exercise datasets. Choose the rhythm that fits your goals.
+              </p>
+
+              {/* Billing Cycle Switch */}
+              <div className="mt-8 inline-flex items-center p-1.5 rounded-2xl border border-white/10 bg-zinc-900/60 backdrop-blur-md">
+                <button
+                  type="button"
+                  onClick={() => setPricingBillingCycle('monthly')}
+                  className={`px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+                    pricingBillingCycle === 'monthly'
+                      ? 'bg-[#C8102E] text-white shadow-md'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  Monthly Billing
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPricingBillingCycle('yearly')}
+                  className={`relative px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 ${
+                    pricingBillingCycle === 'yearly'
+                      ? 'bg-[#C8102E] text-white shadow-md'
+                      : 'text-zinc-400 hover:text-white'
+                  }`}
+                >
+                  <span>Yearly Billing</span>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                    Save 33%
+                  </span>
+                </button>
+              </div>
+            </RevealBlock>
+
+            {/* Plans Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8 items-stretch">
+              {/* Card 1: 14-Day Free Trial */}
+              <RevealBlock delayMs={50} className="flex">
+                <div
+                  className={`w-full rounded-2xl border p-7 sm:p-8 flex flex-col justify-between transition-all duration-300 hover:border-blue-500/40 ${
+                    isDark
+                      ? 'bg-[#131318] border-white/10 shadow-lg'
+                      : 'bg-slate-50 border-slate-200 shadow-md'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-4">
+                      <span className="px-3 py-1 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/30 flex items-center gap-1.5">
+                        <Clock className="w-3.5 h-3.5" />
+                        14-Day Free Trial
+                      </span>
+                      <span className="text-xs font-mono text-zinc-500">Zero Risk</span>
+                    </div>
+
+                    <h3 className={`text-xl font-bold ${isDark ? 'text-white' : 'text-zinc-900'}`}>
+                      Free Trial
+                    </h3>
+                    <p className={`text-xs mt-1.5 min-h-[34px] leading-relaxed ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
+                      Experience full access for 14 days. No upfront payment or credit card required.
+                    </p>
+
+                    <div className="mt-5 mb-6 flex items-baseline gap-1.5">
+                      <span className={`text-4xl font-extrabold ${isDark ? 'text-white' : 'text-zinc-900'}`}>
+                        $0
+                      </span>
+                      <span className="text-xs font-medium text-zinc-500">/ 14 days full access</span>
+                    </div>
+
+                    <div className="space-y-3 pt-5 border-t border-white/10">
+                      <p className="text-xs font-bold uppercase tracking-wider text-blue-400">
+                        All Benefits Unlocked:
+                      </p>
+                      {[
+                        'Full Real-Time AI Camera Pose Tracking',
+                        'Real-time Rep Counting & Form Guidance',
+                        'Personalized Weekly AI Workout Plans',
+                        'Access to All Exercise Video Datasets',
+                        'Joint Angle Lockout & Posture Verification',
+                      ].map((item, idx) => (
+                        <div key={idx} className="flex items-start gap-2.5 text-xs text-zinc-300">
+                          <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
+                          <span>{item}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="mt-8">
+                    <button
+                      type="button"
+                      onClick={onAdminLogin}
+                      className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 hover:bg-blue-500 text-white transition-colors shadow-md text-center block"
+                    >
+                      Start 14-Day Free Trial
+                    </button>
+                    <p className="text-[11px] text-center text-zinc-500 mt-2">
+                      Instant activation • No credit card needed
+                    </p>
+                  </div>
+                </div>
+              </RevealBlock>
+
+              {/* Card 2: Pro Monthly */}
+              <RevealBlock delayMs={100} className="flex">
+                <div
+                  className={`w-full rounded-2xl border p-7 sm:p-8 flex flex-col justify-between transition-all duration-300 ${
+                    pricingBillingCycle === 'monthly'
+                      ? 'border-[#C8102E] ring-2 ring-[#C8102E]/30'
+                      : 'border-white/10'
+                  } ${
+                    isDark
+                      ? 'bg-[#131318] shadow-lg'
+                      : 'bg-white border-slate-200 shadow-md'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-4">
+                      <span className="px-3 py-1 rounded-full text-xs font-semibold bg-zinc-800 text-zinc-200 border border-white/10 flex items-center gap-1.5">
+                        <CreditCard className="w-3.5 h-3.5 text-zinc-400" />
+                        Monthly Plan
+                      </span>
+                      <span className="text-xs font-mono text-zinc-500">Flexible</span>
+                    </div>
+
+                    <h3 className={`text-xl font-bold ${isDark ? 'text-white' : 'text-zinc-900'}`}>
+                      Pro Monthly
+                    </h3>
+                    <p className={`text-xs mt-1.5 min-h-[34px] leading-relaxed ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
+                      Month-to-month freedom. Complete access with the flexibility to cancel anytime.
+                    </p>
+
+                    <div className="mt-5 mb-6 flex items-baseline gap-1.5">
+                      <span className={`text-4xl font-extrabold ${isDark ? 'text-white' : 'text-zinc-900'}`}>
+                        $9.99
+                      </span>
+                      <span className="text-xs font-medium text-zinc-500">/ month</span>
+                    </div>
+
+                    <div className="space-y-3 pt-5 border-t border-white/10">
+                      <p className="text-xs font-bold uppercase tracking-wider text-zinc-400">
+                        All Benefits Unlocked:
+                      </p>
+                      {[
+                        'Everything in 14-Day Free Trial',
+                        'Unlimited AI Workout Plan Generations',
+                        'Full Exercise Dataset & Angle Reference Library',
+                        'Biometrics, Calorie & Rep Accuracy Analytics',
+                        'Cross-Platform Cloud Sync & History',
+                        'Cancel anytime in 1 click',
+                      ].map((item, idx) => (
+                        <div key={idx} className="flex items-start gap-2.5 text-xs text-zinc-300">
+                          <CheckCircle2 className="w-4 h-4 text-[#EF4444] shrink-0 mt-0.5" />
+                          <span>{item}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="mt-8">
+                    <button
+                      type="button"
+                      onClick={onAdminLogin}
+                      className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-zinc-800 hover:bg-zinc-700 text-white border border-white/10 transition-colors shadow-sm text-center block"
+                    >
+                      Subscribe Monthly
+                    </button>
+                    <p className="text-[11px] text-center text-zinc-500 mt-2">
+                      Billed monthly • Cancel anytime
+                    </p>
+                  </div>
+                </div>
+              </RevealBlock>
+
+              {/* Card 3: Pro Yearly (Featured) */}
+              <RevealBlock delayMs={150} className="flex">
+                <div
+                  className={`w-full rounded-2xl border p-7 sm:p-8 flex flex-col justify-between transition-all duration-300 relative overflow-hidden ${
+                    pricingBillingCycle === 'yearly'
+                      ? 'border-emerald-500 ring-2 ring-emerald-500/30'
+                      : 'border-white/10'
+                  } ${
+                    isDark
+                      ? 'bg-gradient-to-b from-[#181820] to-[#121216] shadow-xl'
+                      : 'bg-white border-emerald-200 shadow-xl'
+                  }`}
+                >
+                  {/* Top highlight banner */}
+                  <div className="absolute top-0 inset-x-0 bg-gradient-to-r from-emerald-500 via-[#EF4444] to-emerald-500 h-1.5" />
+
+                  <div>
+                    <div className="flex items-center justify-between gap-2 mb-4">
+                      <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 flex items-center gap-1.5 shadow-sm">
+                        <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
+                        Best Value · 2 Months Free
+                      </span>
+                      <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">Save 33%</span>
+                    </div>
+
+                    <h3 className={`text-xl font-bold ${isDark ? 'text-white' : 'text-zinc-900'}`}>
+                      Pro Yearly
+                    </h3>
+                    <p className={`text-xs mt-1.5 min-h-[34px] leading-relaxed ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
+                      The ultimate high-performance fitness commitment. Complete access for an entire year.
+                    </p>
+
+                    <div className="mt-5 mb-6">
+                      <div className="flex items-baseline gap-1.5">
+                        <span className={`text-4xl font-extrabold ${isDark ? 'text-white' : 'text-zinc-900'}`}>
+                          $79.99
+                        </span>
+                        <span className="text-xs font-medium text-zinc-500">/ year</span>
+                      </div>
+                      <div className="text-[11px] text-emerald-400 font-semibold mt-1">
+                        Only ~$6.67 / month • Saves $39.89 annually
+                      </div>
+                    </div>
+
+                    <div className="space-y-3 pt-5 border-t border-white/10">
+                      <p className="text-xs font-bold uppercase tracking-wider text-emerald-400">
+                        Everything Included, Unrestricted:
+                      </p>
+                      {[
+                        'All features in Monthly Plan included',
+                        '2 Full Months Free (Save 33%)',
+                        'VIP Early Access to New Exercise Models',
+                        'High-speed Dedicated AI Tracking Compute',
+                        'Complete Multi-Angle Video Datasets Access',
+                        '365 Days of Guaranteed Athletic Progression',
+                      ].map((item, idx) => (
+                        <div key={idx} className="flex items-start gap-2.5 text-xs text-zinc-200">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                          <span className="font-medium">{item}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="mt-8">
+                    <button
+                      type="button"
+                      onClick={onAdminLogin}
+                      className="w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-zinc-950 transition-all shadow-lg shadow-emerald-500/20 text-center block"
+                    >
+                      Subscribe Yearly — Save 33%
+                    </button>
+                    <p className="text-[11px] text-center text-zinc-500 mt-2">
+                      Billed annually ($79.99/yr) • Cancel anytime
+                    </p>
+                  </div>
+                </div>
+              </RevealBlock>
+            </div>
+
+            {/* Unrestricted Full Access Guarantee Banner */}
+            <RevealBlock delayMs={200} className="mt-12">
+              <div
+                className={`p-6 sm:p-8 rounded-2xl border flex flex-col md:flex-row items-center justify-between gap-6 ${
+                  isDark
+                    ? 'bg-[#111116] border-white/10'
+                    : 'bg-emerald-50/50 border-emerald-200'
+                }`}
+              >
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+                    <ShieldCheck className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h4 className={`text-base font-bold ${isDark ? 'text-white' : 'text-zinc-900'}`}>
+                      The FitSense Full Access Guarantee
+                    </h4>
+                    <p className={`text-xs sm:text-sm mt-1 max-w-2xl leading-relaxed ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
+                      We don't believe in paywalling exercises or locking routine regenerations behind complex tiers. Whether you are on the 14-day free trial, monthly, or yearly plan, you gain 100% full access to every single feature, model, and dataset in FitSense.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={onAdminLogin}
+                  className="px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white text-zinc-950 hover:bg-zinc-100 transition-colors shrink-0 shadow-sm"
+                >
+                  Explore Studio
+                </button>
+              </div>
+            </RevealBlock>
+          </div>
+        </section>
+
         <section
           id="faq"
           className={`relative py-16 sm:py-20 lg:py-24 border-b overflow-hidden transition-colors duration-300 ${isDark
@@ -2364,6 +2685,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                   { label: 'Why FitSense', id: 'about' },
                   { label: 'Capabilities', id: 'features' },
                   { label: 'How It Works', id: 'how-it-works' },
+                  { label: 'Pricing & Plans', id: 'pricing' },
                   { label: 'FAQ', id: 'faq' },
                 ].map((link) => (
                   <li key={link.id}>

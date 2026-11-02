@@ -312,6 +312,13 @@ export class AdminController {
       provider: c.User?.provider ?? 'LOCAL',
       sessionCount: c.workoutSessions?.length ?? 0,
       status: (c.workoutSessions?.length ?? 0) > 0 ? 'Active' : 'Inactive',
+      subscriptionTier: c.subscriptionTier ?? 'FREE_TRIAL',
+      subscriptionStatus: c.subscriptionStatus ?? 'TRIALING',
+      isSubscribed: Boolean(c.isSubscribed),
+      trialStartDate: c.trialStartDate ? c.trialStartDate.toISOString() : null,
+      trialEndDate: c.trialEndDate ? c.trialEndDate.toISOString() : null,
+      subscriptionStartDate: c.subscriptionStartDate ? c.subscriptionStartDate.toISOString() : null,
+      subscriptionEndDate: c.subscriptionEndDate ? c.subscriptionEndDate.toISOString() : null,
     });
 
     return customers.map(formatCustomer);
@@ -343,6 +350,9 @@ export class AdminController {
       environment?: string;
       dislikes?: string[];
       pacing?: string;
+      subscriptionTier?: string;
+      subscriptionStatus?: string;
+      isSubscribed?: boolean;
     },
   ) {
     await this.assertAdmin(req);
@@ -396,6 +406,9 @@ export class AdminController {
     if (body.environment !== undefined) customerUpdateData.environment = body.environment;
     if (body.dislikes !== undefined) customerUpdateData.dislikes = body.dislikes;
     if (body.pacing !== undefined) customerUpdateData.pacing = body.pacing;
+    if (body.subscriptionTier !== undefined) customerUpdateData.subscriptionTier = body.subscriptionTier;
+    if (body.subscriptionStatus !== undefined) customerUpdateData.subscriptionStatus = body.subscriptionStatus;
+    if (body.isSubscribed !== undefined) customerUpdateData.isSubscribed = Boolean(body.isSubscribed);
 
     // If email is being updated, check if it is taken
     if (body.email && body.email.trim().toLowerCase() !== customer.User.email.toLowerCase()) {
@@ -461,6 +474,13 @@ export class AdminController {
       provider: c.User?.provider ?? 'LOCAL',
       sessionCount: c.workoutSessions?.length ?? 0,
       status: (c.workoutSessions?.length ?? 0) > 0 ? 'Active' : 'Inactive',
+      subscriptionTier: c.subscriptionTier ?? 'FREE_TRIAL',
+      subscriptionStatus: c.subscriptionStatus ?? 'TRIALING',
+      isSubscribed: Boolean(c.isSubscribed),
+      trialStartDate: c.trialStartDate ? c.trialStartDate.toISOString() : null,
+      trialEndDate: c.trialEndDate ? c.trialEndDate.toISOString() : null,
+      subscriptionStartDate: c.subscriptionStartDate ? c.subscriptionStartDate.toISOString() : null,
+      subscriptionEndDate: c.subscriptionEndDate ? c.subscriptionEndDate.toISOString() : null,
     });
 
     return formatCustomer(updatedCustomer);

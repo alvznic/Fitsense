@@ -8,11 +8,12 @@ import {
   LogOut,
   X,
   TrendingUp,
+  CreditCard,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import logoImage from '../assets/logo-fitsense-light.png';
 
-export type PageKey = 'dashboard' | 'users' | 'workouts' | 'exercises' | 'datasets' | 'activity' | 'performance';
+export type PageKey = 'dashboard' | 'users' | 'subscriptions' | 'workouts' | 'exercises' | 'datasets' | 'activity' | 'performance';
 
 interface NavItem {
   key: PageKey;
@@ -36,6 +37,7 @@ const navSections: NavSection[] = [
     title: 'Operations',
     items: [
       { key: 'users', label: 'Users', icon: <Users className="w-4 h-4" /> },
+      { key: 'subscriptions', label: 'Subscriptions', icon: <CreditCard className="w-4 h-4" /> },
       { key: 'workouts', label: 'Workouts', icon: <Dumbbell className="w-4 h-4" /> },
       { key: 'exercises', label: 'Exercises', icon: <Zap className="w-4 h-4" /> },
     ],

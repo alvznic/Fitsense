@@ -55,6 +55,13 @@ model customers {
   dislikes        String[]
   pacing          String?
   currentProgramName String?
+  subscriptionTier      String?       @default("FREE_TRIAL")
+  subscriptionStatus    String?       @default("TRIALING")
+  trialStartDate        DateTime?     @default(now())
+  trialEndDate          DateTime?
+  subscriptionStartDate DateTime?
+  subscriptionEndDate   DateTime?
+  isSubscribed          Boolean       @default(false)
   workoutPlans    WorkoutPlan[]
   workoutSessions WorkoutSession[]
   User            User          @relation(fields: [userid], references: [id], onDelete: Cascade, map: "customers_userId_fkey")

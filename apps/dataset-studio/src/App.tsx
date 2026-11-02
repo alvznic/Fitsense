@@ -8,9 +8,10 @@ import { Workouts } from './pages/Workouts';
 import { Exercises } from './pages/Exercises';
 import { Datasets } from './pages/Datasets';
 import { Performance } from './pages/Performance';
+import { Subscriptions } from './pages/Subscriptions';
 import type { PageKey } from './components/Sidebar';
 
-const VALID_PAGES: PageKey[] = ['dashboard', 'users', 'workouts', 'exercises', 'datasets', 'activity', 'performance'];
+const VALID_PAGES: PageKey[] = ['dashboard', 'users', 'subscriptions', 'workouts', 'exercises', 'datasets', 'activity', 'performance'];
 const LOGIN_ROUTES = ['login', 'admin', 'admin-login'];
 
 type RouteMode = 'landing' | 'login' | 'admin';
@@ -193,6 +194,8 @@ function App() {
         return <Dashboard onNavigate={handleNavigate} />;
       case 'users':
         return <Users />;
+      case 'subscriptions':
+        return <Subscriptions onNavigate={handleNavigate} />;
       case 'workouts':
         return <Workouts />;
       case 'exercises':

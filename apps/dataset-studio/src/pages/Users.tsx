@@ -23,6 +23,9 @@ import {
   Mail,
   ShieldCheck,
   Activity,
+  CreditCard,
+  Sparkles,
+  Clock,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import axios from 'axios';
@@ -58,6 +61,13 @@ export interface User {
   provider: string;
   sessionCount: number;
   status: 'Active' | 'Inactive';
+  subscriptionTier?: string;
+  subscriptionStatus?: string;
+  isSubscribed?: boolean;
+  trialStartDate?: string | null;
+  trialEndDate?: string | null;
+  subscriptionStartDate?: string | null;
+  subscriptionEndDate?: string | null;
 }
 
 function calculateBMI(heightCm?: number | null, weightKg?: number | null, weightUnit?: string | null) {
@@ -482,6 +492,7 @@ export const Users: React.FC = () => {
                   <th className="px-5 py-3.5">Email Address</th>
                   <th className="px-4 py-3.5">Provider</th>
                   <th className="px-4 py-3.5">Account Status</th>
+                  <th className="px-4 py-3.5">Subscription</th>
                   <th className="px-4 py-3.5">Registered</th>
                   <th className="px-5 py-3.5 text-right">Actions</th>
                 </tr>
@@ -489,7 +500,7 @@ export const Users: React.FC = () => {
               <tbody>
                 {loading && (
                   <tr>
-                    <td colSpan={6} className="text-center py-16">
+                    <td colSpan={7} className="text-center py-16">
                       <div className="flex flex-col items-center gap-2 text-zinc-400">
                         <RefreshCw className="w-6 h-6 animate-spin" />
                         <span className="text-sm">Loading users...</span>
@@ -535,6 +546,26 @@ export const Users: React.FC = () => {
                           <span className="inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 uppercase tracking-wider">
                             {user.provider || 'LOCAL'}
                           </span>
+                        </td>
+
+                        {/* Subscription Tier */}
+                        <td className="px-4 py-3.5">
+                          {user.subscriptionTier === 'YEARLY' ? (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              <Sparkles className="w-3 h-3 text-emerald-500" />
+                              Yearly ($79.99)
+                            </span>
+                          ) : user.subscriptionTier === 'MONTHLY' ? (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-700 border border-zinc-200">
+                              <CreditCard className="w-3 h-3 text-zinc-500" />
+                              Monthly ($9.99)
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                              <Clock className="w-3 h-3 text-blue-500" />
+                              14d Free Trial
+                            </span>
+                          )}
                         </td>
 
                         {/* Account Status */}
@@ -595,7 +626,7 @@ export const Users: React.FC = () => {
                   })}
                 {!loading && filtered.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="text-center py-12 text-zinc-400 text-sm">
+                    <td colSpan={7} className="text-center py-12 text-zinc-400 text-sm">
                       {users.length === 0
                         ? 'No users registered yet.'
                         : 'No users match your search.'}

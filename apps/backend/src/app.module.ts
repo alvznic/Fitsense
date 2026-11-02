@@ -4,6 +4,7 @@ import { AppController } from './app.controller';
 import { AuthModule } from './modules/auth/auth.module';
 import { PrismaModule } from './database/prisma.module';
 import { WorkoutModule } from './modules/workout/workout.module';
+import { SubscriptionModule } from './modules/subscription/subscription.module';
 
 @Module({
   imports: [
@@ -11,6 +12,7 @@ import { WorkoutModule } from './modules/workout/workout.module';
     PrismaModule,
     AuthModule,
     WorkoutModule,
+    SubscriptionModule,
   ],
   controllers: [AppController],
 })
