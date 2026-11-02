@@ -3,6 +3,8 @@ Dumbbell Shrugs Exercise Module
 ===============================
 Clinical-grade configuration, real-time biomechanics form analyzer,
 and forgiving rep counter for dumbbell shrugs targeting the upper trapezius.
+Includes debounced directional posture checks (leaning forward / backward)
+with strict anti-spam rate limiting.
 """
 
 import time
@@ -64,15 +66,17 @@ class DummyPoint3D:
 
 def analyze_form(pose_landmarks, state, current_prediction):
     """
-    Real-time biomechanics form analysis and forgiving rep counter for Dumbbell Shrugs.
-    Detects directional posture faults (leaning forward / backward, bent arms, torso swing)
-    while reliably counting completed shoulder contractions.
+    Real-time biomechanics form analysis and rep counter for Dumbbell Shrugs.
+    Features debounced posture evaluation to prevent feedback spam,
+    protected baselines immune to bad-posture poisoning, and forgiving rep counting.
     """
+    now = time.time()
+
     if "reps" not in state:
         state["reps"] = 0
         state["rep_count"] = 0
         state["stage"] = "down"
-        state["last_rep_time"] = time.time()
+        state["last_rep_time"] = now
         state["is_rep_valid"] = True
         state["last_error"] = None
         state["override_error"] = None
@@ -83,6 +87,14 @@ def analyze_form(pose_landmarks, state, current_prediction):
         state["torso_baseline"] = None
         state["lean_baseline"] = None
         state["max_rep_delta"] = 0.0
+        # Anti-spam persistence & cooldown counters
+        state["lean_fwd_frames"] = 0
+        state["lean_bwd_frames"] = 0
+        state["bent_arms_frames"] = 0
+        state["swing_frames"] = 0
+        state["last_posture_warn_time"] = 0.0
+        state["last_arm_warn_time"] = 0.0
+        state["last_swing_warn_time"] = 0.0
 
     if len(pose_landmarks) <= 24:
         return state, "not_ready"
@@ -97,7 +109,7 @@ def analyze_form(pose_landmarks, state, current_prediction):
     lh, rh = pose_landmarks[23], pose_landmarks[24]
 
     # 1. Camera Framing & Readiness Checks
-    if ls.visibility < 0.30 or rs.visibility < 0.30:
+    if ls.visibility < 0.28 or rs.visibility < 0.28:
         return state, "not_ready"
 
     shoulder_width = calculate_distance(ls, rs)
@@ -105,12 +117,12 @@ def analyze_form(pose_landmarks, state, current_prediction):
     ratio = shoulder_width / (torso_height + 0.0001)
 
     # User standing sideways or turned away
-    if nose.visibility < 0.30 or ratio < 0.35:
+    if nose.visibility < 0.28 or ratio < 0.32:
         return state, "not_ready"
 
-    # Upper limbs visibility (forgiving 0.25 threshold to prevent dropped tracking)
-    left_vis = (ls.visibility > 0.25 and le.visibility > 0.25 and lw.visibility > 0.25)
-    right_vis = (rs.visibility > 0.25 and re.visibility > 0.25 and rw.visibility > 0.25)
+    # Upper limbs visibility (forgiving 0.22 threshold to prevent dropped tracking)
+    left_vis = (ls.visibility > 0.22 and le.visibility > 0.22 and lw.visibility > 0.22)
+    right_vis = (rs.visibility > 0.22 and re.visibility > 0.22 and rw.visibility > 0.22)
     if not (left_vis and right_vis):
         state["both_arms_warning"] = True
         return state, "arms_hidden"
@@ -136,14 +148,14 @@ def analyze_form(pose_landmarks, state, current_prediction):
     l_norm_dist = (ls.y - l_ear_y) / torso_h
     r_norm_dist = (rs.y - r_ear_y) / torso_h
 
-    # Adaptive baseline: in resting 'down' state, smoothly track the relaxed shoulder baseline
+    # Adaptive baseline: in resting 'down' state, smoothly track relaxed shoulder baseline
     if state["stage"] == "down":
         if state["baseline_dist"] is None:
             state["baseline_dist"] = norm_dist
         else:
             state["baseline_dist"] = state["baseline_dist"] * 0.90 + norm_dist * 0.10
     else:
-        # During upward shrug, preserve baseline with very slow drift
+        # During upward shrug, preserve baseline with minimal drift
         if norm_dist > state["baseline_dist"]:
             state["baseline_dist"] = state["baseline_dist"] * 0.96 + norm_dist * 0.04
         else:
@@ -153,7 +165,7 @@ def analyze_form(pose_landmarks, state, current_prediction):
     l_shrug_delta = state["baseline_dist"] - l_norm_dist
     r_shrug_delta = state["baseline_dist"] - r_norm_dist
 
-    # Track maximum shrug elevation reached during the current repetition
+    # Track maximum shrug elevation reached during current repetition
     if state["stage"] == "up":
         if shrug_delta > state["max_rep_delta"]:
             state["max_rep_delta"] = shrug_delta
@@ -162,11 +174,18 @@ def analyze_form(pose_landmarks, state, current_prediction):
     active_errors = []
 
     # Rule A: Bent Arms (curling with biceps instead of shrugging)
-    # Generous 130 degree threshold to accommodate natural anatomical carrying angle
+    # 125 degree threshold to accommodate natural anatomical carrying angle
     l_elbow_angle = calculate_angle(ls, le, lw)
     r_elbow_angle = calculate_angle(rs, re, rw)
-    if l_elbow_angle < 130.0 or r_elbow_angle < 130.0:
-        active_errors.append("bent_arms")
+    if l_elbow_angle < 125.0 or r_elbow_angle < 125.0:
+        state["bent_arms_frames"] = state.get("bent_arms_frames", 0) + 1
+    else:
+        state["bent_arms_frames"] = max(0, state.get("bent_arms_frames", 0) - 2)
+
+    if state["bent_arms_frames"] >= 10:
+        if now - state.get("last_arm_warn_time", 0.0) > 6.0:
+            active_errors.append("bent_arms")
+            state["last_arm_warn_time"] = now
 
     # Rule B: Directional Torso Leaning (Pitch in Y-Z plane)
     avg_s_z = (ls.z + rs.z) / 2.0
@@ -184,22 +203,43 @@ def analyze_form(pose_landmarks, state, current_prediction):
     r_torso_lean = calculate_angle_3d(v_right_yz, rh_yz, rs_yz)
     avg_torso_lean = (l_torso_lean + r_torso_lean) / 2.0
 
+    # PROTECTED BASELINE: Only calibrate during calm, upright rest.
+    # Never adapt baseline while the user is actively leaning or moving (prevents baseline corruption!)
     if state.get("lean_baseline") is None:
         state["lean_baseline"] = avg_torso_lean
+    elif state["stage"] == "down" and abs(avg_torso_lean - state["lean_baseline"]) < 12.0:
+        state["lean_baseline"] = state["lean_baseline"] * 0.98 + avg_torso_lean * 0.02
+
+    lean_deviation = avg_torso_lean - state["lean_baseline"]
+
+    # Directional Leaning Checks:
+    # Requires 8 consecutive frames of sustained improper lean to trigger,
+    # and CLEARS IMMEDIATELY the moment the user stands upright!
+    is_leaning_fwd = (avg_s_z < avg_h_z - 0.08 and lean_deviation > 28.0)
+    is_leaning_bwd = (avg_s_z > avg_h_z + 0.08 and lean_deviation < -20.0)
+
+    if is_leaning_fwd:
+        state["lean_fwd_frames"] = state.get("lean_fwd_frames", 0) + 1
+        state["lean_bwd_frames"] = 0
+    elif is_leaning_bwd:
+        state["lean_bwd_frames"] = state.get("lean_bwd_frames", 0) + 1
+        state["lean_fwd_frames"] = 0
     else:
-        state["lean_baseline"] = state["lean_baseline"] * 0.99 + avg_torso_lean * 0.01
+        # Immediate reset when posture is upright
+        state["lean_fwd_frames"] = 0
+        state["lean_bwd_frames"] = 0
+        if state.get("override_error") in ["leaning_forward", "leaning_backward"]:
+            state["override_frames"] = 0
+            state["override_error"] = None
 
-    lean_deviation = abs(avg_torso_lean - state["lean_baseline"])
-
-    # MediaPipe: negative Z is closer to camera
-    if avg_s_z < avg_h_z - 0.05:
-        # Shoulders significantly in front of hips
-        if lean_deviation > 22.0:
-            active_errors.append("leaning_forward")
-    elif avg_s_z > avg_h_z + 0.05:
-        # Shoulders significantly behind hips (hyperextending lower back to heave weights)
-        if lean_deviation > 18.0:
-            active_errors.append("leaning_backward")
+    if state.get("lean_fwd_frames", 0) >= 8:
+        active_errors.append("leaning_forward")
+        if now - state.get("last_posture_warn_time", 0.0) > 6.0:
+            state["last_posture_warn_time"] = now
+    elif state.get("lean_bwd_frames", 0) >= 8:
+        active_errors.append("leaning_backward")
+        if now - state.get("last_posture_warn_time", 0.0) > 6.0:
+            state["last_posture_warn_time"] = now
 
     # Rule C: Torso Sway / Lateral Body Swing
     v_left = DummyPoint(lh.x, 0)
@@ -210,15 +250,22 @@ def analyze_form(pose_landmarks, state, current_prediction):
 
     if state["torso_baseline"] is None:
         state["torso_baseline"] = avg_torso_angle
-    else:
+    elif state["stage"] == "down" and abs(avg_torso_angle - state["torso_baseline"]) < 10.0:
         state["torso_baseline"] = state["torso_baseline"] * 0.98 + avg_torso_angle * 0.02
 
     torso_dev = abs(avg_torso_angle - state["torso_baseline"])
-    if torso_dev > 26.0:
-        active_errors.append("swinging_body")
+    if torso_dev > 28.0:
+        state["swing_frames"] = state.get("swing_frames", 0) + 1
+    else:
+        state["swing_frames"] = max(0, state.get("swing_frames", 0) - 2)
+
+    if state.get("swing_frames", 0) >= 10:
+        if now - state.get("last_swing_warn_time", 0.0) > 6.0:
+            active_errors.append("swinging_body")
+            state["last_swing_warn_time"] = now
 
     # Rule D: Uneven Shrug (one shoulder significantly higher than the other)
-    if shrug_delta > 0.035 and abs(l_shrug_delta - r_shrug_delta) > 0.09:
+    if shrug_delta > 0.038 and abs(l_shrug_delta - r_shrug_delta) > 0.10:
         active_errors.append("uneven_shrug")
 
     # 4. Form Verdict & HUD Feedback
@@ -228,21 +275,20 @@ def analyze_form(pose_landmarks, state, current_prediction):
         final_prediction = active_errors
         state["idling_start"] = None
     elif shrug_delta > 0.025:
-        # User is actively contracting traps
+        # User is actively contracting traps with good form
         final_prediction = ["good_form"]
         state["idling_start"] = None
     else:
         # User is resting between reps
         if state.get("idling_start") is None:
-            state["idling_start"] = time.time()
+            state["idling_start"] = now
             final_prediction = [current_prediction]
-        elif time.time() - state["idling_start"] > 3.0:
+        elif now - state["idling_start"] > 3.0:
             final_prediction = ["lazy_idling"]
         else:
             final_prediction = [current_prediction]
 
-    # 5. Stage Transitions & Less-Strict Rep Counting
-    # Forgiving thresholds tuned for natural vertical scapular elevation
+    # 5. Stage Transitions & Forgiving Rep Counting
     UP_THRESHOLD = 0.032
     DOWN_THRESHOLD = 0.016
 
@@ -254,33 +300,33 @@ def analyze_form(pose_landmarks, state, current_prediction):
     elif shrug_delta < DOWN_THRESHOLD:
         if state["stage"] == "up":
             # Finishing contraction cycle back to neutral
-            rep_elapsed = time.time() - state["last_rep_time"]
+            rep_elapsed = now - state["last_rep_time"]
 
             # Half-rep check: only flag if elevation was virtually negligible
             if state["max_rep_delta"] < 0.022:
                 state["override_error"] = "incomplete_rep"
-                state["override_frames"] = 20
+                state["override_frames"] = 15
             else:
                 # Always increment rep count upon completing contraction cycle
                 state["reps"] += 1
                 state["rep_count"] = state["reps"]
                 print(f"  >> Dumbbell shrug rep counted! Total: {state['reps']}", flush=True)
 
-                # Pace and form coaching without swallowing the completed rep
+                # Pace and form coaching without swallowing completed rep
                 if rep_elapsed < 0.65:
                     state["override_error"] = "too_fast"
-                    state["override_frames"] = 20
+                    state["override_frames"] = 15
                 elif not state["is_rep_valid"] and state.get("last_error"):
                     state["override_error"] = state["last_error"]
-                    state["override_frames"] = 25
+                    state["override_frames"] = 15
 
-            state["last_rep_time"] = time.time()
+            state["last_rep_time"] = now
             state["stage"] = "down"
             state["is_rep_valid"] = True
             state["last_error"] = None
             state["max_rep_delta"] = 0.0
 
-    # 6. Apply Transient Overrides (e.g. leaning_forward, too_fast, incomplete_rep)
+    # 6. Apply Transient Overrides (e.g. too_fast, incomplete_rep)
     if state["override_frames"] > 0:
         final_prediction = [state["override_error"]]
         state["override_frames"] -= 1
