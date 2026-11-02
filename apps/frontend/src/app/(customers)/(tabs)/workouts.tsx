@@ -826,27 +826,17 @@ export default function WorkoutsTabScreen() {
         Haptics.selectionAsync();
       } catch {}
 
-      // Try backend swap endpoint
-      let backendSuccess = false;
-      try {
-        const res = await api.post(`/workouts/exercises/${selectedExerciseForSwap.id}/swap`, {
-          newExerciseName: alt.name,
-          targetWeight: alt.targetWeight,
-        });
+      const res = await api.post(`/workouts/exercises/${selectedExerciseForSwap.id}/swap`, {
+        newExerciseName: alt.name,
+        targetWeight: alt.targetWeight,
+      });
 
-        if (res.data?.data) {
-          const updatedPlan = res.data.data;
-          setWeeklyPlans((prev) =>
-            prev.map((p) => (p.id === updatedPlan.id ? { ...p, exercises: updatedPlan.exercises } : p))
-          );
-          backendSuccess = true;
-        }
-      } catch (backendErr) {
-        console.warn('Backend swap endpoint not deployed on VPS yet, applying optimistic local swap:', backendErr);
-      }
-
-      // If backend was not reached or returned 404, apply optimistic state update
-      if (!backendSuccess) {
+      if (res.data?.data) {
+        const updatedPlan = res.data.data;
+        setWeeklyPlans((prev) =>
+          prev.map((p) => (p.id === updatedPlan.id ? { ...p, exercises: updatedPlan.exercises } : p))
+        );
+      } else {
         setWeeklyPlans((prev) =>
           prev.map((p) => {
             const hasEx = p.exercises?.some(
@@ -870,6 +860,8 @@ export default function WorkoutsTabScreen() {
         );
       }
 
+      await fetchPlans();
+
       try {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       } catch {}
@@ -877,7 +869,7 @@ export default function WorkoutsTabScreen() {
       Alert.alert('Exercise Swapped', `Replaced with ${alt.name}. Your routine has been updated.`);
     } catch (err: any) {
       console.error('Failed to swap exercise:', err);
-      Alert.alert('Swap Failed', err?.response?.data?.message || 'Could not swap exercise. Please try again.');
+      Alert.alert('Swap Failed', err?.response?.data?.message || 'Could not save swap to server. Please ensure backend is updated.');
     } finally {
       setIsSwappingExercise(false);
     }

@@ -8,7 +8,7 @@ This guide outlines how to pull the latest changes from Git and reflect the rece
 > **Super Quick Deploy (Run directly from your local terminal):**
 
 ```bash
-ssh root@178.128.124.121 "cd /root/fitsense && git pull origin main && pm2 restart all"
+ssh root@178.128.124.121 "cd /root/fitsense && git pull origin main && cd apps/backend && npm run build && pm2 restart all"
 ```
 
 ---

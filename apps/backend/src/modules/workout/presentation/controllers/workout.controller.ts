@@ -262,6 +262,10 @@ export class WorkoutController {
       include: { exercises: { orderBy: { order: 'asc' } } },
     });
 
+    if (updatedPlan) {
+      (updatedPlan as any).programName = customer.currentProgramName || updatedPlan.programName || null;
+    }
+
     return {
       message: 'Exercise swapped successfully',
       data: updatedPlan,
