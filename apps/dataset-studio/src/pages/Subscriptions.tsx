@@ -180,7 +180,7 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
     });
 
     const totalPaid = monthlyCount + yearlyCount;
-    const estMrr = monthlyCount * 9.99 + (yearlyCount * 79.99) / 12;
+    const estMrr = monthlyCount * 299 + (yearlyCount * 2399) / 12;
 
     return {
       totalPaid,
@@ -289,7 +289,7 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
             Subscription & Membership Tiers
           </h1>
           <p className="text-sm text-zinc-400 mt-1">
-            Manage 14-day free trials, Monthly ($9.99) and Yearly ($79.99) memberships with unrestricted full access.
+            Manage 14-day free trials, Monthly (₱299) and Yearly (₱2,399) memberships with unrestricted full access.
           </p>
         </div>
 
@@ -321,16 +321,16 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
                 </span>
               </h3>
               <p className="text-xs text-zinc-400 mt-1 max-w-2xl leading-relaxed">
-                Both subscribers (Monthly &amp; Yearly) and active 14-day free trial users enjoy 100% full access to real-time AI pose tracking, customized multi-day workout routines, exercise library datasets, and advanced performance analytics.
+                Both subscribers (Monthly &amp; Yearly) and active 14-day free trial users enjoy 100% full access to real-time AI pose tracking, customized multi-day workout routines, exercise video guides, and advanced performance analytics.
               </p>
             </div>
           </div>
           <div className="flex items-center gap-2 self-start md:self-auto shrink-0">
             <div className="px-3 py-1.5 rounded-lg bg-zinc-800/80 border border-white/5 text-xs text-zinc-300">
-              <span className="text-emerald-400 font-semibold">$9.99</span> / mo
+              <span className="text-emerald-400 font-semibold">₱299</span> / mo
             </div>
             <div className="px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300 font-medium">
-              <span className="font-bold">$79.99</span> / yr (Save 33%)
+              <span className="font-bold">₱2,399</span> / yr (Save 33%)
             </div>
             <div className="px-3 py-1.5 rounded-lg bg-blue-500/10 border border-blue-500/30 text-xs text-blue-300 font-medium">
               14-Day Free Trial
@@ -398,7 +398,7 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
               <Sparkles className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl font-bold text-white mt-3">${stats.estMrr.toFixed(2)}</div>
+          <div className="text-2xl font-bold text-white mt-3">₱{stats.estMrr.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
           <div className="text-xs text-zinc-400 mt-1.5">
             Monthly Recurring Revenue
           </div>
@@ -514,12 +514,12 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
                         {isYearly ? (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
                             <Sparkles className="w-3.5 h-3.5" />
-                            Pro Yearly ($79.99)
+                            Pro Yearly (₱2,399)
                           </span>
                         ) : isMonthly ? (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-zinc-800 text-zinc-200 border border-white/10">
                             <CreditCard className="w-3.5 h-3.5 text-zinc-400" />
-                            Pro Monthly ($9.99)
+                            Pro Monthly (₱299)
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-blue-500/10 text-blue-400 border border-blue-500/30">

@@ -2110,7 +2110,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                     }`}
                 >
                   <span className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse" />
-                  <span>Simple Transparent Pricing � All Access</span>
+                  <span>Simple Transparent Pricing - All Access</span>
                 </span>
               </div>
               <h2
@@ -2123,7 +2123,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                 className={`text-sm sm:text-base mt-3 max-w-2xl mx-auto ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
                   }`}
               >
-                Every subscription and free trial grants 100% unrestricted access to all AI tracking, custom workout plans, and exercise datasets. Choose the rhythm that fits your goals.
+                Every subscription and free trial grants 100% unrestricted access to real-time AI camera tracking, customized workout routines, and performance analytics. Choose the rhythm that fits your goals.
               </p>
 
               {/* Billing Cycle Switch */}
@@ -2185,21 +2185,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
 
                     <div className="mt-5 mb-6 flex items-baseline gap-1.5">
                       <span className={`text-4xl font-extrabold ${isDark ? 'text-white' : 'text-zinc-900'}`}>
-                        $0
+                        ₱0
                       </span>
                       <span className="text-xs font-medium text-zinc-500">/ 14 days full access</span>
                     </div>
 
                     <div className="space-y-3 pt-5 border-t border-white/10">
                       <p className="text-xs font-bold uppercase tracking-wider text-blue-400">
-                        All Benefits Unlocked:
+                        What You Get:
                       </p>
                       {[
                         'Full Real-Time AI Camera Pose Tracking',
                         'Real-time Rep Counting & Form Guidance',
                         'Personalized Weekly AI Workout Plans',
-                        'Access to All Exercise Video Datasets',
                         'Joint Angle Lockout & Posture Verification',
+                        'Workout Logging & Calorie Burn Analytics',
                       ].map((item, idx) => (
                         <div key={idx} className="flex items-start gap-2.5 text-xs text-zinc-300">
                           <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
@@ -2218,7 +2218,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                       Start 14-Day Free Trial
                     </button>
                     <p className="text-[11px] text-center text-zinc-500 mt-2">
-                      Instant activation � No credit card needed
+                      Instant activation - No credit card needed
                     </p>
                   </div>
                 </div>
@@ -2255,19 +2255,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
 
                     <div className="mt-5 mb-6 flex items-baseline gap-1.5">
                       <span className={`text-4xl font-extrabold ${isDark ? 'text-white' : 'text-zinc-900'}`}>
-                        $9.99
+                        ₱299
                       </span>
                       <span className="text-xs font-medium text-zinc-500">/ month</span>
                     </div>
 
                     <div className="space-y-3 pt-5 border-t border-white/10">
                       <p className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                        All Benefits Unlocked:
+                        All Features Included:
                       </p>
                       {[
                         'Everything in 14-Day Free Trial',
                         'Unlimited AI Workout Plan Generations',
-                        'Full Exercise Dataset & Angle Reference Library',
+                        'Real-time Posture & Alignment Guidance',
                         'Biometrics, Calorie & Rep Accuracy Analytics',
                         'Cross-Platform Cloud Sync & History',
                         'Cancel anytime in 1 click',
@@ -2289,7 +2289,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                       Subscribe Monthly
                     </button>
                     <p className="text-[11px] text-center text-zinc-500 mt-2">
-                      Billed monthly � Cancel anytime
+                      Billed monthly (₱299/mo) - Cancel anytime
                     </p>
                   </div>
                 </div>
@@ -2315,7 +2315,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                     <div className="flex items-center justify-between gap-2 mb-4">
                       <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 flex items-center gap-1.5 shadow-sm">
                         <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-                        Best Value � 2 Months Free
+                        Best Value - 2 Months Free
                       </span>
                       <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">Save 33%</span>
                     </div>
@@ -2324,18 +2324,18 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                       Pro Yearly
                     </h3>
                     <p className={`text-xs mt-1.5 min-h-[34px] leading-relaxed ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
-                      The ultimate high-performance fitness commitment. Complete access for an entire year.
+                      The ultimate fitness investment. Full access for an entire year at our lowest rate.
                     </p>
 
                     <div className="mt-5 mb-6">
                       <div className="flex items-baseline gap-1.5">
                         <span className={`text-4xl font-extrabold ${isDark ? 'text-white' : 'text-zinc-900'}`}>
-                          $79.99
+                          ₱2,399
                         </span>
                         <span className="text-xs font-medium text-zinc-500">/ year</span>
                       </div>
                       <div className="text-[11px] text-emerald-400 font-semibold mt-1">
-                        Only ~$6.67 / month � Saves $39.89 annually
+                        Only ~₱199.90 / month - Saves ₱1,189 annually
                       </div>
                     </div>
 
@@ -2346,10 +2346,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                       {[
                         'All features in Monthly Plan included',
                         '2 Full Months Free (Save 33%)',
-                        'VIP Early Access to New Exercise Models',
-                        'High-speed Dedicated AI Tracking Compute',
-                        'Complete Multi-Angle Video Datasets Access',
-                        '365 Days of Guaranteed Athletic Progression',
+                        'Early Access to New Exercises & Routines',
+                        'Priority Cloud Sync & Fast Routine Generation',
+                        'Year-round Guided Workout Tracking',
+                        '14-Day Money-Back Guarantee',
                       ].map((item, idx) => (
                         <div key={idx} className="flex items-start gap-2.5 text-xs text-zinc-200">
                           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
@@ -2365,10 +2365,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                       onClick={onAdminLogin}
                       className="w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-zinc-950 transition-all shadow-lg shadow-emerald-500/20 text-center block"
                     >
-                      Subscribe Yearly � Save 33%
+                      Subscribe Yearly - Save 33%
                     </button>
                     <p className="text-[11px] text-center text-zinc-500 mt-2">
-                      Billed annually ($79.99/yr) � Cancel anytime
+                      Billed annually (₱2,399/yr) - Cancel anytime
                     </p>
                   </div>
                 </div>
@@ -2390,10 +2390,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                   </div>
                   <div>
                     <h4 className={`text-base font-bold ${isDark ? 'text-white' : 'text-zinc-900'}`}>
-                      The FitSense Full Access Guarantee
+                      The FitSense All-Access Guarantee
                     </h4>
                     <p className={`text-xs sm:text-sm mt-1 max-w-2xl leading-relaxed ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
-                      We don't believe in paywalling exercises or locking routine regenerations behind complex tiers. Whether you are on the 14-day free trial, monthly, or yearly plan, you gain 100% full access to every single feature, model, and dataset in FitSense.
+                      We believe in honest, straightforward fitness. Whether you are on the 14-day free trial, monthly, or yearly plan, you gain complete access to every guided workout, real-time AI tracking feature, and workout analytics with zero artificial paywalls.
                     </p>
                   </div>
                 </div>
@@ -2402,7 +2402,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                   onClick={onAdminLogin}
                   className="px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white text-zinc-950 hover:bg-zinc-100 transition-colors shrink-0 shadow-sm"
                 >
-                  Explore Studio
+                  Get Started
                 </button>
               </div>
             </RevealBlock>

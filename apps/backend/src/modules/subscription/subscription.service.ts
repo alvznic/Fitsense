@@ -22,12 +22,12 @@ export interface PlanDefinition {
 }
 
 const ALL_BENEFITS: string[] = [
-  'Full access to AI Pose Tracking and real-time form correction',
-  'Unlimited smart workout plan generation tailored to biometrics',
-  'Access to all exercise video datasets and 3D skeleton models',
-  'In-depth performance analytics, calorie burn, and rep accuracy',
-  'Cross-platform cloud sync between mobile and web dashboard',
-  'Priority access to newly trained movement recognition models',
+  'Real-time AI camera pose tracking and exercise form feedback',
+  'Personalized weekly workout routines built for your fitness goals',
+  'Automatic rep counting and posture accuracy guidance',
+  'Detailed progress stats, workout logs, and calorie tracking',
+  'Seamless sync across your mobile devices',
+  'Regular updates with new guided exercises and fitness programs',
 ];
 
 const SUBSCRIPTION_PLANS: PlanDefinition[] = [
@@ -36,31 +36,31 @@ const SUBSCRIPTION_PLANS: PlanDefinition[] = [
     name: '14-Day Free Trial',
     billingCycle: 'trial',
     price: 0,
-    currency: 'USD',
+    currency: 'PHP',
     trialDays: 14,
-    description: 'Experience the full power of FitSense risk-free with zero commitment.',
+    description: 'Try FitSense free for 14 days. Zero commitment, no credit card required.',
     features: ALL_BENEFITS,
   },
   {
     id: 'monthly',
     name: 'Pro Monthly',
     billingCycle: 'monthly',
-    price: 9.99,
-    currency: 'USD',
+    price: 299,
+    currency: 'PHP',
     trialDays: 0,
-    description: 'Flexible month-to-month access to every FitSense feature. Cancel anytime.',
+    description: 'Flexible month-to-month access to all features. Cancel anytime.',
     features: ALL_BENEFITS,
   },
   {
     id: 'yearly',
     name: 'Pro Yearly',
     billingCycle: 'yearly',
-    price: 79.99,
-    currency: 'USD',
+    price: 2399,
+    currency: 'PHP',
     trialDays: 0,
     highlight: true,
     savingsBadge: 'Save 33% (2 Months Free)',
-    description: 'The ultimate fitness investment. Full access for an entire year at the best rate.',
+    description: 'Best value for dedicated fitness progress. Full year access for only ₱199.90/month.',
     features: ALL_BENEFITS,
   },
 ];
