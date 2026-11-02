@@ -6,9 +6,10 @@ This guide outlines how to pull the latest changes from Git and reflect the rece
 
 > [!TIP]
 > **Super Quick Deploy (Run directly from your local terminal):**
-> ```bash
-> ssh root@178.128.124.121 "cd /root/FIT-SENSE-MOBILE-APP && git pull origin main && cd apps/backend && npm run build && pm2 restart all"
-> ```
+
+```bash
+ssh root@178.128.124.121 "cd /root/fitsense && git pull origin main && pm2 restart all"
+```
 
 ---
 
@@ -39,9 +40,7 @@ ssh root@178.128.124.121
 Locate your project folder on the server (typically in `/root` or `/var/www`):
 
 ```bash
-cd /root/FIT-SENSE-MOBILE-APP
-# Or your specific path, e.g.:
-# cd /var/www/fitsense
+cd /root/fitsense
 ```
 
 ---
@@ -152,23 +151,21 @@ Choose the one that best fits your workflow:
 Run this single command in your local PowerShell or Git Bash to pull, build, and restart the server automatically:
 
 ```bash
-ssh root@178.128.124.121 "cd /root/FIT-SENSE-MOBILE-APP && git pull origin main && cd apps/backend && npm run build && pm2 restart all"
+ssh root@178.128.124.121 "cd /root/fitsense && git pull origin main && pm2 restart all"
 ```
 
 ---
 
 ### Option 2: Fastest Quick Pull (When already inside the server terminal)
-Since only TypeScript code was modified (no new `package.json` dependencies), you can skip `npm install` and deploy in under 5 seconds:
-
 ```bash
-cd /root/FIT-SENSE-MOBILE-APP && git pull origin main && cd apps/backend && npm run build && pm2 restart all
+cd /root/fitsense && git pull origin main && pm2 restart all
 ```
 
 ---
 
 ### Option 3: Full Clean Pull & Restart (Prisma + Build + PM2 Logs)
 ```bash
-cd /root/FIT-SENSE-MOBILE-APP && git pull origin main && cd apps/backend && npm install && npx prisma generate && npm run build && pm2 restart all && pm2 logs --lines 20
+cd /root/fitsense && git pull origin main && cd apps/backend && npm install && npx prisma generate && npm run build && pm2 restart all && pm2 logs --lines 20
 ```
 
 ---
