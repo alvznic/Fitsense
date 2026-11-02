@@ -90,6 +90,12 @@ function App() {
     }
   });
 
+  const handleBackToLanding = () => {
+    setRouteMode('landing');
+    window.location.hash = '';
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  };
+
   const handleOpenAdminLogin = () => {
     setRouteMode('login');
     window.location.hash = 'login';
@@ -185,7 +191,7 @@ function App() {
   }
 
   if (routeMode === 'login' || !currentUser || !authToken) {
-    return <Login onLoginSuccess={handleLoginSuccess} />;
+    return <Login onLoginSuccess={handleLoginSuccess} onBack={handleBackToLanding} />;
   }
 
   const renderPage = () => {

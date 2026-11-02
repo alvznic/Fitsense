@@ -1,14 +1,15 @@
 import React, { useState } from 'react';
 import axios from 'axios';
-import { Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react';
+import { Eye, EyeOff, Loader2, AlertCircle, ArrowLeft } from 'lucide-react';
 import heroImage from '../assets/login-hero.png';
 import logoImage from '../assets/logo-fitsense-light.png';
 
 interface LoginProps {
   onLoginSuccess: (user: any, token: string) => void;
+  onBack?: () => void;
 }
 
-export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
+export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -132,6 +133,18 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess }) => {
       {/* ── RIGHT: Form Panel ── */}
       <div className="w-full lg:w-[42%] xl:w-[40%] min-h-screen bg-white flex items-center justify-center px-5 py-10 sm:px-12 lg:px-16">
         <div className="w-full max-w-[400px]">
+
+          {/* Back button */}
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="inline-flex items-center gap-2 mb-6 text-sm font-medium text-zinc-500 hover:text-zinc-900 transition-colors cursor-pointer group"
+            >
+              <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" />
+              <span>Back to Home</span>
+            </button>
+          )}
 
           {/* Mobile Logo Brand */}
           <div className="lg:hidden flex flex-col items-center justify-center mb-7">
