@@ -27,8 +27,6 @@ FEEDBACK_MESSAGES = {
     "elbows_flaring": "Keep your elbows pinned to your sides!",
     "swinging_body": "Stop swinging your body! Use strict form.",
     "bad_posture": "Stand straight! Keep your chest up!",
-    "leaning_forward": "Stand up straight, don't lean forward!",
-    "leaning_backward": "Keep your back straight, don't lean backward!",
     "shoulder_shrugging": "Keep your shoulders down and relaxed!",
     "incomplete_curl": "Curl all the way up!",
     "incomplete_extension": "Extend your arms all the way down! And curl the way up",
@@ -46,8 +44,6 @@ FEEDBACK_COLORS = {
     "elbows_flaring": (0, 100, 255),  # Orange
     "swinging_body": (0, 0, 255),    # Red
     "bad_posture": (255, 0, 0),      # Blue
-    "leaning_forward": (0, 0, 255),  # Red
-    "leaning_backward": (0, 0, 255), # Red
     "shoulder_shrugging": (128, 0, 128), # Purple
     "incomplete_curl": (0, 255, 255), # Yellow
     "incomplete_extension": (0, 255, 255), # Yellow
@@ -179,38 +175,9 @@ def analyze_form(pose_landmarks, state, current_prediction):
         if ear_ratio < state["ear_ratio_baseline"] * 0.84:
             active_errors.append("shoulder_shrugging")
 
-    # 4. Body Posture & Leaning (Pitch in Y-Z plane)
-    avg_s_z = (ls.z + rs.z) / 2.0
-    avg_h_z = (lh.z + rh.z) / 2.0
-
-    v_left_yz = DummyPoint3D(0, lh.y - 1.0, lh.z)
-    lh_yz = DummyPoint3D(0, lh.y, lh.z)
-    ls_yz = DummyPoint3D(0, ls.y, ls.z)
-
-    v_right_yz = DummyPoint3D(0, rh.y - 1.0, rh.z)
-    rh_yz = DummyPoint3D(0, rh.y, rh.z)
-    rs_yz = DummyPoint3D(0, rs.y, rs.z)
-
-    l_torso_lean = calculate_angle_3d(v_left_yz, lh_yz, ls_yz)
-    r_torso_lean = calculate_angle_3d(v_right_yz, rh_yz, rs_yz)
-    avg_torso_lean = (l_torso_lean + r_torso_lean) / 2.0
-
-    if state.get("lean_baseline") is None:
-        state["lean_baseline"] = avg_torso_lean
-    else:
-        state["lean_baseline"] = state["lean_baseline"] * 0.99 + avg_torso_lean * 0.01
-
-    lean_deviation = abs(avg_torso_lean - state["lean_baseline"])
-
-    # MediaPipe: negative Z is closer to camera
-    if avg_s_z < avg_h_z - 0.06:
-        if lean_deviation > 25.0:
-            active_errors.append("leaning_forward")
-    elif avg_s_z > avg_h_z + 0.06:
-        if lean_deviation > 20.0:
-            active_errors.append("leaning_backward")
-
-    # Lateral Torso Deviation & Body Swinging
+    # 4. Body Posture & Swinging: Check 2D torso angle deviation from baseline
+    # We use 2D here because the 3D depth sensor (Z-axis) gets extremely confused
+    # when the arms cross in front of the body during a bicep curl, causing false positives.
     v_left = DummyPoint(lh.x, 0)
     v_right = DummyPoint(rh.x, 0)
     l_torso_angle = calculate_angle(v_left, lh, ls)
@@ -224,9 +191,9 @@ def analyze_form(pose_landmarks, state, current_prediction):
         
     torso_deviation = abs(avg_torso_angle - state["torso_baseline"])
     
-    if torso_deviation > 22.0:
+    if torso_deviation > 15.0:
         active_errors.append("swinging_body")   
-    elif torso_deviation > 15.0:
+    elif torso_deviation > 10.0:
         active_errors.append("bad_posture")     
 
     # 5. Wrist Position & Orientation 
@@ -285,8 +252,14 @@ def analyze_form(pose_landmarks, state, current_prediction):
         print(f"  [DEBUG] Angle={avg_elbow_angle:.1f} Stage={state['stage']} ML={current_prediction}", flush=True)
         if state["stage"] == "down":
             # 1.5 Single Arm Detected: Both arms must curl together
-            if abs(l_elbow_angle - r_elbow_angle) > 38.0:
+            if abs(l_elbow_angle - r_elbow_angle) > 30.0:
                 print(f"  >> Bad rep ignored! (Single arm curl detected)")
+            elif not state.get("is_rep_valid", True):
+                print(f"  >> Bad rep ignored! (Rule Break: {state.get('last_error', 'unknown')})")
+            elif active_errors:
+                print(f"  >> Bad rep ignored! (Rule Break: {active_errors[0]})")
+            elif current_prediction not in ["good_form", "idling"]:
+                print(f"  >> Bad rep ignored! (ML Form: {current_prediction})")
             else:
                 state["reps"] += 1
                 print(f"  >> Rep counted! Total: {state['reps']}")
@@ -294,12 +267,6 @@ def analyze_form(pose_landmarks, state, current_prediction):
                 time_taken = time.time() - state["last_rep_time"]
                 if time_taken < 0.6: 
                     state["override_error"] = "too_fast"
-                    state["override_frames"] = 30
-                elif not state.get("is_rep_valid", True) and state.get("last_error"):
-                    state["override_error"] = state.get("last_error")
-                    state["override_frames"] = 30
-                elif active_errors:
-                    state["override_error"] = active_errors[0]
                     state["override_frames"] = 30
 
             # ALWAYS transition to 'up' after hitting the top.
