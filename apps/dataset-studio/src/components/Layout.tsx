@@ -35,6 +35,7 @@ export const Layout: React.FC<LayoutProps> = ({ activePage, onNavigate, currentU
   const pageTitles: Record<PageKey, string> = {
     dashboard: 'Dashboard',
     users: 'Users',
+    subscriptions: 'Subscriptions',
     workouts: 'Workouts',
     exercises: 'Exercises',
     datasets: 'Datasets',

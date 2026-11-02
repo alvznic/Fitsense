@@ -32,3 +32,4 @@ export class UpdateSubscriptionStatusDto {
   @IsOptional()
   trialDaysToAdd?: number;
 }
+

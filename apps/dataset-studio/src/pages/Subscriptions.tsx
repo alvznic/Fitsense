@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import type { FC } from 'react';
+import type { PageKey } from '../components/Sidebar';
 import {
   CreditCard,
   Search,
@@ -35,7 +36,7 @@ export interface SubscriberItem {
 }
 
 interface SubscriptionsPageProps {
-  onNavigate?: (page: string) => void;
+  onNavigate?: (page: PageKey, exerciseId?: string | number) => void;
 }
 
 export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavigate }) => {

@@ -2110,7 +2110,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                     }`}
                 >
                   <span className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse" />
-                  <span>Simple Transparent Pricing · All Access</span>
+                  <span>Simple Transparent Pricing ï¿½ All Access</span>
                 </span>
               </div>
               <h2
@@ -2218,7 +2218,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                       Start 14-Day Free Trial
                     </button>
                     <p className="text-[11px] text-center text-zinc-500 mt-2">
-                      Instant activation • No credit card needed
+                      Instant activation ï¿½ No credit card needed
                     </p>
                   </div>
                 </div>
@@ -2289,7 +2289,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                       Subscribe Monthly
                     </button>
                     <p className="text-[11px] text-center text-zinc-500 mt-2">
-                      Billed monthly • Cancel anytime
+                      Billed monthly ï¿½ Cancel anytime
                     </p>
                   </div>
                 </div>
@@ -2315,7 +2315,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                     <div className="flex items-center justify-between gap-2 mb-4">
                       <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 flex items-center gap-1.5 shadow-sm">
                         <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-                        Best Value · 2 Months Free
+                        Best Value ï¿½ 2 Months Free
                       </span>
                       <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">Save 33%</span>
                     </div>
@@ -2335,7 +2335,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                         <span className="text-xs font-medium text-zinc-500">/ year</span>
                       </div>
                       <div className="text-[11px] text-emerald-400 font-semibold mt-1">
-                        Only ~$6.67 / month • Saves $39.89 annually
+                        Only ~$6.67 / month ï¿½ Saves $39.89 annually
                       </div>
                     </div>
 
@@ -2365,10 +2365,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                       onClick={onAdminLogin}
                       className="w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-zinc-950 transition-all shadow-lg shadow-emerald-500/20 text-center block"
                     >
-                      Subscribe Yearly — Save 33%
+                      Subscribe Yearly ï¿½ Save 33%
                     </button>
                     <p className="text-[11px] text-center text-zinc-500 mt-2">
-                      Billed annually ($79.99/yr) • Cancel anytime
+                      Billed annually ($79.99/yr) ï¿½ Cancel anytime
                     </p>
                   </div>
                 </div>
