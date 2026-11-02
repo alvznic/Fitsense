@@ -175,6 +175,39 @@ export const EXERCISE_CATALOG: Record<string, ExerciseDetail> = {
     themeColor: '#FF0055',
   },
 
+  dumbbell_shrugs: {
+    id: 'dumbbell_shrugs',
+    name: 'Dumbbell Shrugs',
+    category: 'Strength',
+    equipment: 'Dumbbells',
+    difficulty: 'Beginner',
+    targetMuscle: 'Upper Trapezius',
+    primaryMuscles: 'Upper Trapezius',
+    secondaryMuscles: 'Levator Scapulae, Forearm Flexors',
+    imageUrl: 'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=800&auto=format&fit=crop&q=80',
+    description: 'Trapezius isolation exercise elevating the shoulder girdle to build neck, upper back, and trap thickness.',
+    instructions: [
+      'Stand upright holding dumbbells at your sides with arms fully extended and palms facing your thighs.',
+      'Elevate your shoulders straight up toward your ears in a pure vertical shrugging motion.',
+      'Pause and squeeze your traps firmly at the peak contraction for 1 second.',
+      'Lower the dumbbells under steady control back to the fully stretched starting position.',
+    ],
+    formCues: [
+      'Shrug straight up and down without rolling your shoulders',
+      'Keep your arms straight and do not bend your elbows to curl the weights',
+      'Maintain an upright torso without swinging your body or leaning back',
+      'Hold the peak contraction at the top of each rep',
+    ],
+    commonMistakes: [
+      { name: 'Arm Bending', description: 'Bending elbows and curling weights with biceps instead of traps.', severity: 'High' },
+      { name: 'Shoulder Rolling', description: 'Rolling shoulders in circles, creating rotator cuff impingement.', severity: 'High' },
+      { name: 'Torso Momentum', description: 'Using hip thrust and lower back swing to bounce the dumbbells up.', severity: 'Medium' },
+    ],
+    trackingPoints: 'Trapezius vertical elevation, elbow lockout angle, torso sway stability',
+    modelId: 'dumbbell_shrugs',
+    themeColor: '#10B981',
+  },
+
   resistance_band_lateral_raises: {
     id: 'resistance_band_lateral_raises',
     name: 'Resistance Band Lateral Raises',
@@ -803,6 +836,9 @@ export const getExerciseAliases = (nameOrId: string = ''): string[] => {
   if (norm.includes('legraise')) {
     ['hanging_leg_raises', 'leg_raises', 'leg_raise', 'legraise', 'legraises', 'Hanging Leg Raises', 'Leg Raises'].forEach((a) => aliases.add(a));
   }
+  if (norm.includes('shrug')) {
+    ['dumbbell_shrugs', 'dumbbell_shrug', 'shrug', 'shrugs', 'dumbbellshrug', 'dumbbellshrugs', 'Dumbbell Shrugs', 'Shrugs'].forEach((a) => aliases.add(a));
+  }
   if (norm === '8' || norm.includes('plank')) {
     ['8', 'plank', 'Plank'].forEach((a) => aliases.add(a));
   }
@@ -1229,6 +1265,9 @@ function getBaseExerciseDetails(nameOrId: string = ''): ExerciseDetail {
   }
   if (norm.includes('pullup')) {
     return EXERCISE_CATALOG.pull_up;
+  }
+  if (norm.includes('shrug')) {
+    return EXERCISE_CATALOG.dumbbell_shrugs;
   }
   if (norm.includes('plank')) {
     return EXERCISE_CATALOG.plank;

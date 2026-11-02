@@ -42,6 +42,8 @@ def canonicalize_exercise_id(exercise_id: str, exercise_name: str = "") -> str:
         return "bodyweight_calf_raises"
     if cleaned in ["leg_raises", "leg_raise", "legraise"] or "leg" in name_cleaned:
         return "hanging_leg_raises"
+    if cleaned in ["shrug", "shrugs", "dumbbell_shrug", "dumbbell_shrugs", "dumbbellshrugs"] or "shrug" in name_cleaned:
+        return "dumbbell_shrugs"
     if cleaned in ["8", "plank"] or "plank" in name_cleaned:
         return "plank"
     return cleaned

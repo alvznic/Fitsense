@@ -211,7 +211,9 @@ export default function WorkoutDetailsScreen() {
                      ? 'barbell_deadlift'
                      : rawName.toLowerCase().includes('push') 
                        ? 'bodyweight_push_ups' 
-                       : 'dumbbell_bicep_curls';
+                       : rawName.toLowerCase().includes('shrug')
+                         ? 'dumbbell_shrugs'
+                         : 'dumbbell_bicep_curls';
 
              router.push({ 
                pathname: '/(customers)/workout/tracker', 

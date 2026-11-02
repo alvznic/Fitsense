@@ -52,6 +52,7 @@ const resolveModelId = (workout: RecommendedWorkout) => {
   if (id.includes('shoulder') || title.includes('shoulder')) return 'dumbbell_shoulder_press';
   if (id.includes('deadlift') || title.includes('deadlift')) return 'barbell_deadlift';
   if (id.includes('push') || title.includes('push')) return 'bodyweight_push_ups';
+  if (id.includes('shrug') || title.includes('shrug')) return 'dumbbell_shrugs';
   return 'dumbbell_bicep_curls';
 };
 
