@@ -11,7 +11,7 @@ import {
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { SubscriptionService } from './subscription.service';
-import { SubscribeDto, UpdateSubscriptionStatusDto } from './dto/subscribe.dto';
+import { SubscribeDto, UpdateSubscriptionStatusDto, CreateCheckoutSessionDto } from './dto/subscribe.dto';
 import { PrismaService } from '../../database/prisma.service';
 
 @Controller('subscription')
@@ -66,6 +66,25 @@ export class SubscriptionController {
   @Post('subscribe')
   async subscribe(@Request() req: any, @Body() dto: SubscribeDto) {
     return this.subscriptionService.subscribe(req.user.userId, dto);
+  }
+
+  // ── PayMongo: Create Checkout Session for GCash, Maya, Cards, GrabPay ───────
+  @UseGuards(AuthGuard('jwt'))
+  @Post('paymongo/create-checkout')
+  async createPaymongoCheckout(@Request() req: any, @Body() dto: CreateCheckoutSessionDto) {
+    return this.subscriptionService.createPaymongoCheckoutSession(req.user.userId, dto);
+  }
+
+  // ── PayMongo: Verify Checkout Session Status ────────────────────────────────
+  @Get('paymongo/session/:sessionId')
+  async verifyPaymongoSession(@Param('sessionId') sessionId: string) {
+    return this.subscriptionService.verifyPaymongoSession(sessionId);
+  }
+
+  // ── PayMongo: Webhook Receiver ──────────────────────────────────────────────
+  @Post('paymongo/webhook')
+  async handlePaymongoWebhook(@Body() payload: any) {
+    return this.subscriptionService.handlePaymongoWebhook(payload);
   }
 
   // ── Customer: Cancel subscription ──────────────────────────────────────────

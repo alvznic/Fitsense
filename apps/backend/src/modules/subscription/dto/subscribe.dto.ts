@@ -20,6 +20,21 @@ export class SubscribeDto {
   promoCode?: string;
 }
 
+export class CreateCheckoutSessionDto {
+  @IsEnum(SubscriptionPlanType, {
+    message: 'Plan must be either MONTHLY or YEARLY',
+  })
+  plan!: SubscriptionPlanType;
+
+  @IsOptional()
+  @IsString()
+  successUrl?: string;
+
+  @IsOptional()
+  @IsString()
+  cancelUrl?: string;
+}
+
 export class UpdateSubscriptionStatusDto {
   @IsOptional()
   @IsString()

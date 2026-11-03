@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import axios from 'axios';
 import { PrismaService } from '../../database/prisma.service';
-import { SubscriptionPlanType, SubscribeDto, UpdateSubscriptionStatusDto } from './dto/subscribe.dto';
+import { SubscriptionPlanType, SubscribeDto, UpdateSubscriptionStatusDto, CreateCheckoutSessionDto } from './dto/subscribe.dto';
 
 export interface PlanBenefit {
   title: string;
@@ -226,6 +227,177 @@ export class SubscriptionService {
       message: 'Your subscription renewal has been cancelled. You retain access until the end of your billing cycle.',
       subscription: await this.getCustomerSubscription(userId),
     };
+  }
+
+  // ── PayMongo Payment Gateway Integration ────────────────────────────────────
+
+  private getPaymongoSecretKey(): string | null {
+    return (
+      process.env.PAYMONGO_SECRET_KEY ||
+      process.env.PAYMONGO_API_KEY ||
+      null
+    );
+  }
+
+  async createPaymongoCheckoutSession(userId: number, dto: CreateCheckoutSessionDto) {
+    const customer = await this.prisma.customers.findFirst({
+      where: { userid: userId },
+    });
+
+    if (!customer) {
+      throw new NotFoundException('Customer profile not found');
+    }
+
+    const isYearly = dto.plan === SubscriptionPlanType.YEARLY;
+    const pricePhp = isYearly ? 2399 : 299;
+    const amountInCentavos = pricePhp * 100;
+    const planName = isYearly ? 'FitSense Pro Yearly' : 'FitSense Pro Monthly';
+    const planDescription = isYearly
+      ? '1 Year Full Access to FitSense AI Pose Tracking & Adaptive Workouts (Save 33%)'
+      : '1 Month Full Access to FitSense AI Pose Tracking & Adaptive Workouts';
+
+    const secretKey = this.getPaymongoSecretKey();
+    const successUrl = dto.successUrl || `${process.env.FRONTEND_URL || 'http://localhost:5173'}#subscriptions?payment=success`;
+    const cancelUrl = dto.cancelUrl || `${process.env.FRONTEND_URL || 'http://localhost:5173'}#pricing?payment=cancelled`;
+
+    if (!secretKey) {
+      // In development or when PayMongo key is pending, provide a simulated checkout response
+      return {
+        checkoutUrl: `${successUrl}&session_id=demo_session_${Date.now()}`,
+        sessionId: `demo_session_${Date.now()}`,
+        plan: dto.plan,
+        amount: pricePhp,
+        currency: 'PHP',
+        paymentMethods: ['gcash', 'paymaya', 'card', 'grab_pay'],
+        isDemo: true,
+        message: 'PayMongo test mode: set PAYMONGO_SECRET_KEY in backend environment to process live transactions.',
+      };
+    }
+
+    try {
+      const authHeader = `Basic ${Buffer.from(secretKey + ':').toString('base64')}`;
+      const payload = {
+        data: {
+          attributes: {
+            billing: {
+              name: (customer as any).name || `${customer.firstName || ''} ${customer.lastName || ''}`.trim() || 'FitSense Athlete',
+              email: customer.email || 'athlete@fitsense.com',
+            },
+            send_email_receipt: true,
+            show_description: true,
+            show_line_items: true,
+            line_items: [
+              {
+                currency: 'PHP',
+                amount: amountInCentavos,
+                name: planName,
+                quantity: 1,
+                description: planDescription,
+              },
+            ],
+            payment_method_types: ['card', 'gcash', 'paymaya', 'grab_pay', 'dob'],
+            description: `FitSense ${planName} Subscription`,
+            success_url: successUrl,
+            cancel_url: cancelUrl,
+            metadata: {
+              userId: String(userId),
+              customerId: String(customer.id),
+              plan: dto.plan,
+            },
+          },
+        },
+      };
+
+      const response = await axios.post(
+        'https://api.paymongo.com/v1/checkout_sessions',
+        payload,
+        {
+          headers: {
+            Authorization: authHeader,
+            'Content-Type': 'application/json',
+          },
+          timeout: 25000,
+        }
+      );
+
+      const checkoutData = response.data?.data;
+      return {
+        checkoutUrl: checkoutData?.attributes?.checkout_url,
+        sessionId: checkoutData?.id,
+        plan: dto.plan,
+        amount: pricePhp,
+        currency: 'PHP',
+        paymentMethods: checkoutData?.attributes?.payment_method_types || ['gcash', 'paymaya', 'card', 'grab_pay'],
+      };
+    } catch (err: any) {
+      const errMsg = err.response?.data?.errors?.[0]?.detail || err.message || 'Failed to create PayMongo checkout session';
+      throw new BadRequestException(`PayMongo Checkout Error: ${errMsg}`);
+    }
+  }
+
+  async verifyPaymongoSession(sessionId: string) {
+    if (sessionId.startsWith('demo_session_')) {
+      return {
+        status: 'paid',
+        isDemo: true,
+        message: 'Demo checkout session verified.',
+      };
+    }
+
+    const secretKey = this.getPaymongoSecretKey();
+    if (!secretKey) {
+      throw new BadRequestException('PAYMONGO_SECRET_KEY is not configured on the server.');
+    }
+
+    try {
+      const authHeader = `Basic ${Buffer.from(secretKey + ':').toString('base64')}`;
+      const response = await axios.get(
+        `https://api.paymongo.com/v1/checkout_sessions/${sessionId}`,
+        {
+          headers: { Authorization: authHeader },
+          timeout: 20000,
+        }
+      );
+
+      const session = response.data?.data;
+      const attributes = session?.attributes;
+      const metadata = attributes?.metadata || {};
+      const payments = attributes?.payments || [];
+      const isPaid = payments.some((p: any) => p.attributes?.status === 'paid') || attributes?.status === 'paid';
+
+      if (isPaid && metadata.userId) {
+        const userId = Number(metadata.userId);
+        const plan = metadata.plan as SubscriptionPlanType;
+        await this.subscribe(userId, { plan });
+      }
+
+      return {
+        sessionId,
+        status: isPaid ? 'paid' : attributes?.status || 'unpaid',
+        paymentsCount: payments.length,
+        metadata,
+      };
+    } catch (err: any) {
+      const errMsg = err.response?.data?.errors?.[0]?.detail || err.message || 'Failed to verify PayMongo checkout';
+      throw new BadRequestException(`PayMongo Verification Error: ${errMsg}`);
+    }
+  }
+
+  async handlePaymongoWebhook(payload: any) {
+    const eventType = payload?.data?.attributes?.type;
+    const eventData = payload?.data?.attributes?.data;
+
+    if (eventType === 'checkout_session.payment.paid') {
+      const metadata = eventData?.attributes?.metadata || {};
+      const userId = Number(metadata.userId);
+      const plan = metadata.plan as SubscriptionPlanType;
+
+      if (userId && (plan === SubscriptionPlanType.MONTHLY || plan === SubscriptionPlanType.YEARLY)) {
+        await this.subscribe(userId, { plan });
+      }
+    }
+
+    return { received: true, event: eventType };
   }
 
   async updateCustomerSubscriptionByAdmin(customerId: number, dto: UpdateSubscriptionStatusDto) {

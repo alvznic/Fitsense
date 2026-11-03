@@ -342,7 +342,7 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
             <h3 className="text-zinc-900 font-semibold text-sm flex items-center gap-2">
               Unrestricted All-Access Membership
               <span className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                100% Full Access
+                100% Full Access  PayMongo Gateway
               </span>
             </h3>
             <p className="text-xs text-zinc-500 mt-1 max-w-2xl leading-relaxed">
