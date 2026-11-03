@@ -26,7 +26,6 @@ import {
   Layers,
   Eye,
   ArrowUpRight,
-  Menu,
   LayoutDashboard,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
@@ -495,7 +494,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   onLogout,
 }) => {
   const [activeTab, setActiveTab] = useState<'overview' | 'performance'>('overview');
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [profile, setProfile] = useState<any>(null);
   const [subscription, setSubscription] = useState<any>(null);
@@ -874,17 +873,17 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   }, [fetchPerformanceData]);
 
   useEffect(() => {
-    if (!selectedSession && !showLogoutConfirm && !isMobileMenuOpen) return;
+    if (!selectedSession && !showLogoutConfirm && !isProfileMenuOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         if (selectedSession) setSelectedSession(null);
         else if (showLogoutConfirm) setShowLogoutConfirm(false);
-        else if (isMobileMenuOpen) setIsMobileMenuOpen(false);
+        else if (isProfileMenuOpen) setIsProfileMenuOpen(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedSession, showLogoutConfirm, isMobileMenuOpen]);
+  }, [selectedSession, showLogoutConfirm, isProfileMenuOpen]);
 
   useEffect(() => {
     fetchCustomerData();
@@ -1572,170 +1571,263 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
     };
   }, [customerSummary]);
 
-  const navSections = [
-    {
-      title: 'Core',
-      items: [
-        { key: 'overview' as const, label: 'Overview & Membership', icon: <LayoutDashboard className="w-4 h-4" /> },
-      ],
-    },
-    {
-      title: 'Analytics',
-      items: [
-        { key: 'performance' as const, label: 'Athlete Performance', icon: <TrendingUp className="w-4 h-4" /> },
-      ],
-    },
-  ];
-
-  const renderSidebarContent = (onCloseMobile?: () => void) => (
-    <div className="w-64 h-full bg-[#111827] flex flex-col border-r border-white/5 select-none">
-      {/* Brand Header - Same Logo as Admin */}
-      <div className="relative px-5 py-5 sm:py-6 border-b border-white/5 flex-shrink-0 flex items-center justify-center">
-        <img
-          src={logoImage}
-          alt="FitSense"
-          className="h-10 sm:h-12 w-auto max-w-[170px] sm:max-w-[190px] object-contain"
-        />
-
-        {/* Mobile Close Button */}
-        {onCloseMobile && (
-          <button
-            type="button"
-            onClick={onCloseMobile}
-            className="lg:hidden absolute right-4 p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-            aria-label="Close navigation menu"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        )}
-      </div>
-
-      {/* Navigation Sections */}
-      <nav className="flex-1 px-3 py-4 space-y-6 overflow-y-auto overscroll-contain">
-        {navSections.map((section) => (
-          <div key={section.title}>
-            <p className="px-3 mb-2 text-[10px] font-bold uppercase tracking-widest text-zinc-500">
-              {section.title}
-            </p>
-            <div className="space-y-1">
-              {section.items.map((item) => {
-                const isActive = activeTab === item.key;
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onClick={() => {
-                      setActiveTab(item.key);
-                      if (onCloseMobile) onCloseMobile();
-                    }}
-                    className={cn(
-                      'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-150 cursor-pointer text-left',
-                      isActive
-                        ? 'bg-[#8B0000] text-white shadow-[0_2px_10px_rgba(139,0,0,0.35)]'
-                        : 'text-zinc-400 hover:text-white hover:bg-white/5 active:bg-white/10'
-                    )}
-                  >
-                    <span className={cn('flex-shrink-0', isActive ? 'text-white' : 'text-zinc-400')}>
-                      {item.icon}
-                    </span>
-                    <span className="truncate">{item.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-      </nav>
-
-      {/* Bottom User Profile Bar - Pinned at bottom */}
-      <div className="flex-shrink-0 px-3 py-3 border-t border-white/5 bg-[#0f1522]">
-        <div
-          onClick={() => setShowLogoutConfirm(true)}
-          role="button"
-          tabIndex={0}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              setShowLogoutConfirm(true);
-            }
-          }}
-          className="flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-white/5 active:bg-white/10 transition-colors cursor-pointer group"
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-8 h-8 rounded-full bg-zinc-700 flex items-center justify-center text-white text-xs font-bold flex-shrink-0">
-              {userInitials}
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-semibold text-white truncate">{displayName}</p>
-              <p className="text-[10px] text-zinc-400 truncate">{user?.email || 'Customer Member'}</p>
-            </div>
-          </div>
-          <LogOut className="w-4 h-4 text-zinc-500 group-hover:text-red-400 transition-colors flex-shrink-0" />
-        </div>
-      </div>
-    </div>
-  );
+  const scrollToOverviewSection = (sectionId: string) => {
+    setActiveTab('overview');
+    setIsProfileMenuOpen(false);
+    setTimeout(() => {
+      const el = document.getElementById(sectionId);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 80);
+  };
 
   return (
     <div
-      className="flex flex-col lg:flex-row h-screen overflow-hidden bg-[#F3F4F6] text-zinc-900"
+      className="min-h-screen flex flex-col bg-[#F3F4F6] text-zinc-900"
       style={{ fontFamily: "'DM Sans', sans-serif" }}
     >
-      {/* Top Mobile Navbar (< lg) */}
-      <header className="lg:hidden flex-shrink-0 h-14 bg-[#111827] border-b border-white/10 px-4 flex items-center justify-between z-30 select-none shadow-md">
-        <div className="flex items-center gap-3 min-w-0">
+      {/* Top Header Bar (No Sidebar - Navigation inside Profile Menu) */}
+      <header className="sticky top-0 z-40 h-16 bg-[#111827] border-b border-white/10 px-4 sm:px-8 flex items-center justify-between shadow-md select-none">
+        {/* Left: Admin FitSense Logo & Current Page Indicator */}
+        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
           <button
             type="button"
-            onClick={() => setIsMobileMenuOpen(true)}
-            className="p-2 -ml-1.5 rounded-xl text-zinc-300 hover:text-white hover:bg-white/10 active:bg-white/15 transition-colors cursor-pointer"
-            aria-label="Open navigation menu"
+            onClick={() => {
+              setActiveTab('overview');
+              setIsProfileMenuOpen(false);
+            }}
+            className="flex items-center focus-visible:outline-none cursor-pointer shrink-0"
+            title="Go to Overview & Membership"
           >
-            <Menu className="w-5 h-5" />
-          </button>
-
-          <div className="flex items-center gap-2.5 min-w-0">
             <img
               src={logoImage}
               alt="FitSense"
-              className="h-6 w-auto object-contain flex-shrink-0"
+              className="h-8 sm:h-10 w-auto max-w-[160px] object-contain"
             />
-            <span className="text-zinc-600 text-xs font-light hidden xs:inline">/</span>
-            <span className="text-xs font-semibold text-zinc-200 truncate bg-[#8B0000]/80 px-2.5 py-0.5 rounded-full">
+          </button>
+
+          <span className="hidden sm:inline-block h-5 w-px bg-white/15" />
+
+          <div className="hidden sm:flex items-center gap-2">
+            <span className="text-xs font-semibold text-zinc-300 bg-white/[0.06] border border-white/10 px-3 py-1 rounded-full">
               {activeTab === 'overview' ? 'Overview & Membership' : 'Athlete Performance'}
             </span>
           </div>
         </div>
 
-        {/* User Avatar on Mobile Header */}
-        <button
-          type="button"
-          onClick={() => setShowLogoutConfirm(true)}
-          className="flex items-center gap-2 flex-shrink-0 cursor-pointer"
-          aria-label="Account options"
-        >
-          <div className="w-7 h-7 rounded-full bg-zinc-700 border border-white/10 flex items-center justify-center text-white text-[11px] font-bold">
-            {userInitials}
-          </div>
-        </button>
-      </header>
+        {/* Right: Plan Card Badge + Profile Avatar Dropdown Trigger */}
+        <div className="flex items-center gap-2.5 sm:gap-3.5 relative">
+          {/* Plan Status Selector Pill (Like "Nomad / Business Plan" in reference) */}
+          <button
+            type="button"
+            onClick={() => setIsProfileMenuOpen((prev) => !prev)}
+            className="hidden xs:flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/10 transition-colors cursor-pointer text-left"
+          >
+            <div className="w-7 h-7 rounded-lg bg-[#8B0000] text-white font-black text-xs flex items-center justify-center shrink-0 shadow-xs">
+              F
+            </div>
+            <div className="pr-1">
+              <p className="text-xs font-bold text-white leading-tight">{displayName.split(' ')[0]}</p>
+              <p className="text-[10px] font-medium text-zinc-400 leading-tight">
+                {isPaidActive ? `Pro ${tier} Plan` : '14-Day Free Trial'}
+              </p>
+            </div>
+            <ChevronDown
+              className={cn(
+                'w-3.5 h-3.5 text-zinc-400 transition-transform duration-150',
+                isProfileMenuOpen && 'rotate-180 text-white'
+              )}
+            />
+          </button>
 
-      {/* Desktop Left Sidebar (lg+) */}
-      <aside className="hidden lg:flex w-64 h-screen sticky top-0 flex-shrink-0 z-30">
-        {renderSidebarContent()}
-      </aside>
+          {/* Circular Profile Avatar Button */}
+          <button
+            type="button"
+            onClick={() => setIsProfileMenuOpen((prev) => !prev)}
+            aria-expanded={isProfileMenuOpen}
+            aria-haspopup="menu"
+            aria-label="Open profile and page navigation menu"
+            className={cn(
+              'relative w-10 h-10 rounded-full bg-gradient-to-br from-[#8B0000] to-red-700 text-white font-extrabold text-xs flex items-center justify-center shadow-sm transition-all cursor-pointer border-2',
+              isProfileMenuOpen
+                ? 'border-white ring-4 ring-white/15'
+                : 'border-white/20 hover:border-white/50'
+            )}
+          >
+            <span>{userInitials}</span>
+            <span
+              className={cn(
+                'absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-[#111827]',
+                isPaidActive ? 'bg-emerald-400' : 'bg-blue-400'
+              )}
+            />
+          </button>
 
-      {/* Mobile Drawer Overlay (< lg) */}
-      {isMobileMenuOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 flex">
-          <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
-            onClick={() => setIsMobileMenuOpen(false)}
-          />
-          <div className="relative z-10 w-64 max-w-[80vw] h-full shadow-2xl">
-            {renderSidebarContent(() => setIsMobileMenuOpen(false))}
-          </div>
+          {/* Click-outside Backdrop + Profile Navigation Popover */}
+          {isProfileMenuOpen && (
+            <>
+              <div
+                className="fixed inset-0 z-40"
+                onClick={() => setIsProfileMenuOpen(false)}
+              />
+
+              <div
+                role="menu"
+                aria-label="Profile and Page Navigation"
+                className="absolute right-0 top-[calc(100%+10px)] z-50 w-72 bg-white rounded-2xl shadow-[0_12px_40px_rgba(0,0,0,0.18)] border border-zinc-200/90 py-2 text-zinc-800 overflow-hidden"
+              >
+                {/* Top User Identity Header */}
+                <div className="px-4 py-3 flex items-center gap-3 border-b border-zinc-100">
+                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#8B0000] to-red-700 text-white font-extrabold text-sm flex items-center justify-center shrink-0 shadow-xs">
+                    {userInitials}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-bold text-zinc-900 truncate">{displayName}</p>
+                    <p className="text-xs text-zinc-500 truncate">
+                      {user?.email || customerSummary.email}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Primary Page Navigation Section */}
+                <div className="py-1.5 px-2 space-y-0.5">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setActiveTab('overview');
+                      setIsProfileMenuOpen(false);
+                    }}
+                    className={cn(
+                      'w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer text-left',
+                      activeTab === 'overview'
+                        ? 'bg-zinc-100 text-zinc-950 font-bold'
+                        : 'text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900'
+                    )}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <LayoutDashboard
+                        className={cn(
+                          'w-4 h-4',
+                          activeTab === 'overview' ? 'text-[#8B0000]' : 'text-zinc-400'
+                        )}
+                      />
+                      <span>Overview &amp; Membership</span>
+                    </span>
+                    {activeTab === 'overview' && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#8B0000]" />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setActiveTab('performance');
+                      setPerfSubTab('progress');
+                      setIsProfileMenuOpen(false);
+                    }}
+                    className={cn(
+                      'w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer text-left',
+                      activeTab === 'performance' && perfSubTab === 'progress'
+                        ? 'bg-zinc-100 text-zinc-950 font-bold'
+                        : 'text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900'
+                    )}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <TrendingUp
+                        className={cn(
+                          'w-4 h-4',
+                          activeTab === 'performance' && perfSubTab === 'progress'
+                            ? 'text-[#8B0000]'
+                            : 'text-zinc-400'
+                        )}
+                      />
+                      <span>Athlete Performance</span>
+                    </span>
+                    {activeTab === 'performance' && perfSubTab === 'progress' && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#8B0000]" />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => scrollToOverviewSection('paymongo-membership-section')}
+                    className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-[#8B0000] hover:bg-red-50/80 transition-colors cursor-pointer text-left"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <CreditCard className="w-4 h-4 text-[#8B0000]" />
+                      <span>{isPaidActive ? 'Manage / Renew Plan' : 'Upgrade Plan'}</span>
+                    </span>
+                    <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-red-50 text-[#8B0000] border border-red-200">
+                      {isPaidActive ? tier : 'Pro'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setActiveTab('performance');
+                      setPerfSubTab('stream');
+                      setIsProfileMenuOpen(false);
+                    }}
+                    className={cn(
+                      'w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer text-left',
+                      activeTab === 'performance' && perfSubTab === 'stream'
+                        ? 'bg-zinc-100 text-zinc-950 font-bold'
+                        : 'text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900'
+                    )}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Activity
+                        className={cn(
+                          'w-4 h-4',
+                          activeTab === 'performance' && perfSubTab === 'stream'
+                            ? 'text-[#8B0000]'
+                            : 'text-zinc-400'
+                        )}
+                      />
+                      <span>Session Telemetry Stream</span>
+                    </span>
+                    <span className="text-[10px] font-mono font-bold text-zinc-500">
+                      {perfRows.length}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => scrollToOverviewSection('training-schedule-section')}
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 transition-colors cursor-pointer text-left"
+                  >
+                    <Calendar className="w-4 h-4 text-zinc-400" />
+                    <span>Weekly Training Schedule</span>
+                  </button>
+                </div>
+
+                {/* Bottom Logout Action */}
+                <div className="pt-1.5 mt-1 border-t border-zinc-100 px-2">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsProfileMenuOpen(false);
+                      setShowLogoutConfirm(true);
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-zinc-700 hover:bg-rose-50 hover:text-rose-700 transition-colors cursor-pointer text-left"
+                  >
+                    <LogOut className="w-4 h-4 text-zinc-400" />
+                    <span>Log out</span>
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
         </div>
-      )}
+      </header>
 
       {/* Logout Confirmation Modal */}
       {showLogoutConfirm && (
@@ -1784,8 +1876,8 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
       )}
 
       {/* Main Content Area */}
-      <main className="flex-1 overflow-y-auto bg-[#F3F4F6] pb-20 lg:pb-0 overscroll-contain">
-        <div className="p-4 sm:p-6 lg:p-8 space-y-6 w-full">
+      <main className="flex-1 bg-[#F3F4F6]">
+        <div className="max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6 w-full">
           {/* Payment Success Toast / Banner */}
           {paymentSuccessNotice && (
             <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 flex items-start justify-between gap-3 shadow-sm">
@@ -1946,7 +2038,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
               </section>
 
               {/* PayMongo Membership & Checkout Section */}
-              <section className="rounded-3xl bg-white border border-zinc-200/80 p-6 sm:p-8 shadow-sm">
+              <section id="paymongo-membership-section" className="rounded-3xl bg-white border border-zinc-200/80 p-6 sm:p-8 shadow-sm scroll-mt-20">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-zinc-100">
                   <div>
                     <div className="flex items-center gap-2 mb-1 flex-wrap">
@@ -2130,7 +2222,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
               </section>
 
               {/* Profile & Training Schedule Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div id="training-schedule-section" className="grid grid-cols-1 md:grid-cols-2 gap-6 scroll-mt-20">
                 {/* Workout Schedule & Commitment */}
                 <section className="p-6 rounded-3xl bg-white border border-zinc-200/80 shadow-sm space-y-4">
                   <div className="flex items-center gap-2.5">
@@ -3527,46 +3619,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
           )}
         </div>
       </main>
-
-      {/* Bottom Mobile Quick Nav Bar (< lg) - Identical to Admin Layout.tsx */}
-      <nav className="lg:hidden fixed bottom-0 inset-x-0 h-16 bg-[#111827]/95 backdrop-blur-md border-t border-white/10 px-2 flex items-center justify-around z-30 select-none shadow-[0_-4px_20px_rgba(0,0,0,0.2)]">
-        <button
-          type="button"
-          onClick={() => setActiveTab('overview')}
-          className={cn(
-            'flex flex-col items-center justify-center gap-1 py-1.5 px-3 rounded-xl transition-all cursor-pointer min-w-[60px]',
-            activeTab === 'overview'
-              ? 'text-white bg-[#8B0000] shadow-md shadow-red-950/50'
-              : 'text-zinc-400 hover:text-zinc-200'
-          )}
-        >
-          <LayoutDashboard className="w-4 h-4" />
-          <span className="text-[10px] font-medium leading-none">Overview</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('performance')}
-          className={cn(
-            'flex flex-col items-center justify-center gap-1 py-1.5 px-3 rounded-xl transition-all cursor-pointer min-w-[60px]',
-            activeTab === 'performance'
-              ? 'text-white bg-[#8B0000] shadow-md shadow-red-950/50'
-              : 'text-zinc-400 hover:text-zinc-200'
-          )}
-        >
-          <TrendingUp className="w-4 h-4" />
-          <span className="text-[10px] font-medium leading-none">Performance</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setIsMobileMenuOpen(true)}
-          className="flex flex-col items-center justify-center gap-1 py-1.5 px-3 rounded-xl text-zinc-400 hover:text-zinc-200 transition-all cursor-pointer min-w-[60px]"
-        >
-          <Menu className="w-4 h-4" />
-          <span className="text-[10px] font-medium leading-none">More</span>
-        </button>
-      </nav>
     </div>
   );
 };
