@@ -2072,17 +2072,46 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                         <Sparkles className="w-4 h-4" />
                       </span>
                     </div>
-                    <div className="space-y-1.5">
-                      <p className="text-sm font-extrabold text-zinc-900">100% Unrestricted Access</p>
-                      <div className="space-y-1 text-xs text-zinc-600">
-                        <p className="flex items-center gap-1.5">
-                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span>Real-time AI Camera Pose Feedback</span>
-                        </p>
-                        <p className="flex items-center gap-1.5">
-                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span>Personalized Weekly Split Programs</span>
-                        </p>
+                    <div className="space-y-2">
+                      <p className="text-sm font-extrabold text-zinc-900">
+                        {tier === 'YEARLY'
+                          ? 'Pro Yearly Benefits Included'
+                          : tier === 'MONTHLY'
+                          ? 'Pro Monthly Benefits Included'
+                          : '14-Day Free Trial Benefits'}
+                      </p>
+                      <div className="space-y-1.5 text-xs text-zinc-600">
+                        {(tier === 'YEARLY'
+                          ? [
+                              'All features in Monthly Plan included',
+                              '2 Full Months Free (Save 33%)',
+                              'Early Access to New Exercises & Routines',
+                              'Priority Cloud Sync & Fast Routine Generation',
+                              'Year-round Guided Workout Tracking',
+                              '14-Day Money-Back Guarantee',
+                            ]
+                          : tier === 'MONTHLY'
+                          ? [
+                              'Everything in 14-Day Free Trial',
+                              'Unlimited AI Workout Plan Generations',
+                              'Real-time Posture & Alignment Guidance',
+                              'Biometrics, Calorie & Rep Accuracy Analytics',
+                              'Cross-Platform Cloud Sync & History',
+                              'Cancel anytime in 1 click',
+                            ]
+                          : [
+                              'Full Real-Time AI Camera Pose Tracking',
+                              'Real-time Rep Counting & Form Guidance',
+                              'Personalized Weekly AI Workout Plans',
+                              'Joint Angle Lockout & Posture Verification',
+                              'Workout Logging & Calorie Burn Analytics',
+                            ]
+                        ).map((benefit, idx) => (
+                          <p key={idx} className="flex items-start gap-2">
+                            <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                            <span>{benefit}</span>
+                          </p>
+                        ))}
                       </div>
                     </div>
                   </div>
