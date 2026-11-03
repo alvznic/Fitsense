@@ -67,8 +67,8 @@ const TRAINED_VIOLATIONS_MAP: Record<string, TrainedViolationInfo> = {
         feedback: "Don't lift higher than your shoulders!",
     },
     bent_arms: {
-        title: 'Bent Arms',
-        feedback: 'Keep your arms mostly straight!',
+        title: 'Bent/Flared Arms',
+        feedback: 'Keep your arms down and mostly straight!',
     },
     swinging_body: {
         title: 'Body Swinging',

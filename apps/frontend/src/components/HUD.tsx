@@ -194,9 +194,11 @@ export const HUD: React.FC<HUDProps> = ({
             // 1.5s for real-time form corrections ("Squat deeper!...")
             const cooldownMs = (rawLabel === 'idling' || rawLabel === 'lazy_idling')
                 ? 5000
-                : (rawLabel === 'legs_hidden' || rawLabel === 'not_ready' || rawLabel === 'arms_hidden' || rawLabel === 'incomplete_rep')
-                    ? 3000
-                    : 1500;
+                : (rawLabel === 'swinging_body' || rawLabel === 'leaning_forward' || rawLabel === 'leaning_backward' || rawLabel === 'bad_posture')
+                    ? 6000
+                    : (rawLabel === 'legs_hidden' || rawLabel === 'not_ready' || rawLabel === 'arms_hidden' || rawLabel === 'incomplete_rep')
+                        ? 3000
+                        : 2500;
 
             const lastSpokenForLabel = lastCorrectionTime.current[rawLabel] || 0;
             if (now - lastSpokenForLabel < cooldownMs) {
