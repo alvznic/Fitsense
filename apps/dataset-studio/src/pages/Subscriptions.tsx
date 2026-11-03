@@ -60,34 +60,49 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
     setError(null);
     try {
       const token = localStorage.getItem('fitsense_admin_token');
+      let rawList: any[] = [];
+
       // Try subscription stats first, fallback to admin users endpoint
       try {
         const res = await axios.get(`${BACKEND_URL}/subscription/admin/stats`, {
           headers: { Authorization: `Bearer ${token}`, 'Bypass-Tunnel-Reminder': 'true' },
           timeout: 25000,
         });
-        if (res.data?.subscribers) {
-          setSubscribers(res.data.subscribers);
-          setLoading(false);
-          return;
+        if (Array.isArray(res.data?.subscribers)) {
+          rawList = res.data.subscribers;
         }
       } catch {
         // Fallback to /admin/users
       }
 
-      const usersRes = await axios.get(`${BACKEND_URL}/admin/users`, {
-        headers: { Authorization: `Bearer ${token}`, 'Bypass-Tunnel-Reminder': 'true' },
-        timeout: 30000,
-      });
+      if (rawList.length === 0) {
+        const usersRes = await axios.get(`${BACKEND_URL}/admin/users`, {
+          headers: { Authorization: `Bearer ${token}`, 'Bypass-Tunnel-Reminder': 'true' },
+          timeout: 30000,
+        });
+        rawList = usersRes.data || [];
+      }
+
+      // Read locally recorded user subscriptions
+      let localSubs: Record<string, any> = {};
+      try {
+        localSubs = JSON.parse(localStorage.getItem('fitsense_user_subscriptions') || '{}');
+      } catch {}
 
       const now = new Date();
-      const list: SubscriberItem[] = (usersRes.data || []).map((u: any) => {
-        const tier = u.subscriptionTier || 'FREE_TRIAL';
-        let status = u.subscriptionStatus || (tier === 'FREE_TRIAL' ? 'TRIALING' : 'ACTIVE');
+      const list: SubscriberItem[] = rawList.map((u: any) => {
+        const emailKey = u.email?.toLowerCase();
+        const idKey = String(u.id);
+        const subRecord = (emailKey && localSubs[emailKey]) || localSubs[idKey];
+
+        const tier = subRecord?.subscriptionTier || u.subscriptionTier || 'FREE_TRIAL';
+        let status = subRecord?.subscriptionStatus || u.subscriptionStatus || (tier === 'FREE_TRIAL' ? 'TRIALING' : 'ACTIVE');
         const trialEnd = u.trialEndDate
           ? new Date(u.trialEndDate)
           : new Date(new Date(u.createdAt || Date.now()).getTime() + 14 * 24 * 60 * 60 * 1000);
-        const subEnd = u.subscriptionEndDate ? new Date(u.subscriptionEndDate) : null;
+        const subEnd = subRecord?.subscriptionEndDate
+          ? new Date(subRecord.subscriptionEndDate)
+          : (u.subscriptionEndDate ? new Date(u.subscriptionEndDate) : null);
 
         let hasFullAccess = false;
         let daysRemaining = 0;
@@ -105,9 +120,11 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
         } else {
           if (subEnd && now <= subEnd) {
             hasFullAccess = true;
+            status = 'ACTIVE';
             daysRemaining = Math.max(0, Math.ceil((subEnd.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
           } else if (!subEnd) {
             hasFullAccess = true;
+            status = 'ACTIVE';
             daysRemaining = tier === 'YEARLY' ? 365 : 30;
           } else {
             status = 'EXPIRED';
@@ -118,7 +135,7 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
 
         return {
           id: u.id,
-          name: u.name || `${u.firstName || ''} ${u.lastName || ''}`.trim() || 'Anonymous Athlete',
+          name: u.name || `${u.firstName || ''} ${u.lastName || ''}`.trim() || 'FitSense Customer',
           email: u.email || '-',
           subscriptionTier: tier,
           subscriptionStatus: status,
@@ -128,6 +145,26 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
           subscriptionEndDate: subEnd ? subEnd.toISOString() : null,
           registered: u.registered || u.createdAt?.split('T')[0] || '-',
         };
+      });
+
+      // Include any local subscriber not yet in the list returned by API
+      Object.values(localSubs).forEach((rec: any) => {
+        if (!rec?.email) return;
+        const exists = list.some((item) => item.email.toLowerCase() === rec.email.toLowerCase());
+        if (!exists) {
+          list.unshift({
+            id: rec.id || Date.now(),
+            name: rec.name || 'FitSense Customer',
+            email: rec.email,
+            subscriptionTier: rec.subscriptionTier || 'MONTHLY',
+            subscriptionStatus: rec.subscriptionStatus || 'ACTIVE',
+            hasFullAccess: true,
+            daysRemaining: rec.daysRemaining || 30,
+            trialEndDate: null,
+            subscriptionEndDate: rec.subscriptionEndDate,
+            registered: rec.subscribedAt?.split('T')[0] || new Date().toISOString().split('T')[0],
+          });
+        }
       });
 
       setSubscribers(list);
@@ -259,6 +296,26 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
           }
         );
       }
+
+      // Update local storage record as well so all pages remain in sync
+      try {
+        const subs = JSON.parse(localStorage.getItem('fitsense_user_subscriptions') || '{}');
+        const userEmail = selectedSubscriber.email?.toLowerCase();
+        const record = {
+          ...selectedSubscriber,
+          subscriptionTier: modalTier,
+          subscriptionStatus: modalStatus,
+          isSubscribed: modalTier !== 'FREE_TRIAL',
+          subscriptionEndDate:
+            modalTier === 'FREE_TRIAL'
+              ? null
+              : new Date(Date.now() + (modalTier === 'YEARLY' ? 365 : 30) * 86400000).toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+        if (userEmail) subs[userEmail] = record;
+        if (selectedSubscriber.id) subs[String(selectedSubscriber.id)] = record;
+        localStorage.setItem('fitsense_user_subscriptions', JSON.stringify(subs));
+      } catch {}
 
       setToastMessage(`Updated ${selectedSubscriber.name}'s subscription successfully!`);
       setSelectedSubscriber(null);

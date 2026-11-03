@@ -204,9 +204,31 @@ export const Users: React.FC = () => {
         headers: { Authorization: `Bearer ${token}`, 'Bypass-Tunnel-Reminder': 'true' },
         timeout: 45000,
       });
-      setUsers(res.data);
+      let localSubs: Record<string, any> = {};
+      try {
+        localSubs = JSON.parse(localStorage.getItem('fitsense_user_subscriptions') || '{}');
+      } catch {}
+
+      const mergedUsers = (res.data || []).map((u: User) => {
+        const emailKey = u.email?.toLowerCase();
+        const idKey = String(u.id);
+        const subRecord = (emailKey && localSubs[emailKey]) || localSubs[idKey];
+        if (subRecord) {
+          return {
+            ...u,
+            subscriptionTier: subRecord.subscriptionTier || u.subscriptionTier,
+            subscriptionStatus: subRecord.subscriptionStatus || u.subscriptionStatus,
+            isSubscribed: Boolean(subRecord.isSubscribed),
+            subscriptionStartDate: subRecord.subscriptionStartDate || u.subscriptionStartDate,
+            subscriptionEndDate: subRecord.subscriptionEndDate || u.subscriptionEndDate,
+          };
+        }
+        return u;
+      });
+
+      setUsers(mergedUsers);
       if (selectedUser) {
-        const refreshed = res.data.find((u: User) => u.id === selectedUser.id);
+        const refreshed = mergedUsers.find((u: User) => u.id === selectedUser.id);
         if (refreshed) setSelectedUser(refreshed);
       }
     } catch (err: any) {
@@ -553,16 +575,16 @@ export const Users: React.FC = () => {
                           {user.subscriptionTier === 'YEARLY' ? (
                             <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                               <Sparkles className="w-3 h-3 text-emerald-500" />
-                              Yearly ($79.99)
+                              Yearly (₱2,399)
                             </span>
                           ) : user.subscriptionTier === 'MONTHLY' ? (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-700 border border-zinc-200">
-                              <CreditCard className="w-3 h-3 text-zinc-500" />
-                              Monthly ($9.99)
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                              <CreditCard className="w-3 h-3 text-blue-500" />
+                              Monthly (₱299)
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-                              <Clock className="w-3 h-3 text-blue-500" />
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200">
+                              <Clock className="w-3 h-3 text-zinc-400" />
                               14d Free Trial
                             </span>
                           )}

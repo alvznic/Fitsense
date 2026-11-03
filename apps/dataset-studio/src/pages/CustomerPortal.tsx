@@ -66,19 +66,36 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
           setSubscription(subRes.data);
         }
       } catch {
-        // Fallback subscription state based on profile
-        setSubscription({
-          subscriptionTier: 'FREE_TRIAL',
-          subscriptionStatus: 'TRIALING',
-          hasFullAccess: true,
-          daysRemaining: 14,
-          isSubscribed: false,
-        });
+        // Check local storage sync
+        let localSub: any = null;
+        try {
+          const subs = JSON.parse(localStorage.getItem('fitsense_user_subscriptions') || '{}');
+          const email = (user?.email || '').toLowerCase();
+          localSub = (email && subs[email]) || subs[String(user?.id)];
+        } catch {}
+
+        if (localSub) {
+          setSubscription({
+            subscriptionTier: localSub.subscriptionTier || 'MONTHLY',
+            subscriptionStatus: localSub.subscriptionStatus || 'ACTIVE',
+            hasFullAccess: true,
+            daysRemaining: localSub.daysRemaining || 30,
+            isSubscribed: true,
+          });
+        } else {
+          setSubscription({
+            subscriptionTier: 'FREE_TRIAL',
+            subscriptionStatus: 'TRIALING',
+            hasFullAccess: true,
+            daysRemaining: 14,
+            isSubscribed: false,
+          });
+        }
       }
     } finally {
       setLoading(false);
     }
-  }, [apiBaseUrl, token]);
+  }, [apiBaseUrl, token, user]);
 
   useEffect(() => {
     fetchCustomerData();
@@ -89,25 +106,83 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
     const params = new URLSearchParams(search || hash.split("?")[1] || "");
 
     if (params.get("payment") === "success" || search.includes("payment=success") || hash.includes("payment=success")) {
-      const planPaid = params.get("plan") || selectedPlan;
-      setSubscription((prev: any) => ({
-        ...prev,
-        subscriptionTier: planPaid === "YEARLY" ? "YEARLY" : "MONTHLY",
+      const planRaw = params.get("plan") || selectedPlan;
+      const planPaid = String(planRaw).toUpperCase() === "YEARLY" ? "YEARLY" : "MONTHLY";
+      const daysRemaining = planPaid === "YEARLY" ? 365 : 30;
+
+      const subUpdate = {
+        subscriptionTier: planPaid,
         subscriptionStatus: "ACTIVE",
         hasFullAccess: true,
-        daysRemaining: planPaid === "YEARLY" ? 365 : 30,
+        daysRemaining,
         isSubscribed: true,
+        subscriptionStartDate: new Date().toISOString(),
+        subscriptionEndDate: new Date(Date.now() + daysRemaining * 86400000).toISOString(),
+      };
+
+      setSubscription((prev: any) => ({
+        ...prev,
+        ...subUpdate,
       }));
+
       setPaymentSuccessNotice(
         `Payment Verified! Thank you for subscribing to FitSense Pro ${planPaid === "YEARLY" ? "Yearly" : "Monthly"} via PayMongo.`
       );
 
+      // Save to shared localStorage so Admin side immediately reflects this subscription!
+      try {
+        const subs = JSON.parse(localStorage.getItem('fitsense_user_subscriptions') || '{}');
+        const userEmail = (user?.email || profile?.User?.email || '').toLowerCase();
+        const userId = user?.id || profile?.id;
+        const userName = `${profile?.firstName || user?.firstName || ''} ${profile?.lastName || user?.lastName || ''}`.trim() || 'FitSense Customer';
+
+        const record = {
+          id: userId,
+          email: userEmail,
+          name: userName,
+          ...subUpdate,
+          subscribedAt: new Date().toISOString(),
+        };
+
+        if (userEmail) subs[userEmail] = record;
+        if (userId) subs[String(userId)] = record;
+        localStorage.setItem('fitsense_user_subscriptions', JSON.stringify(subs));
+      } catch (e) {
+        console.error('Failed to cache subscription locally:', e);
+      }
+
+      // Sync to backend database
+      const baseUrls = Array.from(
+        new Set([
+          apiBaseUrl,
+          'https://api.178.128.124.121.sslip.io',
+          'http://localhost:3000',
+        ])
+      ).filter(Boolean) as string[];
+
+      for (const bUrl of baseUrls) {
+        axios.post(
+          `${bUrl}/subscription/subscribe`,
+          { plan: planPaid },
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+              'Content-Type': 'application/json',
+              'Bypass-Tunnel-Reminder': 'true',
+            },
+            timeout: 8000,
+          }
+        ).catch(() => {});
+      }
+
       // Auto verify session if session_id is in URL
       const sessionId = params.get("session_id");
       if (sessionId && !sessionId.startsWith("demo_session_")) {
-        axios
-          .get(`${apiBaseUrl}/subscription/paymongo/session/${sessionId}`)
-          .catch(() => {});
+        for (const bUrl of baseUrls) {
+          axios
+            .get(`${bUrl}/subscription/paymongo/session/${sessionId}`, { timeout: 8000 })
+            .catch(() => {});
+        }
       }
 
       // Clean URL so user stays right here on the customer page without confusing query params
@@ -120,7 +195,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
         window.history.replaceState(null, "", "/#customer");
       } catch {}
     }
-  }, [fetchCustomerData, apiBaseUrl, selectedPlan]);
+  }, [fetchCustomerData, apiBaseUrl, selectedPlan, user, profile, token]);
 
   // Initiate PayMongo checkout in the SAME tab/window
   const handlePaymongoCheckout = async () => {
