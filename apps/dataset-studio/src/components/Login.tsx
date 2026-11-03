@@ -79,7 +79,7 @@ async function authenticateAdminRequest(
           : err.response.data.message;
       }
 
-      if (err.response?.status === 404) {
+      if (err.response?.status === 404 || err.response?.status === 401 || err.response?.status === 403) {
         try {
           const fallbackRes = await axios.post(
             `${baseUrl}/auth/login`,
@@ -372,6 +372,37 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
             </div>
           )}
 
+                    {/* Quick Demo Test Accounts */}
+          <div className="mb-4 p-3 rounded-2xl bg-white/[0.04] border border-white/10">
+            <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-2">
+              Quick Test Accounts:
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setEmail('tintin@gmail.com');
+                  setPassword('tintin123');
+                  if (errorMessage) setErrorMessage(null);
+                }}
+                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 border border-emerald-500/30 transition-all flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>Kristine Hilario (Customer)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setEmail('admin@fitsense.com');
+                  setPassword('admin123');
+                  if (errorMessage) setErrorMessage(null);
+                }}
+                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-red-500/15 text-red-400 hover:bg-red-500/25 border border-red-500/30 transition-all flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>Admin</span>
+              </button>
+            </div>
+          </div>
+
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <div>
               <label
@@ -624,6 +655,68 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack }) => {
               <span>{errorMessage}</span>
             </div>
           )}
+
+                    {/* Quick Demo Test Accounts */}
+          <div className="mb-4 p-3.5 rounded-2xl bg-zinc-50 border border-zinc-200">
+            <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-2">
+              Quick Test Accounts:
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setEmail('tintin@gmail.com');
+                  setPassword('tintin123');
+                  if (errorMessage) setErrorMessage(null);
+                }}
+                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition-all flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>Kristine Hilario (Customer)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setEmail('admin@fitsense.com');
+                  setPassword('admin123');
+                  if (errorMessage) setErrorMessage(null);
+                }}
+                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 transition-all flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>Admin</span>
+              </button>
+            </div>
+          </div>
+
+                    {/* Quick Demo Test Accounts */}
+          <div className="mb-4 p-3.5 rounded-2xl bg-zinc-50 border border-zinc-200">
+            <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-2">
+              Quick Test Accounts:
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setEmail('tintin@gmail.com');
+                  setPassword('tintin123');
+                  if (errorMessage) setErrorMessage(null);
+                }}
+                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition-all flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>Kristine Hilario (Customer)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setEmail('admin@fitsense.com');
+                  setPassword('admin123');
+                  if (errorMessage) setErrorMessage(null);
+                }}
+                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 transition-all flex items-center gap-1.5 cursor-pointer"
+              >
+                <span>Admin</span>
+              </button>
+            </div>
+          </div>
 
           {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4">

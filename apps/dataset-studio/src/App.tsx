@@ -9,12 +9,22 @@ import { Exercises } from './pages/Exercises';
 import { Datasets } from './pages/Datasets';
 import { Performance } from './pages/Performance';
 import { Subscriptions } from './pages/Subscriptions';
+import { CustomerPortal } from './pages/CustomerPortal';
 import type { PageKey } from './components/Sidebar';
 
 const VALID_PAGES: PageKey[] = ['dashboard', 'users', 'subscriptions', 'workouts', 'exercises', 'datasets', 'activity', 'performance'];
 const LOGIN_ROUTES = ['login', 'admin', 'admin-login'];
 
-type RouteMode = 'landing' | 'login' | 'admin';
+type RouteMode = 'landing' | 'login' | 'admin' | 'customer';
+
+function getStoredUser(): any | null {
+  try {
+    const raw = localStorage.getItem('fitsense_admin_user');
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
 
 function hasStoredSession(): boolean {
   try {
@@ -32,6 +42,21 @@ function resolveRouteMode(isAuthenticated: boolean = hasStoredSession()): RouteM
     const rawHash = window.location.hash.replace(/^#\/?/, '').trim();
     const hashKey = rawHash.split('?')[0].toLowerCase();
     const pathKey = window.location.pathname.replace(/^\//, '').trim().toLowerCase();
+
+    if (hashKey === "customer" || pathKey === "customer") {
+      if (!isAuthenticated) {
+        window.history.replaceState(null, "", "/");
+        return "landing";
+      }
+      return "customer";
+    }
+
+    if (isAuthenticated) {
+      const storedUser = getStoredUser();
+      if (storedUser && (storedUser.role === "CUSTOMER" || !storedUser.isAdmin)) {
+        return "customer";
+      }
+    }
 
     if (VALID_PAGES.includes(hashKey as PageKey) || VALID_PAGES.includes(pathKey as PageKey)) {
       if (!isAuthenticated) {
@@ -128,14 +153,20 @@ function App() {
     isAuthenticatedRef.current = true;
     setCurrentUser(user);
     setAuthToken(token);
-    const targetPage: PageKey = VALID_PAGES.includes(activePage) ? activePage : 'dashboard';
-    setActivePage(targetPage);
-    setRouteMode('admin');
-    try {
-      localStorage.setItem('fitsense_admin_page', targetPage);
-      window.location.hash = targetPage;
-    } catch {
-      // Ignore storage write errors in private browsing
+
+    if (user?.role === "CUSTOMER" || !user?.isAdmin) {
+      setRouteMode("customer");
+      try {
+        window.location.hash = "customer";
+      } catch {}
+    } else {
+      const targetPage: PageKey = VALID_PAGES.includes(activePage) ? activePage : "dashboard";
+      setActivePage(targetPage);
+      setRouteMode("admin");
+      try {
+        localStorage.setItem("fitsense_admin_page", targetPage);
+        window.location.hash = targetPage;
+      } catch {}
     }
   };
 
@@ -244,6 +275,20 @@ function App() {
 
   if (routeMode === 'login' || !currentUser || !authToken) {
     return <Login onLoginSuccess={handleLoginSuccess} onBack={handleBackToLanding} />;
+  }
+
+  if (routeMode === "customer" || (currentUser && (currentUser.role === "CUSTOMER" || !currentUser.isAdmin))) {
+    return (
+      <CustomerPortal
+        user={currentUser}
+        token={authToken}
+        onLogout={handleLogout}
+        onBackToHome={() => {
+          setRouteMode("landing");
+          window.location.hash = "";
+        }}
+      />
+    );
   }
 
   const renderPage = () => {
