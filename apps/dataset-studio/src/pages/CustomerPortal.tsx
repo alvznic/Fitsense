@@ -19,9 +19,19 @@ import {
   Activity,
   ChevronDown,
   ChevronUp,
-  Camera,
-  ShieldCheck,
+  Search,
+  Filter,
+  X,
+  Maximize2,
+  Layers,
+  Eye,
+  ArrowUpRight,
 } from 'lucide-react';
+import { cn } from '../utils/cn';
+import {
+  estimateCompletedBurn,
+  estimateCompletedDuration,
+} from '../utils/exerciseCalorie';
 
 export interface ExercisePerformanceTelemetry {
   name: string;
@@ -207,6 +217,269 @@ const DEFAULT_PERFORMANCE_SESSIONS: CompletedSessionLog[] = [
   },
 ];
 
+interface CustomerExerciseTelemetry {
+  id: number;
+  workoutExerciseId?: number | null;
+  exerciseName: string;
+  repsCompleted: number;
+  accuracyScore: number;
+  sets?: number;
+  targetSets?: number | null;
+  targetReps?: number | string | null;
+  createdAt?: string;
+}
+
+interface CustomerPrescribedExercise {
+  id?: number;
+  name: string;
+  sets?: number;
+  reps?: number | null;
+  targetWeight?: string | null;
+  executed?: boolean;
+  isFullyCompleted?: boolean;
+  setsCompleted?: number;
+  completedKcal?: number;
+  totalPrescribedKcal?: number;
+  completedDurationMinutes?: number;
+  completedDurationSeconds?: number;
+  totalPrescribedDurationMinutes?: number;
+}
+
+interface CustomerActivityRow {
+  id: number;
+  customerId?: number;
+  user: string;
+  email: string;
+  fitnessLevel: string;
+  goal: string;
+  workout: string;
+  plan: string;
+  workoutPlanId?: number | null;
+  scheduledDay?: string | null;
+  programName: string;
+  status: 'Completed';
+  accuracy: number;
+  durationMins: number;
+  durationSecs?: number;
+  energyKcal: number;
+  date: string;
+  time: string;
+  completedAt: string;
+  prescribedCount: number;
+  completedCount: number;
+  complianceRate: number;
+  prescribedExercises: CustomerPrescribedExercise[];
+  exercises: CustomerExerciseTelemetry[];
+}
+
+interface CustomerDayPerformance {
+  day: string;
+  dayIndex: number;
+  planName: string;
+  programName: string;
+  isScheduled: boolean;
+  sessionsCount: number;
+  completedSetsCount: number;
+  totalPrescribedSetsCount: number;
+  completedExercisesCount: number;
+  totalPrescribedExercisesCount: number;
+  lastCompletedDate: string;
+  averageAccuracy: number;
+  complianceRate: number;
+  weekRange: string;
+  totalDurationMins: number;
+  totalEnergyKcal: number;
+  exercisesDone: Array<{
+    name: string;
+    sets: number;
+    reps: number;
+    isTargetReached?: boolean;
+    avgAccuracy: number;
+    lastPerformedDate?: string;
+    completedKcal?: number;
+    totalPrescribedKcal?: number;
+    completedDurationMinutes?: number;
+    completedDurationSeconds?: number;
+    totalPrescribedDurationMinutes?: number;
+  }>;
+  prescribedExercises: CustomerPrescribedExercise[];
+  sessions: Array<{
+    id: number;
+    date: string;
+    accuracy: number;
+    durationMins: number;
+    energyKcal: number;
+    workoutTitle: string;
+    rawSession: CustomerActivityRow;
+    exercises: CustomerExerciseTelemetry[];
+  }>;
+}
+
+interface CustomerWeeklyCard {
+  id: string;
+  name: string;
+  athleteName: string;
+  goal: string;
+  fitnessLevel: string;
+  weekRange: string;
+  status: 'Active' | 'Completed';
+  totalDays: number;
+  scheduledCount: number;
+  activeSessionsCount: number;
+  totalCompletedSets: number;
+  totalPrescribedSets: number;
+  totalCompletedExercises: number;
+  totalPrescribedExercises: number;
+  averageAccuracy: number;
+  totalDurationMins: number;
+  totalEnergyKcal: number;
+  days: CustomerDayPerformance[];
+}
+
+function formatShortMonthDay(d: Date): string {
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+function getWeekBounds(d: Date): { startMonday: Date; endSunday: Date; weekKey: string; weekLabel: string } {
+  const date = new Date(d);
+  if (isNaN(date.getTime())) {
+    return getWeekBounds(new Date());
+  }
+  const day = date.getDay();
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  const monday = new Date(date);
+  monday.setDate(date.getDate() + diffToMonday);
+  monday.setHours(0, 0, 0, 0);
+
+  const sunday = new Date(monday);
+  sunday.setDate(monday.getDate() + 6);
+  sunday.setHours(23, 59, 59, 999);
+
+  const year = monday.getFullYear();
+  const m = String(monday.getMonth() + 1).padStart(2, '0');
+  const dayNum = String(monday.getDate()).padStart(2, '0');
+  const weekKey = `${year}-${m}-${dayNum}`;
+  const weekLabel = `${formatShortMonthDay(monday)} - ${formatShortMonthDay(sunday)}`;
+  return { startMonday: monday, endSunday: sunday, weekKey, weekLabel };
+}
+
+function getWeekRange(dates: string[]): string {
+  const timestamps = (dates || [])
+    .map((d) => new Date(d).getTime())
+    .filter((t) => !isNaN(t));
+
+  if (timestamps.length === 0) {
+    return getWeekBounds(new Date()).weekLabel;
+  }
+
+  const minDate = new Date(Math.min(...timestamps));
+  const maxDate = new Date(Math.max(...timestamps));
+
+  const minDay = minDate.getDay();
+  const minDiff = minDay === 0 ? -6 : 1 - minDay;
+  const startMonday = new Date(minDate);
+  startMonday.setDate(minDate.getDate() + minDiff);
+
+  const maxDay = maxDate.getDay();
+  const maxDiff = maxDay === 0 ? 0 : 7 - maxDay;
+  const endSunday = new Date(maxDate);
+  endSunday.setDate(maxDate.getDate() + maxDiff);
+
+  return `${formatShortMonthDay(startMonday)} - ${formatShortMonthDay(endSunday)}`;
+}
+
+interface MovementFeedback {
+  mastered: string;
+  proficient: string;
+  needsFocus: string;
+}
+
+const MOVEMENT_BIOMECHANICS_MAP: Record<string, MovementFeedback> = {
+  'dumbbell lateral raises': {
+    mastered: 'Good form! Keep it up! Zero movement violations detected by camera.',
+    proficient: 'Keep your arms mostly straight and do not lift higher than your shoulders.',
+    needsFocus: 'Stop swinging your body! Stand straight, keep arms mostly straight, and lift to shoulder level.',
+  },
+  'lateral raises': {
+    mastered: 'Good form! Keep it up! Zero movement violations detected by camera.',
+    proficient: 'Keep your arms mostly straight and do not lift higher than your shoulders.',
+    needsFocus: 'Stop swinging your body! Stand straight, keep arms mostly straight, and lift to shoulder level.',
+  },
+  'dumbbell bicep curls': {
+    mastered: 'Good form! Keep it up! Strict form and full extension maintained.',
+    proficient: 'Keep your elbows pinned to your sides and curl all the way up.',
+    needsFocus: 'Stop swinging your body! Keep elbows pinned to your sides and curl with strict form.',
+  },
+  'bicep curls': {
+    mastered: 'Good form! Keep it up! Strict form and full extension maintained.',
+    proficient: 'Keep your elbows pinned to your sides and curl all the way up.',
+    needsFocus: 'Stop swinging your body! Keep elbows pinned to your sides and curl with strict form.',
+  },
+  'bodyweight squats': {
+    mastered: 'Great form! Keep it up! Deep hip hinge and knee tracking maintained.',
+    proficient: 'Keep your chest up and push your knees out throughout each rep.',
+    needsFocus: 'Squat deeper to break parallel, push your knees out, and keep chest up.',
+  },
+  'squats': {
+    mastered: 'Great form! Keep it up! Deep hip hinge and knee tracking maintained.',
+    proficient: 'Keep your chest up and push your knees out throughout each rep.',
+    needsFocus: 'Squat deeper to break parallel, push your knees out, and keep chest up.',
+  },
+  'dumbbell shoulder press': {
+    mastered: 'Good form! Keep it up! Clean vertical path and shoulder stability maintained.',
+    proficient: 'Good form. Press straight overhead and control the lowering phase.',
+    needsFocus: 'Form breakdown detected. Stand straight, keep core braced, and press with control.',
+  },
+  'bodyweight push-ups': {
+    mastered: 'Good form! Keep it up! Full range of motion and neutral spine maintained.',
+    proficient: 'Good form. Keep core tight and avoid lower-back sagging at lockout.',
+    needsFocus: 'Form breakdown detected. Maintain strict plank alignment and control your descent.',
+  },
+};
+
+function getMovementProgressionCue(exerciseName: string, status: 'Mastered' | 'Proficient' | 'Needs Focus'): string {
+  const key = exerciseName.toLowerCase().trim();
+  const found = MOVEMENT_BIOMECHANICS_MAP[key];
+
+  if (found) {
+    if (status === 'Mastered') return found.mastered;
+    if (status === 'Proficient') return found.proficient;
+    return found.needsFocus;
+  }
+
+  if (status === 'Mastered') {
+    return 'Good form! Keep it up! Zero major movement violations detected.';
+  }
+  if (status === 'Proficient') {
+    return 'Consistent execution detected. Maintain strict control on every repetition.';
+  }
+  return 'Form breakdown detected under fatigue. Maintain strict posture and controlled repetitions.';
+}
+
+function resolveProgramName(rawName?: string, goal = '', dayCount = 3): string {
+  if (
+    rawName &&
+    !rawName.toLowerCase().includes("'s weekly program") &&
+    !rawName.toLowerCase().includes('weekly program')
+  ) {
+    return rawName;
+  }
+  const g = (goal || '').toLowerCase();
+  if (g.includes('muscle') || g.includes('hypertrophy') || g.includes('build') || g.includes('bulk')) {
+    return dayCount >= 4 ? 'Full-Body Strength & Conditioning Split' : 'Full-Body Muscle Growth';
+  }
+  if (g.includes('strength')) {
+    return dayCount >= 4 ? 'Full-Body Strength & Conditioning Split' : 'Foundational Strength Split';
+  }
+  if (g.includes('fat') || g.includes('weight') || g.includes('lose')) {
+    return 'Metabolic Fat-Loss & Core Split';
+  }
+  if (g.includes('endurance') || g.includes('stamina')) {
+    return 'Functional Athletic Conditioning';
+  }
+  return 'Full-Body Strength & Conditioning Split';
+}
+
 interface CustomerPortalProps {
   user: any;
   token: string;
@@ -227,8 +500,18 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [paymentSuccessNotice, setPaymentSuccessNotice] = useState<string | null>(null);
 
-  const [expandedSessionId, setExpandedSessionId] = useState<number | null>(101);
-  const [performanceSessions, setPerformanceSessions] = useState<CompletedSessionLog[]>(DEFAULT_PERFORMANCE_SESSIONS);
+  const [perfSubTab, setPerfSubTab] = useState<'progress' | 'stream'>('progress');
+  const [perfRows, setPerfRows] = useState<CustomerActivityRow[]>([]);
+  const [perfPlans, setPerfPlans] = useState<any[]>([]);
+  const [perfLoading, setPerfLoading] = useState(false);
+  const [perfError, setPerfError] = useState<string | null>(null);
+  const [expandedWeeklyCardId, setExpandedWeeklyCardId] = useState<string | null>(null);
+  const [selectedDayFilter, setSelectedDayFilter] = useState<string>('all');
+  const [selectedSession, setSelectedSession] = useState<CustomerActivityRow | null>(null);
+  const [streamSearch, setStreamSearch] = useState('');
+  const [streamFilterDay, setStreamFilterDay] = useState('All');
+  const [streamFilterAccuracy, setStreamFilterAccuracy] = useState('All');
+  const [streamFilterDate, setStreamFilterDate] = useState('');
 
   const apiBaseUrl =
     import.meta.env.VITE_API_URL ||
@@ -285,56 +568,316 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
           });
         }
       }
-
-      // 3. Fetch Workout Sessions Telemetry
-      try {
-        const sessRes = await axios.get(`${apiBaseUrl}/workout/sessions`, { headers, timeout: 15000 });
-        if (Array.isArray(sessRes.data) && sessRes.data.length > 0) {
-          const mapped: CompletedSessionLog[] = sessRes.data.map((s: any, idx: number) => {
-            const exs: ExercisePerformanceTelemetry[] = (s.exercises || []).map((e: any) => {
-              const score = Math.round(e.accuracyScore ?? 90);
-              return {
-                name: e.exerciseName || 'Guided Exercise',
-                reps: e.repsCompleted || 10,
-                targetReps: e.targetReps || 12,
-                sets: e.sets || 3,
-                accuracy: score,
-                jointTracked: 'AI Joint alignment & range',
-                feedbackCue:
-                  score >= 90
-                    ? 'Mastered form. Full range of motion and joint stability maintained.'
-                    : 'Maintain strict tempo and prevent momentum swing.',
-                status: score >= 90 ? 'Mastered' : score >= 75 ? 'Proficient' : 'Needs Focus',
-              };
-            });
-
-            return {
-              id: s.id || idx + 1,
-              title: s.workoutPlan?.title || 'Personalized Workout Session',
-              completedAt: s.completedAt
-                ? new Date(s.completedAt).toLocaleDateString('en-US', {
-                    month: 'short',
-                    day: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })
-                : 'Recent Session',
-              durationMins: s.durationMinutes || 22,
-              energyKcal: s.caloriesBurned || 240,
-              avgAccuracy: Math.round(s.averageAccuracy || 91),
-              exercises: exs.length > 0 ? exs : DEFAULT_PERFORMANCE_SESSIONS[0].exercises,
-            };
-          });
-
-          setPerformanceSessions(mapped);
-        }
-      } catch (sessErr) {
-        console.warn('Could not load remote workout sessions:', sessErr);
-      }
     } finally {
       setLoading(false);
     }
   }, [apiBaseUrl, token, user]);
+
+  const fetchPerformanceData = useCallback(async () => {
+    setPerfLoading(true);
+    setPerfError(null);
+
+    const customerName = profile?.firstName
+      ? `${profile.firstName} ${profile.lastName || ''}`.trim()
+      : user?.firstName
+      ? `${user.firstName} ${user.lastName || ''}`.trim()
+      : 'FitSense Customer';
+    const customerEmail = user?.email || profile?.User?.email || 'customer@fitsense.com';
+    const customerGoal = profile?.goal || 'Strength & Conditioning';
+    const customerLevel = profile?.fitnessLevel ? `Level ${profile.fitnessLevel}/5` : 'Intermediate';
+
+    const buildFallbackRows = (): CustomerActivityRow[] => {
+      const bounds = getWeekBounds(new Date());
+      const fallbackDays = ['Monday', 'Wednesday', 'Friday', 'Saturday'];
+      return DEFAULT_PERFORMANCE_SESSIONS.map((sess, idx) => {
+        const dayOffset = [0, 2, 4, 5][idx % 4];
+        const sessionDateObj = new Date(bounds.startMonday);
+        sessionDateObj.setDate(bounds.startMonday.getDate() + dayOffset);
+        sessionDateObj.setHours(9 + idx * 2, 15, 0, 0);
+        const isoStr = sessionDateObj.toISOString();
+        const dateStr = isoStr.split('T')[0];
+        const timeStr = sessionDateObj.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+        const schedDay = fallbackDays[idx % fallbackDays.length];
+
+        const prescribedExercises: CustomerPrescribedExercise[] = sess.exercises.map((e, eIdx) => ({
+          id: idx * 10 + eIdx + 1,
+          name: e.name,
+          sets: e.sets,
+          reps: e.targetReps,
+        }));
+
+        const exercises: CustomerExerciseTelemetry[] = sess.exercises.map((e, eIdx) => ({
+          id: idx * 100 + eIdx + 1,
+          exerciseName: e.name,
+          repsCompleted: e.reps,
+          accuracyScore: e.accuracy,
+          sets: e.sets,
+          targetSets: e.sets,
+          targetReps: e.targetReps,
+          createdAt: isoStr,
+        }));
+
+        let calcKcal = 0;
+        let calcMins = 0;
+        for (const ex of exercises) {
+          const b = estimateCompletedBurn(ex.exerciseName, ex.sets || 1, ex.targetSets || 3, ex.targetReps || 12);
+          const d = estimateCompletedDuration(ex.exerciseName, ex.sets || 1, ex.targetSets || 3, ex.targetReps || 12);
+          calcKcal += b.completedKcal;
+          calcMins += d.completedMinutes;
+        }
+
+        return {
+          id: sess.id,
+          customerId: user?.id,
+          user: customerName,
+          email: customerEmail,
+          fitnessLevel: customerLevel,
+          goal: customerGoal,
+          workout: sess.title,
+          plan: sess.title,
+          workoutPlanId: idx + 1,
+          scheduledDay: schedDay,
+          programName: resolveProgramName(undefined, customerGoal, 4),
+          status: 'Completed',
+          accuracy: sess.avgAccuracy,
+          durationMins: calcMins > 0 ? calcMins : sess.durationMins,
+          energyKcal: calcKcal > 0 ? calcKcal : sess.energyKcal,
+          date: dateStr,
+          time: timeStr,
+          completedAt: isoStr,
+          prescribedCount: prescribedExercises.length,
+          completedCount: exercises.length,
+          complianceRate: 100,
+          prescribedExercises,
+          exercises,
+        };
+      });
+    };
+
+    try {
+      if (!token || token.startsWith('demo_')) {
+        setPerfPlans([]);
+        setPerfRows(buildFallbackRows());
+        return;
+      }
+
+      const baseUrls = Array.from(
+        new Set([
+          apiBaseUrl,
+          'https://fit-sense-mobile-app-vsvn.onrender.com',
+          'http://localhost:3000',
+        ])
+      ).filter(Boolean) as string[];
+
+      const headers = {
+        Authorization: `Bearer ${token}`,
+        'Bypass-Tunnel-Reminder': 'true',
+      };
+
+      let rawPlans: any[] = [];
+      let rawSessions: any[] = [];
+      let apiReached = false;
+
+      for (const bUrl of baseUrls) {
+        const [plansRes, sessionsRes] = await Promise.allSettled([
+          axios.get(`${bUrl}/workouts`, { headers, timeout: 20000 }),
+          axios.get(`${bUrl}/workouts/sessions`, { headers, timeout: 20000 }),
+        ]);
+
+        if (plansRes.status === 'fulfilled' || sessionsRes.status === 'fulfilled') {
+          apiReached = true;
+          if (plansRes.status === 'fulfilled' && Array.isArray(plansRes.value.data)) {
+            rawPlans = plansRes.value.data;
+          }
+          if (sessionsRes.status === 'fulfilled' && Array.isArray(sessionsRes.value.data)) {
+            rawSessions = sessionsRes.value.data;
+          }
+          break;
+        }
+      }
+
+      if (!apiReached) {
+        setPerfError('Could not reach live telemetry server. Showing cached offline session preview.');
+        setPerfPlans([]);
+        setPerfRows(buildFallbackRows());
+        return;
+      }
+
+      setPerfPlans(rawPlans);
+
+      const defaultProgramName = resolveProgramName(
+        rawPlans[0]?.programName,
+        customerGoal,
+        rawPlans.length || 3
+      );
+
+      const normalized: CustomerActivityRow[] = rawSessions.map((item: any, idx: number) => {
+        const linkedPlan =
+          item.workoutPlan ||
+          rawPlans.find((p: any) => item.workoutPlanId && p.id === item.workoutPlanId) ||
+          null;
+
+        const completedDateObj = item.completedAt ? new Date(item.completedAt) : new Date();
+        const validDate = isNaN(completedDateObj.getTime()) ? new Date() : completedDateObj;
+        const completedDay = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][
+          validDate.getDay()
+        ];
+
+        let scheduledDay: string | null = linkedPlan?.day || item.scheduledDay || completedDay || null;
+        if (scheduledDay) {
+          scheduledDay = scheduledDay.charAt(0).toUpperCase() + scheduledDay.slice(1).toLowerCase();
+        }
+
+        const matchedRoutine =
+          linkedPlan ||
+          rawPlans.find(
+            (p: any) =>
+              (scheduledDay && (p.day || '').toLowerCase() === scheduledDay.toLowerCase()) ||
+              (p.name && item.name && item.name.toLowerCase().includes(p.name.toLowerCase()))
+          ) ||
+          null;
+
+        const routinePlanName =
+          matchedRoutine?.name ||
+          item.name ||
+          (scheduledDay ? `${scheduledDay} Split Routine` : 'Freestyle Conditioning');
+
+        const workoutTitle = item.name || routinePlanName;
+        const programName = resolveProgramName(
+          matchedRoutine?.programName || rawPlans[0]?.programName,
+          customerGoal,
+          rawPlans.length || 3
+        ) || defaultProgramName;
+
+        const prescribedExercises: CustomerPrescribedExercise[] = Array.isArray(matchedRoutine?.exercises)
+          ? matchedRoutine.exercises.map((pe: any) => ({
+              id: pe.id,
+              name: pe.name,
+              sets: pe.sets || 3,
+              reps: pe.reps || 12,
+              targetWeight: pe.targetWeight || null,
+            }))
+          : [];
+
+        const rawExList = Array.isArray(item.exercises) ? item.exercises : [];
+        const exercises: CustomerExerciseTelemetry[] = rawExList.map((ex: any, exIdx: number) => ({
+          id: ex.id || idx * 100 + exIdx + 1,
+          workoutExerciseId: ex.workoutExerciseId ?? null,
+          exerciseName: ex.exerciseName || 'Guided Exercise',
+          repsCompleted: ex.repsCompleted || 10,
+          accuracyScore: Math.round(ex.accuracyScore ?? item.averageAccuracy ?? 85),
+          sets: ex.sets || 1,
+          targetSets: ex.targetSets || null,
+          targetReps: ex.targetReps || null,
+          createdAt: ex.createdAt || validDate.toISOString(),
+        }));
+
+        const uniqueExecutedNames = new Set(exercises.map((e) => e.exerciseName.toLowerCase().trim()));
+        const prescribedCount = prescribedExercises.length > 0 ? prescribedExercises.length : Math.max(1, uniqueExecutedNames.size);
+        const completedCount = prescribedExercises.length > 0
+          ? prescribedExercises.filter((p) => uniqueExecutedNames.has(p.name.toLowerCase().trim())).length || Math.min(prescribedCount, uniqueExecutedNames.size)
+          : Math.max(1, uniqueExecutedNames.size);
+        const complianceRate = prescribedCount > 0 ? Math.min(100, Math.round((completedCount / prescribedCount) * 100)) : 100;
+
+        let sessionCalculatedKcal = 0;
+        let sessionCalculatedMins = 0;
+        for (const ex of exercises) {
+          const matchedPex = prescribedExercises.find(
+            (p) => p.name.toLowerCase().trim() === ex.exerciseName.toLowerCase().trim()
+          );
+          const tSets = ex.targetSets || matchedPex?.sets || null;
+          const tReps = ex.targetReps || matchedPex?.reps || ex.repsCompleted || 12;
+          const cSets = ex.sets || 1;
+
+          const burnEst = estimateCompletedBurn(ex.exerciseName, cSets, tSets, tReps);
+          sessionCalculatedKcal += burnEst.completedKcal;
+
+          const durEst = estimateCompletedDuration(ex.exerciseName, cSets, tSets, tReps);
+          sessionCalculatedMins += durEst.completedMinutes;
+        }
+
+        const durationMins =
+          sessionCalculatedMins > 0
+            ? sessionCalculatedMins
+            : item.durationSecs && item.durationSecs > 0
+            ? Math.max(1, Math.round(item.durationSecs / 60))
+            : item.durationMinutes || 0;
+
+        const energyKcal =
+          sessionCalculatedKcal > 0
+            ? sessionCalculatedKcal
+            : Math.round(item.energyKcal || item.caloriesBurned || 0);
+
+        const accuracy =
+          typeof item.averageAccuracy === 'number' && item.averageAccuracy > 0
+            ? Math.round(item.averageAccuracy)
+            : exercises.length > 0
+            ? Math.round(exercises.reduce((acc, e) => acc + e.accuracyScore, 0) / exercises.length)
+            : 85;
+
+        return {
+          id: item.id || idx + 1,
+          customerId: item.customerId || user?.id,
+          user: customerName,
+          email: customerEmail,
+          fitnessLevel: customerLevel,
+          goal: customerGoal,
+          workout: workoutTitle,
+          plan: routinePlanName,
+          workoutPlanId: item.workoutPlanId ?? matchedRoutine?.id ?? null,
+          scheduledDay,
+          programName,
+          status: 'Completed',
+          accuracy,
+          durationMins,
+          durationSecs: item.durationSecs,
+          energyKcal,
+          date: validDate.toISOString().split('T')[0],
+          time: validDate.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+          completedAt: validDate.toISOString(),
+          prescribedCount,
+          completedCount,
+          complianceRate,
+          prescribedExercises,
+          exercises,
+        };
+      });
+
+      setPerfRows(normalized);
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || 'Unable to load performance telemetry.';
+      setPerfError(Array.isArray(msg) ? msg.join(', ') : msg);
+    } finally {
+      setPerfLoading(false);
+    }
+  }, [
+    apiBaseUrl,
+    token,
+    user?.id,
+    user?.email,
+    user?.firstName,
+    user?.lastName,
+    profile?.firstName,
+    profile?.lastName,
+    profile?.goal,
+    profile?.fitnessLevel,
+    profile?.User?.email,
+  ]);
+
+  useEffect(() => {
+    fetchPerformanceData();
+  }, [fetchPerformanceData]);
+
+  useEffect(() => {
+    if (!selectedSession) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSelectedSession(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedSession]);
 
   useEffect(() => {
     fetchCustomerData();
@@ -525,33 +1068,502 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
     ? profile.targetAreas
     : ['Upper Body', 'Chest'];
 
-  // Performance calculations
-  const performanceStats = useMemo(() => {
-    const totalSessions = performanceSessions.length >= 4 ? 12 : performanceSessions.length;
-    let totalAccuracy = 0;
-    let totalKcal = 0;
-    let totalDuration = 0;
-    let totalReps = 0;
+  // Admin-mirrored Customer Progress & Weekly Program Computation
+  const customerSummary = useMemo(() => {
+    const DAY_ORDER: Record<string, number> = {
+      monday: 1,
+      tuesday: 2,
+      wednesday: 3,
+      thursday: 4,
+      friday: 5,
+      saturday: 6,
+      sunday: 7,
+    };
 
-    performanceSessions.forEach((s) => {
-      totalAccuracy += s.avgAccuracy;
-      totalKcal += s.energyKcal;
-      totalDuration += s.durationMins;
-      s.exercises.forEach((ex) => {
-        totalReps += (ex.reps || 10) * (ex.sets || 3);
-      });
+    const customerGoal = profile?.goal || perfRows[0]?.goal || 'Strength & Conditioning';
+    const customerLevel = profile?.fitnessLevel
+      ? `Level ${profile.fitnessLevel}/5`
+      : perfRows[0]?.fitnessLevel || 'Intermediate';
+    const customerEmail = user?.email || profile?.User?.email || perfRows[0]?.email || 'customer@fitsense.com';
+    const programName = resolveProgramName(
+      perfPlans[0]?.programName || perfRows[0]?.programName,
+      customerGoal,
+      perfPlans.length || trainingDays.length || 3
+    );
+
+    const totalSessions = perfRows.length;
+    const avgAccuracy =
+      totalSessions > 0
+        ? Math.round(perfRows.reduce((acc, s) => acc + (s.accuracy || 0), 0) / totalSessions)
+        : 0;
+    const rawDurationMins = perfRows.reduce((acc, s) => acc + (s.durationMins || 0), 0);
+    const rawEnergyKcal = perfRows.reduce((acc, s) => acc + (s.energyKcal || 0), 0);
+
+    // Exercise Mastery aggregation across all recorded sessions
+    const exerciseMap = new Map<string, { totalSets: number; totalReps: number; accuracies: number[] }>();
+    for (const s of perfRows) {
+      for (const ex of s.exercises || []) {
+        const exName = ex.exerciseName;
+        if (!exerciseMap.has(exName)) {
+          exerciseMap.set(exName, { totalSets: 0, totalReps: 0, accuracies: [] });
+        }
+        const gEx = exerciseMap.get(exName)!;
+        const cSets = ex.sets || 1;
+        const cReps = ex.sets && ex.sets > 1 ? (ex.repsCompleted || 10) * ex.sets : (ex.repsCompleted || 10);
+        gEx.totalSets += cSets;
+        gEx.totalReps += cReps;
+        gEx.accuracies.push(ex.accuracyScore);
+      }
+    }
+
+    const exerciseMastery = Array.from(exerciseMap.entries()).map(([name, data]) => {
+      const exAvgAcc = Math.round(data.accuracies.reduce((a, b) => a + b, 0) / data.accuracies.length);
+      const status: 'Mastered' | 'Proficient' | 'Needs Focus' =
+        exAvgAcc >= 90 ? 'Mastered' : exAvgAcc >= 75 ? 'Proficient' : 'Needs Focus';
+      return {
+        name,
+        totalSets: data.totalSets,
+        totalReps: data.totalReps,
+        avgAccuracy: exAvgAcc,
+        status,
+        suggestedProgression: getMovementProgressionCue(name, status),
+      };
     });
 
-    const avgAccuracy = Math.round(totalAccuracy / Math.max(1, performanceSessions.length));
+    // Weekly buckets
+    const currentWeekBounds = getWeekBounds(new Date());
+    const weekGroupsMap = new Map<
+      string,
+      {
+        weekKey: string;
+        startMonday: Date;
+        endSunday: Date;
+        weekLabel: string;
+        sessions: CustomerActivityRow[];
+      }
+    >();
+
+    weekGroupsMap.set(currentWeekBounds.weekKey, {
+      weekKey: currentWeekBounds.weekKey,
+      startMonday: currentWeekBounds.startMonday,
+      endSunday: currentWeekBounds.endSunday,
+      weekLabel: currentWeekBounds.weekLabel,
+      sessions: [],
+    });
+
+    for (const s of perfRows) {
+      const sDate = s.completedAt ? new Date(s.completedAt) : s.date ? new Date(s.date) : new Date();
+      const bounds = getWeekBounds(sDate);
+      if (!weekGroupsMap.has(bounds.weekKey)) {
+        weekGroupsMap.set(bounds.weekKey, {
+          weekKey: bounds.weekKey,
+          startMonday: bounds.startMonday,
+          endSunday: bounds.endSunday,
+          weekLabel: bounds.weekLabel,
+          sessions: [],
+        });
+      }
+      weekGroupsMap.get(bounds.weekKey)!.sessions.push(s);
+    }
+
+    const sortedWeekGroups = Array.from(weekGroupsMap.values()).sort(
+      (a, b) => b.startMonday.getTime() - a.startMonday.getTime()
+    );
+
+    const currentWeekHasContent =
+      perfPlans.length > 0 || (weekGroupsMap.get(currentWeekBounds.weekKey)?.sessions.length || 0) > 0;
+
+    const activeWeekGroups = currentWeekHasContent
+      ? sortedWeekGroups.filter((w) => w.weekKey === currentWeekBounds.weekKey)
+      : sortedWeekGroups.filter((w) => w.sessions.length > 0).slice(0, 1);
+
+    const finalizeDay = (d: CustomerDayPerformance): CustomerDayPerformance => {
+      const sList = d.sessions;
+      d.sessionsCount = sList.length;
+
+      if (sList.length > 0) {
+        d.averageAccuracy = Math.round(sList.reduce((acc, s) => acc + s.accuracy, 0) / sList.length);
+        d.totalDurationMins = sList.reduce((acc, s) => acc + s.durationMins, 0);
+        d.totalEnergyKcal = sList.reduce((acc, s) => acc + s.energyKcal, 0);
+
+        const dates = sList.map((s) => s.date).filter(Boolean);
+        if (dates.length > 0) {
+          d.lastCompletedDate = dates[dates.length - 1];
+          d.weekRange = getWeekRange(dates);
+        }
+
+        const exMap = new Map<string, { sets: number; reps: number; accuracies: number[]; lastDate?: string }>();
+        for (const sess of sList) {
+          for (const ex of sess.exercises) {
+            if (!exMap.has(ex.exerciseName)) {
+              exMap.set(ex.exerciseName, { sets: 0, reps: 0, accuracies: [], lastDate: sess.date });
+            }
+            const val = exMap.get(ex.exerciseName)!;
+            const cSets = ex.sets || 1;
+            const cReps = ex.sets && ex.sets > 1 ? (ex.repsCompleted || 10) * ex.sets : (ex.repsCompleted || 10);
+            val.sets += cSets;
+            val.reps += cReps;
+            val.accuracies.push(ex.accuracyScore);
+            if (sess.date) val.lastDate = sess.date;
+          }
+        }
+
+        d.exercisesDone = Array.from(exMap.entries()).map(([name, val]) => {
+          const matchedPex = d.prescribedExercises.find(
+            (p) => p.name.trim().toLowerCase() === name.trim().toLowerCase()
+          );
+          const targetSets = matchedPex?.sets || null;
+          const targetReps = matchedPex?.reps || null;
+          const targetTotalReps = targetSets && targetReps ? targetSets * targetReps : null;
+
+          const cappedSets = targetSets ? Math.min(val.sets, targetSets) : val.sets;
+          const cappedReps = targetTotalReps ? Math.min(val.reps, targetTotalReps) : val.reps;
+          const isTargetReached = targetSets ? val.sets >= targetSets : true;
+
+          const burn = estimateCompletedBurn(name, cappedSets, targetSets, targetReps);
+          const duration = estimateCompletedDuration(name, cappedSets, targetSets, targetReps);
+
+          return {
+            name,
+            sets: cappedSets,
+            reps: cappedReps,
+            isTargetReached,
+            avgAccuracy: Math.round(val.accuracies.reduce((a, b) => a + b, 0) / val.accuracies.length),
+            lastPerformedDate: val.lastDate,
+            completedKcal: burn.completedKcal,
+            totalPrescribedKcal: burn.totalPrescribedKcal,
+            completedDurationMinutes: duration.completedMinutes,
+            completedDurationSeconds: duration.completedSeconds,
+            totalPrescribedDurationMinutes: duration.totalPrescribedMinutes,
+          };
+        });
+
+        for (const pex of d.prescribedExercises) {
+          const matchedDone = d.exercisesDone.find(
+            (e) => e.name.trim().toLowerCase() === pex.name.trim().toLowerCase()
+          );
+          const targetSets = pex.sets || 3;
+          const targetReps = pex.reps || 12;
+          const setsDone = matchedDone ? matchedDone.sets : 0;
+
+          pex.setsCompleted = setsDone;
+          pex.isFullyCompleted = setsDone >= targetSets && targetSets > 0;
+          pex.executed = setsDone > 0;
+
+          const burn = estimateCompletedBurn(pex.name, setsDone, targetSets, targetReps);
+          const duration = estimateCompletedDuration(pex.name, setsDone, targetSets, targetReps);
+          pex.completedKcal = burn.completedKcal;
+          pex.totalPrescribedKcal = burn.totalPrescribedKcal;
+          pex.completedDurationMinutes = duration.completedMinutes;
+          pex.completedDurationSeconds = duration.completedSeconds;
+          pex.totalPrescribedDurationMinutes = duration.totalPrescribedMinutes;
+        }
+
+        const dayCalculatedKcal = d.exercisesDone.reduce((acc, ex) => acc + (ex.completedKcal || 0), 0);
+        if (dayCalculatedKcal > 0) d.totalEnergyKcal = dayCalculatedKcal;
+
+        const dayCalculatedDurationMins = d.exercisesDone.reduce(
+          (acc, ex) => acc + (ex.completedDurationMinutes || 0),
+          0
+        );
+        if (dayCalculatedDurationMins > 0) d.totalDurationMins = dayCalculatedDurationMins;
+
+        if (d.exercisesDone.length > 0) {
+          d.completedSetsCount = d.exercisesDone.reduce((acc, ex) => acc + (ex.sets || 0), 0);
+          d.totalPrescribedSetsCount = d.exercisesDone.reduce((acc, ex) => {
+            const matchedPex = d.prescribedExercises.find(
+              (p) => p.name.trim().toLowerCase() === ex.name.trim().toLowerCase()
+            );
+            return acc + (matchedPex?.sets || 3);
+          }, 0);
+          d.totalPrescribedExercisesCount = d.exercisesDone.length;
+          d.completedExercisesCount = d.exercisesDone.filter((ex) => {
+            const matchedPex = d.prescribedExercises.find(
+              (p) => p.name.trim().toLowerCase() === ex.name.trim().toLowerCase()
+            );
+            return ex.sets >= (matchedPex?.sets || 3);
+          }).length;
+        } else {
+          d.completedSetsCount = 0;
+          d.totalPrescribedSetsCount = d.prescribedExercises.reduce((acc, p) => acc + (p.sets || 3), 0);
+          d.completedExercisesCount = 0;
+          d.totalPrescribedExercisesCount = d.prescribedExercises.length;
+        }
+
+        const executedCount = d.prescribedExercises.filter((p) => p.executed).length;
+        d.complianceRate =
+          d.prescribedExercises.length > 0
+            ? Math.round((executedCount / d.prescribedExercises.length) * 100)
+            : 100;
+      } else {
+        d.totalDurationMins = 0;
+        d.totalEnergyKcal = 0;
+        d.completedSetsCount = 0;
+        d.totalPrescribedSetsCount = d.prescribedExercises.reduce((acc, p) => acc + (p.sets || 3), 0);
+        d.completedExercisesCount = 0;
+        d.totalPrescribedExercisesCount = d.prescribedExercises.length;
+        for (const pex of d.prescribedExercises) {
+          pex.executed = false;
+          pex.isFullyCompleted = false;
+          pex.setsCompleted = 0;
+          pex.completedKcal = 0;
+          pex.totalPrescribedKcal = estimateCompletedBurn(pex.name, 0, pex.sets || 3, pex.reps || 12).totalPrescribedKcal;
+          pex.completedDurationMinutes = 0;
+          pex.completedDurationSeconds = 0;
+          pex.totalPrescribedDurationMinutes = estimateCompletedDuration(pex.name, 0, pex.sets || 3, pex.reps || 12).totalPrescribedMinutes;
+        }
+      }
+
+      return d;
+    };
+
+    const weeklyCards: CustomerWeeklyCard[] = activeWeekGroups
+      .map((wGroup) => {
+        const weekDaysMap = new Map<string, CustomerDayPerformance>();
+        const isCurrentWeek = wGroup.weekKey === currentWeekBounds.weekKey;
+
+        if (isCurrentWeek && perfPlans.length > 0) {
+          for (const plan of perfPlans) {
+            const rawDay = (plan.day || 'Monday').trim();
+            const dayName = rawDay.charAt(0).toUpperCase() + rawDay.slice(1).toLowerCase();
+            const prescribedExercises: CustomerPrescribedExercise[] = Array.isArray(plan.exercises)
+              ? plan.exercises.map((e: any) => ({
+                  id: e.id,
+                  name: e.name || e.exerciseName,
+                  sets: e.sets || 3,
+                  reps: e.reps || 10,
+                  targetWeight: e.targetWeight || null,
+                  executed: false,
+                }))
+              : [];
+
+            weekDaysMap.set(dayName.toLowerCase(), {
+              day: dayName,
+              dayIndex: DAY_ORDER[dayName.toLowerCase()] ?? 8,
+              planName: plan.name || `${dayName} Split Routine`,
+              programName,
+              isScheduled: true,
+              sessionsCount: 0,
+              completedSetsCount: 0,
+              totalPrescribedSetsCount: 0,
+              completedExercisesCount: 0,
+              totalPrescribedExercisesCount: 0,
+              lastCompletedDate: 'Awaiting first session',
+              averageAccuracy: 0,
+              complianceRate: 0,
+              weekRange: wGroup.weekLabel,
+              totalDurationMins: 0,
+              totalEnergyKcal: 0,
+              exercisesDone: [],
+              prescribedExercises,
+              sessions: [],
+            });
+          }
+        }
+
+        for (const s of wGroup.sessions) {
+          let targetDayKey = '';
+          if (perfPlans.length > 0) {
+            const matchedPlan = perfPlans.find(
+              (p: any) =>
+                (s.workoutPlanId && s.workoutPlanId === p.id) ||
+                (s.scheduledDay && (p.day || '').toLowerCase() === s.scheduledDay.toLowerCase()) ||
+                (p.name && (s.plan || s.workout || '').toLowerCase().includes(p.name.toLowerCase()))
+            );
+            if (matchedPlan?.day) {
+              targetDayKey = matchedPlan.day.toLowerCase().trim();
+            }
+          }
+
+          if (!targetDayKey) {
+            let dayName = s.scheduledDay ? s.scheduledDay.trim() : '';
+            if (!dayName && s.completedAt) {
+              dayName = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][
+                new Date(s.completedAt).getDay()
+              ];
+            }
+            if (!dayName) dayName = 'Monday';
+            targetDayKey = dayName.toLowerCase().trim();
+          }
+
+          const formattedDayName = targetDayKey.charAt(0).toUpperCase() + targetDayKey.slice(1).toLowerCase();
+
+          if (!weekDaysMap.has(targetDayKey)) {
+            weekDaysMap.set(targetDayKey, {
+              day: formattedDayName,
+              dayIndex: DAY_ORDER[targetDayKey] ?? 8,
+              planName: s.plan || s.workout || `${formattedDayName} Freestyle Routine`,
+              programName,
+              isScheduled: Boolean(s.scheduledDay),
+              sessionsCount: 0,
+              completedSetsCount: 0,
+              totalPrescribedSetsCount: 0,
+              completedExercisesCount: 0,
+              totalPrescribedExercisesCount: 0,
+              lastCompletedDate: s.date || 'Awaiting first session',
+              averageAccuracy: 0,
+              complianceRate: 0,
+              weekRange: wGroup.weekLabel,
+              totalDurationMins: 0,
+              totalEnergyKcal: 0,
+              exercisesDone: [],
+              prescribedExercises: (s.prescribedExercises || []).map((e) => ({
+                id: e.id,
+                name: e.name,
+                sets: e.sets,
+                reps: e.reps,
+                targetWeight: e.targetWeight,
+                executed: false,
+              })),
+              sessions: [],
+            });
+          }
+
+          const dayObj = weekDaysMap.get(targetDayKey)!;
+          if (dayObj.prescribedExercises.length === 0 && s.prescribedExercises && s.prescribedExercises.length > 0) {
+            dayObj.prescribedExercises = s.prescribedExercises.map((e) => ({
+              id: e.id,
+              name: e.name,
+              sets: e.sets,
+              reps: e.reps,
+              targetWeight: e.targetWeight,
+              executed: false,
+            }));
+          }
+
+          dayObj.sessions.push({
+            id: s.id,
+            date: s.date,
+            accuracy: s.accuracy || 85,
+            durationMins: s.durationMins || 0,
+            energyKcal: s.energyKcal || 0,
+            workoutTitle: s.workout || dayObj.planName,
+            rawSession: s,
+            exercises: s.exercises || [],
+          });
+        }
+
+        const weekDaysPerformance = Array.from(weekDaysMap.values())
+          .map((d) => finalizeDay(d))
+          .sort((a, b) => {
+            if (a.isScheduled && !b.isScheduled) return -1;
+            if (!a.isScheduled && b.isScheduled) return 1;
+            return a.dayIndex - b.dayIndex;
+          });
+
+        const weekSessions = wGroup.sessions;
+        const weekAvgAccuracy =
+          weekSessions.length > 0
+            ? Math.round(weekSessions.reduce((acc, s) => acc + s.accuracy, 0) / weekSessions.length)
+            : 0;
+        const weekDurationMins = weekDaysPerformance.reduce((acc, d) => acc + d.totalDurationMins, 0);
+        const weekEnergyKcal = weekDaysPerformance.reduce((acc, d) => acc + d.totalEnergyKcal, 0);
+
+        const activeDays = weekDaysPerformance.filter((d) => d.sessionsCount > 0);
+        const weekCompletedSets = activeDays.reduce((acc, d) => acc + (d.completedSetsCount || 0), 0);
+        const weekPrescribedSets =
+          activeDays.length > 0
+            ? activeDays.reduce((acc, d) => acc + (d.totalPrescribedSetsCount || 0), 0)
+            : weekDaysPerformance.reduce((acc, d) => acc + (d.totalPrescribedSetsCount || 0), 0);
+
+        const weekCompletedExercises = activeDays.reduce((acc, d) => acc + (d.completedExercisesCount || 0), 0);
+        const weekPrescribedExercises =
+          activeDays.length > 0
+            ? activeDays.reduce((acc, d) => acc + (d.totalPrescribedExercisesCount || 0), 0)
+            : weekDaysPerformance.reduce((acc, d) => acc + (d.totalPrescribedExercisesCount || 0), 0);
+
+        return {
+          id: `weekly-customer-${wGroup.weekKey}`,
+          name: programName,
+          athleteName: displayName,
+          goal: customerGoal,
+          fitnessLevel: customerLevel,
+          weekRange: wGroup.weekLabel,
+          status: isCurrentWeek ? ('Active' as const) : ('Completed' as const),
+          totalDays: weekDaysPerformance.length,
+          scheduledCount: weekDaysPerformance.filter((d) => d.isScheduled).length || weekDaysPerformance.length,
+          activeSessionsCount: weekSessions.length,
+          totalCompletedSets: weekCompletedSets,
+          totalPrescribedSets: weekPrescribedSets,
+          totalCompletedExercises: weekCompletedExercises,
+          totalPrescribedExercises: weekPrescribedExercises,
+          averageAccuracy: weekAvgAccuracy,
+          totalDurationMins: weekDurationMins,
+          totalEnergyKcal: weekEnergyKcal,
+          days: weekDaysPerformance,
+        };
+      })
+      .filter((card) => card.days.length > 0);
+
+    const daysPerformance = weeklyCards[0]?.days || [];
+    const totalCompletedSets = weeklyCards.reduce((acc, w) => acc + (w.totalCompletedSets || 0), 0);
+    const totalPrescribedSets = weeklyCards.reduce((acc, w) => acc + (w.totalPrescribedSets || 0), 0);
+    const calcKcal = weeklyCards.reduce((acc, w) => acc + (w.totalEnergyKcal || 0), 0);
+    const calcMins = weeklyCards.reduce((acc, w) => acc + (w.totalDurationMins || 0), 0);
 
     return {
+      athleteName: displayName,
+      email: customerEmail,
+      fitnessLevel: customerLevel,
+      goal: customerGoal,
+      programName,
       totalSessions,
-      avgAccuracy: avgAccuracy || 91,
-      totalKcal: totalKcal > 0 ? totalKcal * 3 : 2840,
-      totalDuration: totalDuration > 0 ? totalDuration * 3 : 245,
-      totalReps: totalReps > 0 ? totalReps * 3 : 380,
+      totalCompletedSets,
+      totalPrescribedSets,
+      averageAccuracy: avgAccuracy,
+      totalDurationMins: rawDurationMins > 0 ? rawDurationMins : calcMins,
+      totalEnergyKcal: rawEnergyKcal > 0 ? rawEnergyKcal : calcKcal,
+      daysPerformance,
+      weeklyCards,
+      exerciseMastery,
     };
-  }, [performanceSessions]);
+  }, [perfRows, perfPlans, profile, user, displayName, trainingDays.length]);
+
+  useEffect(() => {
+    if (customerSummary.weeklyCards.length > 0 && !expandedWeeklyCardId) {
+      setExpandedWeeklyCardId(customerSummary.weeklyCards[0].id);
+    }
+  }, [customerSummary.weeklyCards, expandedWeeklyCardId]);
+
+  const filteredStream = useMemo(() => {
+    return perfRows.filter((row) => {
+      const q = streamSearch.toLowerCase().trim();
+      const matchSearch =
+        !q ||
+        row.workout.toLowerCase().includes(q) ||
+        row.plan.toLowerCase().includes(q) ||
+        row.programName.toLowerCase().includes(q) ||
+        (row.scheduledDay || '').toLowerCase().includes(q) ||
+        (row.exercises || []).some((e) => e.exerciseName.toLowerCase().includes(q));
+
+      const matchDay =
+        streamFilterDay === 'All' ||
+        (streamFilterDay === 'Unscheduled' && !row.scheduledDay) ||
+        (row.scheduledDay && row.scheduledDay.toLowerCase() === streamFilterDay.toLowerCase());
+
+      const matchAccuracy =
+        streamFilterAccuracy === 'All' ||
+        (streamFilterAccuracy === 'high' && row.accuracy >= 90) ||
+        (streamFilterAccuracy === 'good' && row.accuracy >= 75 && row.accuracy < 90) ||
+        (streamFilterAccuracy === 'low' && row.accuracy < 75);
+
+      const matchDate = !streamFilterDate || row.date === streamFilterDate;
+
+      return matchSearch && matchDay && matchAccuracy && matchDate;
+    });
+  }, [perfRows, streamSearch, streamFilterDay, streamFilterAccuracy, streamFilterDate]);
+
+  // Overview spotlight stats derived from customerSummary
+  const performanceStats = useMemo(() => {
+    const totalReps = customerSummary.exerciseMastery.reduce((acc, ex) => acc + ex.totalReps, 0);
+    return {
+      totalSessions: customerSummary.totalSessions,
+      avgAccuracy: customerSummary.averageAccuracy,
+      totalKcal: customerSummary.totalEnergyKcal,
+      totalDuration: customerSummary.totalDurationMins,
+      totalReps,
+    };
+  }, [customerSummary]);
 
   return (
     <div className="min-h-screen bg-[#0A0A0F] text-slate-100 selection:bg-[#C8102E] selection:text-white" style={{ fontFamily: "'DM Sans', sans-serif" }}>
@@ -714,10 +1726,27 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                     </span>
                   </div>
                   <h3 className="text-lg sm:text-xl font-extrabold text-white">
-                    Overall Accuracy: <span className="text-emerald-400">{performanceStats.avgAccuracy}%</span> · Mastered Posture
+                    {performanceStats.totalSessions > 0 ? (
+                      <>
+                        Overall Accuracy: <span className="text-emerald-400">{performanceStats.avgAccuracy}%</span> ·{' '}
+                        {performanceStats.avgAccuracy >= 90 ? 'Mastered Posture' : 'Active Calibration'}
+                      </>
+                    ) : (
+                      'Weekly Program & Camera Form Analytics'
+                    )}
                   </h3>
                   <p className="text-xs text-zinc-300 max-w-xl leading-relaxed">
-                    You have logged <span className="text-white font-bold">{performanceStats.totalSessions} workout sessions</span> with real-time pose tracking. Your dumbbell overhead press and squat lockout are in the top 10% for biomechanical accuracy.
+                    {performanceStats.totalSessions > 0 ? (
+                      <>
+                        You have logged{' '}
+                        <span className="text-white font-bold">
+                          {performanceStats.totalSessions} workout session{performanceStats.totalSessions === 1 ? '' : 's'}
+                        </span>{' '}
+                        ({performanceStats.totalReps.toLocaleString()} tracked repetitions across {performanceStats.totalDuration} minutes). Inspect your weekly split routine, exercise mastery, and session stream.
+                      </>
+                    ) : (
+                      'View your prescribed weekly split blueprint, exercise mastery matrix, and session telemetry stream.'
+                    )}
                   </p>
                 </div>
 
@@ -1009,385 +2038,1316 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
         )}
 
         {/* ══════════════════════════════════════════════════════════════════════ */}
-        {/* TAB 2: ATHLETE PERFORMANCE & AI FORM TRACKING                          */}
+        {/* TAB 2: ATHLETE PERFORMANCE (ADMIN-MIRRORED LAYOUT, DARK THEME)         */}
         {/* ══════════════════════════════════════════════════════════════════════ */}
         {activeTab === 'performance' && (
-          <div className="space-y-8 animate-in fade-in-50 duration-200">
-            {/* Header Banner */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 sm:p-7 rounded-3xl bg-[#0E0E15] border border-white/10 shadow-xl">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-blue-500/15 text-blue-400 border border-blue-500/30 flex items-center gap-1.5">
-                    <Camera className="w-3.5 h-3.5" />
-                    AI Vision Telemetry Active
+          <div className="space-y-6">
+            {/* Top Header & Sub-Tab Switcher */}
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-3 flex-wrap">
+                  <h1 className="text-2xl font-bold tracking-tight text-white">
+                    Athlete Performance
+                  </h1>
+                  <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded-full bg-[#C8102E]/20 text-rose-300 border border-[#C8102E]/40">
+                    {perfRows.length} Session{perfRows.length === 1 ? '' : 's'} Logged
                   </span>
-                  <span className="text-[10px] font-mono text-zinc-500">33 Joint Keypoints</span>
                 </div>
-                <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-                  Athlete Performance &amp; AI Form Analytics
-                </h2>
-                <p className="text-xs sm:text-sm text-zinc-400 max-w-2xl">
-                  Real-time repetition counting, lockout angle verification, and posture feedback detected by your camera during training sessions.
+                <p className="text-sm text-zinc-400 mt-1">
+                  Track your weekly training program, exercises completed with camera form precision, sets executed, and biomechanical progression cues.
                 </p>
               </div>
 
-              <div className="flex items-center gap-3 self-start md:self-auto shrink-0">
-                <div className="p-3 rounded-2xl bg-white/[0.04] border border-white/10 text-right">
-                  <span className="text-[10px] font-bold text-zinc-400 uppercase block">Form Status</span>
-                  <span className="text-sm font-extrabold text-emerald-400 inline-flex items-center gap-1.5">
-                    <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                    Mastered Level
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* 4 Core Summary Stat Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-              {/* Stat 1: Form Accuracy */}
-              <div className="p-5 rounded-3xl bg-[#0E0E15] border border-white/10 space-y-3 relative overflow-hidden">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-zinc-400">Avg AI Accuracy</span>
-                  <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center justify-center">
-                    <Award className="w-4 h-4" />
-                  </div>
-                </div>
-                <div className="flex items-baseline gap-2">
-                  <span className="text-3xl sm:text-4xl font-extrabold text-white">
-                    {performanceStats.avgAccuracy}%
-                  </span>
-                  <span className="text-xs font-bold text-emerald-400">+4% this week</span>
-                </div>
-                <div className="w-full bg-white/10 h-1.5 rounded-full overflow-hidden">
-                  <div
-                    className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all duration-500"
-                    style={{ width: `${performanceStats.avgAccuracy}%` }}
-                  />
-                </div>
-                <p className="text-[10px] text-zinc-400">Target range: &ge;85% required for overload</p>
-              </div>
-
-              {/* Stat 2: Total Sessions */}
-              <div className="p-5 rounded-3xl bg-[#0E0E15] border border-white/10 space-y-3 relative overflow-hidden">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-zinc-400">Completed Sessions</span>
-                  <div className="w-8 h-8 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20 flex items-center justify-center">
-                    <CheckCircle2 className="w-4 h-4" />
-                  </div>
-                </div>
-                <div className="flex items-baseline gap-2">
-                  <span className="text-3xl sm:text-4xl font-extrabold text-white">
-                    {performanceStats.totalSessions}
-                  </span>
-                  <span className="text-xs font-bold text-blue-400">Sessions</span>
-                </div>
-                <p className="text-xs text-zinc-300">
-                  <span className="text-emerald-400 font-bold">100% adherence</span> on planned split days
-                </p>
-                <p className="text-[10px] text-zinc-400">Consistent 3-4 workouts weekly</p>
-              </div>
-
-              {/* Stat 3: Calories Burned */}
-              <div className="p-5 rounded-3xl bg-[#0E0E15] border border-white/10 space-y-3 relative overflow-hidden">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-zinc-400">Total Energy Burn</span>
-                  <div className="w-8 h-8 rounded-xl bg-orange-500/10 text-orange-400 border border-orange-500/20 flex items-center justify-center">
-                    <Flame className="w-4 h-4" />
-                  </div>
-                </div>
-                <div className="flex items-baseline gap-2">
-                  <span className="text-3xl sm:text-4xl font-extrabold text-white">
-                    {performanceStats.totalKcal.toLocaleString()}
-                  </span>
-                  <span className="text-xs font-bold text-orange-400">kcal</span>
-                </div>
-                <p className="text-xs text-zinc-300">
-                  Avg <span className="text-white font-bold">236 kcal</span> per completed session
-                </p>
-                <p className="text-[10px] text-zinc-400">Biometric MET-based calculation</p>
-              </div>
-
-              {/* Stat 4: Total Time */}
-              <div className="p-5 rounded-3xl bg-[#0E0E15] border border-white/10 space-y-3 relative overflow-hidden">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-zinc-400">Time Under Tension</span>
-                  <div className="w-8 h-8 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20 flex items-center justify-center">
-                    <Clock className="w-4 h-4" />
-                  </div>
-                </div>
-                <div className="flex items-baseline gap-2">
-                  <span className="text-3xl sm:text-4xl font-extrabold text-white">
-                    {performanceStats.totalDuration}
-                  </span>
-                  <span className="text-xs font-bold text-purple-400">mins</span>
-                </div>
-                <p className="text-xs text-zinc-300">
-                  <span className="text-white font-bold">{performanceStats.totalReps} total reps</span> logged
-                </p>
-                <p className="text-[10px] text-zinc-400">Active range-of-motion tracking</p>
-              </div>
-            </div>
-
-            {/* Weekly Accuracy & Form Consistency Trend */}
-            <section className="p-6 sm:p-7 rounded-3xl bg-[#0E0E15] border border-white/10 space-y-6 shadow-xl">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <Activity className="w-4 h-4 text-emerald-400" />
-                    <h3 className="text-base sm:text-lg font-bold text-white">
-                      Weekly Form Accuracy &amp; Training Adherence
-                    </h3>
-                  </div>
-                  <p className="text-xs text-zinc-400 mt-0.5">
-                    Average AI joint-angle compliance per scheduled training day
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                    Target Reached (&ge;85%)
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 text-zinc-400 border border-white/10">
-                    <span className="w-2 h-2 rounded-full bg-zinc-500" />
-                    Rest Day
-                  </span>
-                </div>
-              </div>
-
-              {/* Daily Bar Chart */}
-              <div className="grid grid-cols-7 gap-2 sm:gap-4 pt-4">
-                {[
-                  { day: 'Mon', accuracy: 92, label: 'Full Body', completed: true, reps: 39 },
-                  { day: 'Tue', accuracy: 0, label: 'Rest', completed: false, reps: 0 },
-                  { day: 'Wed', accuracy: 89, label: 'Upper Power', completed: true, reps: 36 },
-                  { day: 'Thu', accuracy: 0, label: 'Rest', completed: false, reps: 0 },
-                  { day: 'Fri', accuracy: 94, label: 'Legs & Core', completed: true, reps: 47 },
-                  { day: 'Sat', accuracy: 91, label: 'Hypertrophy', completed: true, reps: 39 },
-                  { day: 'Sun', accuracy: 0, label: 'Active Rest', completed: false, reps: 0 },
-                ].map((col, idx) => (
-                  <div key={idx} className="flex flex-col items-center gap-2 group">
-                    <span className="text-[11px] font-mono font-bold text-zinc-400">
-                      {col.completed ? `${col.accuracy}%` : '—'}
-                    </span>
-
-                    <div className="w-full max-w-[52px] h-36 bg-white/[0.04] rounded-2xl p-1 flex flex-col justify-end border border-white/5 group-hover:border-white/20 transition-all">
-                      {col.completed ? (
-                        <div
-                          className="w-full rounded-xl bg-gradient-to-t from-[#C8102E] via-red-500 to-rose-400 transition-all duration-500 shadow-md shadow-red-950/30 flex items-center justify-center text-[10px] font-black text-white"
-                          style={{ height: `${col.accuracy}%` }}
-                        />
-                      ) : (
-                        <div className="w-full h-1.5 rounded-full bg-white/10 my-auto" />
-                      )}
-                    </div>
-
-                    <span className="text-xs font-bold text-white mt-1">{col.day}</span>
-                    <span className="text-[10px] text-zinc-500 text-center truncate max-w-full">
-                      {col.label}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            {/* Exercise Biomechanics & Live Feedback Breakdown */}
-            <section className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-lg font-bold text-white">Exercise Biomechanics &amp; AI Form Status</h3>
-                  <p className="text-xs text-zinc-400">
-                    Live feedback cues captured across your recent camera-tracked repetitions
-                  </p>
-                </div>
-                <span className="text-xs text-blue-400 font-semibold flex items-center gap-1">
-                  <ShieldCheck className="w-4 h-4" /> 5 Tracked Exercises
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {[
-                  {
-                    name: 'Dumbbell Shoulder Press',
-                    accuracy: 94,
-                    status: 'Mastered',
-                    jointAngle: 'Shoulder-Elbow-Wrist (90° – 175°)',
-                    feedback: 'Good form! Clean vertical path and elbow lockout maintained without spinal arching.',
-                    repsCompleted: '4 sets × 12 reps',
-                  },
-                  {
-                    name: 'Dumbbell Lateral Raises',
-                    accuracy: 86,
-                    status: 'Proficient',
-                    jointAngle: 'Torso-Arm Abduction (15° – 88°)',
-                    feedback: 'Keep arms mostly straight and avoid swinging torso momentum at peak elevation.',
-                    repsCompleted: '3 sets × 15 reps',
-                  },
-                  {
-                    name: 'Bodyweight Squats',
-                    accuracy: 92,
-                    status: 'Mastered',
-                    jointAngle: 'Hip-Knee-Ankle hinge (75° – 170°)',
-                    feedback: 'Great form! Deep hip hinge breaking parallel and knees tracking in line with toes.',
-                    repsCompleted: '4 sets × 15 reps',
-                  },
-                  {
-                    name: 'Dumbbell Bicep Curls',
-                    accuracy: 84,
-                    status: 'Proficient',
-                    jointAngle: 'Elbow Flexion (40° – 165°)',
-                    feedback: 'Keep elbows pinned to your sides and control the lowering eccentric phase.',
-                    repsCompleted: '3 sets × 12 reps',
-                  },
-                ].map((ex, idx) => (
-                  <div
-                    key={idx}
-                    className="p-5 rounded-2xl bg-[#0E0E15] border border-white/10 space-y-3 hover:border-white/20 transition-colors"
+              {/* View Mode Sub-Tabs + Refresh */}
+              <div className="flex items-center gap-2 self-start lg:self-auto flex-wrap">
+                <div className="inline-flex p-1 bg-[#0E0E15] rounded-2xl border border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setPerfSubTab('progress')}
+                    className={cn(
+                      'flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8102E]',
+                      perfSubTab === 'progress'
+                        ? 'bg-[#C8102E] text-white shadow-sm'
+                        : 'text-zinc-400 hover:text-white'
+                    )}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <h4 className="text-sm font-bold text-white">{ex.name}</h4>
-                        <p className="text-[11px] text-zinc-400 font-mono mt-0.5">{ex.repsCompleted}</p>
-                      </div>
-                      <span
-                        className={`text-[10px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${
-                          ex.status === 'Mastered'
-                            ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-                            : 'bg-blue-500/15 text-blue-400 border-blue-500/30'
-                        }`}
-                      >
-                        {ex.status} · {ex.accuracy}%
+                    <TrendingUp className="w-3.5 h-3.5" />
+                    <span>Program Journey &amp; AI Insights</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPerfSubTab('stream')}
+                    className={cn(
+                      'flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8102E]',
+                      perfSubTab === 'stream'
+                        ? 'bg-[#C8102E] text-white shadow-sm'
+                        : 'text-zinc-400 hover:text-white'
+                    )}
+                  >
+                    <Activity className="w-3.5 h-3.5" />
+                    <span>Session Stream ({perfRows.length})</span>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={fetchPerformanceData}
+                  disabled={perfLoading}
+                  className="flex items-center justify-center p-2.5 min-w-[42px] min-h-[42px] text-zinc-300 bg-[#0E0E15] border border-white/10 rounded-xl hover:bg-white/10 hover:text-white transition-all cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8102E]"
+                  title="Refresh workout logs"
+                >
+                  <RefreshCw className={cn('w-4 h-4', perfLoading && 'animate-spin text-rose-400')} />
+                </button>
+              </div>
+            </div>
+
+            {/* Error Banner */}
+            {perfError && (
+              <div className="flex items-center justify-between gap-3 px-4 py-3 bg-rose-950/50 border border-rose-500/30 text-rose-200 rounded-xl text-sm">
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+                  <span>{perfError}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={fetchPerformanceData}
+                  className="font-semibold underline text-rose-300 hover:text-white cursor-pointer shrink-0"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
+
+            {/* Loading State when initial fetch is running */}
+            {perfLoading && perfRows.length === 0 && perfPlans.length === 0 && (
+              <div className="bg-[#0E0E15] rounded-3xl border border-white/10 p-14 text-center space-y-3">
+                <RefreshCw className="w-6 h-6 animate-spin text-[#C8102E] mx-auto" />
+                <p className="text-sm font-semibold text-white">Loading your workout program and session telemetry...</p>
+                <p className="text-xs text-zinc-400">Syncing prescribed split days and camera accuracy scores.</p>
+              </div>
+            )}
+
+            {/* ── SUB-TAB 1: PROGRAM JOURNEY & AI INSIGHTS ── */}
+            {(!perfLoading || perfRows.length > 0 || perfPlans.length > 0) && perfSubTab === 'progress' && (
+              <div className="space-y-6">
+                {/* Customer Executive Header & Weekly Program Banner */}
+                <div className="bg-gradient-to-r from-[#14141E] via-[#101018] to-[#181824] rounded-3xl p-5 sm:p-6 text-white shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-4 border border-white/10">
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#C8102E] text-white text-[10px] font-black uppercase tracking-wider">
+                        CUSTOMER PROFILE
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-zinc-200 text-[10px] font-bold">
+                        {customerSummary.fitnessLevel}
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-zinc-200 text-[10px] font-bold">
+                        Goal: {customerSummary.goal}
                       </span>
                     </div>
+                    <h2 className="text-xl font-black tracking-tight text-white">{customerSummary.athleteName}</h2>
+                    <p className="text-xs text-zinc-400 font-mono">{customerSummary.email}</p>
+                  </div>
 
-                    <div className="p-3 rounded-xl bg-white/[0.03] border border-white/5 space-y-1">
-                      <span className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider block">
-                        AI Joint Check: {ex.jointAngle}
-                      </span>
-                      <p className="text-xs text-zinc-300 leading-relaxed italic">
-                        &ldquo;{ex.feedback}&rdquo;
+                  <div className="bg-white/[0.04] border border-white/10 rounded-2xl px-4 py-3 flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-[#C8102E] flex items-center justify-center shrink-0 text-white">
+                      <Layers className="w-5 h-5 text-white" />
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-black text-rose-300 uppercase tracking-widest">CURRENT WEEKLY PROGRAM</p>
+                      <p className="text-sm font-extrabold text-white tracking-tight">{customerSummary.programName}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 4 Executive Metric Cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className="bg-[#0E0E15] rounded-2xl border border-white/10 p-5 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[11px] font-bold uppercase text-zinc-400 tracking-wider">Weekly Split Days</p>
+                      <Layers className="w-4 h-4 text-blue-400" />
+                    </div>
+                    <h3 className="text-2xl font-extrabold text-white">
+                      {customerSummary.daysPerformance.length} Split Days
+                    </h3>
+                    <p className="text-xs text-zinc-400 font-medium">
+                      {customerSummary.daysPerformance.filter((d) => d.sessionsCount > 0).length} active workout days
+                    </p>
+                  </div>
+
+                  <div className="bg-[#0E0E15] rounded-2xl border border-white/10 p-5 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[11px] font-bold uppercase text-zinc-400 tracking-wider">Sets Volume</p>
+                      <Activity className="w-4 h-4 text-rose-400" />
+                    </div>
+                    <h3 className="text-2xl font-extrabold text-white">
+                      {customerSummary.totalCompletedSets} / {customerSummary.totalPrescribedSets} Sets
+                    </h3>
+                    <p className="text-xs text-zinc-400 font-medium">
+                      {customerSummary.totalCompletedSets} Completed · {Math.max(0, customerSummary.totalPrescribedSets - customerSummary.totalCompletedSets)} Incomplete ({customerSummary.totalSessions} Sessions)
+                    </p>
+                  </div>
+
+                  <div className="bg-[#0E0E15] rounded-2xl border border-white/10 p-5 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[11px] font-bold uppercase text-zinc-400 tracking-wider">Form Accuracy</p>
+                      <Award className="w-4 h-4 text-emerald-400" />
+                    </div>
+                    <h3 className="text-2xl font-extrabold text-emerald-400">
+                      {customerSummary.averageAccuracy}%
+                    </h3>
+                    <p className="text-xs text-zinc-400 font-medium">Lifetime camera form precision</p>
+                  </div>
+
+                  <div className="bg-[#0E0E15] rounded-2xl border border-white/10 p-5 space-y-1">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[11px] font-bold uppercase text-zinc-400 tracking-wider">Total Volume</p>
+                      <Flame className="w-4 h-4 text-orange-400" />
+                    </div>
+                    <h3 className="text-2xl font-extrabold text-orange-400">
+                      {customerSummary.totalEnergyKcal.toLocaleString()} kcal
+                    </h3>
+                    <p className="text-xs text-zinc-400 font-medium">
+                      {customerSummary.totalDurationMins} minutes trained
+                    </p>
+                  </div>
+                </div>
+
+                {/* ── Weekly Training Plans & Split Programs (Bundled Weekly Cards) ── */}
+                <div className="space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#0E0E15] rounded-3xl border border-white/10 p-5">
+                    <div>
+                      <div className="flex items-center gap-2.5 flex-wrap">
+                        <h3 className="font-bold text-white text-lg">
+                          Weekly Plans &amp; Split Programs
+                        </h3>
+                        <span className="text-xs font-mono font-bold text-rose-300 bg-[#C8102E]/20 px-2.5 py-0.5 rounded-full border border-[#C8102E]/40">
+                          Active Weekly Plan
+                        </span>
+                      </div>
+                      <p className="text-xs text-zinc-400 mt-0.5">
+                        Weekly routine bundling your daily splits. Click the weekly card to inspect each day&apos;s routine blueprint and workouts performed.
                       </p>
                     </div>
+
+                    <span className="text-xs font-semibold text-zinc-300 bg-white/[0.04] px-3 py-1.5 rounded-xl border border-white/10 shrink-0 self-start sm:self-auto">
+                      Interactive Weekly Card
+                    </span>
                   </div>
-                ))}
-              </div>
-            </section>
 
-            {/* Recent Completed Workout Sessions (History Log) */}
-            <section className="rounded-3xl bg-[#0E0E15] border border-white/10 p-6 sm:p-7 space-y-5 shadow-xl">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-lg font-bold text-white">Recent Workout History</h3>
-                  <p className="text-xs text-zinc-400">
-                    Click any session to view detailed repetition accuracy and joint-level feedback
-                  </p>
-                </div>
-                <span className="text-xs text-zinc-400 font-medium">
-                  {performanceSessions.length} logged sessions
-                </span>
-              </div>
+                  {customerSummary.weeklyCards.length > 0 ? (
+                    <div className="space-y-4">
+                      {customerSummary.weeklyCards.map((card) => {
+                        const isExpanded = expandedWeeklyCardId === card.id;
 
-              <div className="space-y-3">
-                {performanceSessions.map((session) => {
-                  const isExpanded = expandedSessionId === session.id;
-
-                  return (
-                    <div
-                      key={session.id}
-                      className="rounded-2xl border border-white/10 bg-white/[0.02] overflow-hidden transition-all"
-                    >
-                      {/* Row Header */}
-                      <button
-                        type="button"
-                        onClick={() => setExpandedSessionId(isExpanded ? null : session.id)}
-                        className="w-full p-4.5 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left hover:bg-white/[0.03] transition-colors cursor-pointer"
-                      >
-                        <div className="space-y-1">
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-sm sm:text-base text-white">
-                              {session.title}
-                            </span>
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
-                              Completed
-                            </span>
-                          </div>
-                          <p className="text-xs text-zinc-400 flex items-center gap-2">
-                            <span>{session.completedAt}</span>
-                            <span>·</span>
-                            <span>{session.durationMins} mins</span>
-                            <span>·</span>
-                            <span className="text-orange-400 font-semibold">{session.energyKcal} kcal</span>
-                          </p>
-                        </div>
-
-                        <div className="flex items-center gap-4 self-end sm:self-center">
-                          <div className="text-right">
-                            <span className="text-[10px] font-bold uppercase text-zinc-400 block">AI Form Score</span>
-                            <span
-                              className={`text-base font-extrabold ${
-                                session.avgAccuracy >= 90
-                                  ? 'text-emerald-400'
-                                  : session.avgAccuracy >= 80
-                                  ? 'text-blue-400'
-                                  : 'text-amber-400'
-                              }`}
+                        return (
+                          <div
+                            key={card.id}
+                            className={cn(
+                              'bg-[#0E0E15] rounded-3xl border transition-all overflow-hidden',
+                              isExpanded
+                                ? 'border-[#C8102E] ring-2 ring-[#C8102E]/20'
+                                : 'border-white/10 hover:border-white/20'
+                            )}
+                          >
+                            {/* Weekly Card Header / Clickable Surface */}
+                            <div
+                              role="button"
+                              tabIndex={0}
+                              onClick={() => {
+                                setExpandedWeeklyCardId((prev) => (prev === card.id ? null : card.id));
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' || e.key === ' ') {
+                                  e.preventDefault();
+                                  setExpandedWeeklyCardId((prev) => (prev === card.id ? null : card.id));
+                                }
+                              }}
+                              className="p-5 sm:p-6 cursor-pointer space-y-4 select-none hover:bg-white/[0.02] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#C8102E]"
                             >
-                              {session.avgAccuracy}% Accuracy
-                            </span>
-                          </div>
-
-                          <div className="w-8 h-8 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center text-zinc-400">
-                            {isExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                          </div>
-                        </div>
-                      </button>
-
-                      {/* Expandable Exercise Telemetry Detail */}
-                      {isExpanded && (
-                        <div className="p-4 sm:p-5 pt-0 border-t border-white/10 bg-black/20 space-y-3">
-                          <p className="text-xs font-bold text-zinc-400 uppercase tracking-wider pt-3">
-                            Session Exercise Telemetry &amp; Camera Feedback:
-                          </p>
-
-                          <div className="grid grid-cols-1 gap-2.5">
-                            {session.exercises.map((ex, exIdx) => (
-                              <div
-                                key={exIdx}
-                                className="p-3.5 rounded-xl bg-white/[0.03] border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                              >
-                                <div className="space-y-1">
-                                  <div className="flex items-center gap-2">
-                                    <span className="font-bold text-white">{ex.name}</span>
-                                    <span className="text-zinc-500 font-mono">
-                                      ({ex.sets} sets × {ex.reps} reps)
+                              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                                <div className="space-y-1.5">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="px-2.5 py-0.5 rounded-lg bg-[#C8102E] text-white text-xs font-black tracking-wide">
+                                      ACTIVE WEEKLY PLAN
+                                    </span>
+                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-white/[0.05] text-zinc-200 text-xs font-bold border border-white/10">
+                                      <Calendar className="w-3.5 h-3.5 text-rose-400" />
+                                      Week: {card.weekRange}
+                                    </span>
+                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-300 text-xs font-bold border border-emerald-500/30">
+                                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                                      {card.status === 'Active' ? 'Active Program' : 'Completed Week'}
                                     </span>
                                   </div>
-                                  <p className="text-[11px] text-zinc-400 italic">
-                                    &ldquo;{ex.feedbackCue}&rdquo;
+
+                                  <h4 className="text-xl font-black text-white tracking-tight">
+                                    {card.name}
+                                  </h4>
+                                  <p className="text-xs text-zinc-400">
+                                    {card.scheduledCount} Prescribed Days · {card.days.filter((d) => d.sessionsCount > 0).length} Days Trained · {card.totalCompletedSets} Completed Exercise Sets · {Math.max(0, card.totalPrescribedSets - card.totalCompletedSets)} Incomplete Exercise Sets · {card.totalDurationMins}m · {card.totalEnergyKcal} kcal
                                   </p>
                                 </div>
 
-                                <div className="flex items-center gap-3 shrink-0">
+                                {/* Right Badges */}
+                                <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 flex-wrap">
                                   <span
-                                    className={`px-2.5 py-1 rounded-lg font-bold text-xs ${
-                                      ex.accuracy >= 90
-                                        ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
-                                        : 'bg-blue-500/15 text-blue-400 border border-blue-500/30'
-                                    }`}
+                                    className={cn(
+                                      'text-xs font-extrabold px-3 py-1 rounded-xl border font-mono inline-block',
+                                      card.averageAccuracy >= 90
+                                        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                        : card.averageAccuracy >= 75
+                                        ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                                        : 'bg-white/[0.05] text-zinc-300 border-white/10'
+                                    )}
                                   >
-                                    {ex.accuracy}% Score
+                                    {card.averageAccuracy}% Form Precision
+                                  </span>
+                                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                                    <span className="text-xs font-bold text-emerald-300 bg-emerald-500/15 px-2.5 py-1 rounded-xl border border-emerald-500/30">
+                                      {card.totalCompletedSets >= card.totalPrescribedSets && card.totalPrescribedSets > 0 ? '✓ ' : ''}
+                                      {card.totalCompletedSets} Completed Exercise Sets
+                                    </span>
+                                    {card.totalPrescribedSets > card.totalCompletedSets && (
+                                      <span className="text-xs font-bold text-amber-300 bg-amber-500/15 px-2.5 py-1 rounded-xl border border-amber-500/30">
+                                        {card.totalPrescribedSets - card.totalCompletedSets} Incomplete Exercise Sets
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              </div>
+
+                              {/* Day Split Chips inside the Weekly Card */}
+                              <div className="pt-3 border-t border-white/10">
+                                <p className="text-[10px] uppercase font-bold text-zinc-400 tracking-wider mb-2">
+                                  Weekly Split Routines ({card.days.length} Days Bundled in this Program)
+                                </p>
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  {card.days.map((d) => (
+                                    <button
+                                      key={d.day}
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setExpandedWeeklyCardId(card.id);
+                                        setSelectedDayFilter(d.day);
+                                      }}
+                                      className={cn(
+                                        'px-2.5 py-1.5 rounded-xl text-xs font-semibold border flex items-center gap-1.5 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#C8102E]',
+                                        d.sessionsCount > 0
+                                          ? 'bg-emerald-500/10 text-emerald-200 border-emerald-500/30 hover:bg-emerald-500/20'
+                                          : 'bg-white/[0.03] text-zinc-300 border-white/10 hover:bg-white/[0.07]'
+                                      )}
+                                    >
+                                      <span className="font-bold text-white">{d.day}</span>
+                                      <span className="text-zinc-500">·</span>
+                                      <span className="truncate max-w-[140px] font-medium">{d.planName}</span>
+                                      {d.sessionsCount > 0 ? (
+                                        <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/25 text-emerald-200 text-[10px] font-mono font-extrabold">
+                                          ✓ {d.completedSetsCount}/{d.totalPrescribedSetsCount}s
+                                        </span>
+                                      ) : (
+                                        <span className="px-1.5 py-0.5 rounded-md bg-white/10 text-zinc-400 text-[10px] font-mono">
+                                          0/{d.totalPrescribedSetsCount}s
+                                        </span>
+                                      )}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+
+                              {/* Click Toggle & Expand Button */}
+                              <div className="pt-2 flex items-center justify-between gap-3 text-xs flex-wrap">
+                                <div className="flex items-center gap-2 font-bold text-rose-400">
+                                  {isExpanded ? (
+                                    <>
+                                      <ChevronUp className="w-4 h-4 text-rose-400" />
+                                      <span>Showing Each Day&apos;s Performed Workouts (Click Card to Collapse)</span>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <ChevronDown className="w-4 h-4 text-rose-400" />
+                                      <span>Click Weekly Card to Show Each Day&apos;s Performed Workouts &amp; Routine Blueprint</span>
+                                    </>
+                                  )}
+                                </div>
+
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setExpandedWeeklyCardId(isExpanded ? null : card.id);
+                                  }}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-zinc-200 bg-white/[0.05] hover:bg-white/10 border border-white/10 transition-colors cursor-pointer"
+                                >
+                                  <Maximize2 className="w-3.5 h-3.5 text-zinc-400" />
+                                  <span>{isExpanded ? 'Collapse Details' : 'Expand Details'}</span>
+                                </button>
+                              </div>
+                            </div>
+
+                            {/* ── EXPANDED VIEW: Each Day of the Week & Performed Workouts ── */}
+                            {isExpanded && (
+                              <div className="border-t border-white/10 bg-[#0A0A0F]/80 p-5 sm:p-6 space-y-5">
+                                {/* Day Filter Chips */}
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/10 pb-3.5">
+                                  <div>
+                                    <h5 className="font-extrabold text-white text-base">
+                                      Daily Routine Breakdown &amp; Performed Workouts
+                                    </h5>
+                                    <p className="text-xs text-zinc-400">
+                                      Select a day to filter or inspect workouts completed on each scheduled split day.
+                                    </p>
+                                  </div>
+
+                                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedDayFilter('all')}
+                                      className={cn(
+                                        'px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border shrink-0 flex items-center gap-1.5',
+                                        selectedDayFilter === 'all'
+                                          ? 'bg-[#C8102E] text-white border-[#C8102E]'
+                                          : 'bg-[#0E0E15] text-zinc-300 border-white/10 hover:bg-white/10'
+                                      )}
+                                    >
+                                      <span>All Days</span>
+                                      <span
+                                        className={cn(
+                                          'text-[10px] font-mono font-bold px-1.5 py-0.5 rounded-md',
+                                          selectedDayFilter === 'all' ? 'bg-white/20 text-white' : 'bg-white/10 text-zinc-300'
+                                        )}
+                                      >
+                                        {card.days.length}
+                                      </span>
+                                    </button>
+
+                                    {card.days.map((day) => {
+                                      const isDayActive = selectedDayFilter.toLowerCase() === day.day.toLowerCase();
+                                      const hasSess = day.sessionsCount > 0;
+
+                                      return (
+                                        <button
+                                          key={day.day}
+                                          type="button"
+                                          onClick={() => setSelectedDayFilter(day.day)}
+                                          className={cn(
+                                            'px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border shrink-0 flex items-center gap-1.5',
+                                            isDayActive
+                                              ? 'bg-[#C8102E] text-white border-[#C8102E]'
+                                              : 'bg-[#0E0E15] text-zinc-300 border-white/10 hover:bg-white/10'
+                                          )}
+                                        >
+                                          <span>{day.day}</span>
+                                          {hasSess ? (
+                                            <span
+                                              className={cn(
+                                                'text-[10px] font-mono font-extrabold px-1.5 py-0.5 rounded-md',
+                                                isDayActive
+                                                  ? 'bg-emerald-400 text-zinc-950'
+                                                  : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                                              )}
+                                            >
+                                              ✓ {day.completedSetsCount}/{day.totalPrescribedSetsCount}s
+                                            </span>
+                                          ) : (
+                                            <span
+                                              className={cn(
+                                                'text-[10px] font-mono px-1.5 py-0.5 rounded-md',
+                                                isDayActive ? 'bg-white/20 text-white' : 'bg-white/10 text-zinc-400'
+                                              )}
+                                            >
+                                              0/{day.totalPrescribedSetsCount}s
+                                            </span>
+                                          )}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+
+                                {/* Render Each Day Card */}
+                                <div className="grid grid-cols-1 gap-4">
+                                  {card.days
+                                    .filter(
+                                      (d) =>
+                                        selectedDayFilter === 'all' ||
+                                        d.day.toLowerCase() === selectedDayFilter.toLowerCase()
+                                    )
+                                    .map((d, dIdx) => {
+                                      const hasSessions = d.sessionsCount > 0;
+
+                                      return (
+                                        <div
+                                          key={d.day || dIdx}
+                                          className="bg-[#0E0E15] rounded-2xl border border-white/10 p-5 space-y-4"
+                                        >
+                                          {/* Day Card Header */}
+                                          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-white/10 pb-3.5">
+                                            <div>
+                                              <div className="flex items-center gap-2 flex-wrap">
+                                                <span className="px-3 py-1 rounded-xl bg-[#C8102E] text-white text-xs font-black tracking-wide">
+                                                  {d.day} Split
+                                                </span>
+                                                <span className="px-2.5 py-0.5 rounded-lg bg-[#C8102E]/15 text-rose-300 text-xs font-extrabold border border-[#C8102E]/30">
+                                                  {card.name}
+                                                </span>
+                                                {d.isScheduled ? (
+                                                  <span className="text-[11px] font-bold text-zinc-300 bg-white/[0.04] px-2.5 py-0.5 rounded-lg border border-white/10">
+                                                    Prescribed Split Routine
+                                                  </span>
+                                                ) : (
+                                                  <span className="text-[11px] font-bold text-blue-300 bg-blue-500/15 px-2.5 py-0.5 rounded-lg border border-blue-500/30">
+                                                    Additional Active Workout Day
+                                                  </span>
+                                                )}
+                                                {hasSessions && (
+                                                  <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-white/[0.04] text-zinc-200 text-xs font-bold border border-white/10">
+                                                    <Calendar className="w-3 h-3 text-rose-400" />
+                                                    Week: {d.weekRange}
+                                                  </span>
+                                                )}
+                                              </div>
+
+                                              <div className="mt-2">
+                                                <h4 className="text-lg font-black text-white tracking-tight">{d.planName}</h4>
+                                                <p className="text-xs text-zinc-400 mt-0.5">
+                                                  {hasSessions
+                                                    ? `Last completed on ${d.lastCompletedDate} · ${d.totalDurationMins} minutes trained · ${d.totalEnergyKcal} kcal burned`
+                                                    : 'Scheduled weekly split routine · Awaiting your first session completion'}
+                                                </p>
+                                              </div>
+                                            </div>
+
+                                            {/* Status & Accuracy Badge */}
+                                            <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0 flex-wrap">
+                                              {hasSessions ? (
+                                                <>
+                                                  <span
+                                                    className={cn(
+                                                      'text-xs font-extrabold px-3 py-1 rounded-xl border font-mono inline-block',
+                                                      d.averageAccuracy >= 90
+                                                        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                                        : d.averageAccuracy >= 75
+                                                        ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                                                        : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                                                    )}
+                                                  >
+                                                    {d.averageAccuracy}% Avg Form
+                                                  </span>
+                                                  <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                                                    <span
+                                                      className={cn(
+                                                        'text-xs font-bold px-2.5 py-1 rounded-xl border font-mono',
+                                                        d.completedSetsCount > 0
+                                                          ? 'text-emerald-300 bg-emerald-500/15 border-emerald-500/30'
+                                                          : 'text-zinc-300 bg-white/[0.05] border-white/10'
+                                                      )}
+                                                    >
+                                                      {d.completedSetsCount >= d.totalPrescribedSetsCount && d.totalPrescribedSetsCount > 0 ? '✓ ' : ''}
+                                                      {d.completedSetsCount} Completed Exercise Sets
+                                                    </span>
+                                                    {d.totalPrescribedSetsCount > d.completedSetsCount && (
+                                                      <span className="text-xs font-bold text-amber-300 bg-amber-500/15 px-2.5 py-1 rounded-xl border border-amber-500/30 font-mono">
+                                                        {d.totalPrescribedSetsCount - d.completedSetsCount} Incomplete Exercise Sets
+                                                      </span>
+                                                    )}
+                                                  </div>
+                                                </>
+                                              ) : (
+                                                <span className="text-xs font-bold text-amber-300 bg-amber-500/15 px-3 py-1 rounded-xl border border-amber-500/30">
+                                                  Scheduled · Awaiting Session
+                                                </span>
+                                              )}
+                                            </div>
+                                          </div>
+
+                                          {/* Split Content: Workouts Performed vs Prescribed Blueprint */}
+                                          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                                            {/* Left: Workouts & Exercises Performed on this Day */}
+                                            <div className="bg-white/[0.02] rounded-xl p-4 border border-white/10 space-y-3">
+                                              <div className="flex items-center justify-between border-b border-white/10 pb-2 gap-2 flex-wrap">
+                                                <div className="flex items-center gap-2">
+                                                  <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                                                  <h5 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
+                                                    Workouts Performed on {d.day} ({d.exercisesDone.length} Exercise{d.exercisesDone.length !== 1 ? 's' : ''})
+                                                  </h5>
+                                                </div>
+                                                {hasSessions && (
+                                                  <span className="text-[11px] font-mono font-semibold text-zinc-400">
+                                                    {d.completedSetsCount} / {d.totalPrescribedSetsCount} Sets Done ({d.sessionsCount} Logs)
+                                                  </span>
+                                                )}
+                                              </div>
+
+                                              {d.exercisesDone.length > 0 ? (
+                                                <div className="space-y-2">
+                                                  {d.exercisesDone.map((ex, exIdx) => (
+                                                    <div
+                                                      key={exIdx}
+                                                      className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 bg-[#0A0A0F] rounded-xl border border-white/10 text-xs"
+                                                    >
+                                                      <div className="min-w-0 flex-1 pr-2">
+                                                        <p className="font-bold text-white truncate text-sm">{ex.name}</p>
+                                                        {ex.lastPerformedDate && (
+                                                          <p className="text-[11px] text-zinc-400 font-mono mt-0.5">
+                                                            Completed {ex.lastPerformedDate}
+                                                          </p>
+                                                        )}
+                                                      </div>
+                                                      <div className="flex items-center gap-1.5 flex-wrap font-mono text-xs shrink-0">
+                                                        <span className="bg-white/[0.05] px-2.5 py-1 rounded-md border border-white/10 font-bold text-zinc-200">
+                                                          {ex.sets} sets · {ex.reps} reps
+                                                        </span>
+                                                        <span className="inline-flex items-center gap-1 bg-orange-500/15 px-2.5 py-1 rounded-md border border-orange-500/30 text-orange-300 font-black text-xs">
+                                                          <Flame className="w-3.5 h-3.5 text-orange-400" />
+                                                          <span>{ex.completedKcal ?? 0} kcal</span>
+                                                        </span>
+                                                        <span className="inline-flex items-center gap-1 bg-blue-500/15 px-2.5 py-1 rounded-md border border-blue-500/30 text-blue-300 font-black text-xs">
+                                                          <Clock className="w-3.5 h-3.5 text-blue-400" />
+                                                          <span>{ex.completedDurationMinutes ?? 0}m</span>
+                                                        </span>
+                                                        <span
+                                                          className={cn(
+                                                            'font-extrabold px-2.5 py-1 rounded-md border',
+                                                            ex.avgAccuracy >= 90
+                                                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                                              : ex.avgAccuracy >= 75
+                                                              ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                                                              : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                                                          )}
+                                                        >
+                                                          {ex.avgAccuracy}% Form
+                                                        </span>
+                                                        {ex.isTargetReached && (
+                                                          <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-bold text-[10px] border border-emerald-500/30">
+                                                            Target Reached
+                                                          </span>
+                                                        )}
+                                                      </div>
+                                                    </div>
+                                                  ))}
+                                                </div>
+                                              ) : (
+                                                <div className="py-8 px-4 text-center text-xs text-zinc-400 bg-[#0A0A0F] rounded-xl border border-dashed border-white/10">
+                                                  <p className="font-semibold text-zinc-200">No workout sessions logged yet for {d.day}</p>
+                                                  <p className="text-[11px] text-zinc-400 mt-1">
+                                                    Complete this day&apos;s routine with camera form tracking in the FitSense app to display sets, reps, and accuracy here.
+                                                  </p>
+                                                </div>
+                                              )}
+                                            </div>
+
+                                            {/* Right: Prescribed Routine Blueprint */}
+                                            <div className="bg-white/[0.02] rounded-xl p-4 border border-white/10 space-y-3">
+                                              <div className="flex items-center justify-between border-b border-white/10 pb-2 gap-2 flex-wrap">
+                                                <div className="flex items-center gap-2">
+                                                  <Dumbbell className="w-4 h-4 text-rose-400" />
+                                                  <h5 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
+                                                    Prescribed Routine Blueprint ({d.prescribedExercises.length} Target Exercises)
+                                                  </h5>
+                                                </div>
+                                                <span className="text-[11px] font-mono text-zinc-400">
+                                                  {d.prescribedExercises.filter((p) => p.isFullyCompleted).length}/{d.prescribedExercises.length} Fully Completed
+                                                </span>
+                                              </div>
+
+                                              {d.prescribedExercises.length > 0 ? (
+                                                <div className="space-y-1.5 max-h-[240px] overflow-y-auto pr-1">
+                                                  {d.prescribedExercises.map((pex, pIdx) => (
+                                                    <div
+                                                      key={pIdx}
+                                                      className={cn(
+                                                        'p-2.5 rounded-xl border text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition-all bg-[#0A0A0F]',
+                                                        pex.isFullyCompleted
+                                                          ? 'border-emerald-500/30 text-white'
+                                                          : (pex.setsCompleted || 0) > 0
+                                                          ? 'border-amber-500/30 text-white'
+                                                          : 'border-white/10 text-zinc-300'
+                                                      )}
+                                                    >
+                                                      <div className="flex items-center gap-2.5 min-w-0">
+                                                        <span
+                                                          className={cn(
+                                                            'w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-bold shrink-0',
+                                                            pex.isFullyCompleted
+                                                              ? 'bg-emerald-500 text-zinc-950'
+                                                              : (pex.setsCompleted || 0) > 0
+                                                              ? 'bg-amber-500 text-zinc-950'
+                                                              : 'bg-white/10 text-zinc-300'
+                                                          )}
+                                                        >
+                                                          {pex.isFullyCompleted ? '✓' : (pex.setsCompleted || 0) > 0 ? '◐' : pIdx + 1}
+                                                        </span>
+                                                        <span className="font-bold truncate text-xs text-white">{pex.name}</span>
+                                                      </div>
+                                                      <div className="flex items-center gap-1.5 flex-wrap shrink-0 font-mono text-[11px]">
+                                                        {pex.sets && (
+                                                          <span className="text-zinc-400">
+                                                            {pex.sets} sets {pex.reps ? `× ${pex.reps} reps` : ''}
+                                                          </span>
+                                                        )}
+                                                        <span
+                                                          className={cn(
+                                                            'inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold',
+                                                            pex.executed
+                                                              ? 'bg-orange-500/15 border-orange-500/30 text-orange-300 font-black'
+                                                              : 'bg-white/[0.04] border-white/10 text-zinc-400'
+                                                          )}
+                                                        >
+                                                          <Flame className="w-3 h-3 text-orange-400" />
+                                                          <span>{pex.executed ? `${pex.completedKcal || 0} kcal` : '0 kcal'}</span>
+                                                        </span>
+                                                        <span
+                                                          className={cn(
+                                                            'inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold',
+                                                            pex.executed
+                                                              ? 'bg-blue-500/15 border-blue-500/30 text-blue-300 font-black'
+                                                              : 'bg-white/[0.04] border-white/10 text-zinc-400'
+                                                          )}
+                                                        >
+                                                          <Clock className="w-3 h-3 text-blue-400" />
+                                                          <span>{pex.executed ? `${pex.completedDurationMinutes || 0}m` : '0m'}</span>
+                                                        </span>
+                                                        {pex.isFullyCompleted ? (
+                                                          <span className="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-bold text-[10px]">
+                                                            Completed ({pex.setsCompleted}/{pex.sets} sets)
+                                                          </span>
+                                                        ) : (pex.setsCompleted || 0) > 0 ? (
+                                                          <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold text-[10px]">
+                                                            In Progress ({pex.setsCompleted}/{pex.sets} sets)
+                                                          </span>
+                                                        ) : (
+                                                          <span className="px-2 py-0.5 rounded bg-white/[0.05] text-zinc-400 text-[10px] font-medium border border-white/10">
+                                                            Prescribed ({pex.sets} sets)
+                                                          </span>
+                                                        )}
+                                                      </div>
+                                                    </div>
+                                                  ))}
+                                                </div>
+                                              ) : (
+                                                <p className="text-xs text-zinc-400 py-6 text-center bg-[#0A0A0F] rounded-xl border border-white/10">
+                                                  Freestyle conditioning workout without a fixed blueprint.
+                                                </p>
+                                              )}
+                                            </div>
+                                          </div>
+
+                                          {/* Bottom: Quick Session History on this Day with Inspect Button */}
+                                          {hasSessions && d.sessions.length > 0 && (
+                                            <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+                                              <div className="flex items-center gap-2 text-xs text-zinc-300">
+                                                <Activity className="w-3.5 h-3.5 text-rose-400" />
+                                                <span className="font-semibold">
+                                                  {d.sessions.length} Recorded Session{d.sessions.length > 1 ? 's' : ''} on {d.day}:
+                                                </span>
+                                                <span className="font-mono text-zinc-400 text-[11px]">
+                                                  {d.sessions.map((s) => s.date).filter(Boolean).slice(-3).join(', ')}
+                                                </span>
+                                              </div>
+
+                                              <button
+                                                type="button"
+                                                onClick={() => setSelectedSession(d.sessions[d.sessions.length - 1].rawSession)}
+                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-rose-300 bg-[#C8102E]/20 hover:bg-[#C8102E]/30 border border-[#C8102E]/40 transition-colors cursor-pointer"
+                                              >
+                                                <Eye className="w-3.5 h-3.5" />
+                                                <span>Inspect Latest {d.day} Session Telemetry</span>
+                                              </button>
+                                            </div>
+                                          )}
+                                        </div>
+                                      );
+                                    })}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="bg-[#0E0E15] rounded-3xl p-10 text-center border border-white/10 space-y-2">
+                      <p className="text-sm font-bold text-white">No weekly split program or sessions recorded yet</p>
+                      <p className="text-xs text-zinc-400 max-w-md mx-auto">
+                        Generate your personalized weekly split or complete a camera-tracked workout in the FitSense mobile app to see your daily breakdown here.
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {/* ── Exercise Mastery & Calibration Matrix ── */}
+                <div className="bg-[#0E0E15] rounded-3xl border border-white/10 overflow-hidden">
+                  <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between gap-3 flex-wrap bg-white/[0.02]">
+                    <div>
+                      <h3 className="font-bold text-white text-base">
+                        Exercise Mastery &amp; Calibration Matrix
+                      </h3>
+                      <p className="text-xs text-zinc-400 mt-0.5">
+                        Cumulative performance metrics per exercise with automated biomechanical progression cues.
+                      </p>
+                    </div>
+                    <span className="text-xs font-mono font-bold text-zinc-400">
+                      {customerSummary.exerciseMastery.length} Recorded Exercises
+                    </span>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead className="bg-white/[0.03] text-zinc-400 font-bold uppercase tracking-wider border-b border-white/10 text-[10px]">
+                        <tr>
+                          <th className="pl-6 py-3.5">Exercise</th>
+                          <th className="px-4 py-3.5">Sets Done</th>
+                          <th className="px-4 py-3.5">Reps Done</th>
+                          <th className="px-4 py-3.5">Camera Form Precision</th>
+                          <th className="px-4 py-3.5">Mastery Status</th>
+                          <th className="pr-6 py-3.5">AI Biomechanical Feedback &amp; Movement Progression</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5">
+                        {customerSummary.exerciseMastery.map((ex, idx) => (
+                          <tr key={idx} className="hover:bg-white/[0.02] transition-colors">
+                            <td className="pl-6 pr-4 py-3.5 font-bold text-white text-sm">
+                              {ex.name}
+                            </td>
+                            <td className="px-4 py-3.5 font-mono text-zinc-300 font-semibold whitespace-nowrap">
+                              {ex.totalSets} sets
+                            </td>
+                            <td className="px-4 py-3.5 font-mono text-zinc-300 font-semibold whitespace-nowrap">
+                              {ex.totalReps} reps
+                            </td>
+                            <td className="px-4 py-3.5 whitespace-nowrap">
+                              <span
+                                className={cn(
+                                  'text-xs font-bold px-2.5 py-1 rounded-lg border font-mono inline-block',
+                                  ex.avgAccuracy >= 90
+                                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                    : ex.avgAccuracy >= 75
+                                    ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                                    : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                                )}
+                              >
+                                {ex.avgAccuracy}% Accuracy
+                              </span>
+                            </td>
+                            <td className="px-4 py-3.5 whitespace-nowrap">
+                              <span
+                                className={cn(
+                                  'text-[11px] font-bold px-2.5 py-0.5 rounded-full border',
+                                  ex.status === 'Mastered'
+                                    ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                                    : ex.status === 'Proficient'
+                                    ? 'bg-blue-500/20 text-blue-300 border-blue-500/30'
+                                    : 'bg-rose-500/20 text-rose-300 border-rose-500/30'
+                                )}
+                              >
+                                {ex.status}
+                              </span>
+                            </td>
+                            <td className="pr-6 py-3.5 text-zinc-300 font-medium min-w-[240px]">
+                              <div className="flex items-center gap-1.5 text-xs text-rose-300">
+                                <ArrowUpRight className="w-3.5 h-3.5 shrink-0 text-rose-400" />
+                                <span>{ex.suggestedProgression}</span>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+
+                        {customerSummary.exerciseMastery.length === 0 && (
+                          <tr>
+                            <td colSpan={6} className="text-center py-12 text-zinc-400">
+                              No exercise tracking events recorded yet. Complete a camera-guided workout session to populate mastery cues.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ── SUB-TAB 2: CHRONOLOGICAL SESSION STREAM ── */}
+            {perfSubTab === 'stream' && (
+              <div className="space-y-6">
+                {/* Filters Bar */}
+                <div className="bg-[#0E0E15] rounded-2xl border border-white/10 p-3.5 sm:p-4 flex flex-wrap items-center gap-3">
+                  <div className="relative flex-1 min-w-[220px]">
+                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
+                    <input
+                      type="text"
+                      placeholder="Search workout, weekly program, day split, or exercise..."
+                      value={streamSearch}
+                      onChange={(e) => setStreamSearch(e.target.value)}
+                      className="pl-10 pr-4 py-2.5 text-xs sm:text-sm border border-white/10 rounded-xl bg-[#0A0A0F] text-white placeholder-zinc-500 focus:outline-none focus:border-[#C8102E] focus:ring-1 focus:ring-[#C8102E]/40 transition-all w-full"
+                    />
+                  </div>
+
+                  {/* Day Split Filter */}
+                  <div className="flex items-center gap-1.5 min-w-[140px]">
+                    <Dumbbell className="w-4 h-4 text-zinc-400 shrink-0" />
+                    <select
+                      value={streamFilterDay}
+                      onChange={(e) => setStreamFilterDay(e.target.value)}
+                      aria-label="Filter by scheduled day"
+                      className="text-xs sm:text-sm border border-white/10 rounded-xl bg-[#0A0A0F] text-zinc-200 px-3 py-2.5 focus:outline-none focus:border-[#C8102E] transition-all cursor-pointer font-medium w-full"
+                    >
+                      <option value="All">All Scheduled Days</option>
+                      <option value="Monday">Monday Split</option>
+                      <option value="Tuesday">Tuesday Split</option>
+                      <option value="Wednesday">Wednesday Split</option>
+                      <option value="Thursday">Thursday Split</option>
+                      <option value="Friday">Friday Split</option>
+                      <option value="Saturday">Saturday Split</option>
+                      <option value="Sunday">Sunday Split</option>
+                      <option value="Unscheduled">Quick Start / Unscheduled</option>
+                    </select>
+                  </div>
+
+                  {/* Camera Accuracy Filter */}
+                  <div className="flex items-center gap-1.5 min-w-[150px]">
+                    <Filter className="w-4 h-4 text-zinc-400 shrink-0" />
+                    <select
+                      value={streamFilterAccuracy}
+                      onChange={(e) => setStreamFilterAccuracy(e.target.value)}
+                      aria-label="Filter by accuracy score"
+                      className="text-xs sm:text-sm border border-white/10 rounded-xl bg-[#0A0A0F] text-zinc-200 px-3 py-2.5 focus:outline-none focus:border-[#C8102E] transition-all cursor-pointer font-medium w-full"
+                    >
+                      <option value="All">All Accuracy Scores</option>
+                      <option value="high">High Precision (&ge;90%)</option>
+                      <option value="good">Good Form (75-89%)</option>
+                      <option value="low">Needs Attention (&lt;75%)</option>
+                    </select>
+                  </div>
+
+                  {/* Date Filter */}
+                  <div className="relative min-w-[145px]">
+                    <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400 pointer-events-none" />
+                    <input
+                      type="date"
+                      aria-label="Filter by session date"
+                      value={streamFilterDate}
+                      onChange={(e) => setStreamFilterDate(e.target.value)}
+                      className="pl-9 pr-3 py-2.5 text-xs sm:text-sm border border-white/10 rounded-xl bg-[#0A0A0F] text-zinc-200 focus:outline-none focus:border-[#C8102E] transition-all w-full cursor-pointer [color-scheme:dark]"
+                    />
+                  </div>
+
+                  {(streamSearch || streamFilterDay !== 'All' || streamFilterAccuracy !== 'All' || streamFilterDate) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStreamSearch('');
+                        setStreamFilterDay('All');
+                        setStreamFilterAccuracy('All');
+                        setStreamFilterDate('');
+                      }}
+                      className="text-xs font-semibold text-zinc-400 hover:text-rose-400 transition-colors cursor-pointer ml-auto px-2 py-1"
+                    >
+                      Clear filters
+                    </button>
+                  )}
+                </div>
+
+                {/* Main Execution Log Table */}
+                <div className="bg-[#0E0E15] rounded-2xl border border-white/10 overflow-hidden">
+                  <div className="px-6 py-3.5 border-b border-white/10 flex items-center justify-between gap-2 flex-wrap bg-white/[0.02]">
+                    <p className="text-xs text-zinc-300 font-semibold">{filteredStream.length} Executed Sessions</p>
+                    <span className="text-[11px] text-zinc-400">Click any session row to inspect camera telemetry</span>
+                  </div>
+
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead className="bg-white/[0.03] text-zinc-400 font-bold uppercase tracking-wider border-b border-white/10 text-[10px]">
+                        <tr>
+                          <th className="pl-6 py-3.5">Prescribed Weekly Plan &amp; Day</th>
+                          <th className="px-4 py-3.5">Plan Compliance</th>
+                          <th className="px-4 py-3.5">AI Camera Form</th>
+                          <th className="px-4 py-3.5">Duration &amp; Energy</th>
+                          <th className="px-4 py-3.5">Executed At</th>
+                          <th className="pr-6 py-3.5 text-right">Telemetry</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-white/5">
+                        {perfLoading && perfRows.length === 0 && (
+                          <tr>
+                            <td colSpan={6} className="text-center py-16">
+                              <div className="flex flex-col items-center gap-2 text-zinc-400">
+                                <RefreshCw className="w-6 h-6 animate-spin text-[#C8102E]" />
+                                <span className="text-sm font-medium">Loading workout session logs...</span>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+
+                        {!perfLoading &&
+                          filteredStream.map((row) => (
+                            <tr
+                              key={row.id}
+                              onClick={() => setSelectedSession(row)}
+                              className="hover:bg-white/[0.03] transition-colors cursor-pointer group"
+                            >
+                              {/* Prescribed Plan & Day Split */}
+                              <td className="pl-6 pr-4 py-3.5 max-w-[280px]">
+                                <div className="space-y-1">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    {row.scheduledDay ? (
+                                      <span className="px-2 py-0.5 rounded-md bg-[#C8102E]/20 text-rose-300 border border-[#C8102E]/40 font-bold text-[10px]">
+                                        {row.scheduledDay} Split
+                                      </span>
+                                    ) : (
+                                      <span className="px-2 py-0.5 rounded-md bg-white/10 text-zinc-300 border border-white/10 font-bold text-[10px]">
+                                        Quick Start
+                                      </span>
+                                    )}
+                                    <span className="text-[11px] text-zinc-400 font-mono truncate">
+                                      {row.programName}
+                                    </span>
+                                  </div>
+                                  <p className="font-bold text-white text-sm group-hover:text-rose-300 transition-colors truncate">
+                                    {row.workout}
+                                  </p>
+                                </div>
+                              </td>
+
+                              {/* Plan Compliance */}
+                              <td className="px-4 py-3.5 whitespace-nowrap">
+                                <div className="space-y-1">
+                                  <div className="flex items-center justify-between text-[11px] gap-3 max-w-[110px]">
+                                    <span className="font-bold text-zinc-200">
+                                      {row.completedCount} / {row.prescribedCount} Ex
+                                    </span>
+                                    <span className="font-mono text-zinc-400 font-semibold">{row.complianceRate}%</span>
+                                  </div>
+                                  <div className="w-24 h-1.5 bg-white/10 rounded-full overflow-hidden">
+                                    <div
+                                      className={cn(
+                                        'h-full rounded-full transition-all',
+                                        row.complianceRate >= 100
+                                          ? 'bg-emerald-500'
+                                          : row.complianceRate >= 50
+                                          ? 'bg-amber-500'
+                                          : 'bg-zinc-500'
+                                      )}
+                                      style={{ width: `${Math.min(100, Math.max(10, row.complianceRate))}%` }}
+                                    />
+                                  </div>
+                                </div>
+                              </td>
+
+                              {/* AI Camera Form Accuracy */}
+                              <td className="px-4 py-3.5 whitespace-nowrap">
+                                <span
+                                  className={cn(
+                                    'inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-lg border',
+                                    row.accuracy >= 90
+                                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                      : row.accuracy >= 75
+                                      ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                                      : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                                  )}
+                                >
+                                  <Award className="w-3.5 h-3.5" />
+                                  {row.accuracy}% Form
+                                </span>
+                              </td>
+
+                              {/* Duration & Energy */}
+                              <td className="px-4 py-3.5 whitespace-nowrap">
+                                <div className="space-y-0.5 text-xs text-zinc-300">
+                                  <p className="flex items-center gap-1">
+                                    <Clock className="w-3.5 h-3.5 text-zinc-400" />
+                                    <span>{row.durationMins} mins</span>
+                                  </p>
+                                  <p className="flex items-center gap-1 font-semibold text-orange-400">
+                                    <Flame className="w-3.5 h-3.5 text-orange-400" />
+                                    <span>{row.energyKcal} kcal</span>
+                                  </p>
+                                </div>
+                              </td>
+
+                              {/* Timestamp */}
+                              <td className="px-4 py-3.5 text-xs text-zinc-400 whitespace-nowrap">
+                                <p className="font-semibold text-zinc-200">{row.date}</p>
+                                <p className="text-[11px] text-zinc-400 font-mono">{row.time}</p>
+                              </td>
+
+                              {/* Action */}
+                              <td className="pr-6 py-3.5 text-right whitespace-nowrap">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedSession(row);
+                                  }}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-zinc-200 hover:text-white hover:bg-[#C8102E] transition-colors border border-white/10 cursor-pointer"
+                                >
+                                  <Eye className="w-3.5 h-3.5" />
+                                  <span>Inspect</span>
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+
+                        {!perfLoading && filteredStream.length === 0 && (
+                          <tr>
+                            <td colSpan={6} className="text-center py-16 text-zinc-400 text-sm">
+                              {perfRows.length === 0
+                                ? 'No workout sessions recorded yet. Complete a session in the FitSense mobile app to see it here.'
+                                : 'No sessions match your search or filter criteria. Clear filters to see all sessions.'}
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ── Detailed Session Telemetry Inspection Modal ── */}
+            {selectedSession && (
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Session Telemetry Details"
+                onClick={() => setSelectedSession(null)}
+                className="fixed inset-0 bg-black/75 backdrop-blur-xs z-50 flex items-center justify-center p-4"
+              >
+                <div
+                  onClick={(e) => e.stopPropagation()}
+                  className="bg-[#0E0E15] rounded-3xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col border border-white/15 overflow-hidden"
+                >
+                  {/* Modal Header */}
+                  <div className="flex items-center justify-between px-6 py-5 border-b border-white/10 bg-[#12121B]">
+                    <div className="flex items-center gap-3.5">
+                      <div className="w-11 h-11 rounded-2xl bg-[#C8102E] text-white font-extrabold text-sm flex items-center justify-center shrink-0">
+                        {userInitials}
+                      </div>
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h2 className="font-bold text-white text-lg leading-tight">
+                            {selectedSession.user}&apos;s Session Telemetry
+                          </h2>
+                          <span className="px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold">
+                            Completed
+                          </span>
+                        </div>
+                        <p className="text-xs text-zinc-400 mt-0.5">
+                          {selectedSession.email} · {selectedSession.date} at {selectedSession.time}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSession(null)}
+                      aria-label="Close session telemetry modal"
+                      className="p-2 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-xl text-zinc-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+
+                  {/* Modal Scrollable Content */}
+                  <div className="p-6 overflow-y-auto space-y-6 flex-1">
+                    {/* Prescribed Plan Context Banner */}
+                    <div className="bg-white/[0.03] rounded-2xl p-4 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="px-2.5 py-0.5 rounded-lg bg-[#C8102E] text-white text-xs font-bold">
+                            {selectedSession.scheduledDay ? `${selectedSession.scheduledDay} Split` : 'Quick Start Routine'}
+                          </span>
+                          <h4 className="font-bold text-white text-sm">{selectedSession.workout}</h4>
+                        </div>
+                        <p className="text-xs text-zinc-400">
+                          Linked to: {selectedSession.programName} · Goal: {selectedSession.goal} ({selectedSession.fitnessLevel})
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3 border-t sm:border-t-0 sm:border-l border-white/10 sm:pl-4 pt-2 sm:pt-0">
+                        <div>
+                          <p className="text-[10px] uppercase font-bold text-zinc-400">Compliance</p>
+                          <p className="text-sm font-bold text-white">
+                            {selectedSession.completedCount} of {selectedSession.prescribedCount} Exercises
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Execution Biometrics Grid */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                      <div className="bg-emerald-500/10 rounded-2xl p-3.5 border border-emerald-500/25">
+                        <p className="text-[10px] text-emerald-300 font-bold uppercase tracking-wider">AI Form Precision</p>
+                        <p className="text-xl font-extrabold text-emerald-400 mt-1">{selectedSession.accuracy}%</p>
+                      </div>
+                      <div className="bg-white/[0.03] rounded-2xl p-3.5 border border-white/10">
+                        <p className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider">Duration</p>
+                        <p className="text-xl font-extrabold text-white mt-1">{selectedSession.durationMins} mins</p>
+                      </div>
+                      <div className="bg-orange-500/10 rounded-2xl p-3.5 border border-orange-500/25">
+                        <p className="text-[10px] text-orange-300 font-bold uppercase tracking-wider">Energy Expended</p>
+                        <p className="text-xl font-extrabold text-orange-400 mt-1">{selectedSession.energyKcal} kcal</p>
+                      </div>
+                      <div className="bg-blue-500/10 rounded-2xl p-3.5 border border-blue-500/25">
+                        <p className="text-[10px] text-blue-300 font-bold uppercase tracking-wider">Completion Rate</p>
+                        <p className="text-xl font-extrabold text-blue-400 mt-1">{selectedSession.complianceRate}%</p>
+                      </div>
+                    </div>
+
+                    {/* Executed Exercises Telemetry Breakdown */}
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
+                          AI Camera Telemetry (Per-Exercise Breakdown)
+                        </h4>
+                        <span className="text-xs text-zinc-400">
+                          {(selectedSession.exercises || []).length} Recorded Telemetry Events
+                        </span>
+                      </div>
+
+                      {selectedSession.exercises && selectedSession.exercises.length > 0 ? (
+                        <div className="space-y-2">
+                          {selectedSession.exercises.map((ex, idx) => {
+                            const matchedPex = (selectedSession.prescribedExercises || []).find(
+                              (p) => p.name.toLowerCase().trim() === ex.exerciseName.toLowerCase().trim()
+                            );
+                            const tSets = ex.targetSets || matchedPex?.sets || null;
+                            const tReps = ex.targetReps || matchedPex?.reps || ex.repsCompleted || 12;
+                            const completedSets = ex.sets || 1;
+                            const exBurn = estimateCompletedBurn(ex.exerciseName, completedSets, tSets, tReps);
+                            const exDur = estimateCompletedDuration(ex.exerciseName, completedSets, tSets, tReps);
+
+                            return (
+                              <div
+                                key={ex.id || idx}
+                                className="bg-[#0A0A0F] rounded-xl p-3.5 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                              >
+                                <div className="flex items-center gap-3">
+                                  <span className="w-6 h-6 rounded-lg bg-white/10 text-zinc-200 font-bold text-xs flex items-center justify-center shrink-0">
+                                    {idx + 1}
+                                  </span>
+                                  <div>
+                                    <h5 className="text-sm font-bold text-white">{ex.exerciseName}</h5>
+                                    <p className="text-xs text-zinc-400 font-mono mt-0.5">
+                                      {ex.sets && ex.sets > 1 ? `${ex.sets} sets × ${ex.repsCompleted} reps` : `${ex.repsCompleted} Reps`} Completed via AI Vision Tracking
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span className="inline-flex items-center gap-1 bg-orange-500/15 px-2 py-1 rounded-lg border border-orange-500/30 text-orange-300 font-black text-xs font-mono">
+                                    <Flame className="w-3.5 h-3.5 text-orange-400" />
+                                    <span>{exBurn.completedKcal} kcal</span>
+                                  </span>
+                                  <span className="inline-flex items-center gap-1 bg-blue-500/15 px-2 py-1 rounded-lg border border-blue-500/30 text-blue-300 font-black text-xs font-mono">
+                                    <Clock className="w-3.5 h-3.5 text-blue-400" />
+                                    <span>{exDur.completedMinutes}m</span>
+                                  </span>
+                                  <span
+                                    className={cn(
+                                      'text-xs font-extrabold px-2.5 py-1 rounded-lg border font-mono',
+                                      ex.accuracyScore >= 90
+                                        ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                                        : ex.accuracyScore >= 75
+                                        ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                                        : 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                                    )}
+                                  >
+                                    {ex.accuracyScore}% Form
                                   </span>
                                 </div>
                               </div>
-                            ))}
-                          </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className="p-6 bg-[#0A0A0F] rounded-2xl border border-white/10 text-center text-xs text-zinc-400">
+                          Individual exercise telemetry was summarized into overall session accuracy ({selectedSession.accuracy}%).
                         </div>
                       )}
                     </div>
-                  );
-                })}
+
+                    {/* Prescribed Plan Comparison */}
+                    {selectedSession.prescribedExercises && selectedSession.prescribedExercises.length > 0 && (
+                      <div className="space-y-3 pt-2 border-t border-white/10">
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-400">
+                          Full Prescribed Routine Blueprint
+                        </h4>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          {selectedSession.prescribedExercises.map((pex, pIdx) => {
+                            const matchedEx = (selectedSession.exercises || []).find(
+                              (e) => e.exerciseName.toLowerCase().trim() === pex.name.toLowerCase().trim()
+                            );
+                            const wasCompleted = Boolean(matchedEx);
+                            const tSets = pex.sets || 3;
+                            const tReps = pex.reps || 12;
+                            const pBurn = estimateCompletedBurn(pex.name, wasCompleted ? (matchedEx?.sets || 1) : 0, tSets, tReps);
+                            const pDur = estimateCompletedDuration(pex.name, wasCompleted ? (matchedEx?.sets || 1) : 0, tSets, tReps);
+
+                            return (
+                              <div
+                                key={pex.id || pIdx}
+                                className={cn(
+                                  'p-3 rounded-xl border text-xs flex items-center justify-between gap-2 bg-[#0A0A0F]',
+                                  wasCompleted
+                                    ? 'border-emerald-500/30 text-white'
+                                    : 'border-white/10 text-zinc-400'
+                                )}
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  {wasCompleted ? (
+                                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                                  ) : (
+                                    <span className="w-4 h-4 rounded-full border border-zinc-600 shrink-0" />
+                                  )}
+                                  <span className="font-semibold truncate">{pex.name}</span>
+                                </div>
+                                <div className="flex items-center gap-1.5 flex-wrap font-mono text-[11px] shrink-0">
+                                  <span className="text-zinc-400">
+                                    {tSets}×{tReps}
+                                  </span>
+                                  <span
+                                    className={cn(
+                                      'inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-bold',
+                                      wasCompleted
+                                        ? 'bg-orange-500/15 border-orange-500/30 text-orange-300 font-black'
+                                        : 'bg-white/[0.04] text-zinc-400 border-white/10'
+                                    )}
+                                  >
+                                    <Flame className="w-3 h-3 text-orange-400" />
+                                    <span>{wasCompleted ? `${pBurn.completedKcal} kcal` : '0 kcal'}</span>
+                                  </span>
+                                  <span
+                                    className={cn(
+                                      'inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-bold',
+                                      wasCompleted
+                                        ? 'bg-blue-500/15 border-blue-500/30 text-blue-300 font-black'
+                                        : 'bg-white/[0.04] text-zinc-400 border-white/10'
+                                    )}
+                                  >
+                                    <Clock className="w-3 h-3 text-blue-400" />
+                                    <span>{wasCompleted ? `${pDur.completedMinutes}m` : '0m'}</span>
+                                  </span>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Modal Footer */}
+                  <div className="px-6 py-4 bg-[#12121B] border-t border-white/10 flex items-center justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSession(null)}
+                      className="px-5 py-2.5 bg-[#C8102E] hover:bg-[#a80d26] text-white text-xs font-bold rounded-xl transition-colors cursor-pointer"
+                    >
+                      Close Telemetry
+                    </button>
+                  </div>
+                </div>
               </div>
-            </section>
+            )}
           </div>
         )}
       </main>
