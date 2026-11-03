@@ -524,6 +524,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [isStepAutoPlaying, setIsStepAutoPlaying] = useState(true);
   const [openFaqId, setOpenFaqId] = useState<string>(FAQ_ITEMS[0].id);
   const [pricingBillingCycle, setPricingBillingCycle] = useState<'monthly' | 'yearly'>('yearly');
+  const [pendingCheckoutPlan, setPendingCheckoutPlan] = useState<'MONTHLY' | 'YEARLY' | null>(null);
 
   const toggleTheme = () => {
     const nextTheme = isDark ? 'light' : 'dark';
@@ -638,8 +639,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     }
   };
 
-  const openLoginModal = (mode: 'customer' | 'admin' = 'admin') => {
+  const openLoginModal = (
+    mode: 'customer' | 'admin' = 'admin',
+    checkoutPlan: 'MONTHLY' | 'YEARLY' | null = null
+  ) => {
     setLoginModalMode(mode);
+    setPendingCheckoutPlan(checkoutPlan);
     setMobileMenuOpen(false);
     setIsLoginModalOpen(true);
   };
@@ -2449,7 +2454,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <div className="mt-8">
                     <button
                       type="button"
-                      onClick={() => openLoginModal('customer')}
+                      onClick={() => openLoginModal('customer', 'MONTHLY')}
                       className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-zinc-800 hover:bg-zinc-700 text-white border border-white/10 transition-colors shadow-sm text-center block"
                     >
                       Subscribe Monthly
@@ -2537,7 +2542,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <div className="mt-8">
                     <button
                       type="button"
-                      onClick={() => openLoginModal('customer')}
+                      onClick={() => openLoginModal('customer', 'YEARLY')}
                       className="w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-zinc-950 transition-all shadow-lg shadow-emerald-500/20 text-center block"
                     >
                       Subscribe Yearly - Save 33%
@@ -2939,10 +2944,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <AdminLoginModal
         isOpen={isLoginModalOpen}
         initialMode={loginModalMode}
-        onClose={() => setIsLoginModalOpen(false)}
+        pendingCheckoutPlan={pendingCheckoutPlan}
+        onClose={() => {
+          setIsLoginModalOpen(false);
+          setPendingCheckoutPlan(null);
+        }}
         isDark={isDark}
         onLoginSuccess={(user, token) => {
           setIsLoginModalOpen(false);
+          setPendingCheckoutPlan(null);
           if (onLoginSuccess) {
             onLoginSuccess(user, token);
           } else {

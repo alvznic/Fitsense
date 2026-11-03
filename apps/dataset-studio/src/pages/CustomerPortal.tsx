@@ -536,21 +536,35 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
         console.warn('Could not load detailed profile, using user metadata:', profErr);
       }
 
-      // 2. Fetch Subscription Status
+      // 2. Fetch Subscription Status (preserving any locally verified PayMongo subscription)
+      let localSub: any = null;
+      try {
+        const subs = JSON.parse(localStorage.getItem('fitsense_user_subscriptions') || '{}');
+        const email = (user?.email || '').toLowerCase();
+        localSub = (email && subs[email]) || subs[String(user?.id)];
+      } catch {}
+
       try {
         const subRes = await axios.get(`${apiBaseUrl}/subscription/status`, { headers, timeout: 15000 });
-        if (subRes.data) {
+        const remoteTier = subRes.data?.subscriptionTier;
+        const localIsPaid =
+          localSub &&
+          (localSub.subscriptionTier === 'MONTHLY' || localSub.subscriptionTier === 'YEARLY');
+
+        if (localIsPaid && remoteTier !== 'MONTHLY' && remoteTier !== 'YEARLY') {
+          setSubscription({
+            subscriptionTier: localSub.subscriptionTier,
+            subscriptionStatus: localSub.subscriptionStatus || 'ACTIVE',
+            hasFullAccess: true,
+            daysRemaining: localSub.daysRemaining || (localSub.subscriptionTier === 'YEARLY' ? 365 : 30),
+            isSubscribed: true,
+            subscriptionStartDate: localSub.subscriptionStartDate,
+            subscriptionEndDate: localSub.subscriptionEndDate,
+          });
+        } else if (subRes.data) {
           setSubscription(subRes.data);
         }
       } catch {
-        // Check local storage sync
-        let localSub: any = null;
-        try {
-          const subs = JSON.parse(localStorage.getItem('fitsense_user_subscriptions') || '{}');
-          const email = (user?.email || '').toLowerCase();
-          localSub = (email && subs[email]) || subs[String(user?.id)];
-        } catch {}
-
         if (localSub) {
           setSubscription({
             subscriptionTier: localSub.subscriptionTier || 'MONTHLY',
@@ -558,6 +572,8 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
             hasFullAccess: true,
             daysRemaining: localSub.daysRemaining || 30,
             isSubscribed: true,
+            subscriptionStartDate: localSub.subscriptionStartDate,
+            subscriptionEndDate: localSub.subscriptionEndDate,
           });
         } else {
           setSubscription({
@@ -883,17 +899,22 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   }, [selectedSession, showLogoutConfirm, isProfileMenuOpen]);
 
   useEffect(() => {
-    fetchCustomerData();
-
-    // Check if redirected from PayMongo with payment=success
+    // Check if redirected from PayMongo with payment=success or payment=cancelled
     const hash = window.location.hash || '';
     const search = window.location.search || '';
     const params = new URLSearchParams(search || hash.split('?')[1] || '');
 
     if (params.get('payment') === 'success' || search.includes('payment=success') || hash.includes('payment=success')) {
-      const planRaw = params.get('plan') || 'MONTHLY';
+      const savedPendingPlan = localStorage.getItem('fitsense_pending_checkout_plan');
+      const planRaw = params.get('plan') || savedPendingPlan || 'MONTHLY';
       const planPaid = String(planRaw).toUpperCase() === 'YEARLY' ? 'YEARLY' : 'MONTHLY';
       const daysRemaining = planPaid === 'YEARLY' ? 365 : 30;
+
+      try {
+        localStorage.removeItem('fitsense_pending_checkout_plan');
+      } catch {}
+
+      setActiveTab('overview');
 
       const subUpdate = {
         subscriptionTier: planPaid,
@@ -914,7 +935,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
         `Payment Verified! Thank you for subscribing to FitSense Pro ${planPaid === 'YEARLY' ? 'Yearly' : 'Monthly'} via PayMongo.`
       );
 
-      // Save to shared localStorage so Admin side immediately reflects this subscription!
+      // Save to shared localStorage so Customer Overview & Admin side immediately reflect this subscription
       try {
         const subs = JSON.parse(localStorage.getItem('fitsense_user_subscriptions') || '{}');
         const userEmail = (user?.email || profile?.User?.email || '').toLowerCase();
@@ -970,11 +991,23 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
         }
       }
 
-      // Clean URL so user stays right here on the customer page without confusing query params
+      // Clean URL so user stays right here on the customer overview without query params
       try {
         window.history.replaceState(null, '', '/#customer');
       } catch {}
+    } else if (
+      params.get('payment') === 'cancelled' ||
+      search.includes('payment=cancelled') ||
+      hash.includes('payment=cancelled')
+    ) {
+      try {
+        localStorage.removeItem('fitsense_pending_checkout_plan');
+        window.history.replaceState(null, '', '/#customer');
+      } catch {}
+      setActiveTab('overview');
     }
+
+    fetchCustomerData();
   }, [fetchCustomerData, apiBaseUrl, user, profile, token]);
 
   const displayName = profile?.firstName

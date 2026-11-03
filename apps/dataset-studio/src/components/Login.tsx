@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import axios from 'axios';
-import { Eye, EyeOff, Loader2, AlertCircle, X, ShieldCheck, Lock, Mail, ArrowLeft, User } from 'lucide-react';
+import { Eye, EyeOff, Loader2, AlertCircle, X, ShieldCheck, Lock, Mail, ArrowLeft, User, CreditCard } from 'lucide-react';
 import heroImage from '../assets/login-hero.png';
 import logoImage from '../assets/logo-fitsense-light.png';
 import logoDarkImage from '../assets/logo-fitsense.png';
@@ -16,6 +16,70 @@ export interface AdminLoginModalProps {
   onLoginSuccess: (user: any, token: string) => void;
   isDark?: boolean;
   initialMode?: 'customer' | 'admin';
+  pendingCheckoutPlan?: 'MONTHLY' | 'YEARLY' | null;
+}
+
+export async function redirectToPaymongoCheckout(
+  plan: 'MONTHLY' | 'YEARLY',
+  token: string
+): Promise<void> {
+  try {
+    localStorage.setItem('fitsense_pending_checkout_plan', plan);
+  } catch {}
+
+  const successUrl = `${window.location.origin}/?payment=success&route=customer&plan=${plan}`;
+  const cancelUrl = `${window.location.origin}/?payment=cancelled&route=customer`;
+
+  // 1. Try local Vite PayMongo proxy first for immediate checkout session creation
+  try {
+    const localRes = await axios.post(
+      '/api/paymongo/create-checkout',
+      { plan, successUrl, cancelUrl },
+      { timeout: 12000 }
+    );
+    if (localRes.data?.checkoutUrl) {
+      window.location.href = localRes.data.checkoutUrl;
+      return;
+    }
+  } catch {
+    // Fall through to backend endpoints
+  }
+
+  // 2. Try backend PayMongo checkout endpoints
+  const baseUrls = Array.from(
+    new Set([
+      import.meta.env.VITE_API_URL,
+      'https://api.178.128.124.121.sslip.io',
+      'https://fit-sense-mobile-app-vsvn.onrender.com',
+      'http://localhost:3000',
+    ])
+  ).filter(Boolean) as string[];
+
+  for (const bUrl of baseUrls) {
+    try {
+      const response = await axios.post(
+        `${bUrl}/subscription/paymongo/create-checkout`,
+        { plan, successUrl, cancelUrl },
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+            'Bypass-Tunnel-Reminder': 'true',
+          },
+          timeout: 12000,
+        }
+      );
+      if (response.data?.checkoutUrl) {
+        window.location.href = response.data.checkoutUrl;
+        return;
+      }
+    } catch {
+      // Try next URL
+    }
+  }
+
+  // 3. Fallback PayMongo link
+  window.location.href = `https://pm.link/org-Z74bK7C1V7wT348bVwR7u74v/test/fitsense-pro-${plan.toLowerCase()}`;
 }
 
 interface AuthResult {
@@ -145,6 +209,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
   onLoginSuccess,
   isDark = true,
   initialMode = 'admin',
+  pendingCheckoutPlan = null,
 }) => {
   const [isVisible, setIsVisible] = useState(false);
   const [loginRole, setLoginRole] = useState<'customer' | 'admin'>('admin');
@@ -253,12 +318,21 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
     setErrorMessage(null);
 
     const result = await authenticateUserRequest(trimmedEmail, password, loginRole);
-    setIsLoading(false);
 
     if (result.success && result.token) {
+      if (
+        loginRole === 'customer' &&
+        (pendingCheckoutPlan === 'MONTHLY' || pendingCheckoutPlan === 'YEARLY')
+      ) {
+        await redirectToPaymongoCheckout(pendingCheckoutPlan, result.token);
+        setIsLoading(false);
+        return;
+      }
+      setIsLoading(false);
       setIsVisible(false);
       onLoginSuccess(result.user, result.token);
     } else {
+      setIsLoading(false);
       setErrorMessage(result.errorMessage || 'Incorrect email or password.');
     }
   };
@@ -441,6 +515,28 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
             </button>
           </div>
 
+          {loginRole === 'customer' &&
+            (pendingCheckoutPlan === 'MONTHLY' || pendingCheckoutPlan === 'YEARLY') && (
+              <div
+                className={`mb-4 p-3.5 rounded-xl border flex items-start gap-3 ${
+                  isDark
+                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
+                    : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                }`}
+              >
+                <CreditCard className="w-4 h-4 mt-0.5 shrink-0 text-emerald-400" />
+                <div className="text-xs leading-relaxed">
+                  <p className="font-bold">
+                    Selected Plan: FitSense Pro{' '}
+                    {pendingCheckoutPlan === 'YEARLY' ? 'Yearly (₱2,399/yr)' : 'Monthly (₱299/mo)'}
+                  </p>
+                  <p className={isDark ? 'text-emerald-300/80 mt-0.5' : 'text-emerald-700 mt-0.5'}>
+                    Sign in to proceed to PayMongo checkout. After paying, you will return to your Customer Overview.
+                  </p>
+                </div>
+              </div>
+            )}
+
           {errorMessage && (
             <div
               role="alert"
@@ -589,7 +685,12 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
               {isLoading ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Signing in...</span>
+                  <span>
+                    {loginRole === 'customer' &&
+                    (pendingCheckoutPlan === 'MONTHLY' || pendingCheckoutPlan === 'YEARLY')
+                      ? 'Signing in & opening PayMongo...'
+                      : 'Signing in...'}
+                  </span>
                 </>
               ) : (
                 <>
@@ -597,6 +698,14 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                     <>
                       <ShieldCheck className="w-4 h-4" />
                       <span>Sign In to Admin Studio</span>
+                    </>
+                  ) : pendingCheckoutPlan === 'MONTHLY' || pendingCheckoutPlan === 'YEARLY' ? (
+                    <>
+                      <CreditCard className="w-4 h-4" />
+                      <span>
+                        Sign In &amp; Proceed to PayMongo (
+                        {pendingCheckoutPlan === 'YEARLY' ? '₱2,399' : '₱299'})
+                      </span>
                     </>
                   ) : (
                     <>
