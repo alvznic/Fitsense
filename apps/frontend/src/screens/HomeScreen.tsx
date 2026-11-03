@@ -47,6 +47,13 @@ export const EXERCISES: ExerciseMetadata[] = [
         description: 'Isolate your upper traps. Elevate your shoulders high without bending your arms.',
         color: '#1E1E24',
         shadowColor: '#10B981', // Emerald Green glow
+    },
+    {
+        id: 'bodyweight_calf_raises',
+        title: 'BODYWEIGHT CALF RAISES',
+        description: 'Build strong calves and ankle stability. Rise high onto your toes with straight knees.',
+        color: '#1E1E24',
+        shadowColor: '#14B8A6', // Teal glow
     }
 ];
 
@@ -74,13 +81,13 @@ const ExerciseCard = ({ exercise, onPress }: { exercise: ExerciseMetadata, onPre
 
     return (
         <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
-            <TouchableOpacity 
+            <TouchableOpacity
                 activeOpacity={1}
                 onPressIn={handlePressIn}
                 onPressOut={handlePressOut}
                 onPress={onPress}
                 className="rounded-3xl p-6 w-full min-h-[160px] justify-between relative overflow-hidden shadow-lg shadow-black/30"
-                style={{ 
+                style={{
                     backgroundColor: exercise.color,
                     shadowColor: exercise.shadowColor,
                     elevation: 15
@@ -88,10 +95,10 @@ const ExerciseCard = ({ exercise, onPress }: { exercise: ExerciseMetadata, onPre
             >
                 {/* Glow Effect / Border Substitute */}
                 <View className="absolute top-0 left-0 right-0 bottom-0 border-2 rounded-3xl opacity-40" style={{ borderColor: exercise.shadowColor }} />
-                
+
                 <Text className="text-3xl font-extrabold text-white tracking-[1px] mb-3">{exercise.title}</Text>
                 <Text className="text-sm text-[#CCCCCC] leading-5 mb-5">{exercise.description}</Text>
-                
+
                 <View className="flex-row items-center">
                     <Text className="text-sm font-bold tracking-[2px]" style={{ color: exercise.shadowColor }}>
                         START TRACKING →
@@ -113,17 +120,16 @@ export const HomeScreen = ({ onSelectExercise }: { onSelectExercise: (exercise: 
 
                 <View className="flex-col gap-6">
                     {EXERCISES.map((ex) => (
-                        <ExerciseCard 
-                            key={ex.id} 
-                            exercise={ex} 
-                            onPress={() => onSelectExercise(ex)} 
+                        <ExerciseCard
+                            key={ex.id}
+                            exercise={ex}
+                            onPress={() => onSelectExercise(ex)}
                         />
                     ))}
                 </View>
-                
+
                 <View style={{ height: 40 }} />
             </ScrollView>
         </SafeAreaView>
     );
 };
-

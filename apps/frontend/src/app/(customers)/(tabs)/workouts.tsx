@@ -917,6 +917,9 @@ export default function WorkoutsTabScreen() {
   };
 
   const getModelId = (name: string) => {
+    const n = String(name || '').toLowerCase();
+    if (n.includes('calf')) return 'bodyweight_calf_raises';
+    if (n.includes('shrug')) return 'dumbbell_shrugs';
     const detail = safeGetExerciseDetail(name);
     return detail.modelId || 'bodyweight_push_ups';
   };

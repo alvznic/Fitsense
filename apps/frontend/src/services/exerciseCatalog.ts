@@ -705,7 +705,7 @@ export const EXERCISE_CATALOG: Record<string, ExerciseDetail> = {
       { name: 'Bouncing Reps', description: 'Rushing reps without pausing at peak contraction.', severity: 'Low' },
     ],
     trackingPoints: 'Ankle extension height, pause duration, heel descent',
-    modelId: 'bodyweight_squats',
+    modelId: 'bodyweight_calf_raises',
     themeColor: '#14B8A6',
   },
 
@@ -857,14 +857,14 @@ export const subscribeReferenceVideos = (callback: () => void) => {
 
 export const notifyReferenceVideosUpdated = () => {
   refVideoListeners.forEach((cb) => {
-    try { cb(); } catch {}
+    try { cb(); } catch { }
   });
 };
 
 export const setRuntimeReferenceVideos = (map: Record<string, any>) => {
   if (!map || typeof map !== 'object') return;
   const next = { ...RUNTIME_REFERENCE_VIDEOS };
-  
+
   Object.entries(map).forEach(([key, item]: [string, any]) => {
     const url = item?.video_url || item?.url;
     if (!url) return;
@@ -915,7 +915,7 @@ export const fetchReferenceVideos = async (): Promise<Record<string, any>> => {
       if (data?.status === 'success' && data?.reference_videos) {
         Object.assign(mergedMap, data.reference_videos);
       }
-    } catch {}
+    } catch { }
   }
 
   if (bRes.status === 'fulfilled' && bRes.value.ok) {
@@ -924,7 +924,7 @@ export const fetchReferenceVideos = async (): Promise<Record<string, any>> => {
       if (bData?.success && bData?.referenceVideos) {
         Object.assign(mergedMap, bData.referenceVideos);
       }
-    } catch {}
+    } catch { }
   }
 
   if (Object.keys(mergedMap).length > 0) {
@@ -1018,6 +1018,14 @@ const DATASET_DEFAULT_VIDEOS: Record<string, { url: string; label: string }> = {
   },
 
   // Calf Raises
+  bodyweight_calf_raises: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789739412/fitsense_datasets/calf_raises/good_form/video_1789739412058.mp4',
+    label: 'Good Form',
+  },
+  bodyweightcalfraise: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789739412/fitsense_datasets/calf_raises/good_form/video_1789739412058.mp4',
+    label: 'Good Form',
+  },
   bodyweightcalfrai: {
     url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789739412/fitsense_datasets/calf_raises/good_form/video_1789739412058.mp4',
     label: 'Good Form',
@@ -1254,7 +1262,7 @@ function getBaseExerciseDetails(nameOrId: string = ''): ExerciseDetail {
   if (norm.includes('glutebridge')) {
     return EXERCISE_CATALOG.banded_glute_bridges;
   }
-  if (norm.includes('calfraise')) {
+  if (norm.includes('calf')) {
     return EXERCISE_CATALOG.bodyweight_calf_raises;
   }
   if (norm.includes('mountainclimber')) {
@@ -1281,12 +1289,12 @@ function getBaseExerciseDetails(nameOrId: string = ''): ExerciseDetail {
     equipment: raw.toLowerCase().includes('barbell')
       ? 'Barbell'
       : raw.toLowerCase().includes('dumbbell')
-      ? 'Dumbbells'
-      : raw.toLowerCase().includes('band')
-      ? 'Resistance Band'
-      : raw.toLowerCase().includes('kettlebell')
-      ? 'Kettlebell'
-      : 'Bodyweight',
+        ? 'Dumbbells'
+        : raw.toLowerCase().includes('band')
+          ? 'Resistance Band'
+          : raw.toLowerCase().includes('kettlebell')
+            ? 'Kettlebell'
+            : 'Bodyweight',
     difficulty: 'Intermediate',
     targetMuscle: 'Target Musculature',
     primaryMuscles: 'Agonist Muscle Group',

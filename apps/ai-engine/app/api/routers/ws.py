@@ -53,6 +53,8 @@ def load_exercise_model(exercise_name: str):
         internal_name = "bodyweight_push_ups"
     elif "shrug" in clean_exercise:
         internal_name = "dumbbell_shrugs"
+    elif "calf" in clean_exercise:
+        internal_name = "bodyweight_calf_raises"
     else:
         internal_name = clean_exercise
 
@@ -212,7 +214,11 @@ async def exercise_websocket(websocket: WebSocket):
                 
             try:
                 if hasattr(exercise_module, "analyze_form"):
-                    rep_state, current_prediction = exercise_module.analyze_form(pose_landmarks, rep_state, current_prediction)
+                    res = exercise_module.analyze_form(pose_landmarks, rep_state, current_prediction)
+                    if isinstance(res, tuple) and len(res) == 2:
+                        rep_state, current_prediction = res
+                    else:
+                        current_prediction = res
                 elif hasattr(exercise_module, "count_reps"):
                     rep_state = exercise_module.count_reps(pose_landmarks, rep_state, current_prediction)
                 

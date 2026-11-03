@@ -16,7 +16,7 @@ import { estimateCompletedBurn } from '../../../services/exerciseCalorie';
 
 // Helper to get exercise details from ID
 const getExerciseMeta = (id: string) => {
-    const map: Record<string, {title: string, shadowColor: string}> = {
+    const map: Record<string, { title: string, shadowColor: string }> = {
         'bicep_curl': { title: 'DUMBBELL BICEP CURLS', shadowColor: '#00F0FF' },
         'dumbbell_bicep_curls': { title: 'DUMBBELL BICEP CURLS', shadowColor: '#00F0FF' },
         'lateral_raise': { title: 'DUMBBELL LATERAL RAISES', shadowColor: '#FF0055' },
@@ -32,6 +32,9 @@ const getExerciseMeta = (id: string) => {
         'dumbbell_shrugs': { title: 'DUMBBELL SHRUGS', shadowColor: '#10B981' },
         'dumbbell_shrug': { title: 'DUMBBELL SHRUGS', shadowColor: '#10B981' },
         'shrug': { title: 'DUMBBELL SHRUGS', shadowColor: '#10B981' },
+        'bodyweight_calf_raises': { title: 'BODYWEIGHT CALF RAISES', shadowColor: '#14B8A6' },
+        'calf_raises': { title: 'BODYWEIGHT CALF RAISES', shadowColor: '#14B8A6' },
+        'calf_raise': { title: 'BODYWEIGHT CALF RAISES', shadowColor: '#14B8A6' },
     };
     return map[id] || { title: 'WORKOUT', shadowColor: '#00F0FF' };
 };
@@ -52,6 +55,9 @@ const defaultRepsMap: Record<string, number> = {
     'dumbbell_shrugs': 12,
     'dumbbell_shrug': 12,
     'shrug': 12,
+    'bodyweight_calf_raises': 15,
+    'calf_raises': 15,
+    'calf_raise': 15,
 };
 
 // Trained exercise feedback cues strictly from the AI engine modules (bicep_curl.py, lateral_raise.py, bodyweight_squats.py)
@@ -153,6 +159,12 @@ const TRAINED_VIOLATIONS_MAP: Record<string, TrainedViolationInfo> = {
         feedback: 'Shrug both shoulders up evenly!',
     },
 
+    // Bodyweight Calf Raises (bodyweight_calf_raises.py)
+    knees_bent: {
+        title: 'Bent Knees',
+        feedback: 'Keep your knees straight! Lift with your calves, not a squat.',
+    },
+
     // Bodyweight Squats (bodyweight_squats.py)
     knees_caving: {
         title: 'Knees Caving In',
@@ -201,37 +213,51 @@ export interface PostTrackingSummary {
 }
 
 export default function WorkoutTrackingScreen() {
-    const { 
-        id, 
-        planId, 
-        planName, 
-        exerciseId, 
-        exerciseName, 
-        targetReps: paramTargetReps, 
-        targetSets: paramTargetSets, 
-        setIndex: paramSetIndex, 
+    const {
+        id,
+        planId,
+        planName,
+        exerciseId,
+        exerciseName,
+        targetReps: paramTargetReps,
+        targetSets: paramTargetSets,
+        setIndex: paramSetIndex,
         setKey: paramSetKey,
         restSecs: paramRestSecs
-    } = useLocalSearchParams<{ 
-        id: string; 
-        planId?: string; 
-        planName?: string; 
-        exerciseId?: string; 
-        exerciseName?: string; 
-        targetReps?: string; 
-        targetSets?: string; 
-        setIndex?: string; 
-        setKey?: string; 
+    } = useLocalSearchParams<{
+        id: string;
+        planId?: string;
+        planName?: string;
+        exerciseId?: string;
+        exerciseName?: string;
+        targetReps?: string;
+        targetSets?: string;
+        setIndex?: string;
+        setKey?: string;
         restSecs?: string;
     }>();
 
     const router = useRouter();
-    const exercise = getExerciseMeta(id);
+    const resolvedModelId = useMemo(() => {
+        const cleanId = String(id || '').toLowerCase().trim();
+        const cleanName = String(exerciseName || '').toLowerCase().trim();
+        const combined = `${cleanId} ${cleanName}`;
+        if (combined.includes('calf')) return 'bodyweight_calf_raises';
+        if (combined.includes('shrug')) return 'dumbbell_shrugs';
+        if (combined.includes('lateral')) return 'dumbbell_lateral_raises';
+        if (combined.includes('shoulder') && combined.includes('press')) return 'dumbbell_shoulder_press';
+        if (combined.includes('deadlift')) return 'barbell_deadlift';
+        if (combined.includes('push') && combined.includes('up')) return 'bodyweight_push_ups';
+        if (combined.includes('squat')) return 'bodyweight_squats';
+        if (combined.includes('bicep') || combined.includes('curl')) return 'dumbbell_bicep_curls';
+        return cleanId || 'dumbbell_bicep_curls';
+    }, [id, exerciseName]);
+    const exercise = getExerciseMeta(resolvedModelId);
     const displayName = exerciseName || exercise.title;
 
     const handleSafeBack = () => {
         Speech.stop();
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
         if (router.canGoBack()) {
             router.back();
         } else {
@@ -240,7 +266,7 @@ export default function WorkoutTrackingScreen() {
     };
 
     // Target Reps and Sets
-    const targetReps = paramTargetReps ? parseInt(paramTargetReps, 10) : (defaultRepsMap[id] || 12);
+    const targetReps = paramTargetReps ? parseInt(paramTargetReps, 10) : (defaultRepsMap[resolvedModelId] || 12);
     const totalSets = paramTargetSets ? parseInt(paramTargetSets, 10) : 4;
     const initialSetIndex = paramSetIndex ? parseInt(paramSetIndex, 10) : 0;
 
@@ -285,11 +311,11 @@ export default function WorkoutTrackingScreen() {
     const photoOutput = usePhotoOutput();
     const cameraOutputs = useMemo(() => [photoOutput], [photoOutput]);
     const cameraRef = useRef<any>(null);
-    
+
     const [isTracking, setIsTracking] = useState(false);
     const [feedbackData, setFeedbackData] = useState<FeedbackData | null>(null);
     const [isConnected, setIsConnected] = useState(false);
-    
+
     const [countdown, setCountdown] = useState<number | null>(null);
     const [sessionStartTime, setSessionStartTime] = useState<number | null>(null);
 
@@ -394,12 +420,12 @@ export default function WorkoutTrackingScreen() {
             setIsSetCompleted(true);
             setIsTracking(false);
             isTrackingRef.current = false;
-            
+
             // Mark set in persistent auto-checklist
             const activeKey = exerciseId ? `${exerciseId}-${currentSetIndex}` : `${id}-${currentSetIndex}`;
             markSetCompleted(activeKey);
 
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => { });
 
             // Allow the final rep number to be heard first before announcing set completion
             const timer = setTimeout(() => {
@@ -421,6 +447,8 @@ export default function WorkoutTrackingScreen() {
 
     // Proceed to next set
     const handleNextSet = () => {
+        const activeKey = exerciseId ? `${exerciseId}-${currentSetIndex}` : `${id}-${currentSetIndex}`;
+        markSetCompleted(activeKey);
         setSetBaseReps(feedbackData?.reps || 0);
         setCurrentSetIndex(prev => prev + 1);
         setIsSetCompleted(false);
@@ -435,7 +463,7 @@ export default function WorkoutTrackingScreen() {
     const handleSkipRest = () => {
         setIsResting(false);
         setRestRemaining(null);
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => {});
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => { });
         Speech.stop();
         Speech.speak(`Rest skipped! Starting Set ${currentSetIndex + 2}.`, { rate: 1.1 });
         handleNextSet();
@@ -445,7 +473,7 @@ export default function WorkoutTrackingScreen() {
     const handleAddRest = (seconds: number = 15) => {
         setRestRemaining(prev => (prev !== null ? prev + seconds : seconds));
         setActiveRestDuration(prev => prev + seconds);
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
     };
 
     // Rest Countdown Timer Effect
@@ -455,7 +483,7 @@ export default function WorkoutTrackingScreen() {
         if (restRemaining <= 0) {
             setIsResting(false);
             setRestRemaining(null);
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => { });
             Speech.stop();
             Speech.speak(`Rest complete! Starting Set ${currentSetIndex + 2}.`, { rate: 1.1 });
             handleNextSet();
@@ -527,7 +555,7 @@ export default function WorkoutTrackingScreen() {
     useEffect(() => {
         wsService.connect();
         setIsConnected(true);
-        
+
         wsService.onMessage((data) => {
             setFeedbackData(data);
             isAwaitingResponse.current = false;
@@ -574,13 +602,13 @@ export default function WorkoutTrackingScreen() {
 
     // Frame Capture Loop
     const isCapturing = useRef(false);
-    
+
     useEffect(() => {
         let active = true;
 
         const captureFrame = async () => {
             if (!active || !isTracking || !isConnected) return;
-            
+
             if (isCapturing.current || isAwaitingResponse.current) {
                 if (active) setTimeout(captureFrame, 50);
                 return;
@@ -593,26 +621,25 @@ export default function WorkoutTrackingScreen() {
                     flashMode: 'off',
                     enableShutterSound: false
                 } as any, {});
-                
+
                 if (photoFile && active) {
                     const manipResult = await ImageManipulator.manipulateAsync(
                         `file://${photoFile.filePath}`,
                         [{ resize: { width: 480 } }],
                         { compress: 0.7, format: ImageManipulator.SaveFormat.JPEG, base64: true }
                     );
-                    
+
                     if (manipResult.base64) {
                         isAwaitingResponse.current = true;
-                        
+
                         setTimeout(() => {
                             if (isAwaitingResponse.current) {
                                 console.log("Forcing frame unlock (Network Timeout)");
                                 isAwaitingResponse.current = false;
                             }
                         }, 2000);
-                        
-                        const normalizedExerciseId = id === 'squat' ? 'bodyweight_squats' : id;
-                        wsService.sendFrame(normalizedExerciseId, manipResult.base64);
+
+                        wsService.sendFrame(resolvedModelId, manipResult.base64);
                     }
                 }
             } catch (e) {
@@ -621,7 +648,7 @@ export default function WorkoutTrackingScreen() {
             } finally {
                 isCapturing.current = false;
             }
-            
+
             if (active) {
                 setTimeout(captureFrame, 30);
             }
@@ -680,7 +707,7 @@ export default function WorkoutTrackingScreen() {
 
     const isIdle = !isTracking || rawLabel === 'idling' || rawFb.includes('ready') || rawFb.includes('position') || rawFb.includes('idling') || rawFb.includes('no pose');
     const isExplicitGood = rawLabel === 'good_form' || rawFb.includes('good') || rawFb.includes('great');
-    
+
     // Form is wrong if actively tracking, not idling, and either explicit mistake label or not good
     const isWrongForm = isTracking && !isIdle && (hasMistakeInLabels || (!isExplicitGood && (rawLabel !== '' || rawFb !== '')));
     const isGoodForm = isTracking && !isIdle && isExplicitGood && !hasMistakeInLabels;
@@ -713,13 +740,13 @@ export default function WorkoutTrackingScreen() {
                 outputs={cameraOutputs}
                 resizeMode="cover"
             />
-            
+
             {/* Draw HUD on top of the camera */}
             {(isTracking || isSetCompleted) && (
                 <View style={StyleSheet.absoluteFill as any} pointerEvents="none">
-                    <HUD 
-                        data={effectiveFeedbackData} 
-                        isConnected={isConnected} 
+                    <HUD
+                        data={effectiveFeedbackData}
+                        isConnected={isConnected}
                         targetReps={targetReps}
                         currentSet={currentSetIndex + 1}
                         totalSets={totalSets}
@@ -727,20 +754,20 @@ export default function WorkoutTrackingScreen() {
                     />
                 </View>
             )}
-            
+
             {/* Countdown Overlay */}
             {countdown !== null && countdown > 0 && (
                 <View style={[StyleSheet.absoluteFill, { justifyContent: 'center', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.3)' }]} pointerEvents="none">
                     <Text style={{ fontSize: 120, fontWeight: '900', color: 'white', textShadowColor: 'black', textShadowRadius: 10 }}>{countdown}</Text>
                 </View>
             )}
-            
+
             {/* Top Bar with Back Button, Exercise Info, and Options */}
             <View className="absolute top-[48px] left-4 right-4 z-20">
                 <View className="flex-row items-center justify-between">
                     {/* Circular Back Button */}
-                    <TouchableOpacity 
-                        className="w-11 h-11 rounded-full items-center justify-center shadow-lg" 
+                    <TouchableOpacity
+                        className="w-11 h-11 rounded-full items-center justify-center shadow-lg"
                         style={{ backgroundColor: 'rgba(0, 0, 0, 0.40)', borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.15)' }}
                         activeOpacity={0.8}
                         onPress={handleEndWorkoutEarly}
@@ -750,7 +777,7 @@ export default function WorkoutTrackingScreen() {
 
                     {/* Exercise Title and Set / Reps Subtitle - 100% Fully Visible, Fluid & Responsive */}
                     <View className="items-center justify-center flex-1 mx-2 px-1">
-                        <Text 
+                        <Text
                             className="text-white text-sm sm:text-base font-black uppercase tracking-wide text-center leading-snug"
                             numberOfLines={2}
                             adjustsFontSizeToFit={true}
@@ -764,12 +791,12 @@ export default function WorkoutTrackingScreen() {
                     </View>
 
                     {/* Options / Settings Circular Button */}
-                    <TouchableOpacity 
+                    <TouchableOpacity
                         className="w-11 h-11 rounded-full items-center justify-center shadow-lg"
                         style={{ backgroundColor: 'rgba(0, 0, 0, 0.40)', borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.15)' }}
                         activeOpacity={0.8}
                         onPress={() => {
-                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
                         }}
                     >
                         <Ionicons name="options-outline" size={18} color="#FFFFFF" />
@@ -777,39 +804,39 @@ export default function WorkoutTrackingScreen() {
                 </View>
 
                 {/* Tracking & Form Status Pill */}
-                <View 
+                <View
                     className="self-center mt-3 px-4 py-1.5 rounded-full flex-row items-center shadow-md"
                     style={{
                         backgroundColor: 'rgba(0, 0, 0, 0.50)',
                         borderWidth: 1,
-                        borderColor: isWrongForm 
-                            ? 'rgba(239, 68, 68, 0.6)' 
-                            : isGoodForm 
-                                ? 'rgba(16, 185, 129, 0.6)' 
+                        borderColor: isWrongForm
+                            ? 'rgba(239, 68, 68, 0.6)'
+                            : isGoodForm
+                                ? 'rgba(16, 185, 129, 0.6)'
                                 : 'rgba(255, 255, 255, 0.15)'
                     }}
                 >
-                    <View 
-                        className="w-2 h-2 rounded-full mr-2" 
+                    <View
+                        className="w-2 h-2 rounded-full mr-2"
                         style={{
-                            backgroundColor: isWrongForm 
-                                ? '#EF4444' 
-                                : isGoodForm 
-                                    ? '#10B981' 
-                                    : countdown !== null 
-                                        ? '#00F0FF' 
+                            backgroundColor: isWrongForm
+                                ? '#EF4444'
+                                : isGoodForm
+                                    ? '#10B981'
+                                    : countdown !== null
+                                        ? '#00F0FF'
                                         : '#10B981'
                         }}
                     />
-                    <Text 
+                    <Text
                         className="text-xs font-bold tracking-wide"
                         style={{
-                            color: isWrongForm 
-                                ? '#EF4444' 
-                                : isGoodForm 
-                                    ? '#10B981' 
-                                    : countdown !== null 
-                                        ? '#67E8F9' 
+                            color: isWrongForm
+                                ? '#EF4444'
+                                : isGoodForm
+                                    ? '#10B981'
+                                    : countdown !== null
+                                        ? '#67E8F9'
                                         : '#E2E8F0'
                         }}
                     >
@@ -820,67 +847,68 @@ export default function WorkoutTrackingScreen() {
 
             {/* Set Completion & Rest Countdown Overlay */}
             {isSetCompleted && (
-                <View className="absolute top-[130px] left-5 right-5 bg-slate-950/95 p-6 rounded-3xl border border-cyan-400/50 shadow-2xl items-center z-30">
-                    <View className="w-14 h-14 rounded-full bg-cyan-400/20 border-2 border-cyan-400 items-center justify-center mb-2">
-                        <Ionicons 
-                            name={currentSetIndex + 1 >= totalSets ? "trophy" : isResting ? "hourglass-outline" : "checkmark-done"} 
-                            size={28} 
-                            color="#00F0FF" 
+                <View className="absolute top-[128px] left-5 right-5 bg-white p-6 rounded-[28px] border border-slate-200 shadow-2xl items-center z-30">
+                    <View className="w-14 h-14 rounded-2xl bg-emerald-50 border border-emerald-200 items-center justify-center mb-2.5">
+                        <Ionicons
+                            name={currentSetIndex + 1 >= totalSets ? "trophy" : isResting ? "hourglass-outline" : "checkmark-done"}
+                            size={26}
+                            color="#059669"
                         />
                     </View>
 
-                    <Text className="text-white text-lg font-black text-center uppercase tracking-wide">
-                        {currentSetIndex + 1 >= totalSets 
-                            ? 'ALL SETS COMPLETED! 🎉' 
-                            : isResting 
-                                ? `REST TIME • SET ${currentSetIndex + 1} DONE` 
-                                : `SET ${currentSetIndex + 1} COMPLETE! 🎉`}
+                    <Text className="text-slate-900 text-lg font-black text-center uppercase tracking-tight">
+                        {currentSetIndex + 1 >= totalSets
+                            ? 'All Sets Completed'
+                            : `Set ${currentSetIndex + 1} of ${totalSets} Complete`}
                     </Text>
 
-                    <Text className="text-cyan-300 text-xs font-semibold text-center mt-1">
-                        {repsInCurrentSet} / {targetReps} reps completed • Auto-checked in routine
-                    </Text>
+                    <View className="mt-1.5 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full flex-row items-center">
+                        <Ionicons name="checkmark-circle" size={13} color="#059669" style={{ marginRight: 4 }} />
+                        <Text className="text-emerald-800 text-xs font-bold">
+                            {repsInCurrentSet} / {targetReps} reps completed · Saved to routine
+                        </Text>
+                    </View>
 
-                    {/* REST TIMER SECTION (Active between sets) */}
-                    {isResting && restRemaining !== null && currentSetIndex + 1 < totalSets ? (
+                    {/* Next Set & Rest Timer Section when more sets remain */}
+                    {currentSetIndex + 1 < totalSets ? (
                         <View className="w-full mt-4 items-center">
-                            {/* Digital Recovery Countdown Card */}
-                            <View className="bg-slate-900/90 w-full py-4 px-4 rounded-2xl border border-cyan-500/30 items-center justify-center">
-                                <Text className="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest mb-1">
+                            {/* Recovery Countdown Card */}
+                            <View className="bg-slate-50 w-full py-4 px-4 rounded-2xl border border-slate-200 items-center justify-center">
+                                <Text className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">
                                     RECOVERY TIME REMAINING
                                 </Text>
-                                <Text className="font-mono text-5xl font-black tracking-tight" style={{ color: '#00F0FF' }}>
-                                    {Math.floor(restRemaining / 60).toString().padStart(2, '0')}:{(restRemaining % 60).toString().padStart(2, '0')}
+                                <Text className="font-mono text-4xl font-black tracking-tight text-slate-900">
+                                    {Math.floor((restRemaining ?? activeRestDuration) / 60).toString().padStart(2, '0')}:{((restRemaining ?? activeRestDuration) % 60).toString().padStart(2, '0')}
                                 </Text>
 
                                 {/* Progress Bar */}
-                                <View className="w-full h-2 bg-slate-800 rounded-full mt-3 overflow-hidden border border-white/5">
-                                    <View 
-                                        className="h-full bg-cyan-400 rounded-full" 
-                                        style={{ 
-                                            width: `${Math.max(0, Math.min(100, Math.round(((activeRestDuration - restRemaining) / (activeRestDuration || 1)) * 100)))}%` 
-                                        }} 
+                                <View className="w-full h-2 bg-slate-200 rounded-full mt-3 overflow-hidden">
+                                    <View
+                                        className="h-full bg-[#10B981] rounded-full"
+                                        style={{
+                                            width: `${Math.max(0, Math.min(100, Math.round(((activeRestDuration - (restRemaining ?? activeRestDuration)) / (activeRestDuration || 1)) * 100)))}%`
+                                        }}
                                     />
                                 </View>
 
                                 {/* Next Set Preview */}
-                                <View className="mt-3 flex-row items-center bg-cyan-950/60 px-3 py-1.5 rounded-full border border-cyan-500/30">
-                                    <Ionicons name="barbell-outline" size={13} color="#00F0FF" />
-                                    <Text className="text-cyan-200 text-[11px] font-bold ml-1.5">
-                                        Up Next: Set {currentSetIndex + 2} of {totalSets} • {targetReps} Reps
+                                <View className="mt-3 flex-row items-center bg-white px-3 py-1.5 rounded-full border border-slate-200">
+                                    <Ionicons name="barbell-outline" size={13} color="#E61E4D" />
+                                    <Text className="text-slate-700 text-[11px] font-extrabold ml-1.5">
+                                        Up Next: Set {currentSetIndex + 2} of {totalSets} · {targetReps} Reps
                                     </Text>
                                 </View>
                             </View>
 
-                            {/* Rest Actions: +15s and Skip Rest */}
-                            <View className="flex-row items-center justify-between mt-4 w-full gap-2">
+                            {/* Primary Action Row: +15s and Proceed to Next Set */}
+                            <View className="flex-row items-center justify-between mt-4 w-full gap-2.5">
                                 <TouchableOpacity
                                     activeOpacity={0.8}
                                     onPress={() => handleAddRest(15)}
-                                    className="bg-slate-800/90 border border-slate-700 px-4 py-3.5 rounded-full flex-row items-center justify-center"
+                                    className="bg-slate-100 border border-slate-200 px-4 py-3.5 rounded-xl flex-row items-center justify-center"
                                 >
-                                    <Ionicons name="add" size={16} color="#00F0FF" />
-                                    <Text className="text-cyan-300 font-extrabold text-xs ml-1 uppercase tracking-wider">
+                                    <Ionicons name="add" size={16} color="#0F172A" />
+                                    <Text className="text-slate-800 font-extrabold text-xs ml-1 uppercase tracking-wider">
                                         +15s
                                     </Text>
                                 </TouchableOpacity>
@@ -888,28 +916,30 @@ export default function WorkoutTrackingScreen() {
                                 <TouchableOpacity
                                     activeOpacity={0.85}
                                     onPress={handleSkipRest}
-                                    className="flex-1 bg-[#00F0FF] py-3.5 rounded-full flex-row items-center justify-center shadow-lg shadow-cyan-500/30"
+                                    className="flex-1 bg-[#E61E4D] py-3.5 rounded-xl flex-row items-center justify-center shadow-sm"
                                 >
-                                    <Ionicons name="play-forward" size={16} color="#020617" />
-                                    <Text className="text-slate-950 font-black text-xs uppercase tracking-wider ml-1">
-                                        SKIP REST ⚡
+                                    <Ionicons name="play-forward" size={16} color="#FFFFFF" />
+                                    <Text className="text-white font-black text-xs uppercase tracking-wider ml-1.5">
+                                        PROCEED TO NEXT SET
                                     </Text>
                                 </TouchableOpacity>
                             </View>
 
-                            {/* Check Form Analysis & Violations button during rest */}
+                            {/* View Tracking Result & Form Analysis */}
                             <TouchableOpacity
                                 activeOpacity={0.8}
                                 onPress={() => {
+                                    setIsResting(false);
+                                    setRestRemaining(null);
                                     const summary = buildPostTrackingSummary();
                                     setSummaryData(summary);
                                     setShowSummaryModal(true);
                                 }}
-                                className="mt-3 py-2.5 px-4 rounded-xl border border-cyan-500/40 bg-cyan-950/40 items-center justify-center flex-row w-full"
+                                className="mt-2.5 py-3 px-4 rounded-xl border border-slate-200 bg-slate-50 items-center justify-center flex-row w-full"
                             >
-                                <Ionicons name="analytics-outline" size={14} color="#00F0FF" style={{ marginRight: 6 }} />
-                                <Text className="text-cyan-300 text-[11px] font-black uppercase tracking-wider">
-                                    Check Form Analysis & Violations
+                                <Ionicons name="analytics-outline" size={15} color="#0F172A" style={{ marginRight: 6 }} />
+                                <Text className="text-slate-800 text-xs font-extrabold uppercase tracking-wider">
+                                    View Tracking Result & Form Analysis
                                 </Text>
                             </TouchableOpacity>
 
@@ -917,11 +947,11 @@ export default function WorkoutTrackingScreen() {
                             <TouchableOpacity
                                 activeOpacity={0.7}
                                 onPress={handleEndWorkoutEarly}
-                                className="mt-3 py-3 px-6 rounded-full border border-red-500/40 bg-red-500/15 items-center justify-center flex-row"
-                                hitSlop={{ top: 12, bottom: 12, left: 16, right: 16 }}
+                                className="mt-2.5 py-2.5 px-5 rounded-xl border border-rose-200 bg-rose-50 items-center justify-center flex-row w-full"
+                                hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }}
                             >
-                                <Ionicons name="stop-circle-outline" size={16} color="#F87171" style={{ marginRight: 6 }} />
-                                <Text className="text-red-400 text-xs font-black uppercase tracking-wider">
+                                <Ionicons name="stop-circle-outline" size={15} color="#E11D48" style={{ marginRight: 5 }} />
+                                <Text className="text-rose-700 text-xs font-extrabold uppercase tracking-wider">
                                     End Workout Early
                                 </Text>
                             </TouchableOpacity>
@@ -932,20 +962,20 @@ export default function WorkoutTrackingScreen() {
                             <TouchableOpacity
                                 activeOpacity={0.85}
                                 onPress={handleShowTrackingResult}
-                                className="w-full bg-[#00F0FF] py-3.5 rounded-full items-center justify-center flex-row shadow-lg shadow-cyan-500/30"
+                                className="w-full bg-[#E61E4D] py-3.5 rounded-xl items-center justify-center flex-row shadow-sm"
                             >
-                                <Ionicons name="analytics" size={16} color="#020617" style={{ marginRight: 6 }} />
-                                <Text className="text-slate-950 font-black text-xs uppercase tracking-wider">
-                                    VIEW LIVE FORM ANALYSIS RESULT
+                                <Ionicons name="analytics" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+                                <Text className="text-white font-black text-xs uppercase tracking-wider">
+                                    VIEW TRACKING RESULT
                                 </Text>
                             </TouchableOpacity>
 
                             <TouchableOpacity
                                 activeOpacity={0.85}
                                 onPress={handleSafeBack}
-                                className="w-full bg-emerald-400 py-3.5 rounded-full items-center justify-center flex-row shadow-lg shadow-emerald-500/30"
+                                className="w-full bg-slate-900 py-3.5 rounded-xl items-center justify-center flex-row"
                             >
-                                <Text className="text-slate-950 font-black text-xs uppercase tracking-wider">
+                                <Text className="text-white font-black text-xs uppercase tracking-wider">
                                     RETURN TO WORKOUT ROUTINE
                                 </Text>
                             </TouchableOpacity>
@@ -953,12 +983,12 @@ export default function WorkoutTrackingScreen() {
                     )}
                 </View>
             )}
-            
+
             {/* Bottom Controls & Telemetry Dashboard */}
             {!isSetCompleted && (
                 <View className="absolute bottom-6 left-4 right-4 z-20">
                     {/* Floating Telemetry Card (Transparent Glassmorphic & Slim) */}
-                    <View 
+                    <View
                         className="rounded-[24px] py-3 px-4 flex-row items-center justify-between mb-3 shadow-2xl"
                         style={{
                             backgroundColor: 'rgba(0, 0, 0, 0.40)',
@@ -982,13 +1012,12 @@ export default function WorkoutTrackingScreen() {
                             {/* Dash indicators */}
                             <View className="flex-row items-center gap-1 mt-1.5">
                                 {Array.from({ length: totalSets }).map((_, idx) => (
-                                    <View 
+                                    <View
                                         key={idx}
-                                        className={`h-1.5 rounded-full ${
-                                            idx <= currentSetIndex 
-                                                ? 'w-4 bg-[#10B981]' 
+                                        className={`h-1.5 rounded-full ${idx <= currentSetIndex
+                                                ? 'w-4 bg-[#10B981]'
                                                 : 'w-2.5 bg-white/20'
-                                        }`}
+                                            }`}
                                     />
                                 ))}
                             </View>
@@ -1011,7 +1040,7 @@ export default function WorkoutTrackingScreen() {
                             </View>
                             {/* Slim Horizontal Progress Bar */}
                             <View className="w-full h-1.5 bg-white/15 rounded-full overflow-hidden">
-                                <View 
+                                <View
                                     className="h-full rounded-full"
                                     style={{
                                         width: `${repProgress}%`,
@@ -1027,13 +1056,13 @@ export default function WorkoutTrackingScreen() {
                                 PHASE
                             </Text>
                             <View className="flex-row items-center">
-                                <Text 
+                                <Text
                                     className="text-xl font-black mr-1"
                                     style={{ color: isWrongForm ? '#EF4444' : '#10B981' }}
                                 >
                                     {phaseArrow}
                                 </Text>
-                                <Text 
+                                <Text
                                     className="text-xl font-black"
                                     style={{ color: isWrongForm ? '#EF4444' : '#10B981' }}
                                 >
@@ -1047,14 +1076,14 @@ export default function WorkoutTrackingScreen() {
                                 {isGoodForm && (
                                     <Ionicons name="checkmark-circle" size={11} color="#10B981" style={{ marginRight: 2 }} />
                                 )}
-                                <Text 
+                                <Text
                                     className="text-[10px] font-extrabold text-right leading-tight"
-                                    style={{ 
-                                        color: isWrongForm 
-                                            ? '#EF4444' 
-                                            : isGoodForm 
-                                                ? '#10B981' 
-                                                : '#CBD5E1' 
+                                    style={{
+                                        color: isWrongForm
+                                            ? '#EF4444'
+                                            : isGoodForm
+                                                ? '#10B981'
+                                                : '#CBD5E1'
                                     }}
                                     numberOfLines={2}
                                 >
@@ -1077,12 +1106,12 @@ export default function WorkoutTrackingScreen() {
                             if (!isTracking && countdown === null) {
                                 setCountdown(3);
                             } else if (isTracking) {
-                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
                             }
                         }}
                         onLongPress={() => {
                             if (isTracking) {
-                                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+                                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => { });
                                 handleEndWorkoutEarly();
                             }
                         }}
@@ -1112,7 +1141,7 @@ export default function WorkoutTrackingScreen() {
                 </View>
             )}
 
-            {/* Post-Tracking Live Result & Form Analysis Modal */}
+            {/* Post-Tracking Result & Form Analysis Modal (Consistent FitSense Light Theme) */}
             <Modal
                 visible={showSummaryModal}
                 animationType="slide"
@@ -1122,236 +1151,292 @@ export default function WorkoutTrackingScreen() {
                     handleSafeBack();
                 }}
             >
-                <SafeAreaView className="flex-1 bg-slate-950">
-                    <ScrollView 
-                        className="flex-1 px-5 pt-3 pb-8" 
-                        showsVerticalScrollIndicator={false}
-                        contentContainerStyle={{ paddingBottom: 40 }}
-                    >
-                        {/* Top Navigation / Dismiss */}
-                        <View className="flex-row items-center justify-between mb-4">
-                            <View className="flex-row items-center">
-                                <View className="w-8 h-8 rounded-full bg-cyan-500/20 border border-cyan-400 items-center justify-center mr-2.5">
-                                    <Ionicons name="scan-outline" size={16} color="#00F0FF" />
-                                </View>
-                                <View>
-                                    <Text className="text-cyan-400 text-[10px] font-black uppercase tracking-widest">
-                                        LIVE AI TRACKING RESULT
-                                    </Text>
-                                    <Text className="text-white text-lg font-black uppercase tracking-tight">
-                                        {summaryData?.exerciseName || displayName}
-                                    </Text>
-                                </View>
-                            </View>
+                <SafeAreaView className="flex-1 bg-[#F8FAFC]">
+                    <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
 
-                            <TouchableOpacity
-                                activeOpacity={0.7}
-                                onPress={() => {
-                                    setShowSummaryModal(false);
-                                    handleSafeBack();
-                                }}
-                                className="w-9 h-9 rounded-full bg-slate-900 border border-slate-800 items-center justify-center"
-                            >
-                                <Ionicons name="close" size={18} color="#94A3B8" />
-                            </TouchableOpacity>
+                    {/* Top Navigation Header */}
+                    <View className="px-6 py-3.5 flex-row items-center justify-between border-b border-slate-200/80 bg-white">
+                        <View className="flex-row items-center flex-1 mr-3">
+                            <View className="w-10 h-10 rounded-2xl bg-rose-50 border border-rose-100 items-center justify-center mr-3">
+                                <Ionicons name="analytics-outline" size={20} color="#E61E4D" />
+                            </View>
+                            <View className="flex-1">
+                                <Text className="text-[#E61E4D] text-[10px] font-black uppercase tracking-widest">
+                                    TRACKING RESULT
+                                </Text>
+                                <Text className="text-slate-900 text-base font-black tracking-tight" numberOfLines={1}>
+                                    {summaryData?.exerciseName || displayName}
+                                </Text>
+                            </View>
                         </View>
 
-                        {/* Session Accuracy Hero Card */}
-                        <View 
-                            className="bg-slate-900/90 rounded-3xl p-5 border border-cyan-500/30 mb-4 shadow-xl"
-                            style={{
-                                shadowColor: '#00F0FF',
-                                shadowOffset: { width: 0, height: 4 },
-                                shadowOpacity: 0.15,
-                                shadowRadius: 12,
+                        <TouchableOpacity
+                            activeOpacity={0.75}
+                            onPress={() => {
+                                setShowSummaryModal(false);
+                                handleSafeBack();
                             }}
+                            className="w-10 h-10 rounded-full bg-slate-100 border border-slate-200 items-center justify-center"
+                            accessibilityLabel="Close tracking result"
                         >
-                            <View className="flex-row items-center justify-between mb-2">
-                                <Text className="text-slate-400 text-xs font-bold uppercase tracking-wider">
-                                    Session Form Accuracy
-                                </Text>
-                                <View 
-                                    className="px-2.5 py-1 rounded-full flex-row items-center"
-                                    style={{
-                                        backgroundColor: (summaryData?.averageAccuracy || 0) >= 85 
-                                            ? 'rgba(16, 185, 129, 0.2)' 
-                                            : (summaryData?.averageAccuracy || 0) >= 70 
-                                                ? 'rgba(0, 240, 255, 0.2)' 
-                                                : 'rgba(239, 68, 68, 0.2)',
-                                        borderWidth: 1,
-                                        borderColor: (summaryData?.averageAccuracy || 0) >= 85 
-                                            ? '#10B981' 
-                                            : (summaryData?.averageAccuracy || 0) >= 70 
-                                                ? '#00F0FF' 
-                                                : '#EF4444'
-                                    }}
-                                >
-                                    <Ionicons 
-                                        name={(summaryData?.averageAccuracy || 0) >= 85 ? "checkmark-circle" : (summaryData?.averageAccuracy || 0) >= 70 ? "shield-checkmark" : "warning"} 
-                                        size={12} 
-                                        color={(summaryData?.averageAccuracy || 0) >= 85 ? "#10B981" : (summaryData?.averageAccuracy || 0) >= 70 ? "#00F0FF" : "#EF4444"} 
-                                        style={{ marginRight: 4 }} 
-                                    />
-                                    <Text 
-                                        className="text-[10px] font-black uppercase tracking-wider"
-                                        style={{
-                                            color: (summaryData?.averageAccuracy || 0) >= 85 ? "#34D399" : (summaryData?.averageAccuracy || 0) >= 70 ? "#67E8F9" : "#F87171"
-                                        }}
-                                    >
-                                        {(summaryData?.averageAccuracy || 0) >= 85 ? 'EXCELLENT FORM' : (summaryData?.averageAccuracy || 0) >= 70 ? 'GOOD EXECUTION' : 'FORM REVISION NEEDED'}
+                            <Ionicons name="close" size={18} color="#1E293B" />
+                        </TouchableOpacity>
+                    </View>
+
+                    <ScrollView
+                        className="flex-1 px-6 pt-4"
+                        showsVerticalScrollIndicator={false}
+                        contentContainerStyle={{ paddingBottom: 44 }}
+                    >
+                        {/* 1. Session Form Accuracy Score Card */}
+                        <View className="bg-white rounded-[26px] p-5 mb-4 border border-slate-200/80 shadow-sm">
+                            <View className="flex-row items-start justify-between mb-3">
+                                <View className="flex-1 pr-3">
+                                    <Text className="text-slate-400 text-[11px] font-black uppercase tracking-wider mb-1">
+                                        SESSION FORM ACCURACY
                                     </Text>
+                                    <View className="flex-row items-baseline">
+                                        <Text className="text-slate-900 text-4xl font-black tracking-tight">
+                                            {summaryData?.averageAccuracy || 0}
+                                        </Text>
+                                        <Text className="text-slate-400 text-lg font-bold ml-1">%</Text>
+                                    </View>
+
+                                    <View
+                                        className={`self-start px-2.5 py-1 rounded-full border flex-row items-center mt-2 ${(summaryData?.averageAccuracy || 0) >= 85
+                                                ? 'bg-emerald-50 border-emerald-200'
+                                                : (summaryData?.averageAccuracy || 0) >= 70
+                                                    ? 'bg-amber-50 border-amber-200'
+                                                    : 'bg-rose-50 border-rose-200'
+                                            }`}
+                                    >
+                                        <Ionicons
+                                            name={(summaryData?.averageAccuracy || 0) >= 85 ? "checkmark-circle" : (summaryData?.averageAccuracy || 0) >= 70 ? "shield-checkmark" : "alert-circle"}
+                                            size={12}
+                                            color={(summaryData?.averageAccuracy || 0) >= 85 ? "#065F46" : (summaryData?.averageAccuracy || 0) >= 70 ? "#92400E" : "#9F1239"}
+                                            style={{ marginRight: 4 }}
+                                        />
+                                        <Text
+                                            className={`text-[10px] font-black uppercase tracking-wider ${(summaryData?.averageAccuracy || 0) >= 85
+                                                    ? 'text-emerald-800'
+                                                    : (summaryData?.averageAccuracy || 0) >= 70
+                                                        ? 'text-amber-800'
+                                                        : 'text-rose-800'
+                                                }`}
+                                        >
+                                            {(summaryData?.averageAccuracy || 0) >= 85 ? 'Optimal Form' : (summaryData?.averageAccuracy || 0) >= 70 ? 'Good Execution' : 'Form Revision Needed'}
+                                        </Text>
+                                    </View>
+                                </View>
+
+                                {/* Score Status Shield */}
+                                <View
+                                    className={`w-14 h-14 rounded-2xl border items-center justify-center ${(summaryData?.averageAccuracy || 0) >= 85
+                                            ? 'bg-emerald-50 border-emerald-100'
+                                            : (summaryData?.averageAccuracy || 0) >= 70
+                                                ? 'bg-amber-50 border-amber-100'
+                                                : 'bg-rose-50 border-rose-100'
+                                        }`}
+                                >
+                                    <Ionicons
+                                        name={(summaryData?.averageAccuracy || 0) >= 85 ? "shield-checkmark" : (summaryData?.averageAccuracy || 0) >= 70 ? "checkmark-done" : "warning"}
+                                        size={26}
+                                        color={(summaryData?.averageAccuracy || 0) >= 85 ? "#059669" : (summaryData?.averageAccuracy || 0) >= 70 ? "#D97706" : "#E11D48"}
+                                    />
                                 </View>
                             </View>
 
-                            <View className="flex-row items-baseline mt-1 mb-2">
-                                <Text className="text-white text-5xl font-black tracking-tight">
-                                    {summaryData?.averageAccuracy || 0}
-                                </Text>
-                                <Text className="text-cyan-400 text-2xl font-black ml-1">%</Text>
-                                <Text className="text-slate-400 text-xs font-semibold ml-3">
-                                    Average camera accuracy score
-                                </Text>
-                            </View>
-
-                            {/* Accuracy Progress Meter */}
-                            <View className="w-full h-2 bg-slate-800 rounded-full overflow-hidden mt-1 border border-white/5">
-                                <View 
+                            {/* Accuracy Progress Bar */}
+                            <View className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden border border-slate-200/60">
+                                <View
                                     className="h-full rounded-full"
                                     style={{
                                         width: `${Math.min(100, Math.max(0, summaryData?.averageAccuracy || 0))}%`,
-                                        backgroundColor: (summaryData?.averageAccuracy || 0) >= 85 ? '#10B981' : (summaryData?.averageAccuracy || 0) >= 70 ? '#00F0FF' : '#EF4444'
+                                        backgroundColor: (summaryData?.averageAccuracy || 0) >= 85 ? '#10B981' : (summaryData?.averageAccuracy || 0) >= 70 ? '#D97706' : '#E11D48'
                                     }}
                                 />
                             </View>
+
+                            <Text className="text-slate-500 text-xs font-medium mt-2.5">
+                                Set {summaryData?.setsCompleted || currentSetIndex + 1} of {summaryData?.targetSets || totalSets} · Camera pose accuracy across tracked repetitions
+                            </Text>
                         </View>
 
-                        {/* Quick Metrics Grid */}
+                        {/* 2. Quick Telemetry Grid (Reps, Sets, Time, Burn) */}
                         <View className="flex-row items-center gap-2 mb-5">
                             {/* Reps Card */}
-                            <View className="flex-1 bg-slate-900/80 rounded-2xl p-3 border border-slate-800 items-center">
-                                <Text className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">
-                                    REPS
-                                </Text>
-                                <Text className="text-white text-2xl font-black mt-0.5">
+                            <View className="flex-1 bg-white rounded-2xl p-3 border border-slate-200/80 items-center shadow-2xs">
+                                <View className="w-7 h-7 rounded-lg bg-rose-50 items-center justify-center mb-1">
+                                    <Ionicons name="barbell-outline" size={14} color="#E61E4D" />
+                                </View>
+                                <Text className="text-slate-900 text-xl font-black">
                                     {summaryData?.totalReps || 0}
                                 </Text>
-                                <Text className="text-slate-500 text-[10px] font-semibold">
-                                    Completed
+                                <Text className="text-slate-500 text-[10px] font-bold uppercase tracking-wider mt-0.5">
+                                    Reps
                                 </Text>
                             </View>
 
                             {/* Sets Card */}
-                            <View className="flex-1 bg-slate-900/80 rounded-2xl p-3 border border-slate-800 items-center">
-                                <Text className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">
-                                    SETS
-                                </Text>
-                                <Text className="text-white text-2xl font-black mt-0.5">
+                            <View className="flex-1 bg-white rounded-2xl p-3 border border-slate-200/80 items-center shadow-2xs">
+                                <View className="w-7 h-7 rounded-lg bg-emerald-50 items-center justify-center mb-1">
+                                    <Ionicons name="layers-outline" size={14} color="#059669" />
+                                </View>
+                                <Text className="text-slate-900 text-xl font-black">
                                     {summaryData?.setsCompleted || 1}/{summaryData?.targetSets || totalSets}
                                 </Text>
-                                <Text className="text-slate-500 text-[10px] font-semibold">
-                                    Target sets
+                                <Text className="text-slate-500 text-[10px] font-bold uppercase tracking-wider mt-0.5">
+                                    Sets
                                 </Text>
                             </View>
 
                             {/* Duration Card */}
-                            <View className="flex-1 bg-slate-900/80 rounded-2xl p-3 border border-slate-800 items-center">
-                                <Text className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">
-                                    TIME
+                            <View className="flex-1 bg-white rounded-2xl p-3 border border-slate-200/80 items-center shadow-2xs">
+                                <View className="w-7 h-7 rounded-lg bg-blue-50 items-center justify-center mb-1">
+                                    <Ionicons name="time-outline" size={14} color="#2563EB" />
+                                </View>
+                                <Text className="text-slate-900 text-xl font-black">
+                                    {Math.floor((summaryData?.durationSecs || 0) / 60)}:{((summaryData?.durationSecs || 0) % 60).toString().padStart(2, '0')}
                                 </Text>
-                                <Text className="text-white text-2xl font-black mt-0.5">
-                                    {Math.floor((summaryData?.durationSecs || 0) / 60)}:{( (summaryData?.durationSecs || 0) % 60 ).toString().padStart(2, '0')}
+                                <Text className="text-slate-500 text-[10px] font-bold uppercase tracking-wider mt-0.5">
+                                    Time
                                 </Text>
-                                <Text className="text-slate-500 text-[10px] font-semibold">
-                                    Active time
+                            </View>
+
+                            {/* Energy Burn Card */}
+                            <View className="flex-1 bg-white rounded-2xl p-3 border border-slate-200/80 items-center shadow-2xs">
+                                <View className="w-7 h-7 rounded-lg bg-orange-50 items-center justify-center mb-1">
+                                    <Ionicons name="flame" size={14} color="#EA580C" />
+                                </View>
+                                <Text className="text-slate-900 text-xl font-black">
+                                    {summaryData?.energyKcal || 0}
+                                </Text>
+                                <Text className="text-slate-500 text-[10px] font-bold uppercase tracking-wider mt-0.5">
+                                    Kcal
                                 </Text>
                             </View>
                         </View>
 
-                        {/* Core Section: DETECTED FORM VIOLATIONS & IMPROVEMENTS */}
+                        {/* 3. Detected Form Violations & Coaching Cues */}
                         <View className="mb-6">
                             <View className="flex-row items-center justify-between mb-3">
-                                <View>
-                                    <Text className="text-white text-sm font-black uppercase tracking-wider">
+                                <View className="flex-1 mr-2">
+                                    <Text className="text-slate-900 text-xs font-black uppercase tracking-wider">
                                         DETECTED FORM VIOLATIONS
                                     </Text>
-                                    <Text className="text-slate-400 text-xs font-medium">
-                                        Exclusively based on camera tracking during this session
+                                    <Text className="text-slate-500 text-xs font-medium mt-0.5">
+                                        Based on camera pose tracking during this session
                                     </Text>
                                 </View>
-                                <View className="px-2 py-0.5 rounded-md bg-slate-800 border border-slate-700">
-                                    <Text className="text-slate-300 text-[10px] font-black">
-                                        {summaryData?.violations.length || 0} DETECTED
+                                <View
+                                    className={`px-2.5 py-1 rounded-full border ${summaryData && summaryData.violations.length > 0
+                                            ? 'bg-rose-50 border-rose-200'
+                                            : 'bg-emerald-50 border-emerald-200'
+                                        }`}
+                                >
+                                    <Text
+                                        className={`text-[10px] font-black uppercase ${summaryData && summaryData.violations.length > 0
+                                                ? 'text-rose-800'
+                                                : 'text-emerald-800'
+                                            }`}
+                                    >
+                                        {summaryData?.violations.length || 0} Detected
                                     </Text>
                                 </View>
                             </View>
 
-                            {/* If violations were detected */}
                             {summaryData && summaryData.violations.length > 0 ? (
                                 summaryData.violations.map((item, idx) => (
-                                    <View 
+                                    <View
                                         key={idx}
-                                        className="bg-slate-900/90 rounded-2xl p-4 border border-red-500/30 mb-3"
+                                        className="bg-white rounded-2xl p-4 border border-rose-200 mb-3 shadow-xs"
                                     >
                                         {/* Violation Name & Count Badge */}
                                         <View className="flex-row items-center justify-between mb-2">
                                             <View className="flex-row items-center flex-1 mr-2">
-                                                <Ionicons name="alert-circle" size={16} color="#EF4444" style={{ marginRight: 6 }} />
-                                                <Text className="text-white text-sm font-black uppercase tracking-wide flex-1" numberOfLines={1}>
+                                                <View className="w-7 h-7 rounded-lg bg-rose-50 border border-rose-100 items-center justify-center mr-2.5">
+                                                    <Ionicons name="alert-circle" size={15} color="#E11D48" />
+                                                </View>
+                                                <Text className="text-slate-900 text-sm font-black flex-1" numberOfLines={1}>
                                                     {item.title}
                                                 </Text>
                                             </View>
-                                            <View className="bg-red-500/20 border border-red-500/40 px-2 py-0.5 rounded-full">
-                                                <Text className="text-red-400 text-[10px] font-black uppercase tracking-wider">
+                                            <View className="bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full">
+                                                <Text className="text-rose-800 text-[10px] font-black uppercase tracking-wider">
                                                     {item.count} {item.count === 1 ? 'detection' : 'detections'}
                                                 </Text>
                                             </View>
                                         </View>
 
-                                        {/* Exactly Trained Feedback Cue */}
-                                        <View className="bg-slate-950 rounded-xl p-3 border border-white/5 mt-1">
-                                            <View className="flex-row items-center mb-1">
-                                                <Ionicons name="bulb-outline" size={12} color="#00F0FF" style={{ marginRight: 4 }} />
-                                                <Text className="text-cyan-400 text-[10px] font-black uppercase tracking-wider">
-                                                    HOW TO IMPROVE (AI MODEL CUE)
+                                        {/* Trained Feedback Cue */}
+                                        <View className="bg-slate-50 rounded-xl p-3 border border-slate-200 mt-1 flex-row items-start">
+                                            <Ionicons name="bulb-outline" size={15} color="#8B0000" style={{ marginRight: 8, marginTop: 1 }} />
+                                            <View className="flex-1">
+                                                <Text className="text-[#8B0000] text-[10px] font-black uppercase tracking-wider mb-0.5">
+                                                    COACHING CUE
+                                                </Text>
+                                                <Text className="text-slate-700 text-xs font-bold leading-5">
+                                                    {item.feedback}
                                                 </Text>
                                             </View>
-                                            <Text className="text-slate-200 text-xs font-bold leading-relaxed">
-                                                "{item.feedback}"
-                                            </Text>
                                         </View>
                                     </View>
                                 ))
                             ) : (
-                                /* ZERO Violations Detected: Clean, honest execution with NO outside advice */
-                                <View className="bg-slate-900/90 rounded-2xl p-5 border border-emerald-500/30 items-center">
-                                    <View className="w-12 h-12 rounded-full bg-emerald-500/20 border border-emerald-500 items-center justify-center mb-2">
-                                        <Ionicons name="checkmark-done" size={24} color="#10B981" />
+                                <View className="bg-white rounded-2xl p-5 border border-emerald-200 items-center shadow-xs">
+                                    <View className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 items-center justify-center mb-2.5">
+                                        <Ionicons name="checkmark-done" size={24} color="#059669" />
                                     </View>
-                                    <Text className="text-white text-base font-black uppercase tracking-wide text-center">
-                                        Flawless Form Detected! 🎉
+                                    <Text className="text-slate-900 text-base font-black tracking-tight text-center">
+                                        Clean Form Execution
                                     </Text>
-                                    <Text className="text-emerald-400 text-xs font-semibold text-center mt-1 px-3">
-                                        Zero movement violations were flagged by the camera during this live session.
+                                    <Text className="text-emerald-800 text-xs font-semibold text-center mt-1 px-2">
+                                        Zero movement violations were flagged by the camera during this session.
                                     </Text>
-                                    <Text className="text-slate-400 text-[11px] text-center mt-2 px-4">
-                                        No outside advice provided — your form matched the trained model standards.
+                                    <Text className="text-slate-500 text-[11px] text-center mt-1.5 px-3 leading-4">
+                                        Your posture and range of motion matched the trained model standards.
                                     </Text>
                                 </View>
                             )}
                         </View>
 
-                        {/* Action Buttons */}
-                        <View className="mt-2 gap-3">
+                        {/* 4. Action Buttons */}
+                        <View className="mt-1 gap-3">
+                            {/* Proceed to Next Set when more sets remain */}
+                            {currentSetIndex + 1 < totalSets && (
+                                <TouchableOpacity
+                                    activeOpacity={0.85}
+                                    onPress={() => {
+                                        setShowSummaryModal(false);
+                                        handleNextSet();
+                                    }}
+                                    className="w-full bg-[#E61E4D] py-4 rounded-2xl items-center justify-center flex-row shadow-sm"
+                                >
+                                    <Ionicons name="play-forward" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
+                                    <Text className="text-white font-black text-xs uppercase tracking-wider">
+                                        PROCEED TO NEXT SET (SET {currentSetIndex + 2} OF {totalSets})
+                                    </Text>
+                                </TouchableOpacity>
+                            )}
+
                             <TouchableOpacity
                                 activeOpacity={0.85}
                                 onPress={() => {
                                     setShowSummaryModal(false);
                                     handleSafeBack();
                                 }}
-                                className="w-full bg-[#00F0FF] py-4 rounded-2xl items-center justify-center flex-row shadow-lg shadow-cyan-500/20"
+                                className={`w-full py-4 rounded-2xl items-center justify-center flex-row ${currentSetIndex + 1 < totalSets
+                                        ? 'bg-slate-900'
+                                        : 'bg-[#E61E4D] shadow-sm'
+                                    }`}
                             >
-                                <Ionicons name="checkmark-sharp" size={18} color="#020617" style={{ marginRight: 6 }} />
-                                <Text className="text-slate-950 font-black text-xs uppercase tracking-wider">
+                                <Ionicons
+                                    name="checkmark-sharp"
+                                    size={18}
+                                    color="#FFFFFF"
+                                    style={{ marginRight: 6 }}
+                                />
+                                <Text className="text-white font-black text-xs uppercase tracking-wider">
                                     DONE & RETURN TO ROUTINE
                                 </Text>
                             </TouchableOpacity>
@@ -1359,10 +1444,10 @@ export default function WorkoutTrackingScreen() {
                             <TouchableOpacity
                                 activeOpacity={0.85}
                                 onPress={handleRetryExercise}
-                                className="w-full bg-slate-900 py-3.5 rounded-2xl items-center justify-center flex-row border border-slate-700"
+                                className="w-full bg-white py-3.5 rounded-2xl items-center justify-center flex-row border border-slate-200"
                             >
-                                <Ionicons name="refresh" size={16} color="#94A3B8" style={{ marginRight: 6 }} />
-                                <Text className="text-slate-300 font-bold text-xs uppercase tracking-wider">
+                                <Ionicons name="refresh" size={16} color="#475569" style={{ marginRight: 6 }} />
+                                <Text className="text-slate-700 font-bold text-xs uppercase tracking-wider">
                                     RETRY EXERCISE
                                 </Text>
                             </TouchableOpacity>

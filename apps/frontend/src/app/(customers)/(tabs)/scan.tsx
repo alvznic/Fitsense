@@ -89,6 +89,14 @@ export default function ScanScreen() {
       icon: 'fitness-outline',
       badgeColor: '#10B981',
     },
+    {
+      id: 'bodyweight_calf_raises',
+      title: 'Bodyweight Calf Raises',
+      muscleGroup: 'Lower Legs & Calves',
+      trackingPoints: 'Ankle plantarflexion height, straight knee alignment, top pause',
+      icon: 'walk-outline',
+      badgeColor: '#14B8A6',
+    },
   ];
 
   return (
