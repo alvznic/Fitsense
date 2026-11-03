@@ -2341,7 +2341,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <div className="mt-8">
                     <button
                       type="button"
-                      onClick={onAdminLogin}
+                      onClick={() => setIsLoginModalOpen(true)}
                       className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 hover:bg-blue-500 text-white transition-colors shadow-md text-center block"
                     >
                       Start 14-Day Free Trial
@@ -2412,7 +2412,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <div className="mt-8">
                     <button
                       type="button"
-                      onClick={onAdminLogin}
+                      onClick={() => setIsLoginModalOpen(true)}
                       className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-zinc-800 hover:bg-zinc-700 text-white border border-white/10 transition-colors shadow-sm text-center block"
                     >
                       Subscribe Monthly
@@ -2500,7 +2500,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <div className="mt-8">
                     <button
                       type="button"
-                      onClick={onAdminLogin}
+                      onClick={() => setIsLoginModalOpen(true)}
                       className="w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-zinc-950 transition-all shadow-lg shadow-emerald-500/20 text-center block"
                     >
                       Subscribe Yearly - Save 33%
@@ -2546,7 +2546,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={onAdminLogin}
+                  onClick={() => setIsLoginModalOpen(true)}
                   className="px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white text-zinc-950 hover:bg-zinc-100 transition-colors shrink-0 shadow-sm"
                 >
                   Get Started
