@@ -45,19 +45,28 @@ FEEDBACK_COLORS = {
 }
 
 
-def analyze_form(pose_landmarks, state: dict, current_prediction: str) -> str:
+def analyze_form(pose_landmarks, state: dict, current_prediction: str):
     """
     Analyzes Bodyweight Calf Raises form and counts repetitions.
     Tracks coordinated plantarflexion (ankle/heel/knee rise relative to grounded toes)
     and vertical hip/shoulder elevation while enforcing straight knee alignment.
     Supports both front-facing and side-profile camera angles.
+    Returns (state, final_prediction).
     """
     now = time.time()
 
+    if "reps" not in state:
+        state["reps"] = 0
     if "idle_start_time" not in state:
         state["idle_start_time"] = now
     if "rep_state" not in state:
         state["rep_state"] = "down"
+    if "stage" not in state:
+        state["stage"] = "down"
+
+    if len(pose_landmarks) <= 30:
+        state["idle_start_time"] = now
+        return state, ["not_ready"]
 
     nose = pose_landmarks[0]
     l_sh, r_sh = pose_landmarks[11], pose_landmarks[12]
@@ -71,13 +80,13 @@ def analyze_form(pose_landmarks, state: dict, current_prediction: str) -> str:
     upper_vis = max(min(l_sh.visibility, l_hip.visibility), min(r_sh.visibility, r_hip.visibility))
     if upper_vis < 0.45:
         state["idle_start_time"] = now
-        return "not_ready"
+        return state, ["not_ready"]
 
     left_leg_vis = min(l_knee.visibility, l_ank.visibility)
     right_leg_vis = min(r_knee.visibility, r_ank.visibility)
     if max(left_leg_vis, right_leg_vis) < 0.35:
         state["idle_start_time"] = now
-        return "legs_hidden"
+        return state, ["legs_hidden"]
 
     # 2. Geometric Reference Points (Visibility-weighted for side-view resilience)
     mid_sh_x = (l_sh.x + r_sh.x) / 2.0
@@ -137,6 +146,7 @@ def analyze_form(pose_landmarks, state: dict, current_prediction: str) -> str:
         state["baseline_toe_heel_gap"] = toe_heel_gap
         state["baseline_torso_len"] = torso_len
         state["rep_state"] = "down"
+        state["stage"] = "down"
         state["smooth_raise"] = 0.0
 
     # If user is standing with straight knees at a lower position than initial baseline
@@ -248,6 +258,7 @@ def analyze_form(pose_landmarks, state: dict, current_prediction: str) -> str:
             state["up_confirm_frames"] = state.get("up_confirm_frames", 0) + 1
             if state["up_confirm_frames"] >= 2:
                 state["rep_state"] = "up"
+                state["stage"] = "up"
                 state["down_confirm_frames"] = 0
                 state["rep_has_error"] = len(current_violations) > 0
                 state["idle_start_time"] = now
@@ -268,6 +279,7 @@ def analyze_form(pose_landmarks, state: dict, current_prediction: str) -> str:
             state["down_confirm_frames"] = state.get("down_confirm_frames", 0) + 1
             if state["down_confirm_frames"] >= 2:
                 state["rep_state"] = "down"
+                state["stage"] = "down"
                 state["up_confirm_frames"] = 0
                 state["attempting_rep"] = False
                 state["max_raise"] = 0.0
@@ -287,19 +299,19 @@ def analyze_form(pose_landmarks, state: dict, current_prediction: str) -> str:
     # 7. Final Feedback Priority Resolution
     if "Feedback_override" in state and (now - state.get("override_time", 0) < 1.4):
         if state["Feedback_override"] in ["incomplete_rep", "too_fast"] and not current_violations:
-            return state["Feedback_override"]
+            return state, [state["Feedback_override"]]
 
     if current_violations:
         state["idle_start_time"] = now
-        return current_violations[0]
+        return state, current_violations
 
     if state["rep_state"] == "up" or smooth_raise > 0.036:
         state["idle_start_time"] = now
-        return "good_form"
+        return state, ["good_form"]
 
     if "Feedback_override" in state and state["Feedback_override"] == "good_form" and (now - state.get("override_time", 0) < 1.2):
-        return "good_form"
+        return state, ["good_form"]
 
     if now - state["idle_start_time"] > 5.0:
-        return "lazy_idling"
-    return "idling"
+        return state, ["lazy_idling"]
+    return state, ["idling"]
