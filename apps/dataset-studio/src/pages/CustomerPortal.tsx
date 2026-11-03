@@ -1995,52 +1995,53 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-6">
-                  {/* Card 1: Subscribed Plan */}
-                  <div className="p-5 rounded-2xl bg-zinc-50 border border-zinc-200/80 flex flex-col justify-between space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-                        Subscribed Plan
-                      </span>
-                      <span className="p-2 rounded-xl bg-red-50 text-[#8B0000] border border-red-200">
-                        <CreditCard className="w-4 h-4" />
-                      </span>
-                    </div>
-                    <div>
-                      <p className="text-xl font-extrabold text-zinc-900">
-                        {tier === 'YEARLY'
-                          ? 'FitSense Pro Yearly'
-                          : tier === 'MONTHLY'
-                          ? 'FitSense Pro Monthly'
-                          : '14-Day Free Trial'}
-                      </p>
-                      <p className="text-xs text-zinc-600 mt-1 font-medium">
-                        {tier === 'YEARLY'
-                          ? '₱2,399 / year · Annual Billing'
-                          : tier === 'MONTHLY'
-                          ? '₱299 / month · Monthly Billing'
-                          : '₱0 · Full Trial Membership'}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Card 2: Days Left */}
-                  <div className="p-5 rounded-2xl bg-zinc-50 border border-zinc-200/80 flex flex-col justify-between space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-                        Time Remaining
-                      </span>
-                      <span className="p-2 rounded-xl bg-blue-50 text-blue-600 border border-blue-200">
-                        <Clock className="w-4 h-4" />
-                      </span>
-                    </div>
-                    <div className="space-y-2">
-                      <div className="flex items-baseline justify-between gap-2">
-                        <p className="text-2xl font-extrabold text-zinc-900 font-mono">
-                          {daysRemaining} <span className="text-sm font-bold text-zinc-600">days left</span>
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-5 pt-6 items-stretch">
+                  {/* Left Stacked Column: Subscribed Plan + Time Remaining */}
+                  <div className="md:col-span-5 flex flex-col gap-4 justify-between">
+                    {/* Card 1: Subscribed Plan */}
+                    <div className="p-5 rounded-2xl bg-zinc-50 border border-zinc-200/80 flex items-center justify-between gap-4">
+                      <div>
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 block mb-1">
+                          Subscribed Plan
+                        </span>
+                        <p className="text-xl font-extrabold text-zinc-900 leading-tight">
+                          {tier === 'YEARLY'
+                            ? 'FitSense Pro Yearly'
+                            : tier === 'MONTHLY'
+                            ? 'FitSense Pro Monthly'
+                            : '14-Day Free Trial'}
                         </p>
-                        <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                          of {tier === 'YEARLY' ? '365' : tier === 'MONTHLY' ? '30' : '14'} days
+                        <p className="text-xs text-zinc-600 mt-1 font-medium">
+                          {tier === 'YEARLY'
+                            ? '₱2,399 / year · Annual Billing'
+                            : tier === 'MONTHLY'
+                            ? '₱299 / month · Monthly Billing'
+                            : '₱0 · Full Trial Membership'}
+                        </p>
+                      </div>
+                      <span className="p-2.5 rounded-xl bg-red-50 text-[#8B0000] border border-red-200 shrink-0">
+                        <CreditCard className="w-5 h-5" />
+                      </span>
+                    </div>
+
+                    {/* Card 2: Days Left */}
+                    <div className="p-5 rounded-2xl bg-zinc-50 border border-zinc-200/80 space-y-3">
+                      <div className="flex items-center justify-between gap-4">
+                        <div>
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 block mb-1">
+                            Time Remaining
+                          </span>
+                          <div className="flex items-baseline gap-2">
+                            <p className="text-2xl font-extrabold text-zinc-900 font-mono leading-none">
+                              {daysRemaining} <span className="text-sm font-bold text-zinc-600">days left</span>
+                            </p>
+                            <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                              of {tier === 'YEARLY' ? '365' : tier === 'MONTHLY' ? '30' : '14'} days
+                            </span>
+                          </div>
+                        </div>
+                        <span className="p-2.5 rounded-xl bg-blue-50 text-blue-600 border border-blue-200 shrink-0">
+                          <Clock className="w-5 h-5" />
                         </span>
                       </div>
                       <div className="w-full h-2 bg-zinc-200 rounded-full overflow-hidden">
@@ -2062,57 +2063,58 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                     </div>
                   </div>
 
-                  {/* Card 3: Access Level & Included Features */}
-                  <div className="p-5 rounded-2xl bg-zinc-50 border border-zinc-200/80 flex flex-col justify-between space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
-                        Plan Entitlements
-                      </span>
-                      <span className="p-2 rounded-xl bg-amber-50 text-amber-600 border border-amber-200">
-                        <Sparkles className="w-4 h-4" />
+                  {/* Right Column: Plan Entitlements */}
+                  <div className="md:col-span-7 p-5 sm:p-6 rounded-2xl bg-zinc-50 border border-zinc-200/80 flex flex-col justify-between gap-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 block mb-1">
+                          Plan Entitlements
+                        </span>
+                        <p className="text-base font-extrabold text-zinc-900">
+                          {tier === 'YEARLY'
+                            ? 'Pro Yearly Benefits Included'
+                            : tier === 'MONTHLY'
+                            ? 'Pro Monthly Benefits Included'
+                            : '14-Day Free Trial Benefits'}
+                        </p>
+                      </div>
+                      <span className="p-2.5 rounded-xl bg-amber-50 text-amber-600 border border-amber-200 shrink-0">
+                        <Sparkles className="w-5 h-5" />
                       </span>
                     </div>
-                    <div className="space-y-2">
-                      <p className="text-sm font-extrabold text-zinc-900">
-                        {tier === 'YEARLY'
-                          ? 'Pro Yearly Benefits Included'
-                          : tier === 'MONTHLY'
-                          ? 'Pro Monthly Benefits Included'
-                          : '14-Day Free Trial Benefits'}
-                      </p>
-                      <div className="space-y-1.5 text-xs text-zinc-600">
-                        {(tier === 'YEARLY'
-                          ? [
-                              'All features in Monthly Plan included',
-                              '2 Full Months Free (Save 33%)',
-                              'Early Access to New Exercises & Routines',
-                              'Priority Cloud Sync & Fast Routine Generation',
-                              'Year-round Guided Workout Tracking',
-                              '14-Day Money-Back Guarantee',
-                            ]
-                          : tier === 'MONTHLY'
-                          ? [
-                              'Everything in 14-Day Free Trial',
-                              'Unlimited AI Workout Plan Generations',
-                              'Real-time Posture & Alignment Guidance',
-                              'Biometrics, Calorie & Rep Accuracy Analytics',
-                              'Cross-Platform Cloud Sync & History',
-                              'Cancel anytime in 1 click',
-                            ]
-                          : [
-                              'Full Real-Time AI Camera Pose Tracking',
-                              'Real-time Rep Counting & Form Guidance',
-                              'Personalized Weekly AI Workout Plans',
-                              'Joint Angle Lockout & Posture Verification',
-                              'Workout Logging & Calorie Burn Analytics',
-                            ]
-                        ).map((benefit, idx) => (
-                          <p key={idx} className="flex items-start gap-2">
-                            <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                            <span>{benefit}</span>
-                          </p>
-                        ))}
-                      </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2.5 text-xs text-zinc-700 pt-1">
+                      {(tier === 'YEARLY'
+                        ? [
+                            'All features in Monthly Plan included',
+                            '2 Full Months Free (Save 33%)',
+                            'Early Access to New Exercises & Routines',
+                            'Priority Cloud Sync & Fast Routine Generation',
+                            'Year-round Guided Workout Tracking',
+                            '14-Day Money-Back Guarantee',
+                          ]
+                        : tier === 'MONTHLY'
+                        ? [
+                            'Everything in 14-Day Free Trial',
+                            'Unlimited AI Workout Plan Generations',
+                            'Real-time Posture & Alignment Guidance',
+                            'Biometrics, Calorie & Rep Accuracy Analytics',
+                            'Cross-Platform Cloud Sync & History',
+                            'Cancel anytime in 1 click',
+                          ]
+                        : [
+                            'Full Real-Time AI Camera Pose Tracking',
+                            'Real-time Rep Counting & Form Guidance',
+                            'Personalized Weekly AI Workout Plans',
+                            'Joint Angle Lockout & Posture Verification',
+                            'Workout Logging & Calorie Burn Analytics',
+                          ]
+                      ).map((benefit, idx) => (
+                        <div key={idx} className="flex items-start gap-2 bg-white/80 px-3 py-2 rounded-xl border border-zinc-200/70">
+                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                          <span className="font-medium leading-snug">{benefit}</span>
+                        </div>
+                      ))}
                     </div>
                   </div>
                 </div>
