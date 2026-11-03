@@ -316,7 +316,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
               className="h-8 w-auto object-contain drop-shadow"
             />
             <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-[#EF4444] bg-[#C8102E]/20 px-2.5 py-0.5 rounded-full border border-[#C8102E]/40">
-              {loginRole === 'admin' ? 'Admin Studio' : 'Athlete Portal'}
+              {loginRole === 'admin' ? 'Admin Studio' : 'Customer Portal'}
             </span>
           </div>
 
@@ -330,14 +330,14 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
               ) : (
                 <>
                   <User className="w-3.5 h-3.5 text-blue-400" />
-                  <span>Athlete Workout &amp; Membership</span>
+                  <span>Customer Workout &amp; Membership</span>
                 </>
               )}
             </div>
             <h3 className="text-xl lg:text-2xl font-extrabold text-white leading-tight tracking-tight">
               {loginRole === 'admin'
                 ? 'FitSense Administrative Management'
-                : 'FitSense Athlete Workspace'}
+                : 'FitSense Customer Workspace'}
             </h3>
             <p className="text-xs text-[#CBD5E1] leading-relaxed">
               {loginRole === 'admin'
@@ -364,7 +364,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                   }`}
                 >
                   <span className={`w-1.5 h-1.5 rounded-full animate-pulse ${loginRole === 'admin' ? 'bg-[#EF4444]' : 'bg-blue-400'}`} />
-                  <span>{loginRole === 'admin' ? 'Admin Access' : 'Athlete Access'}</span>
+                  <span>{loginRole === 'admin' ? 'Admin Access' : 'Customer Access'}</span>
                 </span>
               </div>
 
@@ -374,7 +374,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                   isDark ? 'text-white' : 'text-[#0F172A]'
                 }`}
               >
-                {loginRole === 'admin' ? 'Admin Sign In' : 'Athlete Sign In'}
+                {loginRole === 'admin' ? 'Admin Sign In' : 'Customer Sign In'}
               </h2>
               <p
                 id="admin-login-modal-desc"
@@ -384,7 +384,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
               >
                 {loginRole === 'admin'
                   ? 'Sign in to access user metrics, workout plans, and platform management.'
-                  : 'Sign in to view your athlete workouts, membership, and PayMongo payments.'}
+                  : 'Sign in to view your workouts, membership, and PayMongo payments.'}
               </p>
             </div>
 
@@ -437,7 +437,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
               }`}
             >
               <User className="w-3.5 h-3.5" />
-              <span>Athlete Login</span>
+              <span>Customer Login</span>
             </button>
           </div>
 
@@ -477,7 +477,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                   isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
                 }`}
               >
-                {loginRole === 'admin' ? 'Admin Email Address' : 'Athlete Email Address'}
+                {loginRole === 'admin' ? 'Admin Email Address' : 'Customer Email Address'}
               </label>
               <div className="relative">
                 <Mail
@@ -601,7 +601,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                   ) : (
                     <>
                       <User className="w-4 h-4" />
-                      <span>Sign In as Athlete</span>
+                      <span>Sign In as Customer</span>
                     </>
                   )}
                 </>
@@ -714,17 +714,17 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack }) => {
               }`}
             >
               <User className="w-3.5 h-3.5" />
-              <span>Athlete Login</span>
+              <span>Customer Login</span>
             </button>
           </div>
 
           <h2 className="text-2xl sm:text-3xl font-extrabold text-zinc-900 tracking-tight">
-            {loginRole === 'admin' ? 'Admin Sign In' : 'Athlete Sign In'}
+            {loginRole === 'admin' ? 'Admin Sign In' : 'Customer Sign In'}
           </h2>
           <p className="text-xs sm:text-sm text-zinc-500 mt-1 mb-6">
             {loginRole === 'admin'
               ? 'Access platform metrics, datasets, and platform management.'
-              : 'Access your athlete workouts, membership, and PayMongo subscription.'}
+              : 'Access your workouts, membership, and PayMongo subscription.'}
           </p>
 
           {errorMessage && (
@@ -737,7 +737,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack }) => {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-zinc-700 mb-1.5">
-                {loginRole === 'admin' ? 'Admin Email Address' : 'Athlete Email Address'}
+                {loginRole === 'admin' ? 'Admin Email Address' : 'Customer Email Address'}
               </label>
               <input
                 type="email"
@@ -797,7 +797,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack }) => {
                   <span>Signing in...</span>
                 </>
               ) : (
-                <span>{loginRole === 'admin' ? 'Sign In as Administrator' : 'Sign In as Athlete'}</span>
+                <span>{loginRole === 'admin' ? 'Sign In as Administrator' : 'Sign In as Customer'}</span>
               )}
             </button>
           </form>

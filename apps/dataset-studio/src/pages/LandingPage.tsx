@@ -795,7 +795,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 )}
               </button>
 
-              {/* Athlete / Customer Login */}
+              {/* Customer Login */}
               <a
                 href="#customer"
                 onClick={handleCustomerClick}
@@ -808,7 +808,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   className={`w-3.5 h-3.5 transition-colors ${isDark ? 'text-blue-400 group-hover:text-white' : 'text-blue-600'
                     }`}
                 />
-                <span>Athlete Login</span>
+                <span>Customer Login</span>
               </a>
 
               {/* Administrator Login */}
@@ -898,7 +898,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   className="min-h-[42px] w-full px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm flex items-center justify-center gap-2 border border-blue-400/30 transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
                 >
                   <User className="w-4 h-4" />
-                  <span>Athlete Login</span>
+                  <span>Customer Login</span>
                 </a>
                 <a
                   href="#login"

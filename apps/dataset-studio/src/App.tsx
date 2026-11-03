@@ -320,17 +320,13 @@ export function App() {
     );
   }
 
-  // 3. Customer Portal for Athlete / Customer accounts
+  // 3. Customer Portal for Customer accounts
   if (currentUser && !isUserAdmin(currentUser)) {
     return (
       <CustomerPortal
         user={currentUser}
         token={authToken!}
         onLogout={handleLogout}
-        onBackToHome={() => {
-          setRouteMode('landing');
-          window.location.hash = '';
-        }}
       />
     );
   }

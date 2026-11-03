@@ -13,7 +13,6 @@ import {
 
   RefreshCw,
   AlertCircle,
-  Home,
   Check,
 
 
@@ -23,14 +22,12 @@ interface CustomerPortalProps {
   user: any;
   token: string;
   onLogout: () => void;
-  onBackToHome?: () => void;
 }
 
 export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   user,
   token,
   onLogout,
-  onBackToHome,
 }) => {
   const [profile, setProfile] = useState<any>(null);
   const [subscription, setSubscription] = useState<any>(null);
@@ -188,7 +185,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
     ? `${profile.firstName} ${profile.lastName || ''}`.trim()
     : user?.firstName
     ? `${user.firstName} ${user.lastName || ''}`.trim()
-    : 'FitSense Athlete';
+    : 'FitSense Customer';
 
   const userInitials = (displayName.charAt(0) + (profile?.lastName?.charAt(0) || '')).toUpperCase() || 'FA';
   const tier = subscription?.subscriptionTier || 'FREE_TRIAL';
@@ -219,7 +216,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
             <div className="flex items-center gap-2">
               <span className="font-extrabold text-base tracking-tight text-white">FitSense</span>
               <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-400 border border-blue-500/30">
-                Athlete Portal
+                Customer Portal
               </span>
             </div>
             <p className="text-[11px] text-zinc-400 hidden sm:block">Customer Account &amp; Membership</p>
@@ -227,23 +224,13 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
         </div>
 
         <div className="flex items-center gap-2 sm:gap-3">
-          {onBackToHome && (
-            <button
-              onClick={onBackToHome}
-              className="px-3 py-1.5 rounded-xl text-xs font-semibold text-zinc-300 hover:text-white hover:bg-white/5 transition-all flex items-center gap-1.5"
-            >
-              <Home className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Landing Page</span>
-            </button>
-          )}
-
-          <div className="flex items-center gap-2 pl-2 border-l border-white/10">
+          <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-full bg-gradient-to-br from-red-600 to-rose-700 flex items-center justify-center text-xs font-bold text-white shadow-sm">
               {userInitials}
             </div>
             <div className="hidden md:block text-left">
               <p className="text-xs font-bold text-white leading-tight">{displayName}</p>
-              <p className="text-[10px] text-zinc-400">{user?.email || 'athlete@fitsense.com'}</p>
+              <p className="text-[10px] text-zinc-400">{user?.email || 'customer@fitsense.com'}</p>
             </div>
           </div>
 
@@ -296,7 +283,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                 {displayName}
               </h1>
               <p className="text-sm text-zinc-300 mt-2 max-w-xl leading-relaxed">
-                Your athlete profile is synced with real-time AI camera pose feedback, custom workout routines, and adaptive progression.
+                Your customer profile is synced with real-time AI camera pose feedback, custom workout routines, and adaptive progression.
               </p>
             </div>
 
@@ -513,7 +500,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
           </div>
         </section>
 
-        {/* ── ATHLETE PROFILE & TRAINING DETAILS ── */}
+        {/* ── CUSTOMER PROFILE & TRAINING DETAILS ── */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Workout Schedule & Commitment */}
           <section className="p-6 rounded-3xl bg-[#0E0E15] border border-white/10 space-y-4">
