@@ -242,6 +242,7 @@ export class SubscriptionService {
   async createPaymongoCheckoutSession(userId: number, dto: CreateCheckoutSessionDto) {
     const customer = await this.prisma.customers.findFirst({
       where: { userid: userId },
+      include: { User: { select: { email: true } } },
     });
 
     if (!customer) {
@@ -281,7 +282,7 @@ export class SubscriptionService {
           attributes: {
             billing: {
               name: (customer as any).name || `${customer.firstName || ''} ${customer.lastName || ''}`.trim() || 'FitSense Athlete',
-              email: customer.email || 'athlete@fitsense.com',
+              email: customer.User?.email || 'athlete@fitsense.com',
             },
             send_email_receipt: true,
             show_description: true,
@@ -535,7 +536,7 @@ export class SubscriptionService {
       };
     });
 
-    const mrr = monthlySubscribers * 9.99 + (yearlySubscribers * 79.99) / 12;
+    const mrr = monthlySubscribers * 299 + (yearlySubscribers * 2399) / 12;
 
     return {
       totalCustomers: customers.length,
