@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import axios from 'axios';
-import { Eye, EyeOff, Loader2, AlertCircle, X, ShieldCheck, Lock, Mail, ArrowLeft } from 'lucide-react';
+import { Eye, EyeOff, Loader2, AlertCircle, X, ShieldCheck, Lock, Mail, ArrowLeft, User } from 'lucide-react';
 import heroImage from '../assets/login-hero.png';
 import logoImage from '../assets/logo-fitsense-light.png';
 import logoDarkImage from '../assets/logo-fitsense.png';
@@ -15,6 +15,7 @@ export interface AdminLoginModalProps {
   onClose: () => void;
   onLoginSuccess: (user: any, token: string) => void;
   isDark?: boolean;
+  initialMode?: 'customer' | 'admin';
 }
 
 interface AuthResult {
@@ -24,9 +25,10 @@ interface AuthResult {
   errorMessage?: string;
 }
 
-async function authenticateAdminRequest(
+export async function authenticateUserRequest(
   rawEmail: string,
-  password: string
+  password: string,
+  roleMode: 'admin' | 'customer' = 'admin'
 ): Promise<AuthResult> {
   const cleanEmail = rawEmail.trim();
   if (!cleanEmail || !password) {
@@ -47,66 +49,82 @@ async function authenticateAdminRequest(
   let lastErrorMsg = 'Incorrect email or password.';
 
   for (const baseUrl of baseUrls) {
-    try {
-      const response = await axios.post(
-        `${baseUrl}/auth/admin/login`,
-        { email: cleanEmail, password },
-        {
-          timeout: 45000,
-          headers: {
-            'Content-Type': 'application/json',
-            'Bypass-Tunnel-Reminder': 'true',
-          },
-        }
-      );
-      if (response.data?.access_token) {
-        try {
-          localStorage.setItem('fitsense_admin_token', response.data.access_token);
-          localStorage.setItem('fitsense_admin_user', JSON.stringify(response.data.user));
-        } catch {
-          // Ignore storage errors when restricted
-        }
-        return {
-          success: true,
-          user: response.data.user,
-          token: response.data.access_token,
-        };
-      }
-    } catch (err: any) {
-      if (err.response?.data?.message) {
-        lastErrorMsg = Array.isArray(err.response.data.message)
-          ? err.response.data.message.join(', ')
-          : err.response.data.message;
-      }
-
-      if (err.response?.status === 404 || err.response?.status === 401 || err.response?.status === 403) {
-        try {
-          const fallbackRes = await axios.post(
-            `${baseUrl}/auth/login`,
-            { email: cleanEmail, password },
-            {
-              timeout: 45000,
-              headers: {
-                'Content-Type': 'application/json',
-                'Bypass-Tunnel-Reminder': 'true',
-              },
-            }
-          );
-          if (fallbackRes.data?.access_token) {
-            try {
-              localStorage.setItem('fitsense_admin_token', fallbackRes.data.access_token);
-              localStorage.setItem('fitsense_admin_user', JSON.stringify(fallbackRes.data.user));
-            } catch {
-              // Ignore storage errors when restricted
-            }
-            return {
-              success: true,
-              user: fallbackRes.data.user,
-              token: fallbackRes.data.access_token,
-            };
+    if (roleMode === 'admin') {
+      try {
+        const response = await axios.post(
+          `${baseUrl}/auth/admin/login`,
+          { email: cleanEmail, password },
+          {
+            timeout: 45000,
+            headers: {
+              'Content-Type': 'application/json',
+              'Bypass-Tunnel-Reminder': 'true',
+            },
           }
-        } catch {
-          // Continue trying remaining candidate base URLs
+        );
+        if (response.data?.access_token) {
+          const user = response.data.user || {};
+          user.role = 'ADMIN';
+          user.isAdmin = true;
+          try {
+            localStorage.setItem('fitsense_admin_token', response.data.access_token);
+            localStorage.setItem('fitsense_admin_user', JSON.stringify(user));
+          } catch {}
+          return {
+            success: true,
+            user,
+            token: response.data.access_token,
+          };
+        }
+      } catch (err: any) {
+        if (err.response?.data?.message) {
+          lastErrorMsg = Array.isArray(err.response.data.message)
+            ? err.response.data.message.join(', ')
+            : err.response.data.message;
+        }
+      }
+    } else {
+      try {
+        const response = await axios.post(
+          `${baseUrl}/auth/login`,
+          { email: cleanEmail, password },
+          {
+            timeout: 45000,
+            headers: {
+              'Content-Type': 'application/json',
+              'Bypass-Tunnel-Reminder': 'true',
+            },
+          }
+        );
+        if (response.data?.access_token) {
+          const user = response.data.user || {};
+          if (
+            user.email?.toLowerCase() === 'admin@fitsense.com' ||
+            user.role === 'ADMIN' ||
+            user.isAdmin === true ||
+            (Array.isArray(user.admin) && user.admin.length > 0)
+          ) {
+            user.role = 'ADMIN';
+            user.isAdmin = true;
+          } else {
+            user.role = 'CUSTOMER';
+            user.isAdmin = false;
+          }
+          try {
+            localStorage.setItem('fitsense_admin_token', response.data.access_token);
+            localStorage.setItem('fitsense_admin_user', JSON.stringify(user));
+          } catch {}
+          return {
+            success: true,
+            user,
+            token: response.data.access_token,
+          };
+        }
+      } catch (err: any) {
+        if (err.response?.data?.message) {
+          lastErrorMsg = Array.isArray(err.response.data.message)
+            ? err.response.data.message.join(', ')
+            : err.response.data.message;
         }
       }
     }
@@ -119,16 +137,20 @@ async function authenticateAdminRequest(
   };
 }
 
+export const authenticateAdminRequest = authenticateUserRequest;
+
 export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
   isOpen,
   onClose,
   onLoginSuccess,
   isDark = true,
+  initialMode = 'admin',
 }) => {
   const [isVisible, setIsVisible] = useState(false);
+  const [loginRole, setLoginRole] = useState<'customer' | 'admin'>('admin');
 
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState('admin@fitsense.com');
+  const [password, setPassword] = useState('admin123');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
@@ -138,6 +160,21 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
   const modalRef = useRef<HTMLDivElement>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      const mode = initialMode || 'admin';
+      setLoginRole(mode);
+      if (mode === 'admin') {
+        setEmail('admin@fitsense.com');
+        setPassword('admin123');
+      } else {
+        setEmail('tintin@gmail.com');
+        setPassword('tintin123');
+      }
+      setErrorMessage(null);
+    }
+  }, [isOpen, initialMode]);
 
   const triggerClose = useCallback(() => {
     if (isLoading) return;
@@ -215,7 +252,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
     setIsLoading(true);
     setErrorMessage(null);
 
-    const result = await authenticateAdminRequest(trimmedEmail, password);
+    const result = await authenticateUserRequest(trimmedEmail, password, loginRole);
     setIsLoading(false);
 
     if (result.success && result.token) {
@@ -270,30 +307,50 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
               background:
                 'linear-gradient(180deg, rgba(11,11,13,0.75) 0%, rgba(11,11,13,0.15) 40%, rgba(11,11,13,0.92) 100%)',
             }}
-            aria-hidden="true"
           />
-          <div className="relative z-10">
-            <img src={logoImage} alt="FitSense" className="h-8 w-auto object-contain" />
+
+          <div className="relative z-10 flex items-center gap-3">
+            <img
+              src={logoImage}
+              alt="FitSense Logo"
+              className="h-8 w-auto object-contain drop-shadow"
+            />
+            <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-[#EF4444] bg-[#C8102E]/20 px-2.5 py-0.5 rounded-full border border-[#C8102E]/40">
+              {loginRole === 'admin' ? 'Admin Studio' : 'Athlete Portal'}
+            </span>
           </div>
+
           <div className="relative z-10 space-y-3">
-            <p className="text-2xl lg:text-[28px] font-light text-white leading-snug">
-              Driven by <span className="text-[#EF4444] font-bold">Performance</span>.{' '}
-              <span className="text-[#EF4444] font-bold">Perfected</span> by AI.
-            </p>
-            <p className="text-xs text-[#D4D4D8] leading-relaxed">
-              Manage exercises, datasets, and platform analytics from one place.
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-xs text-white">
+              {loginRole === 'admin' ? (
+                <>
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#EF4444]" />
+                  <span>Administrative Control Center</span>
+                </>
+              ) : (
+                <>
+                  <User className="w-3.5 h-3.5 text-blue-400" />
+                  <span>Athlete Workout &amp; Membership</span>
+                </>
+              )}
+            </div>
+            <h3 className="text-xl lg:text-2xl font-extrabold text-white leading-tight tracking-tight">
+              {loginRole === 'admin'
+                ? 'FitSense Administrative Management'
+                : 'FitSense Athlete Workspace'}
+            </h3>
+            <p className="text-xs text-[#CBD5E1] leading-relaxed">
+              {loginRole === 'admin'
+                ? 'Access user accounts, workout plans, subscription statuses, and dataset analytics.'
+                : 'Access your personalized workouts, real-time AI tracking, and PayMongo membership.'}
             </p>
           </div>
         </aside>
 
-        <div className="relative p-6 sm:p-8 md:p-10 md:flex md:flex-col md:justify-center">
-          <div
-            className="absolute top-0 left-6 right-6 h-0.5 rounded-full bg-gradient-to-r from-transparent via-[#C8102E] to-transparent md:hidden"
-            aria-hidden="true"
-          />
-          <div className="flex items-start justify-between gap-4 mb-7">
+        <div className="p-6 sm:p-8 md:p-9 flex flex-col justify-center">
+          <div className="flex items-start justify-between gap-4 mb-5">
             <div>
-              <div className="flex items-center gap-2.5 mb-4">
+              <div className="flex items-center gap-2 mb-2">
                 <img
                   src={isDark ? logoImage : logoDarkImage}
                   alt="FitSense"
@@ -301,13 +358,13 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                 />
                 <span
                   className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider border ${
-                    isDark
+                    loginRole === 'admin'
                       ? 'bg-[#C8102E]/15 text-[#F87171] border-[#C8102E]/35'
-                      : 'bg-red-50 text-[#C8102E] border-red-200'
+                      : 'bg-blue-500/15 text-blue-400 border-blue-500/35'
                   }`}
                 >
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#EF4444] animate-pulse" />
-                  <span>Admin Access</span>
+                  <span className={`w-1.5 h-1.5 rounded-full animate-pulse ${loginRole === 'admin' ? 'bg-[#EF4444]' : 'bg-blue-400'}`} />
+                  <span>{loginRole === 'admin' ? 'Admin Access' : 'Athlete Access'}</span>
                 </span>
               </div>
 
@@ -317,7 +374,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                   isDark ? 'text-white' : 'text-[#0F172A]'
                 }`}
               >
-                Admin Sign In
+                {loginRole === 'admin' ? 'Admin Sign In' : 'Athlete Sign In'}
               </h2>
               <p
                 id="admin-login-modal-desc"
@@ -325,7 +382,9 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                   isDark ? 'text-[#A1A1AA]' : 'text-[#475569]'
                 }`}
               >
-                Sign in with your administrator account to manage exercises, datasets, and platform analytics.
+                {loginRole === 'admin'
+                  ? 'Sign in to access user metrics, workout plans, and platform management.'
+                  : 'Sign in to view your athlete workouts, membership, and PayMongo payments.'}
               </p>
             </div>
 
@@ -344,11 +403,49 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
             </button>
           </div>
 
+          {/* Role Switcher Tabs */}
+          <div className="flex rounded-xl bg-white/[0.05] p-1 border border-white/10 mb-4">
+            <button
+              type="button"
+              onClick={() => {
+                setLoginRole('admin');
+                setEmail('admin@fitsense.com');
+                setPassword('admin123');
+                setErrorMessage(null);
+              }}
+              className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                loginRole === 'admin'
+                  ? 'bg-[#C8102E] text-white shadow-md'
+                  : 'text-zinc-400 hover:text-white'
+              }`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Admin Login</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setLoginRole('customer');
+                setEmail('tintin@gmail.com');
+                setPassword('tintin123');
+                setErrorMessage(null);
+              }}
+              className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                loginRole === 'customer'
+                  ? 'bg-blue-600 text-white shadow-md'
+                  : 'text-zinc-400 hover:text-white'
+              }`}
+            >
+              <User className="w-3.5 h-3.5" />
+              <span>Athlete Login</span>
+            </button>
+          </div>
+
           {errorMessage && (
             <div
               role="alert"
               aria-live="assertive"
-              className={`mb-5 p-3.5 rounded-xl border flex items-start gap-2.5 text-xs sm:text-sm ${
+              className={`mb-4 p-3.5 rounded-xl border flex items-start gap-2.5 text-xs sm:text-sm ${
                 isDark
                   ? 'bg-[#C8102E]/15 border-[#EF4444]/40 text-[#FCA5A5]'
                   : 'bg-red-50 border-red-200 text-[#991B1B]'
@@ -362,7 +459,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
           {recoveryNotice && (
             <div
               role="status"
-              className={`mb-5 p-3.5 rounded-xl border text-xs sm:text-sm ${
+              className={`mb-4 p-3.5 rounded-xl border text-xs sm:text-sm ${
                 isDark
                   ? 'bg-white/[0.05] border-white/15 text-[#D4D4D8]'
                   : 'bg-slate-100 border-slate-300 text-[#334155]'
@@ -372,37 +469,6 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
             </div>
           )}
 
-                    {/* Quick Demo Test Accounts */}
-          <div className="mb-4 p-3 rounded-2xl bg-white/[0.04] border border-white/10">
-            <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-wider mb-2">
-              Quick Test Accounts:
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setEmail('tintin@gmail.com');
-                  setPassword('tintin123');
-                  if (errorMessage) setErrorMessage(null);
-                }}
-                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 border border-emerald-500/30 transition-all flex items-center gap-1.5 cursor-pointer"
-              >
-                <span>Kristine Hilario (Customer)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setEmail('admin@fitsense.com');
-                  setPassword('admin123');
-                  if (errorMessage) setErrorMessage(null);
-                }}
-                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-red-500/15 text-red-400 hover:bg-red-500/25 border border-red-500/30 transition-all flex items-center gap-1.5 cursor-pointer"
-              >
-                <span>Admin</span>
-              </button>
-            </div>
-          </div>
-
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
             <div>
               <label
@@ -411,7 +477,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                   isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
                 }`}
               >
-                Email Address
+                {loginRole === 'admin' ? 'Admin Email Address' : 'Athlete Email Address'}
               </label>
               <div className="relative">
                 <Mail
@@ -430,7 +496,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                     setEmail(e.target.value);
                     if (errorMessage) setErrorMessage(null);
                   }}
-                  placeholder="admin@fitsense.com"
+                  placeholder={loginRole === 'admin' ? 'admin@fitsense.com' : 'tintin@gmail.com'}
                   className={`w-full min-h-[46px] pl-10 pr-4 py-2.5 rounded-xl border text-sm transition-all focus:outline-none focus:ring-2 focus:ring-[#C8102E]/40 ${
                     isDark
                       ? 'bg-[#161621] border-white/15 text-white placeholder-[#71717A] focus:border-[#EF4444] focus:bg-[#1A1A26]'
@@ -465,7 +531,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                     setPassword(e.target.value);
                     if (errorMessage) setErrorMessage(null);
                   }}
-                  placeholder="Enter your password"
+                  placeholder="••••••••"
                   className={`w-full min-h-[46px] pl-10 pr-11 py-2.5 rounded-xl border text-sm transition-all focus:outline-none focus:ring-2 focus:ring-[#C8102E]/40 ${
                     isDark
                       ? 'bg-[#161621] border-white/15 text-white placeholder-[#71717A] focus:border-[#EF4444] focus:bg-[#1A1A26]'
@@ -476,11 +542,10 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  aria-pressed={showPassword}
-                  className={`w-9 h-9 rounded-lg absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center transition-colors cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E] ${
+                  className={`absolute right-3 top-1/2 -translate-y-1/2 p-1.5 rounded-lg transition-colors cursor-pointer ${
                     isDark
-                      ? 'text-[#A1A1AA] hover:text-white hover:bg-white/10'
-                      : 'text-[#475569] hover:text-[#0F172A] hover:bg-slate-200/70'
+                      ? 'text-[#71717A] hover:text-[#D4D4D8]'
+                      : 'text-[#64748B] hover:text-[#0F172A]'
                   }`}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -488,34 +553,24 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-1">
-              <label className="inline-flex items-center gap-2 cursor-pointer select-none min-h-[36px]">
+            <div className="flex items-center justify-between text-xs pt-1">
+              <label className="flex items-center gap-2 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-4 h-4 rounded border-zinc-400 accent-[#C8102E] cursor-pointer"
+                  className="rounded border-zinc-600 text-[#C8102E] focus:ring-[#C8102E] bg-transparent"
                 />
-                <span
-                  className={`text-xs sm:text-sm font-medium ${
-                    isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
-                  }`}
-                >
-                  Remember me
-                </span>
+                <span className={isDark ? 'text-[#A1A1AA]' : 'text-[#475569]'}>Remember me</span>
               </label>
 
               <button
                 type="button"
                 onClick={() =>
-                  setRecoveryNotice(
-                    'For administrator credential recovery, please contact your FitSense system administrator.'
-                  )
+                  setRecoveryNotice('To reset your credentials, please contact admin@fitsense.com')
                 }
-                className={`min-h-[36px] px-1 text-xs sm:text-sm font-semibold transition-colors cursor-pointer rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E] ${
-                  isDark
-                    ? 'text-[#F87171] hover:text-white'
-                    : 'text-[#C8102E] hover:text-[#0F172A]'
+                className={`font-semibold hover:underline cursor-pointer ${
+                  isDark ? 'text-[#F87171]' : 'text-[#C8102E]'
                 }`}
               >
                 Forgot password?
@@ -525,7 +580,11 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full min-h-[48px] mt-2 py-3 px-6 rounded-xl bg-[#C8102E] hover:bg-[#a80d26] active:scale-[0.99] text-white font-bold text-sm tracking-wide shadow-[0_10px_25px_-8px_rgba(200,16,46,0.6),inset_0_1px_0_0_rgba(255,255,255,0.25)] transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E]"
+              className={`w-full min-h-[48px] mt-2 py-3 px-6 rounded-xl text-white font-bold text-sm tracking-wide transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer focus-visible:outline focus-visible:outline-2 ${
+                loginRole === 'admin'
+                  ? 'bg-[#C8102E] hover:bg-[#a80d26] shadow-[0_10px_25px_-8px_rgba(200,16,46,0.6)]'
+                  : 'bg-blue-600 hover:bg-blue-500 shadow-[0_10px_25px_-8px_rgba(37,99,235,0.6)]'
+              }`}
             >
               {isLoading ? (
                 <>
@@ -534,8 +593,17 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                 </>
               ) : (
                 <>
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>Sign In</span>
+                  {loginRole === 'admin' ? (
+                    <>
+                      <ShieldCheck className="w-4 h-4" />
+                      <span>Sign In to Admin Studio</span>
+                    </>
+                  ) : (
+                    <>
+                      <User className="w-4 h-4" />
+                      <span>Sign In as Athlete</span>
+                    </>
+                  )}
                 </>
               )}
             </button>
@@ -547,12 +615,13 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
 };
 
 export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack }) => {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState('admin@fitsense.com');
+  const [password, setPassword] = useState('admin123');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [loginRole, setLoginRole] = useState<'customer' | 'admin'>('admin');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -564,7 +633,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack }) => {
     setIsLoading(true);
     setErrorMessage(null);
 
-    const result = await authenticateAdminRequest(email, password);
+    const result = await authenticateUserRequest(email, password, loginRole);
     setIsLoading(false);
 
     if (result.success && result.token) {
@@ -576,79 +645,88 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack }) => {
 
   return (
     <div className="min-h-screen w-full flex bg-[#0D0D0D]" style={{ fontFamily: "'DM Sans', sans-serif" }}>
-
-      {/* ── LEFT: Hero Image Panel ── */}
       <div className="relative hidden lg:flex lg:w-[58%] xl:w-[60%] flex-col p-10 lg:p-12 overflow-hidden">
-        {/* Background hero photo */}
         <img
           src={heroImage}
           alt="FitSense Training"
           className="absolute inset-0 w-full h-full object-cover object-center brightness-[0.6] contrast-110"
         />
-
-        {/* Gradient overlays */}
         <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-black/50 pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-r from-black/40 via-transparent to-transparent pointer-events-none" />
 
-        {/* Logo top-left */}
-        <div className="relative z-10">
-          <img
-            src={logoImage}
-            alt="FitSense"
-            className="h-11 w-auto object-contain"
-          />
-        </div>
-
-        {/* Spacer */}
-        <div className="flex-1" />
-
-        <div className="relative z-10 text-right">
-          <p className="text-3xl lg:text-4xl xl:text-5xl font-light text-white leading-snug drop-shadow-lg">
-            Driven by <span className="text-[#C8102E] font-bold">Performance</span>.
-          </p>
-          <p className="text-3xl lg:text-4xl xl:text-5xl font-light text-white leading-snug mt-1 drop-shadow-lg">
-            <span className="text-[#C8102E] font-bold">Perfected</span> by AI.
-          </p>
+        <div className="relative z-10 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <img src={logoImage} alt="FitSense Logo" className="h-9 w-auto object-contain" />
+          </div>
+          {onBack && (
+            <button
+              onClick={onBack}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold backdrop-blur-md border border-white/15 transition-all"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back to Home</span>
+            </button>
+          )}
         </div>
       </div>
 
-      {/* ── RIGHT: Form Panel ── */}
-      <div className="w-full lg:w-[42%] xl:w-[40%] min-h-screen bg-white flex items-center justify-center px-5 py-10 sm:px-12 lg:px-16">
-        <div className="w-full max-w-[400px]">
-
-          {/* Back button */}
+      <div className="w-full lg:w-[42%] xl:w-[40%] flex flex-col justify-center px-6 sm:px-12 md:px-16 py-12 bg-white">
+        <div className="w-full max-w-sm mx-auto">
           {onBack && (
             <button
-              type="button"
               onClick={onBack}
-              className="inline-flex items-center gap-2 mb-6 text-sm font-medium text-zinc-500 hover:text-zinc-900 transition-colors cursor-pointer group"
+              className="inline-flex items-center gap-2 text-xs font-semibold text-zinc-500 hover:text-zinc-900 mb-6 transition-colors lg:hidden"
             >
-              <ArrowLeft className="w-4 h-4 transition-transform group-hover:-translate-x-0.5" />
+              <ArrowLeft className="w-3.5 h-3.5" />
               <span>Back to Home</span>
             </button>
           )}
 
-          {/* Mobile Logo Brand */}
-          <div className="lg:hidden flex flex-col items-center justify-center mb-7">
-            <div className="px-4 py-2.5 rounded-2xl bg-[#111827] shadow-md mb-2 flex items-center justify-center">
-              <img src={logoImage} alt="FitSense" className="h-7 w-auto object-contain" />
-            </div>
-            <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-widest">
-              Admin & Dataset Studio
-            </span>
+          <div className="flex rounded-xl bg-zinc-100 p-1 border border-zinc-200 mb-6">
+            <button
+              type="button"
+              onClick={() => {
+                setLoginRole('admin');
+                setEmail('admin@fitsense.com');
+                setPassword('admin123');
+                setErrorMessage(null);
+              }}
+              className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                loginRole === 'admin'
+                  ? 'bg-[#C8102E] text-white shadow-md'
+                  : 'text-zinc-600 hover:text-zinc-900'
+              }`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>Admin Login</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setLoginRole('customer');
+                setEmail('tintin@gmail.com');
+                setPassword('tintin123');
+                setErrorMessage(null);
+              }}
+              className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                loginRole === 'customer'
+                  ? 'bg-blue-600 text-white shadow-md'
+                  : 'text-zinc-600 hover:text-zinc-900'
+              }`}
+            >
+              <User className="w-3.5 h-3.5" />
+              <span>Athlete Login</span>
+            </button>
           </div>
 
-          {/* Title */}
-          <div className="mb-7 sm:mb-8 text-center">
-            <h1 className="text-2xl sm:text-3xl font-bold text-[#111827] tracking-tight mb-1.5">
-              Log in
-            </h1>
-            <p className="text-xs sm:text-sm text-zinc-500 font-normal">
-              Please enter your details to sign in
-            </p>
-          </div>
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-zinc-900 tracking-tight">
+            {loginRole === 'admin' ? 'Admin Sign In' : 'Athlete Sign In'}
+          </h2>
+          <p className="text-xs sm:text-sm text-zinc-500 mt-1 mb-6">
+            {loginRole === 'admin'
+              ? 'Access platform metrics, datasets, and platform management.'
+              : 'Access your athlete workouts, membership, and PayMongo subscription.'}
+          </p>
 
-          {/* Error */}
           {errorMessage && (
             <div className="mb-5 p-3 rounded-lg bg-red-50 border border-red-200 flex items-start gap-2.5 text-red-600 text-sm">
               <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
@@ -656,87 +734,21 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack }) => {
             </div>
           )}
 
-                    {/* Quick Demo Test Accounts */}
-          <div className="mb-4 p-3.5 rounded-2xl bg-zinc-50 border border-zinc-200">
-            <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-2">
-              Quick Test Accounts:
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setEmail('tintin@gmail.com');
-                  setPassword('tintin123');
-                  if (errorMessage) setErrorMessage(null);
-                }}
-                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition-all flex items-center gap-1.5 cursor-pointer"
-              >
-                <span>Kristine Hilario (Customer)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setEmail('admin@fitsense.com');
-                  setPassword('admin123');
-                  if (errorMessage) setErrorMessage(null);
-                }}
-                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 transition-all flex items-center gap-1.5 cursor-pointer"
-              >
-                <span>Admin</span>
-              </button>
-            </div>
-          </div>
-
-                    {/* Quick Demo Test Accounts */}
-          <div className="mb-4 p-3.5 rounded-2xl bg-zinc-50 border border-zinc-200">
-            <p className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-2">
-              Quick Test Accounts:
-            </p>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setEmail('tintin@gmail.com');
-                  setPassword('tintin123');
-                  if (errorMessage) setErrorMessage(null);
-                }}
-                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition-all flex items-center gap-1.5 cursor-pointer"
-              >
-                <span>Kristine Hilario (Customer)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setEmail('admin@fitsense.com');
-                  setPassword('admin123');
-                  if (errorMessage) setErrorMessage(null);
-                }}
-                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-red-50 text-red-700 hover:bg-red-100 border border-red-200 transition-all flex items-center gap-1.5 cursor-pointer"
-              >
-                <span>Admin</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
-
-            {/* Email */}
             <div>
               <label className="block text-sm font-medium text-zinc-700 mb-1.5">
-                Email
+                {loginRole === 'admin' ? 'Admin Email Address' : 'Athlete Email Address'}
               </label>
               <input
                 type="email"
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="email@example.com"
-                className="w-full px-4 py-3 rounded-lg bg-[#F9FAFB] border border-zinc-200 text-zinc-900 placeholder-zinc-400 text-sm focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/30 focus:bg-white transition-all"
+                placeholder={loginRole === 'admin' ? 'admin@fitsense.com' : 'tintin@gmail.com'}
+                className="w-full px-4 py-2.5 rounded-xl border border-zinc-200 text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-[#C8102E]/20 focus:border-[#C8102E]"
               />
             </div>
 
-            {/* Password */}
             <div>
               <label className="block text-sm font-medium text-zinc-700 mb-1.5">
                 Password
@@ -747,54 +759,45 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack }) => {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Password"
-                  className="w-full px-4 py-3 pr-11 rounded-lg bg-[#F9FAFB] border border-zinc-200 text-zinc-900 placeholder-zinc-400 text-sm focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/30 focus:bg-white transition-all"
+                  placeholder="••••••••"
+                  className="w-full px-4 py-2.5 rounded-xl border border-zinc-200 text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-[#C8102E]/20 focus:border-[#C8102E] pr-10"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  tabIndex={-1}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600 transition-colors cursor-pointer p-0.5"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-600"
                 >
-                  {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
             </div>
 
-            {/* Remember me / Forgot */}
-            <div className="flex items-center justify-between pt-0.5">
-              <label className="flex items-center gap-2 cursor-pointer select-none">
+            <div className="flex items-center justify-between text-xs">
+              <label className="flex items-center gap-2 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-4 h-4 rounded border-zinc-300 bg-white accent-[#8B0000] cursor-pointer"
+                  className="rounded border-zinc-300 text-[#C8102E] focus:ring-[#C8102E]"
                 />
-                <span className="text-sm text-zinc-600">Remember me</span>
+                <span className="text-zinc-600">Remember me</span>
               </label>
-              <a
-                href="#forgot"
-                onClick={(e) => {
-                  e.preventDefault();
-                  alert('For admin credentials recovery, please contact system support.');
-                }}
-                className="text-sm font-semibold text-zinc-800 hover:text-[#8B0000] transition-colors"
-              >
-                Forgot password?
-              </a>
             </div>
 
-            {/* Submit */}
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full mt-2 py-3.5 px-6 rounded-lg bg-[#8B0000] hover:bg-[#a00000] active:scale-[0.99] text-white font-semibold text-sm tracking-wide shadow-lg hover:shadow-[#8B0000]/40 transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+              className={`w-full py-3 px-6 rounded-xl text-white font-bold text-sm tracking-wide transition-all flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer ${
+                loginRole === 'admin' ? 'bg-[#C8102E] hover:bg-[#a80d26]' : 'bg-blue-600 hover:bg-blue-500'
+              }`}
             >
               {isLoading ? (
-                <><Loader2 className="w-4 h-4 animate-spin" /><span>Logging in...</span></>
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Signing in...</span>
+                </>
               ) : (
-                <span>Login</span>
+                <span>{loginRole === 'admin' ? 'Sign In as Administrator' : 'Sign In as Athlete'}</span>
               )}
             </button>
           </form>

@@ -17,6 +17,16 @@ const LOGIN_ROUTES = ['login', 'admin', 'admin-login'];
 
 type RouteMode = 'landing' | 'login' | 'admin' | 'customer';
 
+export function isUserAdmin(user: any): boolean {
+  if (!user) return false;
+  return (
+    user.role === 'ADMIN' ||
+    user.isAdmin === true ||
+    user.email?.toLowerCase() === 'admin@fitsense.com' ||
+    (Array.isArray(user.admin) && user.admin.length > 0)
+  );
+}
+
 function getStoredUser(): any | null {
   try {
     const raw = localStorage.getItem('fitsense_admin_user');
@@ -42,21 +52,31 @@ function resolveRouteMode(isAuthenticated: boolean = hasStoredSession()): RouteM
     const rawHash = window.location.hash.replace(/^#\/?/, '').trim();
     const hashKey = rawHash.split('?')[0].toLowerCase();
     const pathKey = window.location.pathname.replace(/^\//, '').trim().toLowerCase();
-
     const routeParam = new URLSearchParams(window.location.search).get("route")?.toLowerCase();
-    if (routeParam === "customer" || hashKey === "customer" || pathKey === "customer") {
-      if (!isAuthenticated) {
-        window.history.replaceState(null, "", "/");
-        return "landing";
-      }
-      return "customer";
-    }
 
     if (isAuthenticated) {
       const storedUser = getStoredUser();
-      if (storedUser && (storedUser.role === "CUSTOMER" || !storedUser.isAdmin)) {
-        return "customer";
+
+      // IF ADMIN: ALWAYS go to admin, NEVER customer!
+      if (isUserAdmin(storedUser)) {
+        if (hashKey === 'customer' || pathKey === 'customer' || routeParam === 'customer') {
+          window.location.hash = 'dashboard';
+        }
+        return 'admin';
       }
+
+      // IF CUSTOMER:
+      if (routeParam === 'customer' || hashKey === 'customer' || pathKey === 'customer' || storedUser?.role === 'CUSTOMER') {
+        return 'customer';
+      }
+    }
+
+    if (routeParam === 'customer' || hashKey === 'customer' || pathKey === 'customer') {
+      if (!isAuthenticated) {
+        window.history.replaceState(null, '', '/');
+        return 'landing';
+      }
+      return 'customer';
     }
 
     if (VALID_PAGES.includes(hashKey as PageKey) || VALID_PAGES.includes(pathKey as PageKey)) {
@@ -94,55 +114,55 @@ function getInitialPage(): PageKey {
       return saved as PageKey;
     }
   } catch {
-    // Use default admin page when storage access is restricted
+    // Fallback to default page when storage is restricted
   }
   return 'dashboard';
 }
 
-function App() {
-  const [routeMode, setRouteMode] = useState<RouteMode>(resolveRouteMode);
+function getInitialSelectedExercise(): string | null {
+  try {
+    const rawHash = window.location.hash.replace(/^#\/?/, '').trim();
+    if (rawHash.includes('?')) {
+      const query = rawHash.split('?')[1];
+      const params = new URLSearchParams(query);
+      const ex = params.get('exercise');
+      if (ex) return ex;
+    }
+    return localStorage.getItem('fitsense_admin_selected_exercise');
+  } catch {
+    return null;
+  }
+}
 
-  const [currentUser, setCurrentUser] = useState<any>(() => {
+export function App() {
+  const [currentUser, setCurrentUser] = useState<any | null>(() => {
     try {
-      const saved = localStorage.getItem('fitsense_admin_user');
-      return saved ? JSON.parse(saved) : null;
+      const savedUser = localStorage.getItem('fitsense_admin_user');
+      return savedUser ? JSON.parse(savedUser) : null;
     } catch {
       return null;
     }
   });
 
-  const [authToken, setAuthToken] = useState<string | null>(() =>
-    localStorage.getItem('fitsense_admin_token')
-  );
-
-  const isAuthenticated = Boolean(currentUser && authToken);
-  const isAuthenticatedRef = useRef<boolean>(isAuthenticated);
-
-  useEffect(() => {
-    isAuthenticatedRef.current = isAuthenticated;
-  }, [isAuthenticated]);
+  const [authToken, setAuthToken] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem('fitsense_admin_token');
+    } catch {
+      return null;
+    }
+  });
 
   const [activePage, setActivePage] = useState<PageKey>(getInitialPage);
-  const [selectedDatasetExercise, setSelectedDatasetExercise] = useState<string | null>(() => {
-    try {
-      const rawHash = window.location.hash;
-      if (rawHash.includes('?')) {
-        const query = rawHash.split('?')[1];
-        const params = new URLSearchParams(query);
-        const ex = params.get('exercise');
-        if (ex) return ex;
-      }
-      return localStorage.getItem('fitsense_admin_selected_exercise') || null;
-    } catch {
-      return null;
-    }
-  });
+  const [selectedDatasetExercise, setSelectedDatasetExercise] = useState<string | null>(getInitialSelectedExercise);
 
-  const handleBackToLanding = () => {
-    setRouteMode('landing');
-    window.location.hash = '';
-    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-  };
+  const isAuthenticated = Boolean(currentUser && authToken);
+  const isAuthenticatedRef = useRef(isAuthenticated);
+  isAuthenticatedRef.current = isAuthenticated;
+
+  const [routeMode, setRouteMode] = useState<RouteMode>(() => {
+    const initialAuth = hasStoredSession();
+    return resolveRouteMode(initialAuth);
+  });
 
   const handleOpenAdminLogin = () => {
     setRouteMode('login');
@@ -155,18 +175,20 @@ function App() {
     setCurrentUser(user);
     setAuthToken(token);
 
-    if (user?.role === "CUSTOMER" || !user?.isAdmin) {
-      setRouteMode("customer");
+    if (isUserAdmin(user)) {
+      // ADMIN: MUST GO TO ADMIN DASHBOARD
+      const targetPage: PageKey = (VALID_PAGES.includes(activePage) && (activePage as any) !== 'customer') ? activePage : 'dashboard';
+      setActivePage(targetPage);
+      setRouteMode('admin');
       try {
-        window.location.hash = "customer";
+        localStorage.setItem('fitsense_admin_page', targetPage);
+        window.location.hash = targetPage;
       } catch {}
     } else {
-      const targetPage: PageKey = VALID_PAGES.includes(activePage) ? activePage : "dashboard";
-      setActivePage(targetPage);
-      setRouteMode("admin");
+      // CUSTOMER: MUST GO TO CUSTOMER PORTAL
+      setRouteMode('customer');
       try {
-        localStorage.setItem("fitsense_admin_page", targetPage);
-        window.location.hash = targetPage;
+        window.location.hash = 'customer';
       } catch {}
     }
   };
@@ -237,6 +259,14 @@ function App() {
 
       const rawHash = window.location.hash.replace(/^#\/?/, '').trim();
       const pageKey = rawHash.split('?')[0].toLowerCase() as PageKey;
+
+      if (isUserAdmin(getStoredUser())) {
+        if (pageKey === ('customer' as any)) {
+          setActivePage('dashboard');
+          window.location.hash = 'dashboard';
+          return;
+        }
+      }
       if (VALID_PAGES.includes(pageKey)) {
         setActivePage(pageKey);
         try {
@@ -265,7 +295,8 @@ function App() {
     };
   }, []);
 
-  if (routeMode === 'landing' || (routeMode === 'admin' && !isAuthenticated)) {
+  // 1. Unauthenticated or public landing
+  if (routeMode === 'landing' || (!isAuthenticated && routeMode !== 'login')) {
     return (
       <LandingPage
         onAdminLogin={handleOpenAdminLogin}
@@ -274,24 +305,37 @@ function App() {
     );
   }
 
-  if (routeMode === 'login' || !currentUser || !authToken) {
-    return <Login onLoginSuccess={handleLoginSuccess} onBack={handleBackToLanding} />;
-  }
-
-  if (routeMode === "customer" || (currentUser && (currentUser.role === "CUSTOMER" || !currentUser.isAdmin))) {
+  // 2. Full-page Login if explicitly navigated to #login without user
+  if (routeMode === 'login' && (!currentUser || !authToken)) {
     return (
-      <CustomerPortal
-        user={currentUser}
-        token={authToken}
-        onLogout={handleLogout}
-        onBackToHome={() => {
-          setRouteMode("landing");
-          window.location.hash = "";
+      <Login
+        onLoginSuccess={handleLoginSuccess}
+        onBack={() => {
+          setRouteMode('landing');
+          try {
+            window.history.replaceState(null, '', '/');
+          } catch {}
         }}
       />
     );
   }
 
+  // 3. Customer Portal for Athlete / Customer accounts
+  if (currentUser && !isUserAdmin(currentUser)) {
+    return (
+      <CustomerPortal
+        user={currentUser}
+        token={authToken!}
+        onLogout={handleLogout}
+        onBackToHome={() => {
+          setRouteMode('landing');
+          window.location.hash = '';
+        }}
+      />
+    );
+  }
+
+  // 4. Admin Studio Dashboard for Administrator accounts
   const renderPage = () => {
     switch (activePage) {
       case 'dashboard':
@@ -336,5 +380,4 @@ function App() {
     </Layout>
   );
 }
-
 export default App;

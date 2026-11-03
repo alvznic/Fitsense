@@ -21,6 +21,7 @@ import {
   CreditCard,
   Clock,
   Sparkles,
+  User,
 } from 'lucide-react';
 import logoLight from '../assets/logo-fitsense-light.png';
 import logoDark from '../assets/logo-fitsense.png';
@@ -504,6 +505,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+  const [loginModalMode, setLoginModalMode] = useState<'customer' | 'admin'>('admin');
   const [activeNavSection, setActiveNavSection] = useState('home');
   const [scrollProgress, setScrollProgress] = useState(0);
   const [heroParallaxY, setHeroParallaxY] = useState(0);
@@ -636,10 +638,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     }
   };
 
-  const handleAdminClick = (e: React.MouseEvent<HTMLAnchorElement | HTMLButtonElement>) => {
-    e.preventDefault();
+  const openLoginModal = (mode: 'customer' | 'admin' = 'admin') => {
+    setLoginModalMode(mode);
     setMobileMenuOpen(false);
     setIsLoginModalOpen(true);
+  };
+
+  const handleAdminClick = (e: React.MouseEvent<HTMLAnchorElement | HTMLButtonElement>) => {
+    e.preventDefault();
+    openLoginModal('admin');
+  };
+
+  const handleCustomerClick = (e: React.MouseEvent<HTMLAnchorElement | HTMLButtonElement>) => {
+    e.preventDefault();
+    openLoginModal('customer');
   };
 
   const handleHeroMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -783,10 +795,27 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 )}
               </button>
 
+              {/* Athlete / Customer Login */}
+              <a
+                href="#customer"
+                onClick={handleCustomerClick}
+                className={`group min-h-[38px] px-3.5 py-1.5 rounded-xl font-semibold text-xs tracking-wide inline-flex items-center gap-1.5 border transition-all duration-200 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 ${isDark
+                  ? 'bg-blue-600/20 hover:bg-blue-600/35 text-blue-300 hover:text-white border-blue-500/40 hover:border-blue-400 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.15)]'
+                  : 'bg-blue-50 hover:bg-blue-100 text-blue-700 hover:text-blue-800 border-blue-200 shadow-sm'
+                  }`}
+              >
+                <User
+                  className={`w-3.5 h-3.5 transition-colors ${isDark ? 'text-blue-400 group-hover:text-white' : 'text-blue-600'
+                    }`}
+                />
+                <span>Athlete Login</span>
+              </a>
+
+              {/* Administrator Login */}
               <a
                 href="#login"
                 onClick={handleAdminClick}
-                className={`group min-h-[38px] px-4 py-1.5 rounded-xl font-semibold text-xs tracking-wide inline-flex items-center gap-2 border transition-all duration-200 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E] ${isDark
+                className={`group min-h-[38px] px-3.5 py-1.5 rounded-xl font-semibold text-xs tracking-wide inline-flex items-center gap-1.5 border transition-all duration-200 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E] ${isDark
                   ? 'bg-[#C8102E]/25 hover:bg-[#C8102E] text-white border-[#EF4444]/55 hover:border-[#C8102E] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.25),0_0_20px_-6px_rgba(200,16,46,0.45)]'
                   : 'bg-[#C8102E] hover:bg-[#a80d26] text-white border-[#C8102E] shadow-sm'
                   }`}
@@ -862,7 +891,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   {item.label}
                 </a>
               ))}
-              <div className="pt-1.5">
+              <div className="pt-2 space-y-2">
+                <a
+                  href="#customer"
+                  onClick={handleCustomerClick}
+                  className="min-h-[42px] w-full px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm flex items-center justify-center gap-2 border border-blue-400/30 transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
+                >
+                  <User className="w-4 h-4" />
+                  <span>Athlete Login</span>
+                </a>
                 <a
                   href="#login"
                   onClick={handleAdminClick}
@@ -2341,7 +2378,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <div className="mt-8">
                     <button
                       type="button"
-                      onClick={() => setIsLoginModalOpen(true)}
+                      onClick={() => openLoginModal('customer')}
                       className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 hover:bg-blue-500 text-white transition-colors shadow-md text-center block"
                     >
                       Start 14-Day Free Trial
@@ -2412,7 +2449,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <div className="mt-8">
                     <button
                       type="button"
-                      onClick={() => setIsLoginModalOpen(true)}
+                      onClick={() => openLoginModal('customer')}
                       className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-zinc-800 hover:bg-zinc-700 text-white border border-white/10 transition-colors shadow-sm text-center block"
                     >
                       Subscribe Monthly
@@ -2500,7 +2537,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <div className="mt-8">
                     <button
                       type="button"
-                      onClick={() => setIsLoginModalOpen(true)}
+                      onClick={() => openLoginModal('customer')}
                       className="w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-zinc-950 transition-all shadow-lg shadow-emerald-500/20 text-center block"
                     >
                       Subscribe Yearly - Save 33%
@@ -2546,7 +2583,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setIsLoginModalOpen(true)}
+                  onClick={() => openLoginModal('customer')}
                   className="px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white text-zinc-950 hover:bg-zinc-100 transition-colors shrink-0 shadow-sm"
                 >
                   Get Started
@@ -2901,6 +2938,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
       <AdminLoginModal
         isOpen={isLoginModalOpen}
+        initialMode={loginModalMode}
         onClose={() => setIsLoginModalOpen(false)}
         isDark={isDark}
         onLoginSuccess={(user, token) => {
