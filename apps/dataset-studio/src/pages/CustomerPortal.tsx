@@ -499,9 +499,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   const [profile, setProfile] = useState<any>(null);
   const [subscription, setSubscription] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [selectedPlan, setSelectedPlan] = useState<'MONTHLY' | 'YEARLY'>('MONTHLY');
-  const [isCheckingOut, setIsCheckingOut] = useState(false);
-  const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [paymentSuccessNotice, setPaymentSuccessNotice] = useState<string | null>(null);
 
   const [perfSubTab, setPerfSubTab] = useState<'progress' | 'stream'>('progress');
@@ -894,7 +891,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
     const params = new URLSearchParams(search || hash.split('?')[1] || '');
 
     if (params.get('payment') === 'success' || search.includes('payment=success') || hash.includes('payment=success')) {
-      const planRaw = params.get('plan') || selectedPlan;
+      const planRaw = params.get('plan') || 'MONTHLY';
       const planPaid = String(planRaw).toUpperCase() === 'YEARLY' ? 'YEARLY' : 'MONTHLY';
       const daysRemaining = planPaid === 'YEARLY' ? 365 : 30;
 
@@ -977,79 +974,8 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
       try {
         window.history.replaceState(null, '', '/#customer');
       } catch {}
-    } else if (params.get('payment') === 'cancelled') {
-      setCheckoutError('Checkout was cancelled. You can retry choosing a plan whenever you are ready.');
-      try {
-        window.history.replaceState(null, '', '/#customer');
-      } catch {}
     }
-  }, [fetchCustomerData, apiBaseUrl, selectedPlan, user, profile, token]);
-
-  // Initiate PayMongo checkout in the SAME tab/window
-  const handlePaymongoCheckout = async () => {
-    setIsCheckingOut(true);
-    setCheckoutError(null);
-
-    const origin = window.location.origin;
-    const successUrl = `${origin}/?payment=success&route=customer&plan=${selectedPlan}`;
-    const cancelUrl = `${origin}/?payment=cancelled&route=customer`;
-
-    try {
-      // 1. Try backend endpoint
-      const response = await axios.post(
-        `${apiBaseUrl}/subscription/paymongo/create-checkout`,
-        {
-          plan: selectedPlan,
-          successUrl,
-          cancelUrl,
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-            'Bypass-Tunnel-Reminder': 'true',
-          },
-          timeout: 10000,
-        }
-      );
-
-      if (response.data?.checkoutUrl) {
-        // Navigate in the SAME tab/window! Never open a new window or tab
-        window.location.href = response.data.checkoutUrl;
-        return;
-      }
-    } catch {
-      // 2. Try local Vite dev middleware
-      try {
-        const devRes = await axios.post(
-          '/api/paymongo/create-checkout',
-          {
-            plan: selectedPlan,
-            successUrl,
-            cancelUrl,
-          },
-          {
-            headers: { 'Content-Type': 'application/json' },
-            timeout: 10000,
-          }
-        );
-
-        if (devRes.data?.checkoutUrl) {
-          // Navigate in the SAME tab/window!
-          window.location.href = devRes.data.checkoutUrl;
-          return;
-        }
-      } catch (devErr: any) {
-        console.warn('Vite dev paymongo proxy error:', devErr);
-      }
-    } finally {
-      setIsCheckingOut(false);
-    }
-
-    // 3. Fallback: navigate in the SAME tab directly
-    const fallbackCheckoutUrl = `https://pm.link/org-Z74bK7C1V7wT348bVwR7u74v/test/fitsense-pro-${selectedPlan.toLowerCase()}`;
-    window.location.href = fallbackCheckoutUrl;
-  };
+  }, [fetchCustomerData, apiBaseUrl, user, profile, token]);
 
   const displayName = profile?.firstName
     ? `${profile.firstName} ${profile.lastName || ''}`.trim()
@@ -2001,19 +1927,26 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                 </div>
               </section>
 
-              {/* PayMongo Membership & Checkout Section */}
+              {/* Current Subscription & Days Remaining Section */}
               <section id="paymongo-membership-section" className="rounded-3xl bg-white border border-zinc-200/80 p-6 sm:p-8 shadow-sm scroll-mt-20">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-zinc-100">
                   <div>
                     <div className="flex items-center gap-2 mb-1 flex-wrap">
                       <CreditCard className="w-5 h-5 text-[#8B0000]" />
-                      <h2 className="text-xl font-bold text-zinc-900 tracking-tight">Membership &amp; Payments</h2>
-                      <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        PayMongo Gateway
+                      <h2 className="text-xl font-bold text-zinc-900 tracking-tight">My Subscription Plan</h2>
+                      <span
+                        className={cn(
+                          'text-[10px] font-bold px-2.5 py-0.5 rounded-full border uppercase tracking-wider',
+                          isPaidActive
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : 'bg-blue-50 text-blue-700 border-blue-200'
+                        )}
+                      >
+                        {isPaidActive ? 'Active Paid Plan' : 'Active Free Trial'}
                       </span>
                     </div>
                     <p className="text-xs sm:text-sm text-zinc-600">
-                      Activate or renew your subscription via GCash, Maya, Debit/Credit Cards, or GrabPay.
+                      Your current FitSense membership tier, access privileges, and remaining subscription days.
                     </p>
                   </div>
 
@@ -2029,157 +1962,95 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-6">
-                  {/* Left 5 Cols: Current Subscription Details */}
-                  <div className="lg:col-span-5 space-y-4">
-                    <div className="p-5 rounded-2xl bg-zinc-50 border border-zinc-200/80 space-y-3.5">
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-zinc-600">Active Membership</span>
-                        <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-md border border-emerald-200">
-                          {isPaidActive ? `FitSense Pro (${tier})` : '14-Day Free Trial'}
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-zinc-600">Access Level</span>
-                        <span className="text-xs font-bold text-zinc-900 flex items-center gap-1">
-                          <Sparkles className="w-3.5 h-3.5 text-amber-500" /> 100% Unrestricted
-                        </span>
-                      </div>
-
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-medium text-zinc-600">Days Remaining</span>
-                        <span className="text-xs font-mono font-bold text-zinc-900 flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5 text-blue-600" /> {daysRemaining} days left
-                        </span>
-                      </div>
-
-                      <div className="pt-2 border-t border-zinc-200">
-                        <p className="text-[11px] text-zinc-600 leading-relaxed">
-                          Includes real-time camera pose tracking, automated rep counting, personalized weekly workout programs, and progress stats.
-                        </p>
-                      </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-6">
+                  {/* Card 1: Subscribed Plan */}
+                  <div className="p-5 rounded-2xl bg-zinc-50 border border-zinc-200/80 flex flex-col justify-between space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                        Subscribed Plan
+                      </span>
+                      <span className="p-2 rounded-xl bg-red-50 text-[#8B0000] border border-red-200">
+                        <CreditCard className="w-4 h-4" />
+                      </span>
                     </div>
-
-                    {/* Accepted Payment Methods Badges */}
-                    <div className="p-4 rounded-2xl bg-zinc-50/70 border border-zinc-200/70 space-y-2">
-                      <p className="text-[11px] font-bold text-zinc-500 uppercase tracking-wider">
-                        Accepted via PayMongo:
+                    <div>
+                      <p className="text-xl font-extrabold text-zinc-900">
+                        {tier === 'YEARLY'
+                          ? 'FitSense Pro Yearly'
+                          : tier === 'MONTHLY'
+                          ? 'FitSense Pro Monthly'
+                          : '14-Day Free Trial'}
                       </p>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                          GCash
+                      <p className="text-xs text-zinc-600 mt-1 font-medium">
+                        {tier === 'YEARLY'
+                          ? '₱2,399 / year · Annual Billing'
+                          : tier === 'MONTHLY'
+                          ? '₱299 / month · Monthly Billing'
+                          : '₱0 · Full Trial Membership'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Card 2: Days Left */}
+                  <div className="p-5 rounded-2xl bg-zinc-50 border border-zinc-200/80 flex flex-col justify-between space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                        Time Remaining
+                      </span>
+                      <span className="p-2 rounded-xl bg-blue-50 text-blue-600 border border-blue-200">
+                        <Clock className="w-4 h-4" />
+                      </span>
+                    </div>
+                    <div className="space-y-2">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <p className="text-2xl font-extrabold text-zinc-900 font-mono">
+                          {daysRemaining} <span className="text-sm font-bold text-zinc-600">days left</span>
+                        </p>
+                        <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                          of {tier === 'YEARLY' ? '365' : tier === 'MONTHLY' ? '30' : '14'} days
                         </span>
-                        <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                          Maya
-                        </span>
-                        <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-violet-50 text-violet-700 border border-violet-200">
-                          Cards
-                        </span>
-                        <span className="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                          GrabPay
-                        </span>
+                      </div>
+                      <div className="w-full h-2 bg-zinc-200 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-[#8B0000] rounded-full transition-all"
+                          style={{
+                            width: `${Math.min(
+                              100,
+                              Math.max(
+                                8,
+                                Math.round(
+                                  (daysRemaining / (tier === 'YEARLY' ? 365 : tier === 'MONTHLY' ? 30 : 14)) * 100
+                                )
+                              )
+                            )}%`,
+                          }}
+                        />
                       </div>
                     </div>
                   </div>
 
-                  {/* Right 7 Cols: Plan Selection & Checkout Action */}
-                  <div className="lg:col-span-7 flex flex-col justify-between space-y-5">
-                    <div>
-                      <p className="text-xs font-bold text-zinc-700 uppercase tracking-wider mb-3">
-                        Choose Plan to Upgrade or Renew:
-                      </p>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                        {/* Monthly Option */}
-                        <div
-                          onClick={() => setSelectedPlan('MONTHLY')}
-                          className={cn(
-                            'cursor-pointer p-4 rounded-2xl border transition-all relative',
-                            selectedPlan === 'MONTHLY'
-                              ? 'bg-red-50/60 border-[#8B0000] text-zinc-900 ring-2 ring-[#8B0000]/15'
-                              : 'bg-zinc-50/60 border-zinc-200 text-zinc-600 hover:border-zinc-300'
-                          )}
-                        >
-                          <div className="flex items-center justify-between mb-2">
-                            <span className="text-xs font-bold uppercase tracking-wider text-zinc-900">Pro Monthly</span>
-                            <div
-                              className={cn(
-                                'w-4 h-4 rounded-full border flex items-center justify-center',
-                                selectedPlan === 'MONTHLY' ? 'border-[#8B0000] bg-[#8B0000]' : 'border-zinc-400'
-                              )}
-                            >
-                              {selectedPlan === 'MONTHLY' && <Check className="w-2.5 h-2.5 text-white" />}
-                            </div>
-                          </div>
-                          <p className="text-2xl font-extrabold text-zinc-900">
-                            ₱299<span className="text-xs font-normal text-zinc-500"> / month</span>
-                          </p>
-                          <p className="text-[11px] text-zinc-600 mt-1">
-                            Flexible month-to-month. Cancel anytime.
-                          </p>
-                        </div>
-
-                        {/* Yearly Option */}
-                        <div
-                          onClick={() => setSelectedPlan('YEARLY')}
-                          className={cn(
-                            'cursor-pointer p-4 rounded-2xl border transition-all relative',
-                            selectedPlan === 'YEARLY'
-                              ? 'bg-emerald-50/60 border-emerald-600 text-zinc-900 ring-2 ring-emerald-600/15'
-                              : 'bg-zinc-50/60 border-zinc-200 text-zinc-600 hover:border-zinc-300'
-                          )}
-                        >
-                          <div className="absolute -top-2.5 right-3 bg-emerald-600 text-white font-black text-[9px] px-2.5 py-0.5 rounded-full uppercase tracking-wider shadow-xs">
-                            Save 33% (2 Mo Free)
-                          </div>
-                          <div className="flex items-center justify-between mb-2">
-                            <span className="text-xs font-bold uppercase tracking-wider text-emerald-800">Pro Yearly</span>
-                            <div
-                              className={cn(
-                                'w-4 h-4 rounded-full border flex items-center justify-center',
-                                selectedPlan === 'YEARLY' ? 'border-emerald-600 bg-emerald-600' : 'border-zinc-400'
-                              )}
-                            >
-                              {selectedPlan === 'YEARLY' && <Check className="w-2.5 h-2.5 text-white" />}
-                            </div>
-                          </div>
-                          <p className="text-2xl font-extrabold text-zinc-900">
-                            ₱2,399<span className="text-xs font-normal text-zinc-500"> / year</span>
-                          </p>
-                          <p className="text-[11px] text-zinc-600 mt-1">
-                            Best value. Only ₱199.90 / month.
-                          </p>
-                        </div>
-                      </div>
+                  {/* Card 3: Access Level & Included Features */}
+                  <div className="p-5 rounded-2xl bg-zinc-50 border border-zinc-200/80 flex flex-col justify-between space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                        Plan Entitlements
+                      </span>
+                      <span className="p-2 rounded-xl bg-amber-50 text-amber-600 border border-amber-200">
+                        <Sparkles className="w-4 h-4" />
+                      </span>
                     </div>
-
-                    {checkoutError && (
-                      <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
-                        <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
-                        <span>{checkoutError}</span>
+                    <div className="space-y-1.5">
+                      <p className="text-sm font-extrabold text-zinc-900">100% Unrestricted Access</p>
+                      <div className="space-y-1 text-xs text-zinc-600">
+                        <p className="flex items-center gap-1.5">
+                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <span>Real-time AI Camera Pose Feedback</span>
+                        </p>
+                        <p className="flex items-center gap-1.5">
+                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                          <span>Personalized Weekly Split Programs</span>
+                        </p>
                       </div>
-                    )}
-
-                    {/* PayMongo Action Button */}
-                    <div className="pt-2">
-                      <button
-                        type="button"
-                        onClick={handlePaymongoCheckout}
-                        disabled={isCheckingOut}
-                        className="w-full py-3.5 px-6 rounded-2xl bg-[#8B0000] hover:bg-[#700000] text-white font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-                      >
-                        <CreditCard className="w-4 h-4" />
-                        <span>
-                          {isCheckingOut
-                            ? 'Opening PayMongo Checkout...'
-                            : `Proceed to PayMongo Checkout (₱${selectedPlan === 'YEARLY' ? '2,399' : '299'})`}
-                        </span>
-                        <ArrowRight className="w-4 h-4" />
-                      </button>
-                      <p className="text-[11px] text-center text-zinc-500 mt-2.5">
-                        Secured by PayMongo SSL encryption. Supports GCash, Maya, Debit/Credit Card, and GrabPay.
-                      </p>
                     </div>
                   </div>
                 </div>
