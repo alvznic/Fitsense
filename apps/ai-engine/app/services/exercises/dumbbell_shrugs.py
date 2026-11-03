@@ -204,11 +204,14 @@ def analyze_form(pose_landmarks, state, current_prediction):
     avg_torso_lean = (l_torso_lean + r_torso_lean) / 2.0
 
     # PROTECTED BASELINE: Only calibrate during calm, upright rest.
-    # Never adapt baseline while the user is actively leaning or moving (prevents baseline corruption!)
+    # Recovers automatically if user shifted or picked up dumbbells from the floor.
     if state.get("lean_baseline") is None:
         state["lean_baseline"] = avg_torso_lean
-    elif state["stage"] == "down" and abs(avg_torso_lean - state["lean_baseline"]) < 12.0:
-        state["lean_baseline"] = state["lean_baseline"] * 0.98 + avg_torso_lean * 0.02
+    elif state["stage"] == "down":
+        if abs(avg_torso_lean - state["lean_baseline"]) > 20.0:
+            state["lean_baseline"] = state["lean_baseline"] * 0.88 + avg_torso_lean * 0.12
+        else:
+            state["lean_baseline"] = state["lean_baseline"] * 0.98 + avg_torso_lean * 0.02
 
     lean_deviation = avg_torso_lean - state["lean_baseline"]
 
@@ -241,27 +244,34 @@ def analyze_form(pose_landmarks, state, current_prediction):
         if now - state.get("last_posture_warn_time", 0.0) > 6.0:
             state["last_posture_warn_time"] = now
 
-    # Rule C: Torso Sway / Lateral Body Swing
+    # Rule C: Torso Sway / Lateral Body Swing (Forgiving tolerance for shrugs)
     v_left = DummyPoint(lh.x, 0)
     v_right = DummyPoint(rh.x, 0)
     l_torso_angle = calculate_angle(v_left, lh, ls)
     r_torso_angle = calculate_angle(v_right, rh, rs)
     avg_torso_angle = (l_torso_angle + r_torso_angle) / 2.0
 
-    if state["torso_baseline"] is None:
+    if state.get("torso_baseline") is None:
         state["torso_baseline"] = avg_torso_angle
-    elif state["stage"] == "down" and abs(avg_torso_angle - state["torso_baseline"]) < 10.0:
-        state["torso_baseline"] = state["torso_baseline"] * 0.98 + avg_torso_angle * 0.02
+    elif state["stage"] == "down":
+        if abs(avg_torso_angle - state["torso_baseline"]) > 20.0:
+            state["torso_baseline"] = state["torso_baseline"] * 0.88 + avg_torso_angle * 0.12
+        else:
+            state["torso_baseline"] = state["torso_baseline"] * 0.98 + avg_torso_angle * 0.02
 
     torso_dev = abs(avg_torso_angle - state["torso_baseline"])
-    if torso_dev > 28.0:
+    if torso_dev > 42.0:
         state["swing_frames"] = state.get("swing_frames", 0) + 1
     else:
-        state["swing_frames"] = max(0, state.get("swing_frames", 0) - 2)
+        # Immediate reset when torso is stable / upright
+        state["swing_frames"] = 0
+        if state.get("override_error") == "swinging_body":
+            state["override_frames"] = 0
+            state["override_error"] = None
 
-    if state.get("swing_frames", 0) >= 10:
-        if now - state.get("last_swing_warn_time", 0.0) > 6.0:
-            active_errors.append("swinging_body")
+    if state.get("swing_frames", 0) >= 16:
+        active_errors.append("swinging_body")
+        if now - state.get("last_swing_warn_time", 0.0) > 7.0:
             state["last_swing_warn_time"] = now
 
     # Rule D: Uneven Shrug (one shoulder significantly higher than the other)
