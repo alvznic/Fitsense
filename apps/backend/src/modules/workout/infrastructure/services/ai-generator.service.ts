@@ -33,10 +33,10 @@ export class AiGeneratorService {
    */
   async getDatabaseExercises(): Promise<ExerciseCatalogItem[]> {
     try {
-      // Ensure recently integrated AI models (like Dumbbell Shrugs) are marked active with AI tracking
+      // Ensure recently integrated AI models (like Dumbbell Shrugs & Bodyweight Calf Raises) are marked active with AI tracking
       await this.prisma.exercise.updateMany({
         where: {
-          name: { in: ['Dumbbell Shrugs', 'dumbbell_shrugs'] },
+          name: { in: ['Dumbbell Shrugs', 'dumbbell_shrugs', 'Bodyweight Calf Raises', 'bodyweight_calf_raises', 'Calf Raises', 'calf_raises'] },
           hasAiTracking: false,
         },
         data: {
@@ -50,7 +50,7 @@ export class AiGeneratorService {
           aiStatus: 'Active',
           OR: [
             { hasAiTracking: true },
-            { name: { in: ['Dumbbell Shrugs', 'dumbbell_shrugs', 'Dumbbell Rows', 'dumbbell_rows'] } },
+            { name: { in: ['Dumbbell Shrugs', 'dumbbell_shrugs', 'Bodyweight Calf Raises', 'bodyweight_calf_raises', 'Calf Raises', 'calf_raises', 'Dumbbell Rows', 'dumbbell_rows'] } },
           ],
         },
         select: {
@@ -175,7 +175,7 @@ export class AiGeneratorService {
 
     return {
       name,
-      category: isCardio ? 'Cardio' : clean.includes('squat') || clean.includes('lunge') || clean.includes('deadlift') ? 'Lower Body' : 'Upper Body',
+      category: isCardio ? 'Cardio' : clean.includes('squat') || clean.includes('lunge') || clean.includes('deadlift') || clean.includes('calf') || clean.includes('bridge') ? 'Lower Body' : 'Upper Body',
       equipment,
       movementType: isCardio ? 'Cardio' : isIsolation ? 'Isolation' : 'Compound',
       primaryMuscles: '',

@@ -113,6 +113,21 @@ const MOVEMENT_BIOMECHANICS_MAP: Record<string, { mastered: string; proficient: 
     proficient: 'Good form. Keep core tight and avoid lower-back sagging at lockout.',
     needsFocus: 'Form breakdown detected. Maintain strict plank alignment and control your descent.',
   },
+  'bodyweight calf raises': {
+    mastered: 'Great calf raise! Full ankle plantarflexion and straight knee alignment maintained.',
+    proficient: 'Rise higher onto your toes for a full contraction and pause at the top.',
+    needsFocus: 'Keep your knees straight! Lift with your calves and avoid bouncing at the bottom.',
+  },
+  'calf raises': {
+    mastered: 'Great calf raise! Full ankle plantarflexion and straight knee alignment maintained.',
+    proficient: 'Rise higher onto your toes for a full contraction and pause at the top.',
+    needsFocus: 'Keep your knees straight! Lift with your calves and avoid bouncing at the bottom.',
+  },
+  'dumbbell shrugs': {
+    mastered: 'Great shrug! Symmetric upper trapezius elevation and straight arms maintained.',
+    proficient: 'Shrug both shoulders up evenly toward your ears and pause at the top.',
+    needsFocus: 'Keep your arms down and mostly straight, and avoid swinging your torso.',
+  },
 };
 
 const DAY_ORDER: Record<string, number> = {

@@ -1018,6 +1018,14 @@ const DATASET_DEFAULT_VIDEOS: Record<string, { url: string; label: string }> = {
   },
 
   // Calf Raises
+  bodyweight_calf_raises: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789739412/fitsense_datasets/calf_raises/good_form/video_1789739412058.mp4',
+    label: 'Good Form',
+  },
+  bodyweightcalfraise: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789739412/fitsense_datasets/calf_raises/good_form/video_1789739412058.mp4',
+    label: 'Good Form',
+  },
   bodyweightcalfrai: {
     url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789739412/fitsense_datasets/calf_raises/good_form/video_1789739412058.mp4',
     label: 'Good Form',
@@ -1254,7 +1262,7 @@ function getBaseExerciseDetails(nameOrId: string = ''): ExerciseDetail {
   if (norm.includes('glutebridge')) {
     return EXERCISE_CATALOG.banded_glute_bridges;
   }
-  if (norm.includes('calfraise')) {
+  if (norm.includes('calf')) {
     return EXERCISE_CATALOG.bodyweight_calf_raises;
   }
   if (norm.includes('mountainclimber')) {

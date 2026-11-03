@@ -53,6 +53,18 @@ const getExerciseDetails = (title: string, rawCategory?: string) => {
       description: 'Lower-body compound movement for power and stability.',
     };
   }
+  if (t.includes('calf')) {
+    return {
+      category: 'Calves',
+      description: 'Ankle plantarflexion isolating the gastrocnemius and soleus.',
+    };
+  }
+  if (t.includes('shrug')) {
+    return {
+      category: 'Upper Traps',
+      description: 'Scapular elevation isolating the upper trapezius.',
+    };
+  }
   if (t.includes('press')) {
     return {
       category: 'Shoulders',

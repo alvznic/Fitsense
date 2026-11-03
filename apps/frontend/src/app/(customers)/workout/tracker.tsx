@@ -238,7 +238,21 @@ export default function WorkoutTrackingScreen() {
     }>();
 
     const router = useRouter();
-    const exercise = getExerciseMeta(id);
+    const resolvedModelId = useMemo(() => {
+        const cleanId = String(id || '').toLowerCase().trim();
+        const cleanName = String(exerciseName || '').toLowerCase().trim();
+        const combined = `${cleanId} ${cleanName}`;
+        if (combined.includes('calf')) return 'bodyweight_calf_raises';
+        if (combined.includes('shrug')) return 'dumbbell_shrugs';
+        if (combined.includes('lateral')) return 'dumbbell_lateral_raises';
+        if (combined.includes('shoulder') && combined.includes('press')) return 'dumbbell_shoulder_press';
+        if (combined.includes('deadlift')) return 'barbell_deadlift';
+        if (combined.includes('push') && combined.includes('up')) return 'bodyweight_push_ups';
+        if (combined.includes('squat')) return 'bodyweight_squats';
+        if (combined.includes('bicep') || combined.includes('curl')) return 'dumbbell_bicep_curls';
+        return cleanId || 'dumbbell_bicep_curls';
+    }, [id, exerciseName]);
+    const exercise = getExerciseMeta(resolvedModelId);
     const displayName = exerciseName || exercise.title;
 
     const handleSafeBack = () => {
@@ -252,7 +266,7 @@ export default function WorkoutTrackingScreen() {
     };
 
     // Target Reps and Sets
-    const targetReps = paramTargetReps ? parseInt(paramTargetReps, 10) : (defaultRepsMap[id] || 12);
+    const targetReps = paramTargetReps ? parseInt(paramTargetReps, 10) : (defaultRepsMap[resolvedModelId] || 12);
     const totalSets = paramTargetSets ? parseInt(paramTargetSets, 10) : 4;
     const initialSetIndex = paramSetIndex ? parseInt(paramSetIndex, 10) : 0;
 
@@ -625,8 +639,7 @@ export default function WorkoutTrackingScreen() {
                             }
                         }, 2000);
 
-                        const normalizedExerciseId = id === 'squat' ? 'bodyweight_squats' : id;
-                        wsService.sendFrame(normalizedExerciseId, manipResult.base64);
+                        wsService.sendFrame(resolvedModelId, manipResult.base64);
                     }
                 }
             } catch (e) {
