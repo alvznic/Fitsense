@@ -531,7 +531,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                     {pendingCheckoutPlan === 'YEARLY' ? 'Yearly (₱2,399/yr)' : 'Monthly (₱299/mo)'}
                   </p>
                   <p className={isDark ? 'text-emerald-300/80 mt-0.5' : 'text-emerald-700 mt-0.5'}>
-                    Sign in to proceed to PayMongo checkout. After paying, you will return to your Customer Overview.
+                    Sign in to proceed to PayMongo checkout. After paying, you will return to your Customer Profile.
                   </p>
                 </div>
               </div>

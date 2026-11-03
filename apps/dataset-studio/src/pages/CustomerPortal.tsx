@@ -5,8 +5,6 @@ import {
   CheckCircle2,
   Clock,
   Sparkles,
-  Zap,
-  ArrowRight,
   LogOut,
   Dumbbell,
   Calendar,
@@ -26,7 +24,7 @@ import {
   Layers,
   Eye,
   ArrowUpRight,
-  LayoutDashboard,
+  User,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import logoImage from '../assets/logo-fitsense-light.png';
@@ -493,7 +491,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   token,
   onLogout,
 }) => {
-  const [activeTab, setActiveTab] = useState<'overview' | 'performance'>('overview');
+  const [activeTab, setActiveTab] = useState<'profile' | 'performance'>('performance');
   const [isProfileMenuOpen, setIsProfileMenuOpen] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [profile, setProfile] = useState<any>(null);
@@ -914,7 +912,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
         localStorage.removeItem('fitsense_pending_checkout_plan');
       } catch {}
 
-      setActiveTab('overview');
+      setActiveTab('profile');
 
       const subUpdate = {
         subscriptionTier: planPaid,
@@ -1004,7 +1002,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
         localStorage.removeItem('fitsense_pending_checkout_plan');
         window.history.replaceState(null, '', '/#customer');
       } catch {}
-      setActiveTab('overview');
+      setActiveTab('profile');
     }
 
     fetchCustomerData();
@@ -1542,11 +1540,12 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
           <button
             type="button"
             onClick={() => {
-              setActiveTab('overview');
+              setActiveTab('performance');
+              setPerfSubTab('progress');
               setIsProfileMenuOpen(false);
             }}
             className="flex items-center focus-visible:outline-none cursor-pointer shrink-0"
-            title="Go to Overview & Membership"
+            title="Go to Athlete Performance"
           >
             <img
               src={logoImage}
@@ -1559,7 +1558,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
 
           <div className="hidden sm:flex items-center gap-2">
             <span className="text-xs font-semibold text-zinc-300 bg-white/[0.06] border border-white/10 px-3 py-1 rounded-full">
-              {activeTab === 'overview' ? 'Overview & Membership' : 'Athlete Performance'}
+              {activeTab === 'profile' ? 'Profile' : 'Athlete Performance'}
             </span>
           </div>
         </div>
@@ -1569,7 +1568,11 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
           {/* Plan Status Selector Pill (Like "Nomad / Business Plan" in reference) */}
           <button
             type="button"
-            onClick={() => setIsProfileMenuOpen((prev) => !prev)}
+            onClick={() => {
+              setActiveTab('profile');
+              setIsProfileMenuOpen(false);
+            }}
+            title="View Profile & Subscription"
             className="hidden xs:flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/10 transition-colors cursor-pointer text-left"
           >
             <div className="w-7 h-7 rounded-lg bg-[#8B0000] text-white font-black text-xs flex items-center justify-center shrink-0 shadow-xs">
@@ -1644,34 +1647,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                     type="button"
                     role="menuitem"
                     onClick={() => {
-                      setActiveTab('overview');
-                      setIsProfileMenuOpen(false);
-                    }}
-                    className={cn(
-                      'w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer text-left',
-                      activeTab === 'overview'
-                        ? 'bg-zinc-100 text-zinc-950 font-bold'
-                        : 'text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900'
-                    )}
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <LayoutDashboard
-                        className={cn(
-                          'w-4 h-4',
-                          activeTab === 'overview' ? 'text-[#8B0000]' : 'text-zinc-400'
-                        )}
-                      />
-                      <span>Overview &amp; Membership</span>
-                    </span>
-                    {activeTab === 'overview' && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#8B0000]" />
-                    )}
-                  </button>
-
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
                       setActiveTab('performance');
                       setPerfSubTab('progress');
                       setIsProfileMenuOpen(false);
@@ -1728,6 +1703,34 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                     <span className="text-[10px] font-mono font-bold text-zinc-500">
                       {perfRows.length}
                     </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setActiveTab('profile');
+                      setIsProfileMenuOpen(false);
+                    }}
+                    className={cn(
+                      'w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer text-left',
+                      activeTab === 'profile'
+                        ? 'bg-zinc-100 text-zinc-950 font-bold'
+                        : 'text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900'
+                    )}
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <User
+                        className={cn(
+                          'w-4 h-4',
+                          activeTab === 'profile' ? 'text-[#8B0000]' : 'text-zinc-400'
+                        )}
+                      />
+                      <span>Profile</span>
+                    </span>
+                    {activeTab === 'profile' && (
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#8B0000]" />
+                    )}
                   </button>
                 </div>
 
@@ -1824,23 +1827,23 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
           )}
 
           {/* ══════════════════════════════════════════════════════════════════════ */}
-          {/* TAB 1: OVERVIEW & MEMBERSHIP                                           */}
+          {/* TAB 1: PROFILE & SUBSCRIPTION                                          */}
           {/* ══════════════════════════════════════════════════════════════════════ */}
-          {activeTab === 'overview' && (
+          {activeTab === 'profile' && (
             <div className="space-y-6">
               {/* Top Page Header */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <div className="flex items-center gap-3 flex-wrap">
                     <h1 className="text-2xl font-bold tracking-tight text-zinc-900">
-                      Overview &amp; Membership
+                      Profile
                     </h1>
                     <span className="text-xs font-mono font-semibold px-2.5 py-1 rounded-full bg-red-50 text-[#8B0000] border border-red-200">
                       {isPaidActive ? `PRO ${tier}` : '14-Day Free Trial'}
                     </span>
                   </div>
                   <p className="text-sm text-zinc-600 mt-1">
-                    Manage your FitSense subscription, inspect your AI camera performance summary, and review your weekly training schedule.
+                    Manage your account details, physical anthropometrics, and active subscription plan.
                   </p>
                 </div>
 
@@ -1857,27 +1860,38 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                 </div>
               </div>
 
-              {/* Hero Executive Greeting Card (Admin-style dark banner) */}
+              {/* Hero Executive Profile Banner */}
               <section className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-zinc-900 via-zinc-800 to-zinc-900 border border-zinc-800 p-6 sm:p-7 text-white shadow-lg">
                 <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-                  <div>
-                    <div className="flex items-center gap-2 mb-2 flex-wrap">
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#8B0000] text-white text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
-                        <Zap className="w-3 h-3" /> Welcome Back
-                      </span>
-                      <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-zinc-200 text-[10px] font-bold">
-                        Goal: {profile?.goal || 'Strength & Conditioning'}
-                      </span>
+                  <div className="flex items-center gap-4">
+                    <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#8B0000] to-red-700 text-white font-extrabold text-2xl flex items-center justify-center shrink-0 shadow-md border-2 border-white/20">
+                      {userInitials}
                     </div>
-                    <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
-                      {displayName}
-                    </h2>
-                    <p className="text-xs sm:text-sm text-zinc-300 mt-1.5 max-w-xl leading-relaxed">
-                      Your customer profile is synced with real-time AI camera pose feedback, custom workout routines, and adaptive progression.
-                    </p>
+                    <div>
+                      <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#8B0000] text-white text-[10px] font-black uppercase tracking-wider flex items-center gap-1">
+                          <User className="w-3 h-3" /> Customer Profile
+                        </span>
+                        <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-zinc-200 text-[10px] font-bold">
+                          Goal: {profile?.goal || 'Strength & Conditioning'}
+                        </span>
+                      </div>
+                      <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+                        {displayName}
+                      </h2>
+                      <p className="text-xs text-zinc-400 font-mono mt-1">
+                        {user?.email || customerSummary.email}
+                      </p>
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-3 bg-white/10 border border-white/15 p-3.5 rounded-2xl shrink-0 backdrop-blur-xs">
+                    <div className="text-center px-3 border-r border-white/15">
+                      <p className="text-[10px] font-bold text-zinc-300 uppercase">Sessions</p>
+                      <p className="text-base font-extrabold text-white mt-0.5">
+                        {performanceStats.totalSessions}
+                      </p>
+                    </div>
                     <div className="text-center px-3 border-r border-white/15">
                       <p className="text-[10px] font-bold text-zinc-300 uppercase">Fitness Level</p>
                       <p className="text-base font-extrabold text-amber-400 mt-0.5">
@@ -1896,66 +1910,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                         {profile?.height ? `${profile.height} cm` : '160 cm'}
                       </p>
                     </div>
-                  </div>
-                </div>
-              </section>
-
-              {/* Athlete Performance Spotlight Card on Overview */}
-              <section className="rounded-3xl bg-white border border-zinc-200/80 p-6 sm:p-7 shadow-sm">
-                <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-                  <div className="space-y-1.5">
-                    <div className="flex items-center gap-2">
-                      <span className="p-1.5 rounded-lg bg-red-50 text-[#8B0000] border border-red-200">
-                        <TrendingUp className="w-4 h-4" />
-                      </span>
-                      <span className="text-xs font-bold uppercase tracking-wider text-[#8B0000]">
-                        AI Vision Performance Spotlight
-                      </span>
-                    </div>
-                    <h3 className="text-lg sm:text-xl font-extrabold text-zinc-900">
-                      {performanceStats.totalSessions > 0 ? (
-                        <>
-                          Overall Accuracy: <span className="text-emerald-700">{performanceStats.avgAccuracy}%</span> ·{' '}
-                          {performanceStats.avgAccuracy >= 90 ? 'Mastered Posture' : 'Active Calibration'}
-                        </>
-                      ) : (
-                        'Weekly Program & Camera Form Analytics'
-                      )}
-                    </h3>
-                    <p className="text-xs text-zinc-600 max-w-xl leading-relaxed">
-                      {performanceStats.totalSessions > 0 ? (
-                        <>
-                          You have logged{' '}
-                          <span className="text-zinc-900 font-bold">
-                            {performanceStats.totalSessions} workout session{performanceStats.totalSessions === 1 ? '' : 's'}
-                          </span>{' '}
-                          ({performanceStats.totalReps.toLocaleString()} tracked repetitions across {performanceStats.totalDuration} minutes). Inspect your weekly split routine, exercise mastery, and session stream.
-                        </>
-                      ) : (
-                        'View your prescribed weekly split blueprint, exercise mastery matrix, and session telemetry stream.'
-                      )}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-4 self-stretch sm:self-auto justify-between sm:justify-end">
-                    <div className="flex items-center gap-3">
-                      <div className="text-right">
-                        <p className="text-[10px] font-bold text-zinc-500 uppercase">Energy Burned</p>
-                        <p className="text-base font-extrabold text-orange-600 flex items-center justify-end gap-1">
-                          <Flame className="w-4 h-4 text-orange-500" />
-                          {performanceStats.totalKcal.toLocaleString()} kcal
-                        </p>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('performance')}
-                      className="py-2.5 px-4 rounded-xl text-xs font-bold bg-[#8B0000] hover:bg-[#700000] text-white flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
-                    >
-                      <span>View Analytics</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
                   </div>
                 </div>
               </section>
@@ -2120,44 +2074,41 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                 </div>
               </section>
 
-              {/* Profile & Training Schedule Cards */}
-              <div id="training-schedule-section" className="grid grid-cols-1 md:grid-cols-2 gap-6 scroll-mt-20">
-                {/* Workout Schedule & Commitment */}
+              {/* Profile & Gear Details */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                {/* Personal & Physical Anthropometrics */}
                 <section className="p-6 rounded-3xl bg-white border border-zinc-200/80 shadow-sm space-y-4">
                   <div className="flex items-center gap-2.5">
-                    <Calendar className="w-5 h-5 text-[#8B0000]" />
-                    <h3 className="text-base font-bold text-zinc-900">Weekly Training Schedule</h3>
+                    <User className="w-5 h-5 text-[#8B0000]" />
+                    <h3 className="text-base font-bold text-zinc-900">Personal &amp; Anthropometrics</h3>
                   </div>
 
                   <div className="p-4 rounded-2xl bg-zinc-50 border border-zinc-200/80 space-y-3">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-zinc-600 font-medium">Commitment Days:</span>
+                      <span className="text-zinc-600 font-medium">Full Name:</span>
+                      <span className="text-zinc-900 font-bold">{displayName}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-zinc-600 font-medium">Email Address:</span>
+                      <span className="text-zinc-900 font-mono font-medium">{user?.email || customerSummary.email}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-zinc-600 font-medium">Gender:</span>
+                      <span className="text-zinc-900 font-bold">{profile?.gender || 'Not specified'}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-zinc-600 font-medium">Age:</span>
+                      <span className="text-zinc-900 font-bold">{profile?.age ? `${profile.age} years old` : 'Not specified'}</span>
+                    </div>
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-zinc-600 font-medium">Weight &amp; Height:</span>
                       <span className="text-zinc-900 font-bold">
-                        {profile?.commitmentDays ? `${profile.commitmentDays} days / week` : `${trainingDays.length} days / week`}
+                        {profile?.weight ? `${profile.weight} kg` : '45 kg'} · {profile?.height ? `${profile.height} cm` : '160 cm'}
                       </span>
                     </div>
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-zinc-600 font-medium">Session Duration:</span>
-                      <span className="text-zinc-900 font-bold">{profile?.workoutDuration || '< 20 mins'}</span>
-                    </div>
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-zinc-600 font-medium">Environment:</span>
-                      <span className="text-zinc-900 font-bold">{profile?.environment || 'Home Gym'}</span>
-                    </div>
-                  </div>
-
-                  <div>
-                    <p className="text-xs font-bold text-zinc-500 uppercase tracking-wider mb-2">Prescribed Workout Days:</p>
-                    <div className="flex flex-wrap gap-2">
-                      {trainingDays.map((day: string) => (
-                        <span
-                          key={day}
-                          className="px-3 py-1.5 rounded-xl text-xs font-bold bg-red-50 text-[#8B0000] border border-red-200 flex items-center gap-1.5"
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5 text-[#8B0000]" />
-                          {day}
-                        </span>
-                      ))}
+                      <span className="text-zinc-600 font-medium">Primary Fitness Goal:</span>
+                      <span className="text-zinc-900 font-bold">{profile?.goal || 'Strength & Conditioning'}</span>
                     </div>
                   </div>
                 </section>
@@ -2195,6 +2146,17 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                             {item}
                           </span>
                         ))}
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-zinc-100 grid grid-cols-2 gap-2 text-xs">
+                      <div>
+                        <span className="text-zinc-500 block text-[11px]">Session Duration:</span>
+                        <span className="text-zinc-900 font-bold">{profile?.workoutDuration || '< 20 mins'}</span>
+                      </div>
+                      <div>
+                        <span className="text-zinc-500 block text-[11px]">Environment:</span>
+                        <span className="text-zinc-900 font-bold">{profile?.environment || 'Home Gym'}</span>
                       </div>
                     </div>
                   </div>
