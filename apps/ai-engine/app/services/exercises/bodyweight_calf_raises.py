@@ -1,17 +1,20 @@
 """
 Bodyweight Calf Raises Exercise Module
 ======================================
-Clinical-grade configuration, real-time biomechanics form analyzer,
-and rep counter for standing bodyweight calf raises targeting the
-gastrocnemius and soleus. Supports front, 45-degree, and side camera views.
+Real-time biomechanics form analyzer and rep counter for standing
+bodyweight calf raises targeting the gastrocnemius and soleus.
+Supports front, 45-degree, and side camera views with debounced
+continuous posture correction.
 """
 
 import time
+import math
+import numpy as np
 import sys
 import os
 
 sys.path.insert(0, os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")))
-from app.services.ml.pose_engine import calculate_angle, calculate_distance, calculate_angle_3d
+from app.services.ml.pose_engine import calculate_angle, calculate_angle_3d
 
 EXERCISE_NAME = "bodyweight_calf_raises"
 DISPLAY_NAME = "Bodyweight Calf Raises"
@@ -45,273 +48,270 @@ FEEDBACK_COLORS = {
 }
 
 
+class DummyPoint3D:
+    def __init__(self, x, y, z):
+        self.x = x
+        self.y = y
+        self.z = z
+
+
 def analyze_form(pose_landmarks, state: dict, current_prediction: str):
     """
-    Analyzes Bodyweight Calf Raises form and counts repetitions.
-    Tracks coordinated plantarflexion (ankle/heel/knee rise relative to grounded toes)
-    and vertical hip/shoulder elevation while enforcing straight knee alignment.
-    Supports both front-facing and side-profile camera angles.
-    Returns (state, final_prediction).
+    Analyzes bodyweight calf raises form and counts repetitions.
+    Returns (state, final_prediction_list).
     """
     now = time.time()
 
     if "reps" not in state:
         state["reps"] = 0
-    if "idle_start_time" not in state:
-        state["idle_start_time"] = now
-    if "rep_state" not in state:
-        state["rep_state"] = "down"
-    if "stage" not in state:
         state["stage"] = "down"
+        state["rep_state"] = "down"
+        state["idle_start_time"] = now
+        state["last_rep_time"] = now
+        state["override_error"] = None
+        state["override_frames"] = 0
+        state["knees_bent_frames"] = 0
+        state["lean_fwd_frames"] = 0
+        state["lean_bwd_frames"] = 0
+        state["swing_frames"] = 0
+        state["attempting_rep"] = False
+        state["max_raise"] = 0.0
 
-    if len(pose_landmarks) <= 30:
+    if len(pose_landmarks) <= 28:
         state["idle_start_time"] = now
         return state, ["not_ready"]
 
     nose = pose_landmarks[0]
-    l_sh, r_sh = pose_landmarks[11], pose_landmarks[12]
-    l_hip, r_hip = pose_landmarks[23], pose_landmarks[24]
-    l_knee, r_knee = pose_landmarks[25], pose_landmarks[26]
-    l_ank, r_ank = pose_landmarks[27], pose_landmarks[28]
-    l_heel, r_heel = pose_landmarks[29], pose_landmarks[30]
-    l_toe, r_toe = pose_landmarks[31], pose_landmarks[32]
+    ls, rs = pose_landmarks[11], pose_landmarks[12]
+    lh, rh = pose_landmarks[23], pose_landmarks[24]
+    lk, rk = pose_landmarks[25], pose_landmarks[26]
+    la, ra = pose_landmarks[27], pose_landmarks[28]
 
-    # 1. Visibility Checks (Supports both front view and side view where one leg occludes the other)
-    upper_vis = max(min(l_sh.visibility, l_hip.visibility), min(r_sh.visibility, r_hip.visibility))
-    if upper_vis < 0.45:
+    # Visibility checks with forgiving thresholds for mobile camera placements
+    upper_vis = max(min(ls.visibility, lh.visibility), min(rs.visibility, rh.visibility))
+    if upper_vis < 0.20:
         state["idle_start_time"] = now
         return state, ["not_ready"]
 
-    left_leg_vis = min(l_knee.visibility, l_ank.visibility)
-    right_leg_vis = min(r_knee.visibility, r_ank.visibility)
-    if max(left_leg_vis, right_leg_vis) < 0.35:
+    left_vis = min(lk.visibility, la.visibility)
+    right_vis = min(rk.visibility, ra.visibility)
+    if max(left_vis, right_vis) < 0.20:
         state["idle_start_time"] = now
         return state, ["legs_hidden"]
 
-    # 2. Geometric Reference Points (Visibility-weighted for side-view resilience)
-    mid_sh_x = (l_sh.x + r_sh.x) / 2.0
-    mid_sh_y = (l_sh.y + r_sh.y) / 2.0
-    mid_hip_x = (l_hip.x + r_hip.x) / 2.0
-    mid_hip_y = (l_hip.y + r_hip.y) / 2.0
+    mid_sh_x = (ls.x + rs.x) / 2.0
+    mid_sh_y = (ls.y + rs.y) / 2.0
+    mid_hip_x = (lh.x + rh.x) / 2.0
+    mid_hip_y = (lh.y + rh.y) / 2.0
 
-    if left_leg_vis >= 0.45 and right_leg_vis >= 0.45:
-        mid_knee_y = (l_knee.y + r_knee.y) / 2.0
-        mid_ank_x = (l_ank.x + r_ank.x) / 2.0
-        mid_ank_y = (l_ank.y + r_ank.y) / 2.0
-        mid_heel_y = (l_heel.y + r_heel.y) / 2.0
-        mid_toe_y = (l_toe.y + r_toe.y) / 2.0
-        knee_angle = (calculate_angle(l_hip, l_knee, l_ank) + calculate_angle(r_hip, r_knee, r_ank)) / 2.0
-    elif left_leg_vis >= right_leg_vis:
-        mid_knee_y = l_knee.y
-        mid_ank_x = l_ank.x
-        mid_ank_y = l_ank.y
-        mid_heel_y = l_heel.y
-        mid_toe_y = l_toe.y
-        knee_angle = calculate_angle(l_hip, l_knee, l_ank)
+    # Side-view resilience: track the more visible leg if one is occluded
+    if left_vis >= 0.25 and right_vis >= 0.25:
+        mid_knee_y = (lk.y + rk.y) / 2.0
+        mid_ank_y = (la.y + ra.y) / 2.0
+        mid_ank_x = (la.x + ra.x) / 2.0
+        knee_angle = (calculate_angle(lh, lk, la) + calculate_angle(rh, rk, ra)) / 2.0
+    elif left_vis >= right_vis:
+        mid_knee_y = lk.y
+        mid_ank_y = la.y
+        mid_ank_x = la.x
+        knee_angle = calculate_angle(lh, lk, la)
     else:
-        mid_knee_y = r_knee.y
-        mid_ank_x = r_ank.x
-        mid_ank_y = r_ank.y
-        mid_heel_y = r_heel.y
-        mid_toe_y = r_toe.y
-        knee_angle = calculate_angle(r_hip, r_knee, r_ank)
+        mid_knee_y = rk.y
+        mid_ank_y = ra.y
+        mid_ank_x = ra.x
+        knee_angle = calculate_angle(rh, rk, ra)
 
     torso_len = max(0.12, abs(mid_hip_y - mid_sh_y))
 
-    # Plantarflexion gap: vertical distance between grounded toes and ankle/heel
-    toe_ank_gap = mid_toe_y - mid_ank_y
-    toe_heel_gap = mid_toe_y - mid_heel_y
-
-    # 3. Initialize & Adapt Resting Standing Baseline
-    if "baseline_ank_y" not in state:
-        state["baseline_ank_y"] = mid_ank_y
-        state["baseline_knee_y"] = mid_knee_y
+    # Initialize and adapt baseline standing position
+    if "baseline_hip_y" not in state:
         state["baseline_hip_y"] = mid_hip_y
-        state["baseline_sh_y"] = mid_sh_y
-        state["baseline_toe_ank_gap"] = toe_ank_gap
-        state["baseline_toe_heel_gap"] = toe_heel_gap
-        state["baseline_torso_len"] = torso_len
-
-    prev_hip_y = state.get("prev_hip_y", mid_hip_y)
-    hip_vel = abs(mid_hip_y - prev_hip_y)
-    state["prev_hip_y"] = mid_hip_y
-
-    # Reset baseline if user steps significantly closer/further from camera
-    if abs(torso_len - state["baseline_torso_len"]) / max(0.12, state["baseline_torso_len"]) > 0.20:
-        state["baseline_ank_y"] = mid_ank_y
         state["baseline_knee_y"] = mid_knee_y
-        state["baseline_hip_y"] = mid_hip_y
-        state["baseline_sh_y"] = mid_sh_y
-        state["baseline_toe_ank_gap"] = toe_ank_gap
-        state["baseline_toe_heel_gap"] = toe_heel_gap
+        state["baseline_ank_y"] = mid_ank_y
         state["baseline_torso_len"] = torso_len
-        state["rep_state"] = "down"
+        state["lean_baseline"] = None
+        state["torso_baseline"] = None
+
+    # Reset baseline if user moved significantly closer or further
+    if abs(torso_len - state["baseline_torso_len"]) / state["baseline_torso_len"] > 0.22:
+        state["baseline_hip_y"] = mid_hip_y
+        state["baseline_knee_y"] = mid_knee_y
+        state["baseline_ank_y"] = mid_ank_y
+        state["baseline_torso_len"] = torso_len
         state["stage"] = "down"
-        state["smooth_raise"] = 0.0
+        state["rep_state"] = "down"
 
-    # If user is standing with straight knees at a lower position than initial baseline
-    # (e.g., tracking started while already on toes), quickly lock baseline to floor level.
-    if knee_angle > 155 and mid_hip_y > state["baseline_hip_y"] and mid_ank_y >= state["baseline_ank_y"] - 0.01:
-        state["baseline_ank_y"] = 0.65 * state["baseline_ank_y"] + 0.35 * mid_ank_y
-        state["baseline_knee_y"] = 0.65 * state["baseline_knee_y"] + 0.35 * mid_knee_y
-        state["baseline_hip_y"] = 0.65 * state["baseline_hip_y"] + 0.35 * mid_hip_y
-        state["baseline_sh_y"] = 0.65 * state["baseline_sh_y"] + 0.35 * mid_sh_y
-        state["baseline_toe_ank_gap"] = 0.65 * state["baseline_toe_ank_gap"] + 0.35 * toe_ank_gap
-        state["baseline_toe_heel_gap"] = 0.65 * state["baseline_toe_heel_gap"] + 0.35 * toe_heel_gap
-    elif state.get("rep_state", "down") == "down" and knee_angle > 154 and hip_vel < 0.008:
-        if mid_hip_y >= state["baseline_hip_y"] - 0.006:
-            state["baseline_ank_y"] = 0.90 * state["baseline_ank_y"] + 0.10 * mid_ank_y
-            state["baseline_knee_y"] = 0.90 * state["baseline_knee_y"] + 0.10 * mid_knee_y
-            state["baseline_hip_y"] = 0.90 * state["baseline_hip_y"] + 0.10 * mid_hip_y
-            state["baseline_sh_y"] = 0.90 * state["baseline_sh_y"] + 0.10 * mid_sh_y
-            state["baseline_toe_ank_gap"] = 0.90 * state["baseline_toe_ank_gap"] + 0.10 * toe_ank_gap
-            state["baseline_toe_heel_gap"] = 0.90 * state["baseline_toe_heel_gap"] + 0.10 * toe_heel_gap
-            state["baseline_torso_len"] = 0.92 * state["baseline_torso_len"] + 0.08 * torso_len
-        else:
-            state["baseline_ank_y"] = 0.994 * state["baseline_ank_y"] + 0.006 * mid_ank_y
-            state["baseline_knee_y"] = 0.994 * state["baseline_knee_y"] + 0.006 * mid_knee_y
-            state["baseline_hip_y"] = 0.994 * state["baseline_hip_y"] + 0.006 * mid_hip_y
-            state["baseline_sh_y"] = 0.994 * state["baseline_sh_y"] + 0.006 * mid_sh_y
-            state["baseline_toe_ank_gap"] = 0.994 * state["baseline_toe_ank_gap"] + 0.006 * toe_ank_gap
-            state["baseline_toe_heel_gap"] = 0.994 * state["baseline_toe_heel_gap"] + 0.006 * toe_heel_gap
+    # Adapt baseline in down stage when feet are flat and knees are straight
+    if state["stage"] == "down" and knee_angle > 152:
+        if mid_hip_y >= state["baseline_hip_y"] - 0.004:
+            state["baseline_hip_y"] = 0.92 * state["baseline_hip_y"] + 0.08 * mid_hip_y
+            state["baseline_knee_y"] = 0.92 * state["baseline_knee_y"] + 0.08 * mid_knee_y
+            state["baseline_ank_y"] = 0.92 * state["baseline_ank_y"] + 0.08 * mid_ank_y
 
-    # 4. Compute Normalized Calf Raise Elevation
-    # In MediaPipe, smaller Y means higher up on screen
-    ank_lift_norm = max(0.0, (state["baseline_ank_y"] - mid_ank_y) / torso_len)
-    knee_lift_norm = max(0.0, (state["baseline_knee_y"] - mid_knee_y) / torso_len)
-    hip_lift_norm = max(0.0, (state["baseline_hip_y"] - mid_hip_y) / torso_len)
-    sh_lift_norm = max(0.0, (state["baseline_sh_y"] - mid_sh_y) / torso_len)
-    plantar_ank_norm = max(0.0, (toe_ank_gap - state["baseline_toe_ank_gap"]) / torso_len)
-    plantar_heel_norm = max(0.0, (toe_heel_gap - state["baseline_toe_heel_gap"]) / torso_len)
+    hip_lift = max(0.0, (state["baseline_hip_y"] - mid_hip_y) / torso_len)
+    knee_lift = max(0.0, (state["baseline_knee_y"] - mid_knee_y) / torso_len)
+    ank_lift = max(0.0, (state["baseline_ank_y"] - mid_ank_y) / torso_len)
+    lower_lift = max(knee_lift, ank_lift)
 
-    # Cap shoulder lift by hip lift so shoulder shrugging cannot masquerade as whole-body calf elevation
-    effective_sh_lift = min(sh_lift_norm, hip_lift_norm * 1.15)
-    upper_column_lift = 0.60 * hip_lift_norm + 0.40 * effective_sh_lift
-    lower_ankle_lift = max(ank_lift_norm, plantar_ank_norm, plantar_heel_norm)
-    lower_plantar_lift = max(lower_ankle_lift, knee_lift_norm)
-
-    # Require straight knees AND genuine ankle/plantar + hip upward lift
-    if knee_angle < 146 or hip_lift_norm < 0.018 or lower_ankle_lift < 0.018:
+    # Require straight knees and synchronized lower-body and hip elevation
+    if knee_angle < 148 or lower_lift < 0.028 or hip_lift < 0.028:
         raw_raise = 0.0
     else:
-        raw_raise = 0.45 * lower_plantar_lift + 0.55 * upper_column_lift
+        raw_raise = 0.50 * lower_lift + 0.50 * hip_lift
 
     prev_smooth = state.get("smooth_raise", raw_raise)
-    smooth_raise = 0.50 * raw_raise + 0.50 * prev_smooth
+    smooth_raise = 0.55 * raw_raise + 0.45 * prev_smooth
     state["smooth_raise"] = smooth_raise
 
-    # 5. Form & Posture Checks (Debounced)
-    is_knees_bent_frame = (knee_angle < 148) and (mid_hip_y > state["baseline_hip_y"] + 0.025 * torso_len)
-    state["knees_bent_frames"] = state.get("knees_bent_frames", 0) + 1 if is_knees_bent_frame else 0
-    is_knees_bent = state["knees_bent_frames"] >= 5
+    # Continuous posture evaluation on every frame
+    active_errors = []
 
-    # Torso lean / sway checks
-    torso_dx = abs(mid_sh_x - mid_hip_x) / torso_len
-    ank_sh_dx = abs(mid_sh_x - mid_ank_x) / torso_len
-    torso_ratio = torso_len / max(0.12, state.get("baseline_torso_len", torso_len))
-    nose_sh_gap = (mid_sh_y - nose.y) / torso_len
+    # Rule 1: Bent knees during calf raises
+    if knee_angle < 150:
+        state["knees_bent_frames"] += 1
+    else:
+        state["knees_bent_frames"] = 0
 
-    is_leaning_forward_frame = (torso_ratio < 0.76 and nose_sh_gap < 0.42) or (torso_dx > 0.34 and nose.y > l_sh.y - 0.08 * torso_len)
-    is_leaning_backward_frame = (torso_dx > 0.34 and nose_sh_gap > 0.82)
+    if state["knees_bent_frames"] >= 4:
+        active_errors.append("knees_bent")
 
-    state["lean_fwd_frames"] = state.get("lean_fwd_frames", 0) + 1 if is_leaning_forward_frame else 0
-    state["lean_bwd_frames"] = state.get("lean_bwd_frames", 0) + 1 if is_leaning_backward_frame else 0
-    is_leaning_forward = state["lean_fwd_frames"] >= 6
-    is_leaning_backward = state["lean_bwd_frames"] >= 6
+    # Rule 2: Multi-angle directional lean and sway checks
+    shoulder_span = abs(ls.x - rs.x)
+    is_side_profile = shoulder_span < 0.08
 
-    prev_hip_x = state.get("prev_hip_x", mid_hip_x)
-    hip_lateral_vel = abs(mid_hip_x - prev_hip_x) / torso_len
-    state["prev_hip_x"] = mid_hip_x
-    is_swinging_frame = (hip_lateral_vel > 0.14) or (ank_sh_dx > 0.42)
-    state["swing_frames"] = state.get("swing_frames", 0) + 1 if is_swinging_frame else 0
-    is_swinging = state["swing_frames"] >= 5
+    is_lean_fwd = False
+    is_lean_bwd = False
+    is_sway = False
 
-    is_active = smooth_raise > 0.032 or state.get("rep_state", "down") == "up" or state.get("attempting_rep", False)
+    if is_side_profile:
+        # Side view: pitch is measured in camera plane (X-Y)
+        facing_right = nose.x > mid_sh_x
+        sh_hip_dx = mid_sh_x - mid_hip_x
+        pitch_deg = math.degrees(math.atan2(abs(sh_hip_dx), torso_len))
+        if pitch_deg > 14.0:
+            if (facing_right and sh_hip_dx > 0) or (not facing_right and sh_hip_dx < 0):
+                is_lean_fwd = True
+            else:
+                is_lean_bwd = True
+    else:
+        # Front / 45-degree view: pitch in 3D Y-Z plane
+        v_left_yz = DummyPoint3D(0, lh.y - 1.0, lh.z)
+        lh_yz = DummyPoint3D(0, lh.y, lh.z)
+        ls_yz = DummyPoint3D(0, ls.y, ls.z)
+        l_torso_lean = calculate_angle_3d(v_left_yz, lh_yz, ls_yz)
+        v_right_yz = DummyPoint3D(0, rh.y - 1.0, rh.z)
+        rh_yz = DummyPoint3D(0, rh.y, rh.z)
+        rs_yz = DummyPoint3D(0, rs.y, rs.z)
+        r_torso_lean = calculate_angle_3d(v_right_yz, rh_yz, rs_yz)
+        avg_torso_lean = (l_torso_lean + r_torso_lean) / 2.0
 
-    current_violations = []
-    if is_knees_bent:
-        current_violations.append("knees_bent")
-    elif is_active:
-        if is_swinging:
-            current_violations.append("swinging_body")
-        elif is_leaning_forward:
-            current_violations.append("leaning_forward")
-        elif is_leaning_backward:
-            current_violations.append("leaning_backward")
+        if state["lean_baseline"] is None:
+            state["lean_baseline"] = avg_torso_lean
+        elif state["stage"] == "down" and not active_errors:
+            state["lean_baseline"] = state["lean_baseline"] * 0.95 + avg_torso_lean * 0.05
 
-    if current_violations:
-        state["rep_has_error"] = True
+        lean_dev = abs(avg_torso_lean - state["lean_baseline"])
+        z_diff = ((ls.z + rs.z) / 2.0) - ((lh.z + rh.z) / 2.0)
+        if z_diff < -0.04 and lean_dev > 12.0:
+            is_lean_fwd = True
+        elif z_diff > 0.04 and lean_dev > 11.0:
+            is_lean_bwd = True
 
-    # 6. Rep Counting State Machine
-    PEAK_THRESHOLD = 0.068
-    BOTTOM_THRESHOLD = 0.036
-    ATTEMPT_THRESHOLD = 0.042
+        lateral_offset = abs(mid_sh_x - mid_hip_x) / torso_len
+        if lateral_offset > 0.24:
+            is_sway = True
 
-    if state["rep_state"] == "down":
-        if smooth_raise > ATTEMPT_THRESHOLD and not is_knees_bent:
+    if is_lean_fwd:
+        state["lean_fwd_frames"] += 1
+        state["lean_bwd_frames"] = 0
+        state["swing_frames"] = 0
+    elif is_lean_bwd:
+        state["lean_bwd_frames"] += 1
+        state["lean_fwd_frames"] = 0
+        state["swing_frames"] = 0
+    elif is_sway:
+        state["swing_frames"] += 1
+        state["lean_fwd_frames"] = 0
+        state["lean_bwd_frames"] = 0
+    else:
+        state["lean_fwd_frames"] = 0
+        state["lean_bwd_frames"] = 0
+        state["swing_frames"] = 0
+
+    if state["lean_fwd_frames"] >= 5:
+        active_errors.append("leaning_forward")
+    elif state["lean_bwd_frames"] >= 5:
+        active_errors.append("leaning_backward")
+    elif state["swing_frames"] >= 5:
+        active_errors.append("swinging_body")
+
+    # Rep state machine
+    UP_THRESH = 0.045
+    DOWN_THRESH = 0.020
+
+    if state["stage"] == "down":
+        if smooth_raise >= 0.030 and not active_errors:
             if not state.get("attempting_rep", False):
                 state["attempting_rep"] = True
                 state["rep_start_time"] = now
             state["max_raise"] = max(state.get("max_raise", 0.0), smooth_raise)
 
-        if smooth_raise >= PEAK_THRESHOLD and not is_knees_bent:
-            state["up_confirm_frames"] = state.get("up_confirm_frames", 0) + 1
-            if state["up_confirm_frames"] >= 2:
-                state["rep_state"] = "up"
-                state["stage"] = "up"
-                state["down_confirm_frames"] = 0
-                state["rep_has_error"] = len(current_violations) > 0
-                state["idle_start_time"] = now
-        else:
-            state["up_confirm_frames"] = 0
-            if state.get("attempting_rep", False) and smooth_raise < 0.024:
-                if state.get("max_raise", 0.0) > 0.044:
-                    state["Feedback_override"] = "incomplete_rep"
-                    state["override_time"] = now
-                state["attempting_rep"] = False
-                state["max_raise"] = 0.0
+        if smooth_raise >= UP_THRESH and not active_errors:
+            state["stage"] = "up"
+            state["rep_state"] = "up"
+            state["rep_start_time"] = state.get("rep_start_time", now)
+            state["max_raise"] = max(state.get("max_raise", 0.0), smooth_raise)
+            state["rep_has_error"] = False
+            state["idle_start_time"] = now
+            state["attempting_rep"] = False
+        elif state.get("attempting_rep", False) and smooth_raise <= DOWN_THRESH:
+            if state.get("max_raise", 0.0) >= 0.030:
+                state["override_error"] = "incomplete_rep"
+                state["override_frames"] = 14
+            state["attempting_rep"] = False
+            state["max_raise"] = 0.0
+            state.pop("rep_start_time", None)
 
-    elif state["rep_state"] == "up":
+    elif state["stage"] == "up":
         state["idle_start_time"] = now
         state["max_raise"] = max(state.get("max_raise", 0.0), smooth_raise)
+        if len(active_errors) > 0:
+            state["rep_has_error"] = True
 
-        if smooth_raise <= BOTTOM_THRESHOLD:
-            state["down_confirm_frames"] = state.get("down_confirm_frames", 0) + 1
-            if state["down_confirm_frames"] >= 2:
-                state["rep_state"] = "down"
-                state["stage"] = "down"
-                state["up_confirm_frames"] = 0
-                state["attempting_rep"] = False
-                state["max_raise"] = 0.0
-
-                rep_duration = now - state.get("rep_start_time", now - 1.5)
-                if rep_duration < 0.50:
-                    state["Feedback_override"] = "too_fast"
-                    state["override_time"] = now
+        if smooth_raise <= DOWN_THRESH:
+            state["stage"] = "down"
+            state["rep_state"] = "down"
+            rep_dur = now - state.get("rep_start_time", now - 1.2)
+            if state.get("max_raise", 0.0) < 0.052:
+                state["override_error"] = "incomplete_rep"
+                state["override_frames"] = 14
+            elif rep_dur < 0.50:
+                state["override_error"] = "too_fast"
+                state["override_frames"] = 14
+            else:
+                state["reps"] += 1
+                if state.get("rep_has_error", False) and active_errors:
+                    state["override_error"] = active_errors[0]
                 else:
-                    state["reps"] = state.get("reps", 0) + 1
-                    state["Feedback_override"] = "good_form"
-                    state["override_time"] = now
-                state["rep_has_error"] = False
-        else:
-            state["down_confirm_frames"] = 0
+                    state["override_error"] = "good_form"
+                state["override_frames"] = 14
+            state.pop("rep_start_time", None)
+            state["max_raise"] = 0.0
+            state["attempting_rep"] = False
 
-    # 7. Final Feedback Priority Resolution
-    if "Feedback_override" in state and (now - state.get("override_time", 0) < 1.4):
-        if state["Feedback_override"] in ["incomplete_rep", "too_fast"] and not current_violations:
-            return state, [state["Feedback_override"]]
-
-    if current_violations:
+    # Resolve final prediction list
+    if state["override_frames"] > 0:
+        final_prediction = [state["override_error"]]
+        state["override_frames"] -= 1
+    elif active_errors:
+        final_prediction = active_errors
         state["idle_start_time"] = now
-        return state, current_violations
-
-    if state["rep_state"] == "up" or smooth_raise > 0.036:
+    elif state["stage"] == "up" or smooth_raise > 0.030:
+        final_prediction = ["good_form"]
         state["idle_start_time"] = now
-        return state, ["good_form"]
+    elif now - state["idle_start_time"] > 4.5:
+        final_prediction = ["lazy_idling"]
+    else:
+        final_prediction = ["idling"]
 
-    if "Feedback_override" in state and state["Feedback_override"] == "good_form" and (now - state.get("override_time", 0) < 1.2):
-        return state, ["good_form"]
-
-    if now - state["idle_start_time"] > 5.0:
-        return state, ["lazy_idling"]
-    return state, ["idling"]
+    return state, final_prediction
