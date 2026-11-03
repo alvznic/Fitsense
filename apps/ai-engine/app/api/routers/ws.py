@@ -53,6 +53,8 @@ def load_exercise_model(exercise_name: str):
         internal_name = "bodyweight_push_ups"
     elif "shrug" in clean_exercise:
         internal_name = "dumbbell_shrugs"
+    elif "calf" in clean_exercise:
+        internal_name = "bodyweight_calf_raises"
     else:
         internal_name = clean_exercise
 

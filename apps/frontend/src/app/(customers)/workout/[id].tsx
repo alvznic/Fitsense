@@ -213,7 +213,9 @@ export default function WorkoutDetailsScreen() {
                        ? 'bodyweight_push_ups' 
                        : rawName.toLowerCase().includes('shrug')
                          ? 'dumbbell_shrugs'
-                         : 'dumbbell_bicep_curls';
+                         : rawName.toLowerCase().includes('calf')
+                           ? 'bodyweight_calf_raises'
+                           : 'dumbbell_bicep_curls';
 
              router.push({ 
                pathname: '/(customers)/workout/tracker', 
