@@ -2418,7 +2418,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       Subscribe Monthly
                     </button>
                     <p className="text-[11px] text-center text-zinc-500 mt-2">
-                    <p className="text-[11px] text-center text-zinc-500 mt-2">
                       Billed monthly (₱299/mo) - Cancel anytime
                     </p>
                     <div className="mt-3.5 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
@@ -2430,7 +2429,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">GrabPay</span>
                       </div>
                     </div>
-                    </p>
                   </div>
                 </div>
               </RevealBlock>
@@ -2508,7 +2506,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       Subscribe Yearly - Save 33%
                     </button>
                     <p className="text-[11px] text-center text-zinc-500 mt-2">
-                    <p className="text-[11px] text-center text-zinc-500 mt-2">
                       Billed annually (₱2,399/yr) - Cancel anytime
                     </p>
                     <div className="mt-3.5 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
@@ -2520,7 +2517,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">GrabPay</span>
                       </div>
                     </div>
-                    </p>
                   </div>
                 </div>
               </RevealBlock>
