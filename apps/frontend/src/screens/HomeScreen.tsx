@@ -40,6 +40,13 @@ export const EXERCISES: ExerciseMetadata[] = [
         description: 'The ultimate chest builder. Keep your core tight and body straight.',
         color: '#1E1E24',
         shadowColor: '#FFB800', // Gold/Orange glow
+    },
+    {
+        id: 'dumbbell_shrugs',
+        title: 'DUMBBELL SHRUGS',
+        description: 'Isolate your upper traps. Elevate your shoulders high without bending your arms.',
+        color: '#1E1E24',
+        shadowColor: '#10B981', // Emerald Green glow
     }
 ];
 

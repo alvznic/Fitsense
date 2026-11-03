@@ -29,6 +29,9 @@ const getExerciseMeta = (id: string) => {
         'squat': { title: 'BODYWEIGHT SQUATS', shadowColor: '#FF0055' },
         'deadlift': { title: 'BARBELL DEADLIFT', shadowColor: '#10B981' },
         'barbell_deadlift': { title: 'BARBELL DEADLIFT', shadowColor: '#10B981' },
+        'dumbbell_shrugs': { title: 'DUMBBELL SHRUGS', shadowColor: '#10B981' },
+        'dumbbell_shrug': { title: 'DUMBBELL SHRUGS', shadowColor: '#10B981' },
+        'shrug': { title: 'DUMBBELL SHRUGS', shadowColor: '#10B981' },
     };
     return map[id] || { title: 'WORKOUT', shadowColor: '#00F0FF' };
 };
@@ -46,6 +49,9 @@ const defaultRepsMap: Record<string, number> = {
     'squat': 15,
     'deadlift': 8,
     'barbell_deadlift': 8,
+    'dumbbell_shrugs': 12,
+    'dumbbell_shrug': 12,
+    'shrug': 12,
 };
 
 // Trained exercise feedback cues strictly from the AI engine modules (bicep_curl.py, lateral_raise.py, bodyweight_squats.py)
@@ -61,8 +67,8 @@ const TRAINED_VIOLATIONS_MAP: Record<string, TrainedViolationInfo> = {
         feedback: "Don't lift higher than your shoulders!",
     },
     bent_arms: {
-        title: 'Bent Arms',
-        feedback: 'Keep your arms mostly straight!',
+        title: 'Bent/Flared Arms',
+        feedback: 'Keep your arms down and mostly straight!',
     },
     swinging_body: {
         title: 'Body Swinging',
@@ -139,6 +145,12 @@ const TRAINED_VIOLATIONS_MAP: Record<string, TrainedViolationInfo> = {
     elbows_flared: {
         title: 'Flared Elbows',
         feedback: 'Keep your elbows slightly in front of you.',
+    },
+
+    // Dumbbell Shrugs (dumbbell_shrugs.py)
+    uneven_shrug: {
+        title: 'Uneven Shrug',
+        feedback: 'Shrug both shoulders up evenly!',
     },
 
     // Bodyweight Squats (bodyweight_squats.py)

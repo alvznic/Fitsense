@@ -81,6 +81,14 @@ export default function ScanScreen() {
       icon: 'body-outline',
       badgeColor: '#059669',
     },
+    {
+      id: 'dumbbell_shrugs',
+      title: 'Dumbbell Shrugs',
+      muscleGroup: 'Upper Back & Traps',
+      trackingPoints: 'Trapezius elevation, arm straightness, torso sway stability',
+      icon: 'fitness-outline',
+      badgeColor: '#10B981',
+    },
   ];
 
   return (

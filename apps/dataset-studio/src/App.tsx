@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Login } from './components/Login';
 import { Layout } from './components/Layout';
 import { LandingPage } from './pages/LandingPage';
@@ -16,13 +16,28 @@ const LOGIN_ROUTES = ['login', 'admin', 'admin-login'];
 
 type RouteMode = 'landing' | 'login' | 'admin';
 
-function resolveRouteMode(): RouteMode {
+function hasStoredSession(): boolean {
+  try {
+    return Boolean(
+      localStorage.getItem('fitsense_admin_token') &&
+      localStorage.getItem('fitsense_admin_user')
+    );
+  } catch {
+    return false;
+  }
+}
+
+function resolveRouteMode(isAuthenticated: boolean = hasStoredSession()): RouteMode {
   try {
     const rawHash = window.location.hash.replace(/^#\/?/, '').trim();
     const hashKey = rawHash.split('?')[0].toLowerCase();
     const pathKey = window.location.pathname.replace(/^\//, '').trim().toLowerCase();
 
     if (VALID_PAGES.includes(hashKey as PageKey) || VALID_PAGES.includes(pathKey as PageKey)) {
+      if (!isAuthenticated) {
+        window.history.replaceState(null, '', '/');
+        return 'landing';
+      }
       return 'admin';
     }
 
@@ -74,6 +89,13 @@ function App() {
     localStorage.getItem('fitsense_admin_token')
   );
 
+  const isAuthenticated = Boolean(currentUser && authToken);
+  const isAuthenticatedRef = useRef<boolean>(isAuthenticated);
+
+  useEffect(() => {
+    isAuthenticatedRef.current = isAuthenticated;
+  }, [isAuthenticated]);
+
   const [activePage, setActivePage] = useState<PageKey>(getInitialPage);
   const [selectedDatasetExercise, setSelectedDatasetExercise] = useState<string | null>(() => {
     try {
@@ -103,6 +125,7 @@ function App() {
   };
 
   const handleLoginSuccess = (user: any, token: string) => {
+    isAuthenticatedRef.current = true;
     setCurrentUser(user);
     setAuthToken(token);
     const targetPage: PageKey = VALID_PAGES.includes(activePage) ? activePage : 'dashboard';
@@ -117,17 +140,36 @@ function App() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('fitsense_admin_token');
-    localStorage.removeItem('fitsense_admin_user');
-    localStorage.removeItem('fitsense_admin_page');
-    localStorage.removeItem('fitsense_admin_selected_exercise');
+    isAuthenticatedRef.current = false;
+    try {
+      localStorage.removeItem('fitsense_admin_token');
+      localStorage.removeItem('fitsense_admin_user');
+      localStorage.removeItem('fitsense_admin_page');
+      localStorage.removeItem('fitsense_admin_selected_exercise');
+    } catch {
+      // Ignore storage errors when restricted
+    }
     setCurrentUser(null);
     setAuthToken(null);
-    setRouteMode('login');
-    window.location.hash = 'login';
+    setSelectedDatasetExercise(null);
+    setActivePage('dashboard');
+    setRouteMode('landing');
+    try {
+      window.history.replaceState(null, '', '/');
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    } catch {
+      // Ignore history API errors when restricted
+    }
   };
 
   const handleNavigate = (page: PageKey, exerciseId?: string | number) => {
+    if (!isAuthenticatedRef.current) {
+      setRouteMode('landing');
+      try {
+        window.history.replaceState(null, '', '/');
+      } catch {}
+      return;
+    }
     setActivePage(page);
     setRouteMode('admin');
     try {
@@ -153,8 +195,13 @@ function App() {
 
   useEffect(() => {
     const syncRouteFromLocation = () => {
-      const nextMode = resolveRouteMode();
+      const authed = isAuthenticatedRef.current || hasStoredSession();
+      const nextMode = resolveRouteMode(authed);
       setRouteMode(nextMode);
+
+      if (!authed) {
+        return;
+      }
 
       const rawHash = window.location.hash.replace(/^#\/?/, '').trim();
       const pageKey = rawHash.split('?')[0].toLowerCase() as PageKey;
@@ -186,8 +233,13 @@ function App() {
     };
   }, []);
 
-  if (routeMode === 'landing') {
-    return <LandingPage onAdminLogin={handleOpenAdminLogin} />;
+  if (routeMode === 'landing' || (routeMode === 'admin' && !isAuthenticated)) {
+    return (
+      <LandingPage
+        onAdminLogin={handleOpenAdminLogin}
+        onLoginSuccess={handleLoginSuccess}
+      />
+    );
   }
 
   if (routeMode === 'login' || !currentUser || !authToken) {

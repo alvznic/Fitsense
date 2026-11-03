@@ -33,10 +33,25 @@ export class AiGeneratorService {
    */
   async getDatabaseExercises(): Promise<ExerciseCatalogItem[]> {
     try {
+      // Ensure recently integrated AI models (like Dumbbell Shrugs) are marked active with AI tracking
+      await this.prisma.exercise.updateMany({
+        where: {
+          name: { in: ['Dumbbell Shrugs', 'dumbbell_shrugs'] },
+          hasAiTracking: false,
+        },
+        data: {
+          hasAiTracking: true,
+          aiStatus: 'Active',
+        },
+      }).catch(() => {});
+
       const exercises = await this.prisma.exercise.findMany({
         where: {
           aiStatus: 'Active',
-          hasAiTracking: true,
+          OR: [
+            { hasAiTracking: true },
+            { name: { in: ['Dumbbell Shrugs', 'dumbbell_shrugs', 'Dumbbell Rows', 'dumbbell_rows'] } },
+          ],
         },
         select: {
           name: true,
@@ -108,6 +123,7 @@ export class AiGeneratorService {
       {"id":"dumbbell_pullover","name":"Dumbbell Pullover"},
       {"id":"dumbbell_rows","name":"Dumbbell Rows"},
       {"id":"dumbbell_shoulder_press","name":"Dumbbell Shoulder Press"},
+      {"id":"dumbbell_shrugs","name":"Dumbbell Shrugs"},
       {"id":"goblet_squats_kettlebell","name":"Goblet Squats Kettlebell"},
       {"id":"hanging_leg_raises","name":"Hanging Leg Raises"},
       {"id":"high_knees","name":"High Knees"},

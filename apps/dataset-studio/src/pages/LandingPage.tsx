@@ -8,7 +8,6 @@ import {
   ShieldCheck,
   Smartphone,
   Cpu,
-  Database,
   Menu,
   X,
   ChevronRight,
@@ -29,9 +28,11 @@ import ctaBannerImg from '../assets/cta-banner.jpg';
 import scanFrontImg from '../assets/scan-front.jpg';
 import scanSideImg from '../assets/scan-side.jpg';
 import scanBackImg from '../assets/scan-back.jpg';
+import { AdminLoginModal } from '../components/Login';
 
 interface LandingPageProps {
   onAdminLogin: () => void;
+  onLoginSuccess?: (user: any, token: string) => void;
 }
 
 interface RevealBlockProps {
@@ -242,14 +243,13 @@ const HERO_STRIP_INDICATORS = [
   { icon: Camera, label: '33-Point Pose Tracking' },
   { icon: Activity, label: 'Real-Time Form Cues' },
   { icon: ScanLine, label: '3-Angle Body Scanner' },
-  { icon: Dumbbell, label: '7-Day Adaptive Splits' },
-  { icon: TrendingUp, label: 'Form Accuracy Logs' },
-  { icon: Database, label: 'Pose Dataset Studio' },
+  { icon: Dumbbell, label: '7-Day Workout Plans' },
+  { icon: TrendingUp, label: 'Workout Progress Logs' },
+  { icon: ShieldCheck, label: 'No Wearables Needed' },
 ];
 
 interface CapabilityCardData {
   id: string;
-  indexLabel: string;
   category: string;
   heroValue: string;
   heroUnit: string;
@@ -264,98 +264,94 @@ interface CapabilityCardData {
 const CAPABILITY_CARDS: CapabilityCardData[] = [
   {
     id: 'form-correction',
-    indexLabel: '01',
-    category: 'AI Vision Engine',
-    heroValue: '33',
-    heroUnit: 'Pose Keypoints',
+    category: 'Real-Time Coaching',
+    heroValue: 'Live',
+    heroUnit: 'Form Feedback',
     icon: Camera,
     title: 'AI Form Correction',
     subtitle:
-      'Real-time skeletal joint tracking through your mobile camera to verify posture and full range of motion.',
+      'Guides your exercise posture and movement range in real time using your phone camera.',
     liveSummary:
-      'Continuously computes shoulder, elbow, hip, and knee angles at 30 FPS to confirm starting posture stability and reject partial or momentum-assisted reps.',
+      'Tracks your key body joints during each set to help you maintain proper starting posture, complete full repetitions, and avoid swinging.',
     specs: [
-      { label: 'Posture Gate', value: '3.0s Lock' },
-      { label: 'Rep Check', value: 'Full ROM' },
-      { label: 'Feedback', value: 'Live Audio & HUD' },
+      { label: 'Setup', value: 'Phone Camera' },
+      { label: 'Guidance', value: 'Voice & Visual Cues' },
+      { label: 'Rep Counting', value: 'Full Range of Motion' },
     ],
     highlights: [
-      'Tracks shoulder, elbow, hip, and knee angles',
-      'Flags torso swinging and partial lockouts',
-      'Counts only biomechanically valid repetitions',
-      'Requires zero wearable sensors or extra hardware',
+      'Checks your starting posture before each set begins',
+      'Guides you through a full, controlled range of motion',
+      'Alerts you when swinging or incomplete reps occur',
+      'Works with your phone camera without extra sensors',
     ],
   },
   {
     id: 'workout-recommendations',
-    indexLabel: '02',
-    category: 'Adaptive Splits',
+    category: 'Custom Routines',
     heroValue: '7-Day',
-    heroUnit: 'Dynamic Plan',
+    heroUnit: 'Workout Plan',
     icon: Dumbbell,
     title: 'Personalized Workouts',
     subtitle:
-      'Weekly training schedules tailored to your primary fitness goal, experience level, and available gear.',
+      'Builds weekly workout routines around your fitness goals, experience level, and available equipment.',
     liveSummary:
-      'Generates balanced weekly push, pull, lower-body, and recovery sessions strictly around your selected equipment while protecting completed workout logs.',
+      'Creates a balanced 7-day schedule tailored to your goals and gear while keeping your completed workouts saved when updating your plan.',
     specs: [
-      { label: 'Equipment', value: '5+ Gear Modes' },
-      { label: 'Pacing', value: 'Rest Timers' },
-      { label: 'History', value: 'Auto-Locked' },
+      { label: 'Schedule', value: '7-Day Weekly Plan' },
+      { label: 'Equipment', value: 'Home or Gym Gear' },
+      { label: 'Pacing', value: 'Guided Rest Timers' },
     ],
     highlights: [
-      'Matches primary goal and training experience',
-      'Adapts to bodyweight, dumbbells, or barbells',
-      'Locks completed workout days on regeneration',
+      'Matches your fitness goal and experience level',
+      'Adapts to bodyweight, dumbbells, or gym equipment',
+      'Keeps completed workout days saved when regenerating',
       'Includes active recovery on non-training days',
     ],
   },
   {
     id: 'body-scanning',
-    indexLabel: '03',
-    category: 'Posture Analysis',
+    category: 'Posture Assessment',
     heroValue: '3-Angle',
-    heroUnit: 'Body Capture',
+    heroUnit: 'Body Scan',
     icon: ScanLine,
     title: 'AI Body Scanning',
     subtitle:
-      'Multi-angle front, side, and back posture scanning with automated somatotype frame assessment.',
+      'Uses front, side, and back photos to assess your posture and help tailor your training plan.',
     liveSummary:
-      'Guides you through coronal, sagittal, and posterior full-body captures to evaluate bilateral symmetry, spinal alignment, and baseline training volume.',
+      'Guides you through capturing front, side, and back views to review shoulder balance, back posture, and overall body proportions.',
     specs: [
-      { label: 'Planes', value: 'Front · Side · Back' },
-      { label: 'Alignment', value: 'Spine & Hips' },
-      { label: 'Classification', value: 'Somatotype' },
+      { label: 'Views', value: 'Front · Side · Back' },
+      { label: 'Focus', value: 'Posture & Alignment' },
+      { label: 'Purpose', value: 'Plan Personalization' },
     ],
     highlights: [
-      'Guided camera framing for 3 capture angles',
-      'Evaluates shoulder level and pelvic tilt',
-      'Identifies ectomorph, mesomorph, or endomorph traits',
-      'Calibrates baseline weekly training volume',
+      'Simple guided framing for front, side, and back views',
+      'Reviews shoulder balance and overall posture alignment',
+      'Helps tailor weekly workout volume and focus areas',
+      'Supports posture awareness alongside your workouts',
     ],
   },
   {
     id: 'progress-tracking',
-    indexLabel: '04',
-    category: 'Mastery Telemetry',
-    heroValue: '98%',
-    heroUnit: 'Precision Log',
+    category: 'Workout History',
+    heroValue: 'Daily',
+    heroUnit: 'Session Logs',
     icon: TrendingUp,
     title: 'Progress Tracking',
     subtitle:
-      'Post-set form accuracy scoring, weekly volume adherence, and real-time Admin Studio synchronization.',
+      'Keeps a clear record of your completed workouts, sets, reps, and form feedback over time.',
     liveSummary:
-      'Aggregates per-set joint accuracy scores and completed repetition volume into weekly mastery trends shared between your mobile app and the Admin Studio.',
+      'Saves your completed sessions, repetition counts, and post-set form summaries so you can stay consistent and see your improvement week by week.',
     specs: [
-      { label: 'Scoring', value: 'Form Accuracy %' },
-      { label: 'Checklist', value: 'Prescribed vs. Done' },
-      { label: 'Portal Sync', value: 'Admin Studio' },
+      { label: 'History', value: 'Completed Sessions' },
+      { label: 'Feedback', value: 'Post-Set Form Summary' },
+      { label: 'Consistency', value: 'Weekly Progress' },
     ],
     highlights: [
-      'Records form accuracy score after every set',
-      'Compares prescribed vs. completed weekly sets',
-      'Highlights movement patterns needing refinement',
-      'Syncs athlete telemetry with the Admin Studio',
+      'Saves form feedback and rep counts after every set',
+      'Tracks completed workouts across your weekly schedule',
+      'Highlights exercises where your form is improving',
+      'Keeps your training history organized in one place',
     ],
   },
 ];
@@ -375,35 +371,35 @@ const WORKFLOW_STEPS: WorkflowStep[] = [
     number: '01',
     title: 'Set Your Fitness Goals',
     summary:
-      'Configure your training profile by selecting your primary objective, weekly training days, available equipment, and completing an optional 3-angle AI body scan.',
+      'Tell FitSense about your fitness goals, available equipment, and preferred training days, with an optional 3-angle body scan.',
     userInputs: [
-      'Primary goal: Muscle Building, Strength, Weight Loss, or Endurance',
-      'Equipment access: Bodyweight, Dumbbells, Barbell, Kettlebell, or Resistance Bands',
-      'Weekly availability: Choose your active training days and rest days',
+      'Choose your main goal: build muscle, gain strength, lose weight, or improve endurance',
+      'Select the equipment you have at home or in the gym',
+      'Pick the days of the week you want to work out',
     ],
     systemOutput:
-      'Calibrates baseline exercise difficulty, target repetition ranges, and somatotype recovery pacing.',
-    screenPreviewTitle: 'Athlete Onboarding & Scan Profile',
+      'Uses your preferences to match exercises, sets, and rest times to your fitness level and schedule.',
+    screenPreviewTitle: 'Your Training Profile',
     screenPreviewItems: [
-      { label: 'Selected Objective', value: 'Muscle Building & Posture Alignment' },
-      { label: 'Available Equipment', value: 'Dumbbells + Bodyweight' },
-      { label: 'Training Schedule', value: 'Mon · Tue · Thu · Fri · Sat' },
-      { label: 'Body Scan Assessment', value: 'Front, Side & Back Posture Captured' },
+      { label: 'Fitness Goal', value: 'Build Muscle & Improve Posture' },
+      { label: 'Available Equipment', value: 'Dumbbells & Bodyweight' },
+      { label: 'Training Days', value: 'Your Chosen Training Days' },
+      { label: 'Optional Body Scan', value: 'Front, Side & Back Views Completed' },
     ],
   },
   {
     number: '02',
     title: 'Receive Personalized Workouts',
     summary:
-      'Access a structured 7-day workout schedule where every training day includes prescribed movements, target sets and reps, rest timers, and instructor reference videos.',
+      'Follow a clear 7-day workout plan with daily exercises, target sets and reps, rest timers, and demonstration videos.',
     userInputs: [
-      'Select any training day on the 7-day schedule ribbon',
-      'Inspect exercise form guides, primary muscle targets, and reference videos',
-      'Check off completed sets manually or launch the AI camera tracker',
+      'Open your workout for the day on the 7-day schedule',
+      'Watch short exercise demonstration videos and form tips',
+      'Log completed sets manually or start the AI camera coach',
     ],
     systemOutput:
-      'Generates balanced push, pull, lower-body, and core routines while protecting completed workout history.',
-    screenPreviewTitle: 'Daily Prescribed Routine',
+      'Organizes your weekly workouts and rest days while keeping your completed sessions saved.',
+    screenPreviewTitle: 'Today’s Workout Plan',
     screenPreviewItems: [
       { label: '01. Dumbbell Shoulder Press', value: '4 sets × 12 reps · 60s rest' },
       { label: '02. Dumbbell Lateral Raises', value: '3 sets × 15 reps · 45s rest' },
@@ -415,20 +411,20 @@ const WORKFLOW_STEPS: WorkflowStep[] = [
     number: '03',
     title: 'Improve Your Exercise Form',
     summary:
-      'Open the AI camera tracker during your set to detect 33 skeletal keypoints in real time, count valid repetitions automatically, and receive immediate posture corrections.',
+      'Use your phone camera during exercises to count repetitions automatically and get real-time tips on your posture and movement.',
     userInputs: [
-      'Position your phone camera so your full movement range is visible',
-      'Hold starting form briefly to lock in posture calibration',
-      'Perform repetitions while monitoring live visual and audio form cues',
+      'Place your phone so your full body is visible on screen',
+      'Get into your starting position to begin tracking',
+      'Follow live on-screen and voice cues as you complete each rep',
     ],
     systemOutput:
-      'Logs rep counts, flags incomplete lockouts or momentum swinging, and saves session form accuracy to your history.',
-    screenPreviewTitle: 'Live AI Camera Telemetry',
+      'Counts completed reps, reminds you to use a full range of motion, and saves your workout summary.',
+    screenPreviewTitle: 'Live Camera Form Coach',
     screenPreviewItems: [
-      { label: 'Pose Landmark Tracking', value: '33 Keypoints Active (MediaPipe)' },
-      { label: 'Repetition Validation', value: 'Full Range of Motion Required' },
-      { label: 'Real-Time Correction', value: 'Alerts on Torso Sway & Partial Reps' },
-      { label: 'Post-Set Summary', value: 'Form Accuracy % Saved to History' },
+      { label: 'Camera Tracking', value: 'Real-Time Joint & Posture Guide' },
+      { label: 'Rep Counting', value: 'Counts Full, Controlled Reps' },
+      { label: 'Live Coaching', value: 'Helpful Posture & Pace Reminders' },
+      { label: 'Workout Summary', value: 'Session Saved to Your History' },
     ],
   },
 ];
@@ -437,20 +433,20 @@ const SCAN_ANGLES = [
   {
     key: 'Front View',
     image: scanFrontImg,
-    check: 'Clavicle & Shoulder Symmetry',
-    finding: 'Balanced bilateral alignment · Mesomorph-leaning frame',
+    check: 'Shoulder & Hip Alignment',
+    finding: 'Balanced posture alignment · Personalized split ready',
   },
   {
     key: 'Side View',
     image: scanSideImg,
-    check: 'Cervical & Lumbar Curvature',
-    finding: 'Neutral thoracic posture · Core stability focus assigned',
+    check: 'Back & Core Posture',
+    finding: 'Natural spine alignment · Core stability focus',
   },
   {
     key: 'Back View',
     image: scanBackImg,
-    check: 'Scapular & Hip Leveling',
-    finding: 'Even posterior chain balance · Upper-pull volume calibrated',
+    check: 'Upper Back & Hip Balance',
+    finding: 'Even shoulder and hip level · Balanced upper-body plan',
   },
 ];
 
@@ -463,37 +459,40 @@ interface FaqItem {
 const FAQ_ITEMS: FaqItem[] = [
   {
     id: 'faq-pose-tracking',
-    question: 'How does FitSense track my exercise form without wearable sensors?',
+    question: 'How does FitSense check my exercise form without wearable sensors?',
     answer:
-      'FitSense uses your smartphone camera together with a 33-keypoint MediaPipe computer vision pipeline and trained exercise classifiers. During a set, it measures joint angles across your shoulders, elbows, hips, knees, and ankles in real time to verify starting posture, check full range of motion, and alert you when momentum swinging or partial repetitions occur.',
+      'FitSense uses your phone camera to track key body joints in real time during your workout. It checks your starting posture, follows your range of motion, and gives you visual and audio cues if you swing your body or cut a repetition short.',
   },
   {
     id: 'faq-equipment',
     question: 'Do I need a full gym setup to receive personalized workouts?',
     answer:
-      'No. During onboarding and in your profile settings, you specify the exact equipment you have available, including bodyweight only, dumbbells, barbells, kettlebells, or resistance bands. FitSense builds your 7-day routine strictly around your selected gear and available training days.',
+      'No. When setting up your profile, you choose the exact equipment you have available, such as bodyweight only, dumbbells, barbells, kettlebells, or resistance bands. FitSense builds your 7-day workout plan around your selected gear and training days.',
   },
   {
     id: 'faq-body-scan',
     question: 'How does the 3-angle AI body scan work?',
     answer:
-      'The mobile app guides you through capturing front, side, and back full-body posture frames. The scanner evaluates shoulder alignment, spinal curvature, and overall physique proportions to identify ectomorph, mesomorph, or endomorph tendencies, which informs your recommended workout split.',
+      'The mobile app guides you through taking front, side, and back full-body photos. It reviews your posture alignment and overall body frame to help recommend a balanced weekly workout routine tailored to your goals.',
   },
   {
     id: 'faq-past-workouts',
-    question: 'What happens to my completed workouts if I regenerate my weekly AI plan?',
+    question: 'What happens to my completed workouts if I update my weekly plan?',
     answer:
-      'FitSense protects your training history. Regenerating your routine updates only today and remaining upcoming days in the week while keeping completed days and logged sessions locked and intact.',
+      'FitSense protects your training history. Regenerating your routine updates only today and upcoming days in the week while keeping your completed workouts and logged sessions saved.',
   },
   {
-    id: 'faq-admin-studio',
-    question: 'What is the role of the Web Admin & Dataset Studio?',
+    id: 'faq-progress-tracking',
+    question: 'How can I track my fitness progress over time?',
     answer:
-      'While athletes use the FitSense mobile app for daily training and camera tracking, administrators and project evaluators use the web portal to manage the exercise catalog, assign instructor reference videos, inspect pose training datasets, and review athlete compliance and form accuracy trends.',
+      'After every workout, FitSense saves your completed exercises, sets, repetitions, and form feedback to your training history. You can review your past sessions anytime to stay consistent and see how your form and training volume progress week by week.',
   },
 ];
 
-export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
+export const LandingPage: React.FC<LandingPageProps> = ({
+  onAdminLogin,
+  onLoginSuccess,
+}) => {
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try {
       return localStorage.getItem('fitsense_landing_theme') === 'light' ? 'light' : 'dark';
@@ -504,6 +503,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
   const isDark = theme === 'dark';
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [activeNavSection, setActiveNavSection] = useState('home');
   const [scrollProgress, setScrollProgress] = useState(0);
   const [heroParallaxY, setHeroParallaxY] = useState(0);
@@ -639,7 +639,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
   const handleAdminClick = (e: React.MouseEvent<HTMLAnchorElement | HTMLButtonElement>) => {
     e.preventDefault();
     setMobileMenuOpen(false);
-    onAdminLogin();
+    setIsLoginModalOpen(true);
   };
 
   const handleHeroMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -1325,7 +1325,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                     }`}
                 >
                   <span className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse" />
-                  <span>Biomechanical Posture Scan · 0{selectedScanAngleIdx + 1} / 03</span>
+                  <span>Posture & Body Scan · {activeScanAngle.key}</span>
                 </span>
                 <h2
                   className={`text-3xl sm:text-4xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-[#0F172A]'
@@ -1337,7 +1337,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                   className={`text-sm sm:text-base mt-2.5 leading-relaxed ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
                     }`}
                 >
-                  Designed as an integrated AI fitness assistant and pose dataset studio, FitSense brings real-time biomechanical coaching to everyday strength training.
+                  Designed as your AI fitness companion, FitSense brings real-time exercise form coaching and personalized workout plans to your everyday training.
                 </p>
               </div>
 
@@ -1363,146 +1363,275 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
               </button>
             </RevealBlock>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-              <RevealBlock className="lg:col-span-6">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-stretch">
+              <RevealBlock className="lg:col-span-6 flex">
                 <div
-                  className={`rounded-2xl border p-5 sm:p-6 relative overflow-hidden ${isDark
-                    ? 'bg-[#070709] border-white/10'
-                    : 'bg-slate-50 border-slate-200 shadow-md'
+                  className={`w-full rounded-2xl border overflow-hidden flex flex-col justify-between transition-colors duration-300 ${isDark
+                    ? 'bg-[#0C0C12] border-white/15 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.75)]'
+                    : 'bg-white border-slate-200/90 shadow-lg'
                     }`}
                 >
-                  <div className="relative aspect-[16/10] rounded-xl overflow-hidden bg-black border border-white/10">
-                    <img
-                      key={activeScanAngle.key}
-                      src={activeScanAngle.image}
-                      alt={`FitSense ${activeScanAngle.key} posture and body scan analysis preview`}
-                      className="w-full h-full object-cover object-top brightness-95 contrast-110 transition-opacity duration-300"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
-                    <div
-                      className="absolute left-0 right-0 h-0.5 bg-[#EF4444] animate-scan-sweep pointer-events-none"
-                      aria-hidden="true"
-                    />
-                    <div className="absolute bottom-3 left-3 right-3 bg-[#0B0B0D]/95 border border-white/15 rounded-xl p-3.5">
-                      <div className="flex items-center justify-between gap-2 mb-1">
-                        <span className="inline-flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-[#F87171]">
-                          <span className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse" />
-                          <span>{activeScanAngle.check}</span>
-                        </span>
-                        <span className="text-[11px] font-mono font-bold text-white bg-[#C8102E] px-2 py-0.5 rounded">
-                          {activeScanAngle.key}
-                        </span>
-                      </div>
-                      <p className="text-xs text-[#D4D4D8]">
-                        {activeScanAngle.finding}
-                      </p>
+                  <div
+                    className={`px-4 sm:px-5 py-3 border-b flex items-center justify-between gap-2 ${isDark
+                      ? 'bg-[#111119] border-white/10'
+                      : 'bg-slate-50 border-slate-200'
+                      }`}
+                  >
+                    <div className="flex items-center gap-2">
+                      <ScanLine className={`w-4 h-4 ${isDark ? 'text-[#EF4444]' : 'text-[#C8102E]'}`} />
+                      <span
+                        className={`text-xs font-bold tracking-wide ${isDark ? 'text-white' : 'text-[#0F172A]'
+                          }`}
+                      >
+                        3-Angle Body & Posture Scanner
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[11px] font-mono font-bold border ${isDark
+                          ? 'bg-[#C8102E]/20 text-[#F87171] border-[#C8102E]/40'
+                          : 'bg-red-50 text-[#C8102E] border-red-200'
+                          }`}
+                      >
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#EF4444] animate-pulse" />
+                        <span>0{selectedScanAngleIdx + 1} / 03 · {activeScanAngle.key}</span>
+                      </span>
                     </div>
                   </div>
 
-                  <div className="mt-4 flex items-center gap-2" role="group" aria-label="Select body scan angle">
-                    {SCAN_ANGLES.map((angle, idx) => {
-                      const isSelected = idx === selectedScanAngleIdx;
-                      return (
-                        <button
-                          key={angle.key}
-                          type="button"
-                          onClick={() => setSelectedScanAngleIdx(idx)}
-                          aria-pressed={isSelected}
-                          className={`relative overflow-hidden min-h-[44px] flex-1 px-3 py-2 rounded-lg text-xs font-bold transition-all border cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E] ${isSelected
-                            ? 'bg-[#C8102E] text-white border-[#C8102E] shadow-sm'
-                            : isDark
-                              ? 'bg-[#121216] text-[#D4D4D8] border-white/10 hover:text-white hover:border-white/20'
-                              : 'bg-white text-[#0F172A] border-slate-300 hover:bg-slate-100'
-                            }`}
-                        >
-                          <span>{angle.key}</span>
-                          {isSelected && isScanAutoPlaying && (
-                            <span
-                              key={`scan-progress-${selectedScanAngleIdx}`}
-                              className="absolute bottom-0 left-0 h-1 bg-white/85 animate-step-progress"
+                  <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
+                    <div className="relative aspect-[16/10] rounded-xl overflow-hidden bg-black border border-white/10">
+                      <img
+                        key={activeScanAngle.key}
+                        src={activeScanAngle.image}
+                        alt={`FitSense ${activeScanAngle.key} posture and body scan analysis preview`}
+                        className="w-full h-full object-cover object-top brightness-95 contrast-110 transition-opacity duration-300"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-transparent" />
+
+                      <div
+                        className="absolute top-3 left-3 w-4 h-4 border-t-2 border-l-2 border-[#EF4444]/80 rounded-tl-sm pointer-events-none"
+                        aria-hidden="true"
+                      />
+                      <div
+                        className="absolute top-3 right-3 w-4 h-4 border-t-2 border-r-2 border-[#EF4444]/80 rounded-tr-sm pointer-events-none"
+                        aria-hidden="true"
+                      />
+
+                      <div
+                        className="absolute left-0 right-0 h-0.5 bg-[#EF4444] shadow-[0_0_12px_#EF4444] animate-scan-sweep pointer-events-none"
+                        aria-hidden="true"
+                      />
+
+                      <div className="absolute bottom-3 left-3 right-3 bg-[#0B0B10]/90 backdrop-blur-md border border-white/15 rounded-xl p-3.5">
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <span className="inline-flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-[#F87171]">
+                            <span className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse" />
+                            <span>{activeScanAngle.check}</span>
+                          </span>
+                          <span className="text-[11px] font-mono font-bold text-white bg-[#C8102E] px-2.5 py-0.5 rounded-md">
+                            {activeScanAngle.key}
+                          </span>
+                        </div>
+                        <p className="text-xs text-[#E4E4E7]">
+                          {activeScanAngle.finding}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div
+                      className={`p-1.5 rounded-xl border grid grid-cols-3 gap-1.5 ${isDark
+                        ? 'bg-[#08080C] border-white/10'
+                        : 'bg-slate-100 border-slate-200/90'
+                        }`}
+                      role="group"
+                      aria-label="Select body scan angle"
+                    >
+                      {SCAN_ANGLES.map((angle, idx) => {
+                        const isSelected = idx === selectedScanAngleIdx;
+                        return (
+                          <button
+                            key={angle.key}
+                            type="button"
+                            onClick={() => setSelectedScanAngleIdx(idx)}
+                            aria-pressed={isSelected}
+                            className={`group relative min-h-[54px] px-3 py-2.5 rounded-lg text-left transition-all duration-200 border cursor-pointer flex flex-col justify-between focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E] ${isSelected
+                              ? isDark
+                                ? 'bg-[#161620] text-white border-[#C8102E]/80 shadow-[0_6px_18px_-6px_rgba(200,16,46,0.45),inset_0_1px_0_0_rgba(255,255,255,0.12)]'
+                                : 'bg-white text-[#0F172A] border-[#C8102E] shadow-xs'
+                              : isDark
+                                ? 'bg-transparent text-[#A1A1AA] border-transparent hover:bg-white/[0.04] hover:text-white'
+                                : 'bg-transparent text-[#475569] border-transparent hover:bg-white/60 hover:text-[#0F172A]'
+                              }`}
+                          >
+                            <div className="flex items-center justify-between gap-1.5 w-full">
+                              <span
+                                className={`text-[10px] font-mono font-bold uppercase tracking-wider ${isSelected
+                                  ? isDark
+                                    ? 'text-[#F87171]'
+                                    : 'text-[#C8102E]'
+                                  : isDark
+                                    ? 'text-[#71717A]'
+                                    : 'text-[#64748B]'
+                                  }`}
+                              >
+                                Angle 0{idx + 1}
+                              </span>
+                              <span
+                                className={`w-1.5 h-1.5 rounded-full transition-colors ${isSelected
+                                  ? 'bg-[#EF4444] animate-pulse'
+                                  : isDark
+                                    ? 'bg-white/15 group-hover:bg-white/30'
+                                    : 'bg-slate-300 group-hover:bg-slate-400'
+                                  }`}
+                              />
+                            </div>
+
+                            <span className="text-xs sm:text-[13px] font-bold tracking-tight mt-0.5 block">
+                              {angle.key}
+                            </span>
+
+                            <div
+                              className={`mt-2 h-1 w-full rounded-full overflow-hidden ${isDark ? 'bg-white/10' : 'bg-slate-200'
+                                }`}
                               aria-hidden="true"
-                            />
-                          )}
-                        </button>
-                      );
-                    })}
+                            >
+                              {isSelected && isScanAutoPlaying && (
+                                <div
+                                  key={`scan-progress-${selectedScanAngleIdx}`}
+                                  className="h-full rounded-full bg-gradient-to-r from-[#C8102E] to-[#EF4444] animate-step-progress"
+                                />
+                              )}
+                              {isSelected && !isScanAutoPlaying && (
+                                <div className="h-full w-full rounded-full bg-[#C8102E]" />
+                              )}
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
               </RevealBlock>
 
-              <div className="lg:col-span-6 space-y-7">
-                <RevealBlock delayMs={80} className="flex items-start gap-4">
+              <div className="lg:col-span-6 flex flex-col justify-between gap-4">
+                <RevealBlock delayMs={80}>
                   <div
-                    className={`w-11 h-11 rounded-xl border flex items-center justify-center flex-shrink-0 mt-0.5 ${isDark
-                      ? 'bg-[#16161C] border-[#C8102E]/40 text-[#EF4444]'
-                      : 'bg-red-50 border-red-200 text-[#C8102E]'
+                    className={`group p-5 sm:p-6 rounded-2xl border transition-all duration-300 hover:-translate-y-0.5 ${isDark
+                      ? 'bg-[#111117] border-white/10 hover:border-[#C8102E]/50 shadow-[0_12px_30px_-15px_rgba(0,0,0,0.6)]'
+                      : 'bg-slate-50/80 hover:bg-white border-slate-200/90 hover:border-[#C8102E]/40 hover:shadow-md'
                       }`}
                   >
-                    <Camera className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3
-                      className={`text-lg sm:text-xl font-bold ${isDark ? 'text-white' : 'text-[#0F172A]'
-                        }`}
-                    >
-                      Real-Time Biomechanical Feedback
-                    </h3>
-                    <p
-                      className={`text-sm mt-1.5 leading-relaxed ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
-                        }`}
-                    >
-                      Monitors 33 skeletal keypoints through your phone camera to validate starting posture, measure joint lockout angles, and prevent momentum swinging during sets.
-                    </p>
+                    <div className="flex items-start gap-4">
+                      <div
+                        className={`w-12 h-12 rounded-xl border flex items-center justify-center flex-shrink-0 transition-colors duration-300 ${isDark
+                          ? 'bg-[#181822] border-[#C8102E]/40 text-[#EF4444] group-hover:bg-[#C8102E] group-hover:text-white group-hover:border-[#C8102E]'
+                          : 'bg-red-50 border-red-200 text-[#C8102E] group-hover:bg-[#C8102E] group-hover:text-white group-hover:border-[#C8102E]'
+                          }`}
+                      >
+                        <Camera className="w-5 h-5" />
+                      </div>
+                      <div className="flex-1">
+                        <span
+                          className={`text-[11px] font-mono font-bold uppercase tracking-wider block mb-1 ${isDark ? 'text-[#F87171]' : 'text-[#C8102E]'
+                            }`}
+                        >
+                          Live Camera Coaching
+                        </span>
+                        <h3
+                          className={`text-lg sm:text-xl font-bold ${isDark ? 'text-white' : 'text-[#0F172A]'
+                            }`}
+                        >
+                          Real-Time Form Feedback
+                        </h3>
+                        <p
+                          className={`text-sm mt-1.5 leading-relaxed ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
+                            }`}
+                        >
+                          Tracks your body movement through your phone camera to check your starting posture, guide your range of motion, and help prevent swinging during sets.
+                        </p>
+                      </div>
+                    </div>
                   </div>
                 </RevealBlock>
 
-                <RevealBlock delayMs={160} className="flex items-start gap-4">
+                <RevealBlock delayMs={160}>
                   <div
-                    className={`w-11 h-11 rounded-xl border flex items-center justify-center flex-shrink-0 mt-0.5 ${isDark
-                      ? 'bg-[#16161C] border-[#C8102E]/40 text-[#EF4444]'
-                      : 'bg-red-50 border-red-200 text-[#C8102E]'
+                    className={`group p-5 sm:p-6 rounded-2xl border transition-all duration-300 hover:-translate-y-0.5 ${isDark
+                      ? 'bg-[#111117] border-white/10 hover:border-[#C8102E]/50 shadow-[0_12px_30px_-15px_rgba(0,0,0,0.6)]'
+                      : 'bg-slate-50/80 hover:bg-white border-slate-200/90 hover:border-[#C8102E]/40 hover:shadow-md'
                       }`}
                   >
-                    <Sliders className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3
-                      className={`text-lg sm:text-xl font-bold ${isDark ? 'text-white' : 'text-[#0F172A]'
-                        }`}
-                    >
-                      Equipment-Adaptive Programming
-                    </h3>
-                    <p
-                      className={`text-sm mt-1.5 leading-relaxed ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
-                        }`}
-                    >
-                      Builds personalized 7-day workout schedules around your available gear, fitness goals, and training days while keeping completed sessions safely locked.
-                    </p>
+                    <div className="flex items-start gap-4">
+                      <div
+                        className={`w-12 h-12 rounded-xl border flex items-center justify-center flex-shrink-0 transition-colors duration-300 ${isDark
+                          ? 'bg-[#181822] border-[#C8102E]/40 text-[#EF4444] group-hover:bg-[#C8102E] group-hover:text-white group-hover:border-[#C8102E]'
+                          : 'bg-red-50 border-red-200 text-[#C8102E] group-hover:bg-[#C8102E] group-hover:text-white group-hover:border-[#C8102E]'
+                          }`}
+                      >
+                        <Sliders className="w-5 h-5" />
+                      </div>
+                      <div className="flex-1">
+                        <span
+                          className={`text-[11px] font-mono font-bold uppercase tracking-wider block mb-1 ${isDark ? 'text-[#F87171]' : 'text-[#C8102E]'
+                            }`}
+                        >
+                          Home & Gym Flexibility
+                        </span>
+                        <h3
+                          className={`text-lg sm:text-xl font-bold ${isDark ? 'text-white' : 'text-[#0F172A]'
+                            }`}
+                        >
+                          Equipment-Adaptive Workouts
+                        </h3>
+                        <p
+                          className={`text-sm mt-1.5 leading-relaxed ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
+                            }`}
+                        >
+                          Builds personalized 7-day workout schedules around your available gear, fitness goals, and training days while keeping completed sessions saved.
+                        </p>
+                      </div>
+                    </div>
                   </div>
                 </RevealBlock>
 
-                <RevealBlock delayMs={240} className="flex items-start gap-4">
+                <RevealBlock delayMs={240}>
                   <div
-                    className={`w-11 h-11 rounded-xl border flex items-center justify-center flex-shrink-0 mt-0.5 ${isDark
-                      ? 'bg-[#16161C] border-[#C8102E]/40 text-[#EF4444]'
-                      : 'bg-red-50 border-red-200 text-[#C8102E]'
+                    className={`group p-5 sm:p-6 rounded-2xl border transition-all duration-300 hover:-translate-y-0.5 ${isDark
+                      ? 'bg-[#111117] border-white/10 hover:border-[#C8102E]/50 shadow-[0_12px_30px_-15px_rgba(0,0,0,0.6)]'
+                      : 'bg-slate-50/80 hover:bg-white border-slate-200/90 hover:border-[#C8102E]/40 hover:shadow-md'
                       }`}
                   >
-                    <Cpu className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3
-                      className={`text-lg sm:text-xl font-bold ${isDark ? 'text-white' : 'text-[#0F172A]'
-                        }`}
-                    >
-                      Connected Mobile App & Admin Dataset Studio
-                    </h3>
-                    <p
-                      className={`text-sm mt-1.5 leading-relaxed ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
-                        }`}
-                    >
-                      Pairs the athlete mobile companion app with a web-based Admin Studio where instructors curate reference videos, manage pose datasets, and track athlete progress.
-                    </p>
+                    <div className="flex items-start gap-4">
+                      <div
+                        className={`w-12 h-12 rounded-xl border flex items-center justify-center flex-shrink-0 transition-colors duration-300 ${isDark
+                          ? 'bg-[#181822] border-[#C8102E]/40 text-[#EF4444] group-hover:bg-[#C8102E] group-hover:text-white group-hover:border-[#C8102E]'
+                          : 'bg-red-50 border-red-200 text-[#C8102E] group-hover:bg-[#C8102E] group-hover:text-white group-hover:border-[#C8102E]'
+                          }`}
+                      >
+                        <Cpu className="w-5 h-5" />
+                      </div>
+                      <div className="flex-1">
+                        <span
+                          className={`text-[11px] font-mono font-bold uppercase tracking-wider block mb-1 ${isDark ? 'text-[#F87171]' : 'text-[#C8102E]'
+                            }`}
+                        >
+                          Tailored Progression
+                        </span>
+                        <h3
+                          className={`text-lg sm:text-xl font-bold ${isDark ? 'text-white' : 'text-[#0F172A]'
+                            }`}
+                        >
+                          Personalized Fitness Guidance
+                        </h3>
+                        <p
+                          className={`text-sm mt-1.5 leading-relaxed ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
+                            }`}
+                        >
+                          Get workout recommendations tailored to your fitness goals, available equipment, and training schedule, while tracking your progress over time.
+                        </p>
+                      </div>
+                    </div>
                   </div>
                 </RevealBlock>
               </div>
@@ -1525,7 +1654,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                     }`}
                 >
                   <span className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse" />
-                  <span>Module Spotlight · {CAPABILITY_CARDS[activeCapIdx].indexLabel} / 04</span>
+                  <span>Feature Spotlight · {CAPABILITY_CARDS[activeCapIdx].title}</span>
                 </span>
                 <h2
                   className={`text-3xl sm:text-4xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-[#0F172A]'
@@ -1537,7 +1666,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                   className={`text-sm sm:text-base mt-2 ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
                     }`}
                 >
-                  AI-assisted training modules built to guide every stage of your fitness progression
+                  AI-assisted training features built to guide every stage of your fitness journey
                 </p>
               </div>
 
@@ -1673,7 +1802,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                                   : 'text-[#475569]'
                                 }`}
                             >
-                              {card.indexLabel} · {card.category}
+                              {card.category}
                             </span>
                           </div>
 
@@ -1740,7 +1869,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                                     : 'text-[#475569]'
                               }
                             >
-                              {isActive ? 'Active Spotlight' : `Module ${card.indexLabel}`}
+                              {isActive ? 'Active Feature' : 'Select Feature'}
                             </span>
                             <span
                               className={`w-2 h-2 rounded-full transition-colors ${isActive
@@ -1774,7 +1903,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                     <div className="inline-flex items-center gap-2">
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-[#C8102E] text-white text-[11px] font-mono font-bold uppercase tracking-wider">
                         <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-                        <span>Spotlight {CAPABILITY_CARDS[activeCapIdx].indexLabel}</span>
+                        <span>Highlighted Feature</span>
                       </span>
                       <span
                         className={`text-xs font-mono font-semibold uppercase tracking-wider ${isDark ? 'text-[#F87171]' : 'text-[#B91C1C]'
@@ -1787,7 +1916,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                       className={`text-lg sm:text-xl font-extrabold ${isDark ? 'text-white' : 'text-[#0F172A]'
                         }`}
                     >
-                      {CAPABILITY_CARDS[activeCapIdx].title}: Live System Behavior
+                      {CAPABILITY_CARDS[activeCapIdx].title}
                     </h3>
                     <p
                       className={`text-xs sm:text-sm leading-relaxed ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
@@ -1849,7 +1978,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                   className={`text-sm sm:text-base mt-2.5 leading-relaxed ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
                     }`}
                 >
-                  Follow the three-stage workflow from initial goal calibration to real-time camera form tracking on your mobile device.
+                  Get started in three simple steps: set your fitness goals, follow your personalized workout plan, and improve your exercise form.
                 </p>
               </div>
 
@@ -2446,7 +2575,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                 className={`text-sm sm:text-base mt-2.5 max-w-xl mx-auto ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
                   }`}
               >
-                Everything you need to know about FitSense camera pose tracking, personalized workouts, and the web admin studio.
+                Answers to common questions about camera form coaching, personalized workout plans, and tracking your fitness progress.
               </p>
             </RevealBlock>
 
@@ -2514,41 +2643,41 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                 }`}
             >
               <div className="grid grid-cols-1 lg:grid-cols-12">
-                <div className="lg:col-span-7 relative p-8 sm:p-10 lg:p-12 flex flex-col justify-between min-h-[320px] overflow-hidden bg-[#0B0B0D]">
+                <div className="lg:col-span-7 relative px-5 py-7 sm:px-7 sm:py-9 lg:pl-7 lg:pr-8 lg:py-10 flex flex-col justify-between min-h-[320px] overflow-hidden bg-[#0B0B0D]">
                   <img
                     src={ctaBannerImg}
                     alt="Athlete training with dumbbells in FitSense gym studio"
-                    className="absolute inset-0 w-full h-full object-cover object-[75%_22%] brightness-105 contrast-105"
+                    className="absolute inset-0 w-full h-full object-cover object-[68%_22%] sm:object-[75%_22%] brightness-105 contrast-105"
                   />
                   <div
                     className="absolute inset-0"
                     style={{
                       background:
-                        'linear-gradient(90deg, rgba(11,11,13,0.92) 0%, rgba(11,11,13,0.68) 42%, rgba(11,11,13,0.12) 72%, rgba(11,11,13,0) 100%)',
+                        'linear-gradient(90deg, rgba(11,11,13,0.95) 0%, rgba(11,11,13,0.82) 38%, rgba(11,11,13,0.22) 56%, rgba(11,11,13,0) 72%)',
                     }}
                   />
 
-                  <div className="relative z-10 max-w-md space-y-4">
-                    <span className="inline-flex items-center gap-2 text-xs font-mono font-bold text-[#F87171] uppercase tracking-wider">
+                  <div className="relative z-10 max-w-[235px] sm:max-w-[285px] lg:max-w-[295px] space-y-3.5">
+                    <span className="inline-flex items-center gap-2 text-[11px] font-mono font-bold text-[#F87171] uppercase tracking-wider">
                       <span className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse" />
                       <span>FitSense Mobile Companion</span>
                     </span>
-                    <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+                    <h2 className="text-2xl sm:text-[26px] lg:text-[28px] font-extrabold text-white tracking-tight leading-tight">
                       Ready to Train <span className="text-[#EF4444]">Smarter?</span>
                     </h2>
-                    <p className="text-sm sm:text-base text-[#E4E4E7] leading-relaxed">
+                    <p className="text-xs sm:text-sm text-[#E4E4E7] leading-relaxed">
                       Launch personalized weekly routines, scan your body posture, and receive real-time repetition coaching through the FitSense mobile app.
                     </p>
                   </div>
 
-                  <div className="relative z-10 pt-6">
+                  <div className="relative z-10 pt-5 max-w-[235px] sm:max-w-[285px] lg:max-w-[295px]">
                     <a
                       href="#how-it-works"
                       onClick={(e) => scrollToSection(e, 'how-it-works')}
-                      className="group inline-flex items-center gap-2 text-sm font-bold text-[#F87171] hover:text-white transition-colors min-h-[44px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EF4444] rounded px-1"
+                      className="group inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#F87171] hover:text-white transition-colors min-h-[44px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#EF4444] rounded"
                     >
                       <span>Review the Mobile Training Workflow</span>
-                      <ChevronRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
+                      <ChevronRight className="w-4 h-4 shrink-0 transition-transform duration-200 group-hover:translate-x-1" />
                     </a>
                   </div>
                 </div>
@@ -2668,7 +2797,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                 className={`text-xs sm:text-sm leading-relaxed max-w-sm ${isDark ? 'text-[#A1A1AA]' : 'text-[#475569]'
                   }`}
               >
-                AI-powered fitness assistant and pose dataset studio capstone project for personalized workout routines, body posture analysis, and real-time exercise form guidance.
+                Your AI-powered fitness companion for personalized workout routines, posture scanning, and real-time exercise form guidance.
               </p>
             </div>
 
@@ -2692,9 +2821,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                     <a
                       href={`#${link.id}`}
                       onClick={(e) => scrollToSection(e, link.id)}
-                      className={`min-h-[36px] inline-flex items-center transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E] rounded px-1 ${isDark
-                        ? 'text-[#D4D4D8] hover:text-white'
-                        : 'text-[#334155] hover:text-[#0F172A]'
+                      className={`min-h-[36px] inline-flex items-center no-underline transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E] rounded px-1 ${isDark
+                        ? 'text-[#D4D4D8] hover:text-[#F87171]'
+                        : 'text-[#334155] hover:text-[#C8102E]'
                         }`}
                     >
                       {link.label}
@@ -2709,16 +2838,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                 className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-[#EF4444]' : 'text-[#C8102E]'
                   }`}
               >
-                Core Modules
+                Core Features
               </h3>
               <ul
                 className={`space-y-2 text-xs sm:text-sm ${isDark ? 'text-[#A1A1AA]' : 'text-[#475569]'
                   }`}
               >
-                <li>AI Exercise Form Correction</li>
-                <li>Personalized 7-Day Workout Splits</li>
-                <li>3-Angle AI Body & Posture Scanner</li>
-                <li>Session Accuracy & Mastery Tracking</li>
+                <li>AI Form Correction</li>
+                <li>Personalized Workouts</li>
+                <li>AI Body Scanning</li>
+                <li>Progress Tracking</li>
               </ul>
             </div>
 
@@ -2727,41 +2856,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
                 className={`text-xs font-bold uppercase tracking-wider ${isDark ? 'text-[#EF4444]' : 'text-[#C8102E]'
                   }`}
               >
-                Training Setup & Gear
+                Mobile Training
               </h3>
               <p
                 className={`text-xs leading-relaxed ${isDark ? 'text-[#A1A1AA]' : 'text-[#475569]'
                   }`}
               >
-                Train at home or in the gym using only your phone camera, with no wearable sensors required.
+                Train at home or in the gym using your phone camera, with no wearable sensors or extra hardware required.
               </p>
-              <div className="flex flex-wrap gap-1.5 pt-0.5">
-                {['Bodyweight', 'Dumbbells', 'Barbells', 'Gym Machines'].map((gear) => (
-                  <span
-                    key={gear}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border ${isDark
-                      ? 'bg-[#14141A] text-[#D4D4D8] border-white/10'
-                      : 'bg-white text-[#334155] border-slate-300'
-                      }`}
-                  >
-                    {gear}
-                  </span>
-                ))}
-              </div>
-              <div className="pt-1">
-                <a
-                  href="#home"
-                  onClick={(e) => scrollToSection(e, 'home')}
-                  className={`group min-h-[38px] inline-flex items-center gap-1.5 text-xs font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E] rounded px-1 ${isDark
-                    ? 'text-[#F87171] hover:text-white'
-                    : 'text-[#C8102E] hover:text-[#0F172A]'
-                    }`}
-                >
-                  <Camera className="w-3.5 h-3.5" />
-                  <span>Try Live AI Vision HUD</span>
-                  <ChevronRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
-                </a>
-              </div>
             </div>
           </div>
 
@@ -2778,6 +2880,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onAdminLogin }) => {
           </div>
         </div>
       </footer>
+
+      <AdminLoginModal
+        isOpen={isLoginModalOpen}
+        onClose={() => setIsLoginModalOpen(false)}
+        isDark={isDark}
+        onLoginSuccess={(user, token) => {
+          setIsLoginModalOpen(false);
+          if (onLoginSuccess) {
+            onLoginSuccess(user, token);
+          } else {
+            onAdminLogin();
+          }
+        }}
+      />
     </div>
   );
 };
