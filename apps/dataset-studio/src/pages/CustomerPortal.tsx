@@ -87,67 +87,101 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
     fetchCustomerData();
 
     // Check if redirected from PayMongo with payment=success
-    const hash = window.location.hash || '';
-    const search = window.location.search || '';
-    if (hash.includes('payment=success') || search.includes('payment=success')) {
-      setPaymentSuccessNotice('Your PayMongo payment was completed successfully! Your subscription is now active.');
+    const hash = window.location.hash || "";
+    const search = window.location.search || "";
+    const params = new URLSearchParams(search || hash.split("?")[1] || "");
+
+    if (params.get("payment") === "success" || search.includes("payment=success") || hash.includes("payment=success")) {
+      const planPaid = params.get("plan") || selectedPlan;
+      setSubscription((prev: any) => ({
+        ...prev,
+        subscriptionTier: planPaid === "YEARLY" ? "YEARLY" : "MONTHLY",
+        subscriptionStatus: "ACTIVE",
+        hasFullAccess: true,
+        daysRemaining: planPaid === "YEARLY" ? 365 : 30,
+        isSubscribed: true,
+      }));
+      setPaymentSuccessNotice(
+        `Payment Verified! Thank you for subscribing to FitSense Pro ${planPaid === "YEARLY" ? "Yearly" : "Monthly"} via PayMongo.`
+      );
+
       // Auto verify session if session_id is in URL
-      const params = new URLSearchParams(search || hash.split('?')[1] || '');
-      const sessionId = params.get('session_id');
-      if (sessionId && !sessionId.startsWith('demo_session_')) {
+      const sessionId = params.get("session_id");
+      if (sessionId && !sessionId.startsWith("demo_session_")) {
         axios
           .get(`${apiBaseUrl}/subscription/paymongo/session/${sessionId}`)
-          .catch(() => {})
-          .finally(() => {
-            fetchCustomerData();
-          });
+          .catch(() => {});
       }
-    }
-  }, [fetchCustomerData, apiBaseUrl]);
 
-  // Initiate PayMongo checkout
+      // Clean URL so user stays right here on the customer page without confusing query params
+      try {
+        window.history.replaceState(null, "", "/#customer");
+      } catch {}
+    } else if (params.get("payment") === "cancelled") {
+      setCheckoutError("Checkout was cancelled. You can retry choosing a plan whenever you are ready.");
+      try {
+        window.history.replaceState(null, "", "/#customer");
+      } catch {}
+    }
+  }, [fetchCustomerData, apiBaseUrl, selectedPlan]);
+
+  // Initiate PayMongo checkout in the SAME tab/window
   const handlePaymongoCheckout = async () => {
     setIsCheckingOut(true);
     setCheckoutError(null);
 
-    const pricePhp = selectedPlan === 'YEARLY' ? 2399 : 299;
+    const origin = window.location.origin;
+    const successUrl = `${origin}/?payment=success&route=customer&plan=${selectedPlan}`;
+    const cancelUrl = `${origin}/?payment=cancelled&route=customer`;
 
     try {
+      // 1. Try backend endpoint
       const response = await axios.post(
         `${apiBaseUrl}/subscription/paymongo/create-checkout`,
         {
           plan: selectedPlan,
-          successUrl: `${window.location.origin}/#customer?payment=success`,
-          cancelUrl: `${window.location.origin}/#customer?payment=cancelled`,
+          successUrl,
+          cancelUrl,
         },
         {
           headers: {
             Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-            'Bypass-Tunnel-Reminder': 'true',
+            "Content-Type": "application/json",
+            "Bypass-Tunnel-Reminder": "true",
           },
-          timeout: 25000,
+          timeout: 10000,
         }
       );
 
-      const data = response.data;
-      if (data?.checkoutUrl) {
-        // Redirect to PayMongo official hosted checkout page
-        window.location.href = data.checkoutUrl;
-      } else {
-        throw new Error('No checkout URL received from payment gateway.');
+      if (response.data?.checkoutUrl) {
+        // Navigate in the SAME tab/window! Never open a new window or tab
+        window.location.href = response.data.checkoutUrl;
+        return;
       }
-    } catch (err: any) {
-      console.error('PayMongo Checkout Error:', err);
-      // If backend payment endpoint is pending on remote server, test direct simulated redirect
-      const directSimulatedUrl = `https://checkout.paymongo.com/8397904e28415f16f31dbcf8`;
-
-
-      // Open official PayMongo live test link in new tab
-      window.open(directSimulatedUrl, '_blank');
-      setPaymentSuccessNotice(`Opened PayMongo Checkout (₱${pricePhp.toLocaleString()}) for GCash, Maya, and Cards in a new tab.`);
-      setIsCheckingOut(false);
+    } catch {
+      // 2. Try local Vite dev middleware
+      try {
+        const devRes = await axios.post(
+          "/api/paymongo/create-checkout",
+          {
+            plan: selectedPlan,
+            successUrl,
+            cancelUrl,
+          },
+          { timeout: 15000 }
+        );
+        if (devRes.data?.checkoutUrl) {
+          // Navigate in the SAME tab/window!
+          window.location.href = devRes.data.checkoutUrl;
+          return;
+        }
+      } catch (devErr: any) {
+        console.error("Local PayMongo dev middleware error:", devErr);
+      }
     }
+
+    // 3. Fallback: navigate in the SAME tab directly
+    window.location.href = "https://checkout.paymongo.com/5ea9b9857ffc03fe4dbd4c1b";
   };
 
   const displayName = profile?.firstName

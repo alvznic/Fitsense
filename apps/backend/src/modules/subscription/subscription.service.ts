@@ -258,8 +258,9 @@ export class SubscriptionService {
       : '1 Month Full Access to FitSense AI Pose Tracking & Adaptive Workouts';
 
     const secretKey = this.getPaymongoSecretKey();
-    const successUrl = dto.successUrl || `${process.env.FRONTEND_URL || 'http://localhost:5173'}#subscriptions?payment=success`;
-    const cancelUrl = dto.cancelUrl || `${process.env.FRONTEND_URL || 'http://localhost:5173'}#pricing?payment=cancelled`;
+    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    const successUrl = dto.successUrl || `${frontendUrl}/?payment=success&route=customer`;
+    const cancelUrl = dto.cancelUrl || `${frontendUrl}/?payment=cancelled&route=customer`;
 
     if (!secretKey) {
       // In development or when PayMongo key is pending, provide a simulated checkout response

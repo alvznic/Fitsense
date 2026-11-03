@@ -43,7 +43,8 @@ function resolveRouteMode(isAuthenticated: boolean = hasStoredSession()): RouteM
     const hashKey = rawHash.split('?')[0].toLowerCase();
     const pathKey = window.location.pathname.replace(/^\//, '').trim().toLowerCase();
 
-    if (hashKey === "customer" || pathKey === "customer") {
+    const routeParam = new URLSearchParams(window.location.search).get("route")?.toLowerCase();
+    if (routeParam === "customer" || hashKey === "customer" || pathKey === "customer") {
       if (!isAuthenticated) {
         window.history.replaceState(null, "", "/");
         return "landing";
