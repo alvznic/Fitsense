@@ -1571,17 +1571,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
     };
   }, [customerSummary]);
 
-  const scrollToOverviewSection = (sectionId: string) => {
-    setActiveTab('overview');
-    setIsProfileMenuOpen(false);
-    setTimeout(() => {
-      const el = document.getElementById(sectionId);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    }, 80);
-  };
-
   return (
     <div
       className="min-h-screen flex flex-col bg-[#F3F4F6] text-zinc-900"
@@ -1754,21 +1743,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                   <button
                     type="button"
                     role="menuitem"
-                    onClick={() => scrollToOverviewSection('paymongo-membership-section')}
-                    className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-[#8B0000] hover:bg-red-50/80 transition-colors cursor-pointer text-left"
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <CreditCard className="w-4 h-4 text-[#8B0000]" />
-                      <span>{isPaidActive ? 'Manage / Renew Plan' : 'Upgrade Plan'}</span>
-                    </span>
-                    <span className="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-red-50 text-[#8B0000] border border-red-200">
-                      {isPaidActive ? tier : 'Pro'}
-                    </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    role="menuitem"
                     onClick={() => {
                       setActiveTab('performance');
                       setPerfSubTab('stream');
@@ -1795,16 +1769,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                     <span className="text-[10px] font-mono font-bold text-zinc-500">
                       {perfRows.length}
                     </span>
-                  </button>
-
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => scrollToOverviewSection('training-schedule-section')}
-                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 transition-colors cursor-pointer text-left"
-                  >
-                    <Calendar className="w-4 h-4 text-zinc-400" />
-                    <span>Weekly Training Schedule</span>
                   </button>
                 </div>
 
