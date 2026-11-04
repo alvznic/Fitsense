@@ -29,11 +29,19 @@ import ctaBannerImg from '../assets/cta-banner.jpg';
 import scanFrontImg from '../assets/scan-front.jpg';
 import scanSideImg from '../assets/scan-side.jpg';
 import scanBackImg from '../assets/scan-back.jpg';
-import { AdminLoginModal, redirectToPaymongoCheckout } from '../components/Login';
+import {
+  AdminLoginModal,
+  getCustomerActiveSubscription,
+  checkUserSubscriptionStatus,
+  redirectToPaymongoCheckout,
+  type CustomerSubscriptionInfo,
+} from '../components/Login';
 
 interface LandingPageProps {
   onAdminLogin: () => void;
   onLoginSuccess?: (user: any, token: string) => void;
+  currentUser?: any;
+  onNavigateToCustomer?: () => void;
 }
 
 interface RevealBlockProps {
@@ -493,6 +501,8 @@ const FAQ_ITEMS: FaqItem[] = [
 export const LandingPage: React.FC<LandingPageProps> = ({
   onAdminLogin,
   onLoginSuccess,
+  currentUser,
+  onNavigateToCustomer,
 }) => {
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try {
@@ -523,7 +533,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [activeStepIdx, setActiveStepIdx] = useState(0);
   const [isStepAutoPlaying, setIsStepAutoPlaying] = useState(true);
   const [openFaqId, setOpenFaqId] = useState<string>(FAQ_ITEMS[0].id);
-  const [pricingBillingCycle, setPricingBillingCycle] = useState<'monthly' | 'yearly'>('yearly');
   const [pendingCheckoutPlan, setPendingCheckoutPlan] = useState<'MONTHLY' | 'YEARLY' | null>(null);
 
   const toggleTheme = () => {
@@ -570,6 +579,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     window.addEventListener('scroll', handleScroll, { passive: true });
     handleScroll();
     return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  useEffect(() => {
+    const scrollToHash = () => {
+      const rawHash = window.location.hash.replace(/^#\/?/, '').trim();
+      if (rawHash && rawHash !== 'customer') {
+        const el = document.getElementById(rawHash);
+        if (el) {
+          window.setTimeout(() => {
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 80);
+        }
+      }
+    };
+    scrollToHash();
+    window.addEventListener('hashchange', scrollToHash);
+    return () => window.removeEventListener('hashchange', scrollToHash);
   }, []);
 
   useEffect(() => {
@@ -639,31 +665,71 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     }
   };
 
+  const [verifiedSub, setVerifiedSub] = useState<CustomerSubscriptionInfo | null>(null);
+
+  useEffect(() => {
+    if (!currentUser || currentUser.role !== 'CUSTOMER') {
+      setVerifiedSub(null);
+      return;
+    }
+    const token = localStorage.getItem('fitsense_admin_token') || '';
+    checkUserSubscriptionStatus(currentUser, token).then((info) => {
+      if (info && info.isSubscribed) {
+        setVerifiedSub(info);
+      }
+    });
+  }, [currentUser]);
+
+  const customerSub = React.useMemo(() => {
+    if (!currentUser || currentUser.role !== 'CUSTOMER') return null;
+    return verifiedSub || getCustomerActiveSubscription(currentUser);
+  }, [currentUser, verifiedSub]);
+  const isAlreadySubscribed = Boolean(customerSub?.isSubscribed);
+
+  const handlePlanSelection = async (plan: 'MONTHLY' | 'YEARLY') => {
+    if (isAlreadySubscribed) {
+      if (onNavigateToCustomer) {
+        onNavigateToCustomer();
+      }
+      return;
+    }
+
+    if (currentUser && currentUser.role === 'CUSTOMER') {
+      const token = localStorage.getItem('fitsense_admin_token') || '';
+      const freshSub = await checkUserSubscriptionStatus(currentUser, token);
+      if (freshSub.isSubscribed) {
+        setVerifiedSub(freshSub);
+        if (onNavigateToCustomer) {
+          onNavigateToCustomer();
+        }
+        return;
+      }
+      if (token) {
+        await redirectToPaymongoCheckout(plan, token, currentUser);
+        return;
+      }
+    }
+
+    openLoginModal('customer', plan);
+  };
+
   const openLoginModal = (
     mode: 'customer' | 'admin' = 'admin',
     checkoutPlan: 'MONTHLY' | 'YEARLY' | null = null
   ) => {
+    if (mode === 'customer' && isAlreadySubscribed && checkoutPlan) {
+      if (onNavigateToCustomer) {
+        onNavigateToCustomer();
+      }
+      return;
+    }
     setLoginModalMode(mode);
     setPendingCheckoutPlan(checkoutPlan);
     setMobileMenuOpen(false);
     setIsLoginModalOpen(true);
   };
 
-  const handlePlanCheckoutClick = async (plan: 'MONTHLY' | 'YEARLY') => {
-    try {
-      const storedToken = localStorage.getItem('fitsense_admin_token');
-      const rawUser = localStorage.getItem('fitsense_admin_user');
-      const storedUser = rawUser ? JSON.parse(rawUser) : null;
-      if (storedToken && storedUser && storedUser.role === 'CUSTOMER') {
-        await redirectToPaymongoCheckout(plan, storedToken, storedUser);
-        return;
-      }
-    } catch {}
-
-    openLoginModal('customer', plan);
-  };
-
-  const handleAdminClick = (e: React.MouseEvent<HTMLAnchorElement | HTMLButtonElement>) => {
+    const handleAdminClick = (e: React.MouseEvent<HTMLAnchorElement | HTMLButtonElement>) => {
     e.preventDefault();
     openLoginModal('admin');
   };
@@ -717,9 +783,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
   return (
     <div
-      className={`min-h-screen w-full overflow-x-hidden transition-colors duration-300 selection:bg-[#C8102E] selection:text-white ${isDark ? 'bg-[#0B0B0D] text-white' : 'bg-[#F8FAFC] text-[#0F172A]'
+      className={`min-h-screen w-full overflow-x-clip transition-colors duration-300 selection:bg-[#C8102E] selection:text-white ${isDark ? 'bg-[#0B0B0D] text-white' : 'bg-[#F8FAFC] text-[#0F172A]'
         }`}
-      style={{ fontFamily: "'DM Sans', sans-serif" }}
+      style={{ fontFamily: "'DM Sans', sans-serif", overflowX: 'clip' }}
     >
       <header className="sticky top-0 z-50 w-full px-3 sm:px-6 lg:px-8 pt-3 sm:pt-4 pointer-events-none">
         <div
@@ -727,15 +793,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             isDark
               ? {
                 background:
-                  'linear-gradient(135deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.035) 52%, rgba(200, 16, 46, 0.07) 100%)',
+                  'linear-gradient(135deg, rgba(11, 11, 15, 0.94) 0%, rgba(15, 23, 42, 0.96) 52%, rgba(200, 16, 46, 0.12) 100%)',
                 backdropFilter: 'blur(22px) saturate(180%)',
                 WebkitBackdropFilter: 'blur(22px) saturate(180%)',
               }
               : undefined
           }
           className={`pointer-events-auto max-w-6xl mx-auto rounded-2xl border transition-all duration-300 relative overflow-hidden ${isDark
-            ? 'bg-white/[0.04] border-white/20 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.6),inset_0_1px_1px_0_rgba(255,255,255,0.24),inset_0_-1px_1px_0_rgba(255,255,255,0.06)]'
-            : 'bg-white/85 backdrop-blur-xl border-slate-300/90 shadow-[0_10px_30px_-12px_rgba(15,23,42,0.12),inset_0_1px_0_0_rgba(255,255,255,0.8)]'
+            ? 'bg-[#0B0B0D]/90 border-white/20 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.6),inset_0_1px_1px_0_rgba(255,255,255,0.24),inset_0_-1px_1px_0_rgba(255,255,255,0.06)]'
+            : 'bg-white/90 backdrop-blur-xl border-slate-300/90 shadow-[0_10px_30px_-12px_rgba(15,23,42,0.12),inset_0_1px_0_0_rgba(255,255,255,0.8)]'
             }`}
         >
           {isDark && (
@@ -814,21 +880,36 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 )}
               </button>
 
-              {/* Customer Login */}
-              <a
-                href="#customer"
-                onClick={handleCustomerClick}
-                className={`group min-h-[38px] px-3.5 py-1.5 rounded-xl font-semibold text-xs tracking-wide inline-flex items-center gap-1.5 border transition-all duration-200 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 ${isDark
-                  ? 'bg-blue-600/20 hover:bg-blue-600/35 text-blue-300 hover:text-white border-blue-500/40 hover:border-blue-400 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.15)]'
-                  : 'bg-blue-50 hover:bg-blue-100 text-blue-700 hover:text-blue-800 border-blue-200 shadow-sm'
+              {/* Customer Access / Login */}
+              {currentUser && currentUser.role === 'CUSTOMER' ? (
+                <button
+                  type="button"
+                  onClick={onNavigateToCustomer}
+                  className={`group min-h-[38px] px-3.5 py-1.5 rounded-xl font-semibold text-xs tracking-wide inline-flex items-center gap-1.5 border transition-all duration-200 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 cursor-pointer ${
+                    isDark
+                      ? 'bg-blue-600/25 hover:bg-blue-600 text-white border-blue-400/50 shadow-[0_0_20px_-6px_rgba(37,99,235,0.45)]'
+                      : 'bg-blue-600 hover:bg-blue-700 text-white border-blue-600 shadow-sm'
                   }`}
-              >
-                <User
-                  className={`w-3.5 h-3.5 transition-colors ${isDark ? 'text-blue-400 group-hover:text-white' : 'text-blue-600'
+                >
+                  <User className="w-3.5 h-3.5" />
+                  <span>Customer Portal</span>
+                </button>
+              ) : (
+                <a
+                  href="#customer"
+                  onClick={handleCustomerClick}
+                  className={`group min-h-[38px] px-3.5 py-1.5 rounded-xl font-semibold text-xs tracking-wide inline-flex items-center gap-1.5 border transition-all duration-200 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 ${isDark
+                    ? 'bg-blue-600/20 hover:bg-blue-600/35 text-blue-300 hover:text-white border-blue-500/40 hover:border-blue-400 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.15)]'
+                    : 'bg-blue-50 hover:bg-blue-100 text-blue-700 hover:text-blue-800 border-blue-200 shadow-sm'
                     }`}
-                />
-                <span>Customer Login</span>
-              </a>
+                >
+                  <User
+                    className={`w-3.5 h-3.5 transition-colors ${isDark ? 'text-blue-400 group-hover:text-white' : 'text-blue-600'
+                      }`}
+                  />
+                  <span>Customer Login</span>
+                </a>
+              )}
 
               {/* Administrator Login */}
               <a
@@ -911,14 +992,28 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </a>
               ))}
               <div className="pt-2 space-y-2">
-                <a
-                  href="#customer"
-                  onClick={handleCustomerClick}
-                  className="min-h-[42px] w-full px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm flex items-center justify-center gap-2 border border-blue-400/30 transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
-                >
-                  <User className="w-4 h-4" />
-                  <span>Customer Login</span>
-                </a>
+                {currentUser && currentUser.role === 'CUSTOMER' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onNavigateToCustomer?.();
+                    }}
+                    className="min-h-[42px] w-full px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm flex items-center justify-center gap-2 border border-blue-400/30 transition-all cursor-pointer"
+                  >
+                    <User className="w-4 h-4" />
+                    <span>Customer Portal</span>
+                  </button>
+                ) : (
+                  <a
+                    href="#customer"
+                    onClick={handleCustomerClick}
+                    className="min-h-[42px] w-full px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm flex items-center justify-center gap-2 border border-blue-400/30 transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
+                  >
+                    <User className="w-4 h-4" />
+                    <span>Customer Login</span>
+                  </a>
+                )}
                 <a
                   href="#login"
                   onClick={handleAdminClick}
@@ -2311,34 +2406,43 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 Every subscription and free trial grants 100% unrestricted access to real-time AI camera tracking, customized workout routines, and performance analytics. Choose the rhythm that fits your goals.
               </p>
 
-              {/* Billing Cycle Switch */}
-              <div className="mt-8 inline-flex items-center p-1.5 rounded-2xl border border-white/10 bg-zinc-900/60 backdrop-blur-md">
-                <button
-                  type="button"
-                  onClick={() => setPricingBillingCycle('monthly')}
-                  className={`px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
-                    pricingBillingCycle === 'monthly'
-                      ? 'bg-[#C8102E] text-white shadow-md'
-                      : 'text-zinc-400 hover:text-white'
+              {/* Active Subscription Banner for Logged-In Customers */}
+              {currentUser && currentUser.role === 'CUSTOMER' && isAlreadySubscribed && customerSub && (
+                <div
+                  className={`mt-8 max-w-2xl mx-auto p-4 sm:p-5 rounded-2xl border text-left flex flex-col sm:flex-row items-center justify-between gap-4 transition-colors ${
+                    isDark
+                      ? 'bg-emerald-950/25 border-emerald-500/30 text-white'
+                      : 'bg-emerald-50/90 border-emerald-200 text-zinc-900 shadow-sm'
                   }`}
                 >
-                  Monthly Billing
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPricingBillingCycle('yearly')}
-                  className={`relative px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 ${
-                    pricingBillingCycle === 'yearly'
-                      ? 'bg-[#C8102E] text-white shadow-md'
-                      : 'text-zinc-400 hover:text-white'
-                  }`}
-                >
-                  <span>Yearly Billing</span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                    Save 33%
-                  </span>
-                </button>
-              </div>
+                  <div className="flex items-center gap-3">
+                    <span className="p-2.5 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shrink-0">
+                      <Sparkles className="w-5 h-5" />
+                    </span>
+                    <div>
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400 block mb-0.5">
+                        Active Subscription
+                      </span>
+                      <p className="text-sm font-semibold">
+                        You are active on{' '}
+                        <span className="font-extrabold text-emerald-400">
+                          FitSense Pro {customerSub.tier === 'YEARLY' ? 'Yearly' : 'Monthly'}
+                        </span>{' '}
+                        ({customerSub.daysRemaining} days remaining). Duplicate subscriptions are disabled.
+                      </p>
+                    </div>
+                  </div>
+                  {onNavigateToCustomer && (
+                    <button
+                      type="button"
+                      onClick={onNavigateToCustomer}
+                      className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 shrink-0 transition-colors shadow-sm"
+                    >
+                      View Profile
+                    </button>
+                  )}
+                </div>
+              )}
             </RevealBlock>
 
             {/* Plans Grid */}
@@ -2395,13 +2499,32 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   </div>
 
                   <div className="mt-8">
-                    <button
-                      type="button"
-                      onClick={() => openLoginModal('customer')}
-                      className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 hover:bg-blue-500 text-white transition-colors shadow-md text-center block"
-                    >
-                      Start 14-Day Free Trial
-                    </button>
+                    {isAlreadySubscribed ? (
+                      <button
+                        type="button"
+                        disabled
+                        aria-disabled="true"
+                        className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-zinc-800 text-zinc-500 border border-white/5 cursor-not-allowed text-center block"
+                      >
+                        Free Trial Completed
+                      </button>
+                    ) : currentUser && currentUser.role === 'CUSTOMER' ? (
+                      <button
+                        type="button"
+                        onClick={onNavigateToCustomer}
+                        className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 hover:bg-blue-500 text-white transition-colors shadow-md text-center block"
+                      >
+                        Go to Customer Portal
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => openLoginModal('customer')}
+                        className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 hover:bg-blue-500 text-white transition-colors shadow-md text-center block"
+                      >
+                        Start 14-Day Free Trial
+                      </button>
+                    )}
                     <p className="text-[11px] text-center text-zinc-500 mt-2">
                       Instant activation - No credit card needed
                     </p>
@@ -2412,13 +2535,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               {/* Card 2: Pro Monthly */}
               <RevealBlock delayMs={100} className="flex">
                 <div
-                  className={`w-full rounded-2xl border p-7 sm:p-8 flex flex-col justify-between transition-all duration-300 ${
-                    pricingBillingCycle === 'monthly'
-                      ? 'border-[#C8102E] ring-2 ring-[#C8102E]/30'
-                      : 'border-white/10'
-                  } ${
+                  className={`w-full rounded-2xl border p-7 sm:p-8 flex flex-col justify-between transition-all duration-300 hover:border-zinc-500/40 ${
                     isDark
-                      ? 'bg-[#131318] shadow-lg'
+                      ? 'bg-[#131318] border-white/10 shadow-lg'
                       : 'bg-white border-slate-200 shadow-md'
                   }`}
                 >
@@ -2466,13 +2585,36 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   </div>
 
                   <div className="mt-8">
-                    <button
-                      type="button"
-                      onClick={() => handlePlanCheckoutClick('MONTHLY')}
-                      className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-zinc-800 hover:bg-zinc-700 text-white border border-white/10 transition-colors shadow-sm text-center block"
-                    >
-                      Subscribe Monthly
-                    </button>
+                    {isAlreadySubscribed ? (
+                      customerSub?.tier === 'MONTHLY' ? (
+                        <button
+                          type="button"
+                          disabled
+                          aria-disabled="true"
+                          className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 cursor-default text-center block"
+                        >
+                          Current Active Plan ✓
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled
+                          aria-disabled="true"
+                          title="You are already subscribed to another plan"
+                          className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-zinc-800/60 text-zinc-500 border border-white/5 cursor-not-allowed text-center block"
+                        >
+                          Already Subscribed
+                        </button>
+                      )
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handlePlanSelection('MONTHLY')}
+                        className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-zinc-800 hover:bg-zinc-700 text-white border border-white/10 transition-colors shadow-sm text-center block"
+                      >
+                        Subscribe Monthly
+                      </button>
+                    )}
                     <p className="text-[11px] text-center text-zinc-500 mt-2">
                       Billed monthly (₱299/mo) - Cancel anytime
                     </p>
@@ -2492,14 +2634,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               {/* Card 3: Pro Yearly (Featured) */}
               <RevealBlock delayMs={150} className="flex">
                 <div
-                  className={`w-full rounded-2xl border p-7 sm:p-8 flex flex-col justify-between transition-all duration-300 relative overflow-hidden ${
-                    pricingBillingCycle === 'yearly'
-                      ? 'border-emerald-500 ring-2 ring-emerald-500/30'
-                      : 'border-white/10'
-                  } ${
+                  className={`w-full rounded-2xl border border-emerald-500/50 ring-1 ring-emerald-500/30 p-7 sm:p-8 flex flex-col justify-between transition-all duration-300 relative overflow-hidden ${
                     isDark
                       ? 'bg-gradient-to-b from-[#181820] to-[#121216] shadow-xl'
-                      : 'bg-white border-emerald-200 shadow-xl'
+                      : 'bg-white border-emerald-300 shadow-xl'
                   }`}
                 >
                   {/* Top highlight banner */}
@@ -2554,13 +2692,36 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   </div>
 
                   <div className="mt-8">
-                    <button
-                      type="button"
-                      onClick={() => handlePlanCheckoutClick('YEARLY')}
-                      className="w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-zinc-950 transition-all shadow-lg shadow-emerald-500/20 text-center block"
-                    >
-                      Subscribe Yearly - Save 33%
-                    </button>
+                    {isAlreadySubscribed ? (
+                      customerSub?.tier === 'YEARLY' ? (
+                        <button
+                          type="button"
+                          disabled
+                          aria-disabled="true"
+                          className="w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-emerald-600/20 text-emerald-400 border border-emerald-500/40 cursor-default text-center block"
+                        >
+                          Current Active Plan ✓
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled
+                          aria-disabled="true"
+                          title="You are already subscribed to another plan"
+                          className="w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-bold bg-zinc-800/60 text-zinc-500 border border-white/5 cursor-not-allowed text-center block"
+                        >
+                          Already Subscribed
+                        </button>
+                      )
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handlePlanSelection('YEARLY')}
+                        className="w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-zinc-950 transition-all shadow-lg shadow-emerald-500/20 text-center block"
+                      >
+                        Subscribe Yearly - Save 33%
+                      </button>
+                    )}
                     <p className="text-[11px] text-center text-zinc-500 mt-2">
                       Billed annually (₱2,399/yr) - Cancel anytime
                     </p>
@@ -2602,10 +2763,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => openLoginModal('customer')}
+                  onClick={() => {
+                    if (currentUser && currentUser.role === 'CUSTOMER' && onNavigateToCustomer) {
+                      onNavigateToCustomer();
+                    } else {
+                      openLoginModal('customer');
+                    }
+                  }}
                   className="px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white text-zinc-950 hover:bg-zinc-100 transition-colors shrink-0 shadow-sm"
                 >
-                  Get Started
+                  {currentUser && currentUser.role === 'CUSTOMER' ? 'Go to Customer Portal' : 'Get Started'}
                 </button>
               </div>
             </RevealBlock>
