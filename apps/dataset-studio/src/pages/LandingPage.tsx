@@ -724,9 +724,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
   return (
     <div
-      className={`min-h-screen w-full overflow-x-hidden transition-colors duration-300 selection:bg-[#C8102E] selection:text-white ${isDark ? 'bg-[#0B0B0D] text-white' : 'bg-[#F8FAFC] text-[#0F172A]'
+      className={`min-h-screen w-full overflow-x-clip transition-colors duration-300 selection:bg-[#C8102E] selection:text-white ${isDark ? 'bg-[#0B0B0D] text-white' : 'bg-[#F8FAFC] text-[#0F172A]'
         }`}
-      style={{ fontFamily: "'DM Sans', sans-serif" }}
+      style={{ fontFamily: "'DM Sans', sans-serif", overflowX: 'clip' }}
     >
       <header className="sticky top-0 z-50 w-full px-3 sm:px-6 lg:px-8 pt-3 sm:pt-4 pointer-events-none">
         <div
@@ -734,15 +734,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             isDark
               ? {
                 background:
-                  'linear-gradient(135deg, rgba(255, 255, 255, 0.10) 0%, rgba(255, 255, 255, 0.035) 52%, rgba(200, 16, 46, 0.07) 100%)',
+                  'linear-gradient(135deg, rgba(11, 11, 15, 0.94) 0%, rgba(15, 23, 42, 0.96) 52%, rgba(200, 16, 46, 0.12) 100%)',
                 backdropFilter: 'blur(22px) saturate(180%)',
                 WebkitBackdropFilter: 'blur(22px) saturate(180%)',
               }
               : undefined
           }
           className={`pointer-events-auto max-w-6xl mx-auto rounded-2xl border transition-all duration-300 relative overflow-hidden ${isDark
-            ? 'bg-white/[0.04] border-white/20 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.6),inset_0_1px_1px_0_rgba(255,255,255,0.24),inset_0_-1px_1px_0_rgba(255,255,255,0.06)]'
-            : 'bg-white/85 backdrop-blur-xl border-slate-300/90 shadow-[0_10px_30px_-12px_rgba(15,23,42,0.12),inset_0_1px_0_0_rgba(255,255,255,0.8)]'
+            ? 'bg-[#0B0B0D]/90 border-white/20 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.6),inset_0_1px_1px_0_rgba(255,255,255,0.24),inset_0_-1px_1px_0_rgba(255,255,255,0.06)]'
+            : 'bg-white/90 backdrop-blur-xl border-slate-300/90 shadow-[0_10px_30px_-12px_rgba(15,23,42,0.12),inset_0_1px_0_0_rgba(255,255,255,0.8)]'
             }`}
         >
           {isDark && (
