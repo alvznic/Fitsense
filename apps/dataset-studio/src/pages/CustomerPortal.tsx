@@ -912,6 +912,15 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   }, [selectedSession, showLogoutConfirm, isProfileMenuOpen]);
 
   useEffect(() => {
+    try {
+      const activeNotice = sessionStorage.getItem('fitsense_active_plan_notice');
+      if (activeNotice) {
+        sessionStorage.removeItem('fitsense_active_plan_notice');
+        setPaymentSuccessNotice(activeNotice);
+        setActiveTab('profile');
+      }
+    } catch {}
+
     // Check if redirected from PayMongo with payment=success or payment=cancelled
     const hash = window.location.hash || '';
     const search = window.location.search || '';

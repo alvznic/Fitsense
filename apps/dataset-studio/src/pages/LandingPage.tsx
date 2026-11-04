@@ -32,6 +32,7 @@ import scanBackImg from '../assets/scan-back.jpg';
 import {
   AdminLoginModal,
   getCustomerActiveSubscription,
+  checkUserSubscriptionStatus,
   redirectToPaymongoCheckout,
 } from '../components/Login';
 
@@ -664,10 +665,25 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     }
   };
 
+  const [verifiedSub, setVerifiedSub] = useState<CustomerSubscriptionInfo | null>(null);
+
+  useEffect(() => {
+    if (!currentUser || currentUser.role !== 'CUSTOMER') {
+      setVerifiedSub(null);
+      return;
+    }
+    const token = localStorage.getItem('fitsense_admin_token') || '';
+    checkUserSubscriptionStatus(currentUser, token).then((info) => {
+      if (info && info.isSubscribed) {
+        setVerifiedSub(info);
+      }
+    });
+  }, [currentUser]);
+
   const customerSub = React.useMemo(() => {
     if (!currentUser || currentUser.role !== 'CUSTOMER') return null;
-    return getCustomerActiveSubscription(currentUser);
-  }, [currentUser]);
+    return verifiedSub || getCustomerActiveSubscription(currentUser);
+  }, [currentUser, verifiedSub]);
   const isAlreadySubscribed = Boolean(customerSub?.isSubscribed);
 
   const handlePlanSelection = async (plan: 'MONTHLY' | 'YEARLY') => {
@@ -680,6 +696,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
     if (currentUser && currentUser.role === 'CUSTOMER') {
       const token = localStorage.getItem('fitsense_admin_token') || '';
+      const freshSub = await checkUserSubscriptionStatus(currentUser, token);
+      if (freshSub.isSubscribed) {
+        setVerifiedSub(freshSub);
+        if (onNavigateToCustomer) {
+          onNavigateToCustomer();
+        }
+        return;
+      }
       if (token) {
         await redirectToPaymongoCheckout(plan, token);
         return;

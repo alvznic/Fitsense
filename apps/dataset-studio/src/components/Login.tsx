@@ -57,6 +57,83 @@ export function getCustomerActiveSubscription(user?: any): CustomerSubscriptionI
   }
 }
 
+export async function checkUserSubscriptionStatus(
+  user?: any,
+  token?: string
+): Promise<CustomerSubscriptionInfo> {
+  const local = getCustomerActiveSubscription(user);
+  if (local.isSubscribed) {
+    return local;
+  }
+
+  const authToken = token || (typeof window !== 'undefined' ? localStorage.getItem('fitsense_admin_token') : null) || '';
+  if (!authToken && !user) {
+    return local;
+  }
+
+  const baseUrls = Array.from(
+    new Set([
+      import.meta.env.VITE_API_URL,
+      'https://fit-sense-mobile-app-vsvn.onrender.com',
+      'http://localhost:3000',
+    ])
+  ).filter(Boolean) as string[];
+
+  for (const baseUrl of baseUrls) {
+    try {
+      const res = await axios.get(`${baseUrl}/subscription/status`, {
+        headers: {
+          Authorization: `Bearer ${authToken}`,
+          'Bypass-Tunnel-Reminder': 'true',
+        },
+        timeout: 6000,
+      });
+
+      if (res.data) {
+        const rawTier = (res.data.subscriptionTier || res.data.tier || 'FREE_TRIAL').toUpperCase();
+        const tier: 'FREE_TRIAL' | 'MONTHLY' | 'YEARLY' =
+          rawTier === 'YEARLY' ? 'YEARLY' : rawTier === 'MONTHLY' ? 'MONTHLY' : 'FREE_TRIAL';
+        const rawStatus = (res.data.subscriptionStatus || res.data.status || 'INACTIVE').toUpperCase();
+        const isPaid = (tier === 'MONTHLY' || tier === 'YEARLY') && rawStatus === 'ACTIVE';
+        const daysRemaining =
+          typeof res.data.daysRemaining === 'number'
+            ? res.data.daysRemaining
+            : tier === 'YEARLY'
+            ? 365
+            : 30;
+
+        if (isPaid) {
+          try {
+            const subs = JSON.parse(localStorage.getItem('fitsense_user_subscriptions') || '{}');
+            const email = (user?.email || '').toLowerCase();
+            const subData = {
+              subscriptionTier: tier,
+              subscriptionStatus: rawStatus,
+              isSubscribed: true,
+              daysRemaining,
+              subscriptionStartDate: res.data.subscriptionStartDate,
+              subscriptionEndDate: res.data.subscriptionEndDate,
+            };
+            if (email) subs[email] = subData;
+            if (user?.id) subs[String(user.id)] = subData;
+            localStorage.setItem('fitsense_user_subscriptions', JSON.stringify(subs));
+          } catch {}
+
+          return {
+            isSubscribed: true,
+            tier,
+            daysRemaining,
+          };
+        }
+      }
+    } catch {
+      // try next candidate baseUrl
+    }
+  }
+
+  return local;
+}
+
 export async function redirectToPaymongoCheckout(
   plan: 'MONTHLY' | 'YEARLY',
   token: string
@@ -447,8 +524,16 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
           loginRole === 'customer' &&
           (pendingCheckoutPlan === 'MONTHLY' || pendingCheckoutPlan === 'YEARLY')
         ) {
-          const existingSub = getCustomerActiveSubscription(user);
+          const existingSub = await checkUserSubscriptionStatus(user, token);
           if (existingSub.isSubscribed) {
+            try {
+              sessionStorage.setItem(
+                'fitsense_active_plan_notice',
+                `Welcome back! You already have an active FitSense Pro ${
+                  existingSub.tier === 'YEARLY' ? 'Yearly' : 'Monthly'
+                } plan (${existingSub.daysRemaining} days remaining). You have not been charged again.`
+              );
+            } catch {}
             setIsGoogleLoading(false);
             setIsVisible(false);
             onLoginSuccess(user, token);
@@ -565,8 +650,16 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
         loginRole === 'customer' &&
         (pendingCheckoutPlan === 'MONTHLY' || pendingCheckoutPlan === 'YEARLY')
       ) {
-        const existingSub = getCustomerActiveSubscription(result.user);
+        const existingSub = await checkUserSubscriptionStatus(result.user, result.token);
         if (existingSub.isSubscribed) {
+          try {
+            sessionStorage.setItem(
+              'fitsense_active_plan_notice',
+              `Welcome back! You already have an active FitSense Pro ${
+                existingSub.tier === 'YEARLY' ? 'Yearly' : 'Monthly'
+              } plan (${existingSub.daysRemaining} days remaining). You have not been charged again.`
+            );
+          } catch {}
           setIsLoading(false);
           setIsVisible(false);
           onLoginSuccess(result.user, result.token);
