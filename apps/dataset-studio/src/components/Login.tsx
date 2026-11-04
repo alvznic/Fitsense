@@ -73,13 +73,14 @@ export async function redirectToPaymongoCheckout(
         window.location.href = response.data.checkoutUrl;
         return;
       }
-    } catch {
-      // Try next URL
+    } catch (e: any) {
+      console.warn(`[PayMongo Checkout] Failed against ${bUrl}:`, e.response?.data || e.message);
     }
   }
 
-  // 3. Fallback PayMongo link
-  window.location.href = `https://pm.link/org-Z74bK7C1V7wT348bVwR7u74v/test/fitsense-pro-${plan.toLowerCase()}`;
+  alert(
+    'PayMongo Checkout Notice: Unable to initiate session automatically. Please ensure the backend server has pulled the latest updates and PAYMONGO_SECRET_KEY is configured.'
+  );
 }
 
 interface AuthResult {

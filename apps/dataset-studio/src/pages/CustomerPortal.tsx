@@ -25,6 +25,8 @@ import {
   Eye,
   ArrowUpRight,
   User,
+  Lock,
+  Loader2,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import logoImage from '../assets/logo-fitsense-light.png';
@@ -515,6 +517,84 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   const apiBaseUrl =
     import.meta.env.VITE_API_URL ||
     'https://api.178.128.124.121.sslip.io';
+
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [selectedUpgradePlan, setSelectedUpgradePlan] = useState<'MONTHLY' | 'YEARLY'>('YEARLY');
+
+  const handleInitiatePaymongoCheckout = async (plan: 'MONTHLY' | 'YEARLY') => {
+    try {
+      setCheckoutLoading(true);
+      setCheckoutError(null);
+      localStorage.setItem('fitsense_pending_checkout_plan', plan);
+
+      const successUrl = `${window.location.origin}/?payment=success&route=customer&plan=${plan}`;
+      const cancelUrl = `${window.location.origin}/?payment=cancelled&route=customer`;
+
+      // 1. Try local Vite dev proxy first if running locally
+      try {
+        const localRes = await axios.post(
+          '/api/paymongo/create-checkout',
+          { plan, successUrl, cancelUrl },
+          { timeout: 8000 }
+        );
+        if (localRes.data?.checkoutUrl) {
+          window.location.href = localRes.data.checkoutUrl;
+          return;
+        }
+      } catch {
+        // Fall through to backend endpoints
+      }
+
+      // 2. Try backend endpoints
+      const baseUrls = Array.from(
+        new Set([
+          apiBaseUrl,
+          import.meta.env.VITE_API_URL,
+          'https://api.178.128.124.121.sslip.io',
+          'http://localhost:3000',
+        ])
+      ).filter(Boolean) as string[];
+
+      let checkoutUrl: string | null = null;
+      let lastErrMsg = '';
+
+      for (const bUrl of baseUrls) {
+        try {
+          const res = await axios.post(
+            `${bUrl}/subscription/paymongo/create-checkout`,
+            { plan, successUrl, cancelUrl },
+            {
+              headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'application/json',
+                'Bypass-Tunnel-Reminder': 'true',
+              },
+              timeout: 15000,
+            }
+          );
+          if (res.data?.checkoutUrl) {
+            checkoutUrl = res.data.checkoutUrl;
+            break;
+          }
+        } catch (err: any) {
+          lastErrMsg = err.response?.data?.message || err.message || 'Server error';
+        }
+      }
+
+      if (checkoutUrl) {
+        window.location.href = checkoutUrl;
+      } else {
+        setCheckoutError(
+          `PayMongo Checkout Error: ${lastErrMsg}. Please ensure the backend server has pulled the latest updates and PAYMONGO_SECRET_KEY is configured.`
+        );
+      }
+    } catch (err: any) {
+      setCheckoutError(err.message || 'Failed to start PayMongo checkout');
+    } finally {
+      setCheckoutLoading(false);
+    }
+  };
 
   const fetchCustomerData = useCallback(async () => {
     try {
@@ -2069,6 +2149,117 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                           <span className="font-medium leading-snug">{benefit}</span>
                         </div>
                       ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Upgrade / Subscribe via PayMongo Action Card */}
+                <div className="mt-6 pt-6 border-t border-zinc-100">
+                  <div className="rounded-2xl bg-gradient-to-br from-zinc-50 to-red-50/30 border border-zinc-200/90 p-5 sm:p-6 shadow-xs">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <Sparkles className="w-4 h-4 text-[#8B0000]" />
+                          <h3 className="text-base font-bold text-zinc-900">
+                            {isPaidActive ? 'Extend or Upgrade FitSense Pro' : 'Upgrade to FitSense Pro'}
+                          </h3>
+                        </div>
+                        <p className="text-xs text-zinc-600 mt-1">
+                          Seamless activation with GCash, Maya, Visa/Mastercard, or GrabPay via PayMongo.
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5 self-start sm:self-auto text-[11px] font-semibold text-zinc-500">
+                        <Lock className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>256-bit Secure PayMongo Gateway</span>
+                      </div>
+                    </div>
+
+                    {/* Plan Options Selector */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-5">
+                      {/* Option 1: Monthly */}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedUpgradePlan('MONTHLY')}
+                        className={cn(
+                          'p-4 rounded-xl border text-left transition-all cursor-pointer relative',
+                          selectedUpgradePlan === 'MONTHLY'
+                            ? 'bg-white border-[#8B0000] ring-2 ring-[#8B0000]/20 shadow-sm'
+                            : 'bg-white/70 border-zinc-200 hover:border-zinc-300'
+                        )}
+                      >
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="text-xs font-bold text-zinc-900">Pro Monthly</span>
+                          <span className="text-xs font-extrabold text-[#8B0000]">₱299 / mo</span>
+                        </div>
+                        <p className="text-[11px] text-zinc-500">
+                          Flexible month-to-month access. Cancel anytime in 1 click.
+                        </p>
+                      </button>
+
+                      {/* Option 2: Yearly */}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedUpgradePlan('YEARLY')}
+                        className={cn(
+                          'p-4 rounded-xl border text-left transition-all cursor-pointer relative overflow-hidden',
+                          selectedUpgradePlan === 'YEARLY'
+                            ? 'bg-white border-emerald-600 ring-2 ring-emerald-600/20 shadow-sm'
+                            : 'bg-white/70 border-zinc-200 hover:border-zinc-300'
+                        )}
+                      >
+                        <span className="absolute top-0 right-0 px-2 py-0.5 rounded-bl-lg bg-emerald-600 text-[10px] font-bold text-white uppercase tracking-wider">
+                          Save 33%
+                        </span>
+                        <div className="flex items-center justify-between mb-1.5 pr-14">
+                          <span className="text-xs font-bold text-zinc-900">Pro Yearly</span>
+                          <span className="text-xs font-extrabold text-emerald-700">₱2,399 / yr</span>
+                        </div>
+                        <p className="text-[11px] text-zinc-500">
+                          Only ~₱199.90 / mo. 2 months free with full access all year.
+                        </p>
+                      </button>
+                    </div>
+
+                    {/* Error Banner */}
+                    {checkoutError && (
+                      <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 flex items-start gap-2.5 text-xs text-red-700">
+                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+                        <span className="flex-1">{checkoutError}</span>
+                      </div>
+                    )}
+
+                    {/* Checkout CTA Button and Payment Badges */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="flex items-center gap-2 flex-wrap text-xs text-zinc-500">
+                        <span className="font-semibold text-zinc-600">Accepted via PayMongo:</span>
+                        <div className="flex items-center gap-1">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">GCash</span>
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Maya</span>
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-violet-50 text-violet-700 border border-violet-200">Cards</span>
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">GrabPay</span>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={checkoutLoading}
+                        onClick={() => handleInitiatePaymongoCheckout(selectedUpgradePlan)}
+                        className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#8B0000] hover:bg-[#a00000] text-white text-xs font-bold shadow-md hover:shadow-lg transition-all cursor-pointer disabled:opacity-60"
+                      >
+                        {checkoutLoading ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            <span>Connecting to PayMongo...</span>
+                          </>
+                        ) : (
+                          <>
+                            <CreditCard className="w-4 h-4" />
+                            <span>
+                              Subscribe {selectedUpgradePlan === 'YEARLY' ? 'Yearly (₱2,399)' : 'Monthly (₱299)'}
+                            </span>
+                          </>
+                        )}
+                      </button>
                     </div>
                   </div>
                 </div>
