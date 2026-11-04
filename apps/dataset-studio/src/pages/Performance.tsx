@@ -2368,16 +2368,16 @@ export const Performance: React.FC = () => {
                   </span>
                 </div>
 
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-xs border-collapse">
+                <div className="overflow-x-auto w-full">
+                  <table className="w-full min-w-[860px] text-left text-xs border-collapse">
                     <thead className="bg-zinc-50 text-zinc-500 font-bold uppercase tracking-wider border-b border-zinc-200 text-[10px]">
                       <tr>
-                        <th className="pl-6 py-3.5">Exercise</th>
-                        <th className="px-4 py-3.5">Sets Done</th>
-                        <th className="px-4 py-3.5">Reps Done</th>
-                        <th className="px-4 py-3.5">Camera Form Precision</th>
-                        <th className="px-4 py-3.5">Mastery Status</th>
-                        <th className="pr-6 py-3.5">AI Biomechanical Feedback & Movement Progression ("Suggest More")</th>
+                        <th className="pl-6 py-3.5 whitespace-nowrap">Exercise</th>
+                        <th className="px-4 py-3.5 whitespace-nowrap">Sets Done</th>
+                        <th className="px-4 py-3.5 whitespace-nowrap">Reps Done</th>
+                        <th className="px-4 py-3.5 whitespace-nowrap">Camera Form Precision</th>
+                        <th className="px-4 py-3.5 whitespace-nowrap">Mastery Status</th>
+                        <th className="pr-6 py-3.5 whitespace-nowrap">AI Biomechanical Feedback & Movement Progression ("Suggest More")</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-zinc-100">
@@ -2533,17 +2533,17 @@ export const Performance: React.FC = () => {
               <span className="text-[11px] text-zinc-400">Click any session row to inspect camera telemetry</span>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
+            <div className="overflow-x-auto w-full">
+              <table className="w-full min-w-[960px] text-left text-xs border-collapse">
                 <thead className="bg-zinc-50 text-zinc-500 font-bold uppercase tracking-wider border-b border-zinc-200 text-[10px]">
                   <tr>
-                    <th className="pl-6 py-3.5">Athlete</th>
-                    <th className="px-4 py-3.5">Prescribed Weekly Plan & Day</th>
-                    <th className="px-4 py-3.5">Plan Compliance</th>
-                    <th className="px-4 py-3.5">AI Camera Form</th>
-                    <th className="px-4 py-3.5">Duration & Energy</th>
-                    <th className="px-4 py-3.5">Executed At</th>
-                    <th className="pr-6 py-3.5 text-right">Telemetry</th>
+                    <th className="pl-6 py-3.5 whitespace-nowrap">Athlete</th>
+                    <th className="px-4 py-3.5 whitespace-nowrap">Prescribed Weekly Plan & Day</th>
+                    <th className="px-4 py-3.5 whitespace-nowrap">Plan Compliance</th>
+                    <th className="px-4 py-3.5 whitespace-nowrap">AI Camera Form</th>
+                    <th className="px-4 py-3.5 whitespace-nowrap">Duration & Energy</th>
+                    <th className="px-4 py-3.5 whitespace-nowrap">Executed At</th>
+                    <th className="pr-6 py-3.5 text-right whitespace-nowrap">Telemetry</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-100">
