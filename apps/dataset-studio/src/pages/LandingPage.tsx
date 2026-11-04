@@ -34,6 +34,8 @@ import { AdminLoginModal } from '../components/Login';
 interface LandingPageProps {
   onAdminLogin: () => void;
   onLoginSuccess?: (user: any, token: string) => void;
+  currentUser?: any;
+  onNavigateToCustomer?: () => void;
 }
 
 interface RevealBlockProps {
@@ -493,6 +495,8 @@ const FAQ_ITEMS: FaqItem[] = [
 export const LandingPage: React.FC<LandingPageProps> = ({
   onAdminLogin,
   onLoginSuccess,
+  currentUser,
+  onNavigateToCustomer,
 }) => {
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try {
@@ -570,6 +574,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     window.addEventListener('scroll', handleScroll, { passive: true });
     handleScroll();
     return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
+
+  useEffect(() => {
+    const scrollToHash = () => {
+      const rawHash = window.location.hash.replace(/^#\/?/, '').trim();
+      if (rawHash && rawHash !== 'customer') {
+        const el = document.getElementById(rawHash);
+        if (el) {
+          window.setTimeout(() => {
+            el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 80);
+        }
+      }
+    };
+    scrollToHash();
+    window.addEventListener('hashchange', scrollToHash);
+    return () => window.removeEventListener('hashchange', scrollToHash);
   }, []);
 
   useEffect(() => {
@@ -800,21 +821,36 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 )}
               </button>
 
-              {/* Customer Login */}
-              <a
-                href="#customer"
-                onClick={handleCustomerClick}
-                className={`group min-h-[38px] px-3.5 py-1.5 rounded-xl font-semibold text-xs tracking-wide inline-flex items-center gap-1.5 border transition-all duration-200 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 ${isDark
-                  ? 'bg-blue-600/20 hover:bg-blue-600/35 text-blue-300 hover:text-white border-blue-500/40 hover:border-blue-400 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.15)]'
-                  : 'bg-blue-50 hover:bg-blue-100 text-blue-700 hover:text-blue-800 border-blue-200 shadow-sm'
+              {/* Customer Access / Login */}
+              {currentUser && currentUser.role === 'CUSTOMER' ? (
+                <button
+                  type="button"
+                  onClick={onNavigateToCustomer}
+                  className={`group min-h-[38px] px-3.5 py-1.5 rounded-xl font-semibold text-xs tracking-wide inline-flex items-center gap-1.5 border transition-all duration-200 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 cursor-pointer ${
+                    isDark
+                      ? 'bg-blue-600/25 hover:bg-blue-600 text-white border-blue-400/50 shadow-[0_0_20px_-6px_rgba(37,99,235,0.45)]'
+                      : 'bg-blue-600 hover:bg-blue-700 text-white border-blue-600 shadow-sm'
                   }`}
-              >
-                <User
-                  className={`w-3.5 h-3.5 transition-colors ${isDark ? 'text-blue-400 group-hover:text-white' : 'text-blue-600'
+                >
+                  <User className="w-3.5 h-3.5" />
+                  <span>Customer Portal</span>
+                </button>
+              ) : (
+                <a
+                  href="#customer"
+                  onClick={handleCustomerClick}
+                  className={`group min-h-[38px] px-3.5 py-1.5 rounded-xl font-semibold text-xs tracking-wide inline-flex items-center gap-1.5 border transition-all duration-200 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 ${isDark
+                    ? 'bg-blue-600/20 hover:bg-blue-600/35 text-blue-300 hover:text-white border-blue-500/40 hover:border-blue-400 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.15)]'
+                    : 'bg-blue-50 hover:bg-blue-100 text-blue-700 hover:text-blue-800 border-blue-200 shadow-sm'
                     }`}
-                />
-                <span>Customer Login</span>
-              </a>
+                >
+                  <User
+                    className={`w-3.5 h-3.5 transition-colors ${isDark ? 'text-blue-400 group-hover:text-white' : 'text-blue-600'
+                      }`}
+                  />
+                  <span>Customer Login</span>
+                </a>
+              )}
 
               {/* Administrator Login */}
               <a
@@ -897,14 +933,28 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </a>
               ))}
               <div className="pt-2 space-y-2">
-                <a
-                  href="#customer"
-                  onClick={handleCustomerClick}
-                  className="min-h-[42px] w-full px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm flex items-center justify-center gap-2 border border-blue-400/30 transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
-                >
-                  <User className="w-4 h-4" />
-                  <span>Customer Login</span>
-                </a>
+                {currentUser && currentUser.role === 'CUSTOMER' ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      onNavigateToCustomer?.();
+                    }}
+                    className="min-h-[42px] w-full px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm flex items-center justify-center gap-2 border border-blue-400/30 transition-all cursor-pointer"
+                  >
+                    <User className="w-4 h-4" />
+                    <span>Customer Portal</span>
+                  </button>
+                ) : (
+                  <a
+                    href="#customer"
+                    onClick={handleCustomerClick}
+                    className="min-h-[42px] w-full px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm flex items-center justify-center gap-2 border border-blue-400/30 transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
+                  >
+                    <User className="w-4 h-4" />
+                    <span>Customer Login</span>
+                  </a>
+                )}
                 <a
                   href="#login"
                   onClick={handleAdminClick}

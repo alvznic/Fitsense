@@ -66,6 +66,11 @@ function resolveRouteMode(isAuthenticated: boolean = hasStoredSession()): RouteM
       }
 
       // IF CUSTOMER:
+      const landingSections = ['home', 'about', 'features', 'how-it-works', 'pricing', 'faq', 'landing'];
+      if (landingSections.includes(hashKey) || pathKey === 'landing') {
+        return 'landing';
+      }
+
       if (routeParam === 'customer' || hashKey === 'customer' || pathKey === 'customer' || storedUser?.role === 'CUSTOMER') {
         return 'customer';
       }
@@ -301,6 +306,11 @@ export function App() {
       <LandingPage
         onAdminLogin={handleOpenAdminLogin}
         onLoginSuccess={handleLoginSuccess}
+        currentUser={currentUser}
+        onNavigateToCustomer={() => {
+          setRouteMode('customer');
+          window.location.hash = 'customer';
+        }}
       />
     );
   }
@@ -327,6 +337,10 @@ export function App() {
         user={currentUser}
         token={authToken!}
         onLogout={handleLogout}
+        onNavigateToLanding={(sectionId: string = 'home') => {
+          setRouteMode('landing');
+          window.location.hash = sectionId;
+        }}
       />
     );
   }
