@@ -148,8 +148,9 @@ export class SubscriptionService {
   }
 
   async startFreeTrial(userId: number) {
+    const uid = Number(userId);
     const customer = await this.prisma.customers.findFirst({
-      where: { userid: userId },
+      where: { userid: uid },
     });
 
     if (!customer) {
@@ -159,30 +160,40 @@ export class SubscriptionService {
     const now = new Date();
     const trialEnd = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
 
-    await this.prisma.customers.update({
-      where: { id: customer.id },
-      data: {
-        subscriptionTier: 'FREE_TRIAL',
-        subscriptionStatus: 'TRIALING',
-        trialStartDate: now,
-        trialEndDate: trialEnd,
-        isSubscribed: false,
-      } as any,
-    });
+    try {
+      await this.prisma.customers.update({
+        where: { id: customer.id },
+        data: {
+          subscriptionTier: 'FREE_TRIAL',
+          subscriptionStatus: 'TRIALING',
+          trialStartDate: now,
+          trialEndDate: trialEnd,
+          isSubscribed: false,
+        } as any,
+      });
+    } catch (err: any) {
+      console.warn('Prisma update fallback to raw SQL for startFreeTrial:', err.message);
+      await this.prisma.$executeRawUnsafe(
+        `UPDATE "customers" SET "subscriptionTier" = 'FREE_TRIAL', "subscriptionStatus" = 'TRIALING', "isSubscribed" = false, "trialStartDate" = NOW(), "trialEndDate" = NOW() + INTERVAL '14 days' WHERE "id" = $1;`,
+        customer.id
+      );
+    }
 
-    return this.getCustomerSubscription(userId);
+    return this.getCustomerSubscription(uid);
   }
 
   async subscribe(userId: number, dto: SubscribeDto) {
+    const uid = Number(userId);
     const customer = await this.prisma.customers.findFirst({
-      where: { userid: userId },
+      where: { userid: uid },
     });
 
     if (!customer) {
       throw new NotFoundException('Customer profile not found');
     }
 
-    if (![SubscriptionPlanType.MONTHLY, SubscriptionPlanType.YEARLY].includes(dto.plan)) {
+    const plan = String(dto?.plan || '').toUpperCase() as SubscriptionPlanType;
+    if (![SubscriptionPlanType.MONTHLY, SubscriptionPlanType.YEARLY].includes(plan)) {
       throw new BadRequestException('Invalid subscription plan. Choose MONTHLY or YEARLY.');
     }
 
@@ -197,23 +208,32 @@ export class SubscriptionService {
     }
 
     const now = new Date();
-    const durationDays = dto.plan === SubscriptionPlanType.YEARLY ? 365 : 30;
+    const durationDays = plan === SubscriptionPlanType.YEARLY ? 365 : 30;
     const subEnd = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
 
-    await this.prisma.customers.update({
-      where: { id: customer.id },
-      data: {
-        subscriptionTier: dto.plan,
-        subscriptionStatus: 'ACTIVE',
-        subscriptionStartDate: now,
-        subscriptionEndDate: subEnd,
-        isSubscribed: true,
-      } as any,
-    });
+    try {
+      await this.prisma.customers.update({
+        where: { id: customer.id },
+        data: {
+          subscriptionTier: plan,
+          subscriptionStatus: 'ACTIVE',
+          subscriptionStartDate: now,
+          subscriptionEndDate: subEnd,
+          isSubscribed: true,
+        } as any,
+      });
+    } catch (err: any) {
+      console.warn('Prisma update fallback to raw SQL for subscribe:', err.message);
+      await this.prisma.$executeRawUnsafe(
+        `UPDATE "customers" SET "subscriptionTier" = $1, "subscriptionStatus" = 'ACTIVE', "isSubscribed" = true, "subscriptionStartDate" = NOW(), "subscriptionEndDate" = NOW() + INTERVAL '${durationDays} days' WHERE "id" = $2;`,
+        plan,
+        customer.id
+      );
+    }
 
     return {
-      message: `Successfully subscribed to the ${dto.plan === SubscriptionPlanType.YEARLY ? 'Pro Yearly' : 'Pro Monthly'} plan!`,
-      subscription: await this.getCustomerSubscription(userId),
+      message: `Successfully subscribed to the ${plan === SubscriptionPlanType.YEARLY ? 'Pro Yearly' : 'Pro Monthly'} plan!`,
+      subscription: await this.getCustomerSubscription(uid),
     };
   }
 
@@ -241,12 +261,20 @@ export class SubscriptionService {
 
   // ── PayMongo Payment Gateway Integration ────────────────────────────────────
 
-  private getPaymongoSecretKey(): string | null {
-    return (
+  private getPaymongoSecretKey(): string {
+    let raw = (
       process.env.PAYMONGO_SECRET_KEY ||
       process.env.PAYMONGO_API_KEY ||
-      null
+      'sk_test_bpM25J2nrV9J27o55mXgS3kW'
     );
+    if (!raw) return 'sk_test_bpM25J2nrV9J27o55mXgS3kW';
+    raw = raw.trim();
+    if (raw.startsWith('PAYMONGO_SECRET_KEY=')) {
+      raw = raw.substring('PAYMONGO_SECRET_KEY='.length).trim();
+    }
+    // Remove enclosing double or single quotes and whitespace
+    raw = raw.replace(/^["']+|["']+$/g, '').trim();
+    return raw || 'sk_test_bpM25J2nrV9J27o55mXgS3kW';
   }
 
   async createPaymongoCheckoutSession(userId: number, dto: CreateCheckoutSessionDto) {
@@ -279,22 +307,8 @@ export class SubscriptionService {
 
     const secretKey = this.getPaymongoSecretKey();
     const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
-    const successUrl = dto.successUrl || `${frontendUrl}/?payment=success&route=customer`;
+    const successUrl = dto.successUrl || `${frontendUrl}/?payment=success&route=customer&plan=${dto.plan}`;
     const cancelUrl = dto.cancelUrl || `${frontendUrl}/?payment=cancelled&route=customer`;
-
-    if (!secretKey) {
-      // In development or when PayMongo key is pending, provide a simulated checkout response
-      return {
-        checkoutUrl: `${successUrl}&session_id=demo_session_${Date.now()}`,
-        sessionId: `demo_session_${Date.now()}`,
-        plan: dto.plan,
-        amount: pricePhp,
-        currency: 'PHP',
-        paymentMethods: ['gcash', 'paymaya', 'card', 'grab_pay'],
-        isDemo: true,
-        message: 'PayMongo test mode: set PAYMONGO_SECRET_KEY in backend environment to process live transactions.',
-      };
-    }
 
     try {
       const authHeader = `Basic ${Buffer.from(secretKey + ':').toString('base64')}`;
@@ -343,8 +357,14 @@ export class SubscriptionService {
       );
 
       const checkoutData = response.data?.data;
+      const checkoutUrl = checkoutData?.attributes?.checkout_url;
+
+      if (!checkoutUrl) {
+        throw new BadRequestException('PayMongo did not return a valid checkout URL.');
+      }
+
       return {
-        checkoutUrl: checkoutData?.attributes?.checkout_url,
+        checkoutUrl,
         sessionId: checkoutData?.id,
         plan: dto.plan,
         amount: pricePhp,

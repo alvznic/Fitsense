@@ -705,7 +705,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         return;
       }
       if (token) {
-        await redirectToPaymongoCheckout(plan, token);
+        await redirectToPaymongoCheckout(plan, token, currentUser);
         return;
       }
     }
@@ -727,6 +727,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     setPendingCheckoutPlan(checkoutPlan);
     setMobileMenuOpen(false);
     setIsLoginModalOpen(true);
+  };
+
+  const handlePlanCheckoutClick = async (plan: 'MONTHLY' | 'YEARLY') => {
+    try {
+      const storedToken = localStorage.getItem('fitsense_admin_token');
+      const rawUser = localStorage.getItem('fitsense_admin_user');
+      const storedUser = rawUser ? JSON.parse(rawUser) : null;
+      if (storedToken && storedUser && storedUser.role === 'CUSTOMER') {
+        await redirectToPaymongoCheckout(plan, storedToken, storedUser);
+        return;
+      }
+    } catch {}
+
+    openLoginModal('customer', plan);
   };
 
   const handleAdminClick = (e: React.MouseEvent<HTMLAnchorElement | HTMLButtonElement>) => {

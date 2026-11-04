@@ -1836,20 +1836,20 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
       ) : (
         <div className="space-y-4">
           <div className="overflow-hidden border border-zinc-100 rounded-2xl bg-white shadow-sm">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs border-collapse">
+            <div className="overflow-x-auto w-full">
+              <table className="w-full min-w-[1080px] text-left text-xs border-collapse">
                 <thead className="bg-zinc-50 text-zinc-500 font-bold uppercase tracking-wider border-b border-zinc-200 text-[10px]">
                   <tr>
-                    <th className="px-5 py-3.5">Exercise Name</th>
-                    <th className="px-4 py-3.5">Category</th>
-                    <th className="px-4 py-3.5">Target Muscles</th>
-                    <th className="px-4 py-3.5">Equipment</th>
-                    <th className="px-4 py-3.5">Difficulty</th>
-                    <th className="px-4 py-3.5">AI Detection</th>
-                    <th className="px-4 py-3.5">Datasets</th>
-                    <th className="px-4 py-3.5">Show on Mobile</th>
-                    <th className="px-4 py-3.5">Workout Usage</th>
-                    <th className="px-5 py-3.5 text-right">Actions</th>
+                    <th className="px-5 py-3.5 whitespace-nowrap min-w-[260px]">Exercise Name</th>
+                    <th className="px-4 py-3.5 whitespace-nowrap">Category</th>
+                    <th className="px-4 py-3.5 whitespace-nowrap">Target Muscles</th>
+                    <th className="px-4 py-3.5 whitespace-nowrap">Equipment</th>
+                    <th className="px-4 py-3.5 whitespace-nowrap">Difficulty</th>
+                    <th className="px-4 py-3.5 whitespace-nowrap">AI Detection</th>
+                    <th className="px-4 py-3.5 whitespace-nowrap">Datasets</th>
+                    <th className="px-4 py-3.5 whitespace-nowrap">Show on Mobile</th>
+                    <th className="px-4 py-3.5 whitespace-nowrap">Workout Usage</th>
+                    <th className="px-5 py-3.5 text-right whitespace-nowrap min-w-[150px]">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-100 text-zinc-700">
@@ -1887,10 +1887,10 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                                 <Camera className="w-3.5 h-3.5" />
                               </div>
                             </div>
-                            <div>
+                            <div className="min-w-0">
                               <p className="font-bold text-zinc-900 text-sm leading-tight group-hover:text-[#8B0000] transition-colors flex items-center gap-1.5">
-                                {e.name}
-                                <span className="opacity-0 group-hover:opacity-100 transition-opacity text-[10px] text-[#8B0000] font-normal">
+                                <span className="truncate">{e.name}</span>
+                                <span className="opacity-0 group-hover:opacity-100 transition-opacity text-[10px] text-[#8B0000] font-normal shrink-0">
                                   View Datasets &rarr;
                                 </span>
                               </p>
@@ -1899,56 +1899,19 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                                   {e.description}
                                 </p>
                               )}
-                              {(() => {
-                                const refVideo = getExerciseRefVideo(e);
-                                return (
-                                  <div className="flex items-center gap-1.5 mt-2 flex-wrap">
-                                    <button
-                                      type="button"
-                                      onClick={(ev) => {
-                                        ev.stopPropagation();
-                                        openSelectRefVideo(e);
-                                      }}
-                                      className={cn(
-                                        'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer shadow-2xs border',
-                                        refVideo?.url
-                                          ? 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
-                                          : 'bg-zinc-100 text-zinc-700 border-zinc-300 hover:bg-amber-50 hover:text-amber-900 hover:border-amber-400'
-                                      )}
-                                      title={refVideo?.url ? 'Change mobile reference guide video' : 'Choose video to show on mobile app'}
-                                    >
-                                      <Smartphone className="w-3.5 h-3.5 text-amber-600" />
-                                      <span>{refVideo?.url ? 'Show on Mobile: Active' : 'Show on Mobile: Choose Video'}</span>
-                                    </button>
-                                    {refVideo?.url && (
-                                      <button
-                                        type="button"
-                                        onClick={(ev) => {
-                                          ev.stopPropagation();
-                                          setPreviewingRefVideo({ url: refVideo.url, title: e.name, label: refVideo.label || 'Good Form' });
-                                        }}
-                                        className="text-xs text-zinc-500 hover:text-zinc-900 font-semibold underline cursor-pointer px-1 py-0.5"
-                                        title="Preview video"
-                                      >
-                                        Preview
-                                      </button>
-                                    )}
-                                  </div>
-                                );
-                              })()}
                             </div>
                           </div>
                         </td>
 
                         {/* Category */}
-                        <td className="px-4 py-4 font-semibold text-zinc-800">
-                          <span className="bg-zinc-100 px-2.5 py-1 rounded-lg text-zinc-700">
+                        <td className="px-4 py-4 font-semibold text-zinc-800 whitespace-nowrap">
+                          <span className="bg-zinc-100 px-2.5 py-1 rounded-lg text-zinc-700 whitespace-nowrap inline-block">
                             {e.category}
                           </span>
                         </td>
 
                         {/* Target Muscles */}
-                        <td className="px-4 py-4 text-zinc-600 max-w-xs">
+                        <td className="px-4 py-4 text-zinc-600 max-w-[200px]">
                           <p className="font-medium truncate">
                             {e.primaryMuscles || e.targetMuscle || 'General'}
                           </p>
@@ -1960,17 +1923,17 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                         </td>
 
                         {/* Equipment */}
-                        <td className="px-4 py-4 text-zinc-600 font-medium">
-                          <span className="bg-zinc-50 border border-zinc-200 px-2 py-0.5 rounded-md">
+                        <td className="px-4 py-4 text-zinc-600 font-medium whitespace-nowrap">
+                          <span className="bg-zinc-50 border border-zinc-200 px-2.5 py-1 rounded-md whitespace-nowrap inline-block text-xs">
                             {e.equipment}
                           </span>
                         </td>
 
                         {/* Difficulty */}
-                        <td className="px-4 py-4">
+                        <td className="px-4 py-4 whitespace-nowrap">
                           <span
                             className={cn(
-                              'text-[11px] font-semibold px-2.5 py-0.5 rounded-lg border',
+                              'text-[11px] font-semibold px-2.5 py-0.5 rounded-lg border whitespace-nowrap inline-block',
                               difficultyBadgeStyle[e.difficulty] || difficultyBadgeStyle.Beginner
                             )}
                           >
@@ -1979,20 +1942,20 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                         </td>
 
                         {/* AI Detection Status */}
-                        <td className="px-4 py-4">
+                        <td className="px-4 py-4 whitespace-nowrap">
                           <span
                             className={cn(
-                              'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border',
+                              'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap',
                               aiConfig.color
                             )}
                           >
-                            <span className={cn('w-1.5 h-1.5 rounded-full', aiConfig.dot)} />
-                            {e.aiStatus}
+                            <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', aiConfig.dot)} />
+                            <span>{e.aiStatus}</span>
                           </span>
                         </td>
 
                         {/* Datasets */}
-                        <td className="px-4 py-4">
+                        <td className="px-4 py-4 whitespace-nowrap">
                           {(() => {
                             const count = getDatasetCount(e);
                             return (
@@ -2002,14 +1965,14 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                                   handleRowClick(e);
                                 }}
                                 className={cn(
-                                  'font-bold px-2.5 py-1 rounded-lg inline-flex items-center gap-1.5 transition-all text-xs cursor-pointer',
+                                  'font-bold px-2.5 py-1 rounded-lg inline-flex items-center gap-1.5 transition-all text-xs cursor-pointer whitespace-nowrap',
                                   count > 0
                                     ? 'bg-[#8B0000]/10 text-[#8B0000] border border-[#8B0000]/20 hover:bg-[#8B0000]/15 shadow-xs'
                                     : 'bg-zinc-50 text-zinc-400 border border-dashed border-zinc-200 hover:bg-zinc-100 hover:text-zinc-600'
                                 )}
                                 title={`View ${count} datasets for ${e.name}`}
                               >
-                                <Database className={cn('w-3 h-3', count > 0 ? 'text-[#8B0000]' : 'text-zinc-400')} />
+                                <Database className={cn('w-3 h-3 shrink-0', count > 0 ? 'text-[#8B0000]' : 'text-zinc-400')} />
                                 <span>
                                   {count} {count === 1 ? 'dataset' : 'datasets'}
                                 </span>
@@ -2019,23 +1982,23 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                         </td>
 
                         {/* Show on Mobile Guide Column */}
-                        <td className="px-4 py-4" onClick={(ev) => ev.stopPropagation()}>
+                        <td className="px-4 py-4 whitespace-nowrap" onClick={(ev) => ev.stopPropagation()}>
                           {(() => {
                             const refVideo = getExerciseRefVideo(e);
                             if (refVideo?.url) {
                               return (
-                                <div className="flex items-center gap-1.5">
+                                <div className="flex items-center gap-1.5 whitespace-nowrap">
                                   <button
                                     onClick={() => setPreviewingRefVideo({ url: refVideo.url, title: e.name, label: refVideo.label || 'Good Form' })}
-                                    className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200/90 text-amber-900 text-xs font-bold inline-flex items-center gap-1.5 hover:bg-amber-100 transition-colors shadow-2xs cursor-pointer"
+                                    className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200/90 text-amber-900 text-xs font-bold inline-flex items-center gap-1.5 hover:bg-amber-100 transition-colors shadow-2xs cursor-pointer whitespace-nowrap"
                                     title="Preview mobile reference video"
                                   >
-                                    <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
+                                    <Star className="w-3 h-3 fill-amber-500 text-amber-500 shrink-0" />
                                     <span>Active Video</span>
                                   </button>
                                   <button
                                     onClick={() => openSelectRefVideo(e)}
-                                    className="text-xs text-zinc-500 hover:text-zinc-800 font-medium underline cursor-pointer"
+                                    className="text-xs text-zinc-500 hover:text-zinc-800 font-medium underline cursor-pointer whitespace-nowrap"
                                     title="Change video to show on mobile"
                                   >
                                     Change
@@ -2046,10 +2009,10 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                             return (
                               <button
                                 onClick={() => openSelectRefVideo(e)}
-                                className="px-2.5 py-1 rounded-lg bg-zinc-50 border border-dashed border-zinc-300 text-zinc-600 hover:border-amber-400 hover:text-amber-900 hover:bg-amber-50/50 text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"
+                                className="px-2.5 py-1 rounded-lg bg-zinc-50 border border-dashed border-zinc-300 text-zinc-600 hover:border-amber-400 hover:text-amber-900 hover:bg-amber-50/50 text-xs font-semibold inline-flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs whitespace-nowrap"
                                 title="Choose a video from datasets to show on mobile"
                               >
-                                <Smartphone className="w-3.5 h-3.5 text-zinc-400" />
+                                <Smartphone className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
                                 <span>Choose Video</span>
                               </button>
                             );
@@ -2057,16 +2020,16 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                         </td>
 
                         {/* Usage */}
-                        <td className="px-4 py-4">
-                          <span className="font-bold text-zinc-800 bg-zinc-50 border border-zinc-200 px-2.5 py-1 rounded-lg inline-flex items-center gap-1.5 shadow-xs">
-                            <Layers className="w-3 h-3 text-[#8B0000]" />
-                            {e.usageCount || 0} {(e.usageCount || 0) === 1 ? 'workout' : 'workouts'}
+                        <td className="px-4 py-4 whitespace-nowrap">
+                          <span className="font-bold text-zinc-800 bg-zinc-50 border border-zinc-200 px-2.5 py-1 rounded-lg inline-flex items-center gap-1.5 shadow-xs whitespace-nowrap">
+                            <Layers className="w-3 h-3 text-[#8B0000] shrink-0" />
+                            <span>{e.usageCount || 0} {(e.usageCount || 0) === 1 ? 'workout' : 'workouts'}</span>
                           </span>
                         </td>
 
                         {/* Actions */}
-                        <td className="px-5 py-4 text-right" onClick={(ev) => ev.stopPropagation()}>
-                          <div className="flex items-center justify-end gap-1.5">
+                        <td className="px-5 py-4 text-right whitespace-nowrap" onClick={(ev) => ev.stopPropagation()}>
+                          <div className="flex items-center justify-end gap-1.5 whitespace-nowrap">
                             <button
                               onClick={(ev) => {
                                 ev.stopPropagation();

@@ -27,6 +27,8 @@ import {
   User,
   Home,
   Menu,
+  Lock,
+  Loader2,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import logoImage from '../assets/logo-fitsense-light.png';
@@ -531,6 +533,140 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
     import.meta.env.VITE_API_URL ||
     'https://api.178.128.124.121.sslip.io';
 
+  const [checkoutLoading, setCheckoutLoading] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [selectedUpgradePlan, setSelectedUpgradePlan] = useState<'MONTHLY' | 'YEARLY'>('YEARLY');
+
+  const handleInitiatePaymongoCheckout = async (plan: 'MONTHLY' | 'YEARLY') => {
+    try {
+      setCheckoutLoading(true);
+      setCheckoutError(null);
+      localStorage.setItem('fitsense_pending_checkout_plan', plan);
+
+      const successUrl = `${window.location.origin}/?payment=success&route=customer&plan=${plan}`;
+      const cancelUrl = `${window.location.origin}/?payment=cancelled&route=customer`;
+
+      // 1. Try local Vite dev proxy first if running locally
+      try {
+        const localRes = await axios.post(
+          '/api/paymongo/create-checkout',
+          { plan, successUrl, cancelUrl },
+          { timeout: 8000 }
+        );
+        if (localRes.data?.checkoutUrl && !localRes.data.checkoutUrl.includes('demo_session_')) {
+          window.location.href = localRes.data.checkoutUrl;
+          return;
+        }
+      } catch {
+        // Fall through to backend endpoints
+      }
+
+      // 2. Try backend endpoints
+      const baseUrls = Array.from(
+        new Set([
+          apiBaseUrl,
+          import.meta.env.VITE_API_URL,
+          'https://api.178.128.124.121.sslip.io',
+          window.location.hostname === 'localhost' ? 'http://localhost:3000' : null,
+        ])
+      ).filter(Boolean) as string[];
+
+      let checkoutUrl: string | null = null;
+      let lastErrMsg = '';
+
+      for (const bUrl of baseUrls) {
+        try {
+          const res = await axios.post(
+            `${bUrl}/subscription/paymongo/create-checkout`,
+            { plan, successUrl, cancelUrl },
+            {
+              headers: {
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'application/json',
+                'Bypass-Tunnel-Reminder': 'true',
+              },
+              timeout: 15000,
+            }
+          );
+          if (res.data?.checkoutUrl && !res.data.checkoutUrl.includes('demo_session_')) {
+            checkoutUrl = res.data.checkoutUrl;
+            break;
+          }
+        } catch (err: any) {
+          lastErrMsg = err.response?.data?.message || err.message || 'Server error';
+        }
+      }
+
+      // 3. Resilient client-side fallback to PayMongo API
+      if (!checkoutUrl) {
+        try {
+          const isYearly = plan === 'YEARLY';
+          const pricePhp = isYearly ? 2399 : 299;
+          const authKey = 'sk_test_bpM25J2nrV9J27o55mXgS3kW';
+          const directRes = await axios.post(
+            'https://api.paymongo.com/v1/checkout_sessions',
+            {
+              data: {
+                attributes: {
+                  billing: {
+                    name: `${profile?.firstName || user?.firstName || ''} ${profile?.lastName || user?.lastName || ''}`.trim() || 'FitSense Athlete',
+                    email: user?.email || profile?.User?.email || 'athlete@fitsense.com',
+                  },
+                  send_email_receipt: true,
+                  show_description: true,
+                  show_line_items: true,
+                  line_items: [
+                    {
+                      currency: 'PHP',
+                      amount: pricePhp * 100,
+                      name: isYearly ? 'FitSense Pro Yearly' : 'FitSense Pro Monthly',
+                      quantity: 1,
+                      description: isYearly
+                        ? '1 Year Full Access to FitSense AI Pose Tracking & Adaptive Workouts (Save 33%)'
+                        : '1 Month Full Access to FitSense AI Pose Tracking & Adaptive Workouts',
+                    },
+                  ],
+                  payment_method_types: ['card', 'gcash', 'paymaya', 'grab_pay', 'dob'],
+                  description: `FitSense ${isYearly ? 'Pro Yearly' : 'Pro Monthly'} Subscription`,
+                  success_url: successUrl,
+                  cancel_url: cancelUrl,
+                  metadata: {
+                    userId: String(user?.id || profile?.id || ''),
+                    plan,
+                  },
+                },
+              },
+            },
+            {
+              headers: {
+                Authorization: `Basic ${btoa(authKey + ':')}`,
+                'Content-Type': 'application/json',
+              },
+              timeout: 15000,
+            }
+          );
+          if (directRes.data?.data?.attributes?.checkout_url) {
+            checkoutUrl = directRes.data.data.attributes.checkout_url;
+          }
+        } catch (clientErr: any) {
+          console.warn('[Direct PayMongo Checkout Fallback]', clientErr.response?.data || clientErr.message);
+        }
+      }
+
+      if (checkoutUrl) {
+        window.location.href = checkoutUrl;
+      } else {
+        setCheckoutError(
+          `PayMongo Checkout Error: ${lastErrMsg || 'Unable to open PayMongo session'}. Please check your connection or contact support.`
+        );
+      }
+    } catch (err: any) {
+      setCheckoutError(err.message || 'Failed to start PayMongo checkout');
+    } finally {
+      setCheckoutLoading(false);
+    }
+  };
+
   const fetchCustomerData = useCallback(async () => {
     try {
       setLoading(true);
@@ -980,38 +1116,50 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
       }
 
       // Sync to backend database
-      const baseUrls = Array.from(
-        new Set([
-          apiBaseUrl,
-          'https://api.178.128.124.121.sslip.io',
-          'http://localhost:3000',
-        ])
-      ).filter(Boolean) as string[];
+      const syncSubscriptionToBackend = async () => {
+        const baseUrls = Array.from(
+          new Set([
+            apiBaseUrl,
+            'https://api.178.128.124.121.sslip.io',
+            window.location.hostname === 'localhost' ? 'http://localhost:3000' : null,
+          ])
+        ).filter(Boolean) as string[];
 
-      for (const bUrl of baseUrls) {
-        axios.post(
-          `${bUrl}/subscription/subscribe`,
-          { plan: planPaid },
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/json',
-              'Bypass-Tunnel-Reminder': 'true',
-            },
-            timeout: 8000,
-          }
-        ).catch(() => {});
-      }
-
-      // Auto verify session if session_id is in URL
-      const sessionId = params.get('session_id');
-      if (sessionId && !sessionId.startsWith('demo_session_')) {
         for (const bUrl of baseUrls) {
-          axios
-            .get(`${bUrl}/subscription/paymongo/session/${sessionId}`, { timeout: 8000 })
-            .catch(() => {});
+          try {
+            await axios.post(
+              `${bUrl}/subscription/subscribe`,
+              { plan: planPaid },
+              {
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                  'Content-Type': 'application/json',
+                  'Bypass-Tunnel-Reminder': 'true',
+                },
+                timeout: 10000,
+              }
+            );
+            break;
+          } catch (e: any) {
+            console.warn(`[Sync Subscription] Failed on ${bUrl}:`, e.response?.data || e.message);
+          }
         }
-      }
+
+        // Auto verify session if session_id is in URL
+        const sessionId = params.get('session_id');
+        if (sessionId && !sessionId.startsWith('demo_session_')) {
+          for (const bUrl of baseUrls) {
+            try {
+              await axios.get(`${bUrl}/subscription/paymongo/session/${sessionId}`, { timeout: 10000 });
+              break;
+            } catch {
+              // Try next URL
+            }
+          }
+        }
+      };
+
+      syncSubscriptionToBackend();
 
       // Clean URL so user stays right here on the customer overview without query params
       try {
@@ -2162,6 +2310,117 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                     </div>
                   </div>
                 </div>
+
+                {/* Upgrade / Subscribe via PayMongo Action Card */}
+                <div className="mt-6 pt-6 border-t border-zinc-100">
+                  <div className="rounded-2xl bg-gradient-to-br from-zinc-50 to-red-50/30 border border-zinc-200/90 p-5 sm:p-6 shadow-xs">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <Sparkles className="w-4 h-4 text-[#8B0000]" />
+                          <h3 className="text-base font-bold text-zinc-900">
+                            {isPaidActive ? 'Extend or Upgrade FitSense Pro' : 'Upgrade to FitSense Pro'}
+                          </h3>
+                        </div>
+                        <p className="text-xs text-zinc-600 mt-1">
+                          Seamless activation with GCash, Maya, Visa/Mastercard, or GrabPay via PayMongo.
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5 self-start sm:self-auto text-[11px] font-semibold text-zinc-500">
+                        <Lock className="w-3.5 h-3.5 text-emerald-600" />
+                        <span>256-bit Secure PayMongo Gateway</span>
+                      </div>
+                    </div>
+
+                    {/* Plan Options Selector */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 mb-5">
+                      {/* Option 1: Monthly */}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedUpgradePlan('MONTHLY')}
+                        className={cn(
+                          'p-4 rounded-xl border text-left transition-all cursor-pointer relative',
+                          selectedUpgradePlan === 'MONTHLY'
+                            ? 'bg-white border-[#8B0000] ring-2 ring-[#8B0000]/20 shadow-sm'
+                            : 'bg-white/70 border-zinc-200 hover:border-zinc-300'
+                        )}
+                      >
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="text-xs font-bold text-zinc-900">Pro Monthly</span>
+                          <span className="text-xs font-extrabold text-[#8B0000]">₱299 / mo</span>
+                        </div>
+                        <p className="text-[11px] text-zinc-500">
+                          Flexible month-to-month access. Cancel anytime in 1 click.
+                        </p>
+                      </button>
+
+                      {/* Option 2: Yearly */}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedUpgradePlan('YEARLY')}
+                        className={cn(
+                          'p-4 rounded-xl border text-left transition-all cursor-pointer relative overflow-hidden',
+                          selectedUpgradePlan === 'YEARLY'
+                            ? 'bg-white border-emerald-600 ring-2 ring-emerald-600/20 shadow-sm'
+                            : 'bg-white/70 border-zinc-200 hover:border-zinc-300'
+                        )}
+                      >
+                        <span className="absolute top-0 right-0 px-2 py-0.5 rounded-bl-lg bg-emerald-600 text-[10px] font-bold text-white uppercase tracking-wider">
+                          Save 33%
+                        </span>
+                        <div className="flex items-center justify-between mb-1.5 pr-14">
+                          <span className="text-xs font-bold text-zinc-900">Pro Yearly</span>
+                          <span className="text-xs font-extrabold text-emerald-700">₱2,399 / yr</span>
+                        </div>
+                        <p className="text-[11px] text-zinc-500">
+                          Only ~₱199.90 / mo. 2 months free with full access all year.
+                        </p>
+                      </button>
+                    </div>
+
+                    {/* Error Banner */}
+                    {checkoutError && (
+                      <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 flex items-start gap-2.5 text-xs text-red-700">
+                        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+                        <span className="flex-1">{checkoutError}</span>
+                      </div>
+                    )}
+
+                    {/* Checkout CTA Button and Payment Badges */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                      <div className="flex items-center gap-2 flex-wrap text-xs text-zinc-500">
+                        <span className="font-semibold text-zinc-600">Accepted via PayMongo:</span>
+                        <div className="flex items-center gap-1">
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">GCash</span>
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Maya</span>
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-violet-50 text-violet-700 border border-violet-200">Cards</span>
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">GrabPay</span>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        disabled={checkoutLoading}
+                        onClick={() => handleInitiatePaymongoCheckout(selectedUpgradePlan)}
+                        className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#8B0000] hover:bg-[#a00000] text-white text-xs font-bold shadow-md hover:shadow-lg transition-all cursor-pointer disabled:opacity-60"
+                      >
+                        {checkoutLoading ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            <span>Connecting to PayMongo...</span>
+                          </>
+                        ) : (
+                          <>
+                            <CreditCard className="w-4 h-4" />
+                            <span>
+                              Subscribe {selectedUpgradePlan === 'YEARLY' ? 'Yearly (₱2,399)' : 'Monthly (₱299)'}
+                            </span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </section>
 
               {/* Profile & Gear Details */}
@@ -3010,16 +3269,16 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                       </span>
                     </div>
 
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs border-collapse">
+                    <div className="overflow-x-auto w-full">
+                      <table className="w-full min-w-[860px] text-left text-xs border-collapse">
                         <thead className="bg-zinc-50 text-zinc-500 font-bold uppercase tracking-wider border-b border-zinc-100 text-[10px]">
                           <tr>
-                            <th className="pl-6 py-3.5">Exercise</th>
-                            <th className="px-4 py-3.5">Sets Done</th>
-                            <th className="px-4 py-3.5">Reps Done</th>
-                            <th className="px-4 py-3.5">Camera Form Precision</th>
-                            <th className="px-4 py-3.5">Mastery Status</th>
-                            <th className="pr-6 py-3.5">AI Biomechanical Feedback &amp; Movement Progression</th>
+                            <th className="pl-6 py-3.5 whitespace-nowrap">Exercise</th>
+                            <th className="px-4 py-3.5 whitespace-nowrap">Sets Done</th>
+                            <th className="px-4 py-3.5 whitespace-nowrap">Reps Done</th>
+                            <th className="px-4 py-3.5 whitespace-nowrap">Camera Form Precision</th>
+                            <th className="px-4 py-3.5 whitespace-nowrap">Mastery Status</th>
+                            <th className="pr-6 py-3.5 whitespace-nowrap">AI Biomechanical Feedback &amp; Movement Progression</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-zinc-100">
@@ -3173,16 +3432,16 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                       <span className="text-[11px] text-zinc-500">Click any session row to inspect camera telemetry</span>
                     </div>
 
-                    <div className="overflow-x-auto">
-                      <table className="w-full text-left text-xs border-collapse">
+                    <div className="overflow-x-auto w-full">
+                      <table className="w-full min-w-[960px] text-left text-xs border-collapse">
                         <thead className="bg-zinc-50/80 text-zinc-500 font-bold uppercase tracking-wider border-b border-zinc-100 text-[10px]">
                           <tr>
-                            <th className="pl-6 py-3.5">Prescribed Weekly Plan &amp; Day</th>
-                            <th className="px-4 py-3.5">Plan Compliance</th>
-                            <th className="px-4 py-3.5">AI Camera Form</th>
-                            <th className="px-4 py-3.5">Duration &amp; Energy</th>
-                            <th className="px-4 py-3.5">Executed At</th>
-                            <th className="pr-6 py-3.5 text-right">Telemetry</th>
+                            <th className="pl-6 py-3.5 whitespace-nowrap">Prescribed Weekly Plan &amp; Day</th>
+                            <th className="px-4 py-3.5 whitespace-nowrap">Plan Compliance</th>
+                            <th className="px-4 py-3.5 whitespace-nowrap">AI Camera Form</th>
+                            <th className="px-4 py-3.5 whitespace-nowrap">Duration &amp; Energy</th>
+                            <th className="px-4 py-3.5 whitespace-nowrap">Executed At</th>
+                            <th className="pr-6 py-3.5 text-right whitespace-nowrap">Telemetry</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-zinc-100">
