@@ -546,19 +546,24 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
       const successUrl = `${window.location.origin}/?payment=success&route=customer&plan=${plan}`;
       const cancelUrl = `${window.location.origin}/?payment=cancelled&route=customer`;
 
-      // 1. Try local Vite dev proxy first if running locally
+      const payload = {
+        plan,
+        successUrl,
+        cancelUrl,
+        name: `${profile?.firstName || user?.firstName || ''} ${profile?.lastName || user?.lastName || ''}`.trim() || 'FitSense Athlete',
+        email: user?.email || profile?.User?.email || 'athlete@fitsense.com',
+        userId: user?.id || profile?.id || '',
+      };
+
+      // 1. Try same-origin /api/paymongo/create-checkout (Vercel Serverless Function & Vite dev proxy)
       try {
-        const localRes = await axios.post(
-          '/api/paymongo/create-checkout',
-          { plan, successUrl, cancelUrl },
-          { timeout: 8000 }
-        );
+        const localRes = await axios.post('/api/paymongo/create-checkout', payload, { timeout: 10000 });
         if (localRes.data?.checkoutUrl && !localRes.data.checkoutUrl.includes('demo_session_')) {
           window.location.href = localRes.data.checkoutUrl;
           return;
         }
-      } catch {
-        // Fall through to backend endpoints
+      } catch (proxyErr: any) {
+        console.warn('[Same-Origin Proxy] Falling back to backend endpoints...', proxyErr?.message);
       }
 
       // 2. Try backend endpoints
@@ -567,9 +572,18 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
           apiBaseUrl,
           import.meta.env.VITE_API_URL,
           'https://api.178.128.124.121.sslip.io',
+          'https://fit-sense-mobile-app-vsvn.onrender.com',
           window.location.hostname === 'localhost' ? 'http://localhost:3000' : null,
         ])
       ).filter(Boolean) as string[];
+
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'Bypass-Tunnel-Reminder': 'true',
+      };
+      if (token && token.trim()) {
+        headers['Authorization'] = `Bearer ${token.trim()}`;
+      }
 
       let checkoutUrl: string | null = null;
       let lastErrMsg = '';
@@ -578,15 +592,8 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
         try {
           const res = await axios.post(
             `${bUrl}/subscription/paymongo/create-checkout`,
-            { plan, successUrl, cancelUrl },
-            {
-              headers: {
-                Authorization: `Bearer ${token}`,
-                'Content-Type': 'application/json',
-                'Bypass-Tunnel-Reminder': 'true',
-              },
-              timeout: 15000,
-            }
+            payload,
+            { headers, timeout: 15000 }
           );
           if (res.data?.checkoutUrl && !res.data.checkoutUrl.includes('demo_session_')) {
             checkoutUrl = res.data.checkoutUrl;
@@ -594,62 +601,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
           }
         } catch (err: any) {
           lastErrMsg = err.response?.data?.message || err.message || 'Server error';
-        }
-      }
-
-      // 3. Resilient client-side fallback to PayMongo API
-      if (!checkoutUrl) {
-        try {
-          const isYearly = plan === 'YEARLY';
-          const pricePhp = isYearly ? 2399 : 299;
-          const authKey = 'sk_test_bpM25J2nrV9J27o55mXgS3kW';
-          const directRes = await axios.post(
-            'https://api.paymongo.com/v1/checkout_sessions',
-            {
-              data: {
-                attributes: {
-                  billing: {
-                    name: `${profile?.firstName || user?.firstName || ''} ${profile?.lastName || user?.lastName || ''}`.trim() || 'FitSense Athlete',
-                    email: user?.email || profile?.User?.email || 'athlete@fitsense.com',
-                  },
-                  send_email_receipt: true,
-                  show_description: true,
-                  show_line_items: true,
-                  line_items: [
-                    {
-                      currency: 'PHP',
-                      amount: pricePhp * 100,
-                      name: isYearly ? 'FitSense Pro Yearly' : 'FitSense Pro Monthly',
-                      quantity: 1,
-                      description: isYearly
-                        ? '1 Year Full Access to FitSense AI Pose Tracking & Adaptive Workouts (Save 33%)'
-                        : '1 Month Full Access to FitSense AI Pose Tracking & Adaptive Workouts',
-                    },
-                  ],
-                  payment_method_types: ['card', 'gcash', 'paymaya', 'grab_pay', 'dob'],
-                  description: `FitSense ${isYearly ? 'Pro Yearly' : 'Pro Monthly'} Subscription`,
-                  success_url: successUrl,
-                  cancel_url: cancelUrl,
-                  metadata: {
-                    userId: String(user?.id || profile?.id || ''),
-                    plan,
-                  },
-                },
-              },
-            },
-            {
-              headers: {
-                Authorization: `Basic ${btoa(authKey + ':')}`,
-                'Content-Type': 'application/json',
-              },
-              timeout: 15000,
-            }
-          );
-          if (directRes.data?.data?.attributes?.checkout_url) {
-            checkoutUrl = directRes.data.data.attributes.checkout_url;
-          }
-        } catch (clientErr: any) {
-          console.warn('[Direct PayMongo Checkout Fallback]', clientErr.response?.data || clientErr.message);
         }
       }
 

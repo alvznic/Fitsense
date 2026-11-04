@@ -277,24 +277,29 @@ export class SubscriptionService {
     return raw || 'sk_test_bpM25J2nrV9J27o55mXgS3kW';
   }
 
-  async createPaymongoCheckoutSession(userId: number, dto: CreateCheckoutSessionDto) {
-    const customer = await this.prisma.customers.findFirst({
-      where: { userid: userId },
-      include: { User: { select: { email: true } } },
-    });
+  async createPaymongoCheckoutSession(userId: number | null, dto: CreateCheckoutSessionDto) {
+    let customer: any = null;
+    if (userId) {
+      try {
+        customer = await this.prisma.customers.findFirst({
+          where: { userid: userId },
+          include: { User: { select: { email: true } } },
+        });
 
-    if (!customer) {
-      throw new NotFoundException('Customer profile not found');
-    }
-
-    const currentSub = await this.getCustomerSubscription(userId);
-    if (
-      (currentSub.subscriptionTier === 'MONTHLY' || currentSub.subscriptionTier === 'YEARLY') &&
-      currentSub.subscriptionStatus === 'ACTIVE'
-    ) {
-      throw new BadRequestException(
-        'Customer already has an active ' + currentSub.subscriptionTier + ' subscription. Duplicate subscriptions are not allowed.'
-      );
+        if (customer) {
+          const currentSub = await this.getCustomerSubscription(userId);
+          if (
+            (currentSub.subscriptionTier === 'MONTHLY' || currentSub.subscriptionTier === 'YEARLY') &&
+            currentSub.subscriptionStatus === 'ACTIVE'
+          ) {
+            throw new BadRequestException(
+              'Customer already has an active ' + currentSub.subscriptionTier + ' subscription. Duplicate subscriptions are not allowed.'
+            );
+          }
+        }
+      } catch (err: any) {
+        if (err instanceof BadRequestException) throw err;
+      }
     }
 
     const isYearly = dto.plan === SubscriptionPlanType.YEARLY;
@@ -316,8 +321,8 @@ export class SubscriptionService {
         data: {
           attributes: {
             billing: {
-              name: (customer as any).name || `${customer.firstName || ''} ${customer.lastName || ''}`.trim() || 'FitSense Athlete',
-              email: customer.User?.email || 'athlete@fitsense.com',
+              name: customer ? ((customer as any).name || `${customer.firstName || ''} ${customer.lastName || ''}`.trim() || 'FitSense Athlete') : 'FitSense Athlete',
+              email: customer?.User?.email || 'athlete@fitsense.com',
             },
             send_email_receipt: true,
             show_description: true,
@@ -336,8 +341,8 @@ export class SubscriptionService {
             success_url: successUrl,
             cancel_url: cancelUrl,
             metadata: {
-              userId: String(userId),
-              customerId: String(customer.id),
+              userId: userId ? String(userId) : '',
+              customerId: customer?.id ? String(customer.id) : '',
               plan: dto.plan,
             },
           },

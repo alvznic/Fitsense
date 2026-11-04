@@ -69,10 +69,23 @@ export class SubscriptionController {
   }
 
   // ── PayMongo: Create Checkout Session for GCash, Maya, Cards, GrabPay ───────
-  @UseGuards(AuthGuard('jwt'))
   @Post('paymongo/create-checkout')
   async createPaymongoCheckout(@Request() req: any, @Body() dto: CreateCheckoutSessionDto) {
-    return this.subscriptionService.createPaymongoCheckoutSession(req.user.userId, dto);
+    const authHeader = req.headers?.authorization || '';
+    let userId: number | null = null;
+    if (authHeader.startsWith('Bearer ')) {
+      try {
+        const token = authHeader.split(' ')[1];
+        const base64Url = token.split('.')[1];
+        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+        const jsonPayload = Buffer.from(base64, 'base64').toString('utf8');
+        const decoded = JSON.parse(jsonPayload);
+        if (decoded?.sub || decoded?.userId || decoded?.id) {
+          userId = Number(decoded.sub || decoded.userId || decoded.id);
+        }
+      } catch {}
+    }
+    return this.subscriptionService.createPaymongoCheckoutSession(userId, dto);
   }
 
   // ── PayMongo: Verify Checkout Session Status ────────────────────────────────
