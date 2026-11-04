@@ -34,6 +34,7 @@ import {
   getCustomerActiveSubscription,
   checkUserSubscriptionStatus,
   redirectToPaymongoCheckout,
+  type CustomerSubscriptionInfo,
 } from '../components/Login';
 
 interface LandingPageProps {
