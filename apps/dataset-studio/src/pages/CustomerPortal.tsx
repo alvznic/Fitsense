@@ -1548,369 +1548,292 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
       className="min-h-screen flex flex-col bg-[#F3F4F6] text-zinc-900"
       style={{ fontFamily: "'DM Sans', sans-serif" }}
     >
-      {/* Top Floating Pill Navbar (Matching Landing Page) */}
-      <header className="sticky top-0 z-50 w-full px-3 sm:px-6 lg:px-8 pt-3 sm:pt-4 pointer-events-none select-none">
-        <div
-          style={{
-            background:
-              'linear-gradient(135deg, rgba(17, 24, 39, 0.94) 0%, rgba(15, 23, 42, 0.96) 52%, rgba(200, 16, 46, 0.12) 100%)',
-            backdropFilter: 'blur(22px) saturate(180%)',
-            WebkitBackdropFilter: 'blur(22px) saturate(180%)',
-          }}
-          className="pointer-events-auto max-w-6xl mx-auto rounded-2xl border border-white/20 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.5),inset_0_1px_1px_0_rgba(255,255,255,0.2),inset_0_-1px_1px_0_rgba(255,255,255,0.06)] relative overflow-visible transition-all duration-300"
-        >
-          {/* Subtle top light edge */}
-          <div
-            className="absolute top-0 inset-x-8 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent pointer-events-none"
-            aria-hidden="true"
-          />
+      {/* Top Header Navbar (Border to Border) */}
+      <header
+        style={{
+          background:
+            'linear-gradient(135deg, rgba(17, 24, 39, 0.96) 0%, rgba(15, 23, 42, 0.98) 52%, rgba(200, 16, 46, 0.12) 100%)',
+          backdropFilter: 'blur(22px) saturate(180%)',
+          WebkitBackdropFilter: 'blur(22px) saturate(180%)',
+        }}
+        className="sticky top-0 z-50 w-full border-b border-white/15 shadow-[0_4px_24px_-4px_rgba(0,0,0,0.35)] select-none transition-all duration-200"
+      >
+        <div className="w-full px-4 sm:px-8 lg:px-10 h-16 flex items-center justify-between gap-4">
+          {/* Left: FitSense Logo (Clicking returns to Landing Page) */}
+          <a
+            href="#home"
+            onClick={(e) => {
+              e.preventDefault();
+              handleLandingNavigate('home');
+            }}
+            className="flex items-center gap-2.5 py-1.5 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C8102E] cursor-pointer shrink-0"
+            title="Return to Landing Page"
+            aria-label="FitSense Home"
+          >
+            <img
+              src={logoImage}
+              alt="FitSense"
+              className="h-7 sm:h-8 w-auto object-contain"
+            />
+          </a>
 
-          <div className="px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-4">
-            {/* Left: FitSense Logo (Clicking returns to Landing Page) */}
-            <a
-              href="#home"
-              onClick={(e) => {
-                e.preventDefault();
-                handleLandingNavigate('home');
+          {/* Center: Landing Page Nav Links */}
+          <nav className="hidden lg:flex items-center gap-1 xl:gap-2" aria-label="Primary Navigation">
+            {[
+              { label: 'Home', id: 'home' },
+              { label: 'About', id: 'about' },
+              { label: 'Features', id: 'features' },
+              { label: 'How It Works', id: 'how-it-works' },
+              { label: 'Pricing', id: 'pricing' },
+              { label: 'FAQ', id: 'faq' },
+            ].map((item) => (
+              <a
+                key={item.id}
+                href={`#${item.id}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleLandingNavigate(item.id);
+                }}
+                className="min-h-[38px] px-3.5 inline-flex items-center text-xs xl:text-sm font-medium rounded-xl text-[#E4E4E7] hover:text-white hover:bg-white/[0.08] transition-all duration-200 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E]"
+              >
+                {item.label}
+              </a>
+            ))}
+          </nav>
+
+          {/* Right: Plan Pill + Profile Avatar Dropdown Trigger + Mobile Menu Button */}
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            {/* Plan Status Pill */}
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('profile');
+                setIsProfileMenuOpen(false);
               }}
-              className="flex items-center gap-2.5 py-1.5 rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#C8102E] cursor-pointer"
-              title="Return to Landing Page"
-              aria-label="FitSense Home"
+              title="View Profile & Subscription"
+              className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.12] border border-white/15 transition-colors cursor-pointer text-left"
             >
-              <img
-                src={logoImage}
-                alt="FitSense"
-                className="h-7 sm:h-8 w-auto object-contain"
-              />
-            </a>
+              <div className="w-6 h-6 rounded-lg bg-[#8B0000] text-white font-black text-xs flex items-center justify-center shrink-0">
+                F
+              </div>
+              <div className="pr-0.5">
+                <p className="text-xs font-bold text-white leading-tight">{displayName.split(' ')[0]}</p>
+                <p className="text-[10px] font-medium text-emerald-400 leading-tight">
+                  {isPaidActive ? `Pro ${tier}` : '14-Day Trial'}
+                </p>
+              </div>
+            </button>
 
-            {/* Center: Landing Page Nav Links + Customer Views */}
-            <nav className="hidden lg:flex items-center gap-1 xl:gap-2" aria-label="Primary Navigation">
-              {[
-                { label: 'Home', id: 'home' },
-                { label: 'About', id: 'about' },
-                { label: 'Features', id: 'features' },
-                { label: 'How It Works', id: 'how-it-works' },
-                { label: 'Pricing', id: 'pricing' },
-                { label: 'FAQ', id: 'faq' },
-              ].map((item) => (
-                <a
-                  key={item.id}
-                  href={`#${item.id}`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleLandingNavigate(item.id);
-                  }}
-                  className="min-h-[38px] px-3 inline-flex items-center text-xs xl:text-sm font-medium rounded-xl text-[#E4E4E7] hover:text-white hover:bg-white/[0.08] transition-all duration-200 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E]"
-                >
-                  {item.label}
-                </a>
-              ))}
-
-              <span className="h-4 w-px bg-white/20 mx-1" aria-hidden="true" />
-
-              {/* Customer Portal Tabs */}
+            {/* Circular Profile Avatar Button */}
+            <div className="relative">
               <button
                 type="button"
-                onClick={() => {
-                  setActiveTab('performance');
-                  setPerfSubTab('progress');
-                }}
+                onClick={() => setIsProfileMenuOpen((prev) => !prev)}
+                aria-expanded={isProfileMenuOpen}
+                aria-haspopup="menu"
+                aria-label="Open profile and page navigation menu"
                 className={cn(
-                  'min-h-[38px] px-3.5 inline-flex items-center gap-1.5 text-xs xl:text-sm font-semibold rounded-xl transition-all duration-200 cursor-pointer',
-                  activeTab === 'performance'
-                    ? 'text-white bg-[#C8102E] shadow-[0_0_15px_-3px_rgba(200,16,46,0.6)]'
-                    : 'text-zinc-300 hover:text-white hover:bg-white/[0.08]'
+                  'relative w-10 h-10 rounded-full bg-gradient-to-br from-[#8B0000] to-red-700 text-white font-extrabold text-xs flex items-center justify-center shadow-sm transition-all cursor-pointer border-2',
+                  isProfileMenuOpen
+                    ? 'border-white ring-4 ring-white/20'
+                    : 'border-white/25 hover:border-white/60'
                 )}
               >
-                <TrendingUp className="w-3.5 h-3.5" />
-                <span>Athlete Performance</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab('profile')}
-                className={cn(
-                  'min-h-[38px] px-3.5 inline-flex items-center gap-1.5 text-xs xl:text-sm font-semibold rounded-xl transition-all duration-200 cursor-pointer',
-                  activeTab === 'profile'
-                    ? 'text-white bg-[#C8102E] shadow-[0_0_15px_-3px_rgba(200,16,46,0.6)]'
-                    : 'text-zinc-300 hover:text-white hover:bg-white/[0.08]'
-                )}
-              >
-                <User className="w-3.5 h-3.5" />
-                <span>Profile</span>
-              </button>
-            </nav>
-
-            {/* Right: Plan Pill + Profile Avatar Dropdown Trigger + Mobile Menu Button */}
-            <div className="flex items-center gap-2.5 sm:gap-3">
-              {/* Plan Status Pill */}
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab('profile');
-                  setIsProfileMenuOpen(false);
-                }}
-                title="View Profile & Subscription"
-                className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.12] border border-white/15 transition-colors cursor-pointer text-left"
-              >
-                <div className="w-6 h-6 rounded-lg bg-[#8B0000] text-white font-black text-xs flex items-center justify-center shrink-0">
-                  F
-                </div>
-                <div className="pr-0.5">
-                  <p className="text-xs font-bold text-white leading-tight">{displayName.split(' ')[0]}</p>
-                  <p className="text-[10px] font-medium text-emerald-400 leading-tight">
-                    {isPaidActive ? `Pro ${tier}` : '14-Day Trial'}
-                  </p>
-                </div>
-              </button>
-
-              {/* Circular Profile Avatar Button */}
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setIsProfileMenuOpen((prev) => !prev)}
-                  aria-expanded={isProfileMenuOpen}
-                  aria-haspopup="menu"
-                  aria-label="Open profile and page navigation menu"
+                <span>{userInitials}</span>
+                <span
                   className={cn(
-                    'relative w-10 h-10 rounded-full bg-gradient-to-br from-[#8B0000] to-red-700 text-white font-extrabold text-xs flex items-center justify-center shadow-sm transition-all cursor-pointer border-2',
-                    isProfileMenuOpen
-                      ? 'border-white ring-4 ring-white/20'
-                      : 'border-white/25 hover:border-white/60'
+                    'absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-[#0F172A]',
+                    isPaidActive ? 'bg-emerald-400' : 'bg-blue-400'
                   )}
-                >
-                  <span>{userInitials}</span>
-                  <span
-                    className={cn(
-                      'absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-[#0F172A]',
-                      isPaidActive ? 'bg-emerald-400' : 'bg-blue-400'
-                    )}
+                />
+              </button>
+
+              {/* Click-outside Backdrop + Profile Navigation Popover */}
+              {isProfileMenuOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setIsProfileMenuOpen(false)}
                   />
-                </button>
 
-                {/* Click-outside Backdrop + Profile Navigation Popover */}
-                {isProfileMenuOpen && (
-                  <>
-                    <div
-                      className="fixed inset-0 z-40"
-                      onClick={() => setIsProfileMenuOpen(false)}
-                    />
-
-                    <div
-                      role="menu"
-                      aria-label="Profile and Page Navigation"
-                      className="absolute right-0 top-[calc(100%+12px)] z-50 w-72 bg-white rounded-2xl shadow-[0_16px_45px_rgba(0,0,0,0.22)] border border-zinc-200 py-2 text-zinc-800 overflow-hidden"
-                    >
-                      {/* Top User Identity Header */}
-                      <div className="px-4 py-3 flex items-center gap-3 border-b border-zinc-100">
-                        <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#8B0000] to-red-700 text-white font-extrabold text-sm flex items-center justify-center shrink-0 shadow-xs">
-                          {userInitials}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-sm font-bold text-zinc-900 truncate">{displayName}</p>
-                          <p className="text-xs text-zinc-500 truncate">
-                            {user?.email || customerSummary.email}
-                          </p>
-                        </div>
+                  <div
+                    role="menu"
+                    aria-label="Profile and Page Navigation"
+                    className="absolute right-0 top-[calc(100%+12px)] z-50 w-72 bg-white rounded-2xl shadow-[0_16px_45px_rgba(0,0,0,0.22)] border border-zinc-200 py-2 text-zinc-800 overflow-hidden"
+                  >
+                    {/* Top User Identity Header */}
+                    <div className="px-4 py-3 flex items-center gap-3 border-b border-zinc-100">
+                      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#8B0000] to-red-700 text-white font-extrabold text-sm flex items-center justify-center shrink-0 shadow-xs">
+                        {userInitials}
                       </div>
-
-                      {/* Primary Page Navigation Section */}
-                      <div className="py-1.5 px-2 space-y-0.5">
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setActiveTab('performance');
-                            setPerfSubTab('progress');
-                            setIsProfileMenuOpen(false);
-                          }}
-                          className={cn(
-                            'w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer text-left',
-                            activeTab === 'performance' && perfSubTab === 'progress'
-                              ? 'bg-zinc-100 text-zinc-950 font-bold'
-                              : 'text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900'
-                          )}
-                        >
-                          <span className="flex items-center gap-2.5">
-                            <TrendingUp className="w-4 h-4 text-[#8B0000]" />
-                            <span>Athlete Performance</span>
-                          </span>
-                          {activeTab === 'performance' && perfSubTab === 'progress' && (
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#8B0000]" />
-                          )}
-                        </button>
-
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setActiveTab('performance');
-                            setPerfSubTab('stream');
-                            setIsProfileMenuOpen(false);
-                          }}
-                          className={cn(
-                            'w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer text-left',
-                            activeTab === 'performance' && perfSubTab === 'stream'
-                              ? 'bg-zinc-100 text-zinc-950 font-bold'
-                              : 'text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900'
-                          )}
-                        >
-                          <span className="flex items-center gap-2.5">
-                            <Activity className="w-4 h-4 text-[#8B0000]" />
-                            <span>Session Telemetry Stream</span>
-                          </span>
-                          <span className="text-[10px] font-mono font-bold text-zinc-500">
-                            {perfRows.length}
-                          </span>
-                        </button>
-
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setActiveTab('profile');
-                            setIsProfileMenuOpen(false);
-                          }}
-                          className={cn(
-                            'w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer text-left',
-                            activeTab === 'profile'
-                              ? 'bg-zinc-100 text-zinc-950 font-bold'
-                              : 'text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900'
-                          )}
-                        >
-                          <span className="flex items-center gap-2.5">
-                            <User className="w-4 h-4 text-[#8B0000]" />
-                            <span>Profile &amp; Subscription</span>
-                          </span>
-                          {activeTab === 'profile' && (
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#8B0000]" />
-                          )}
-                        </button>
-                      </div>
-
-                      {/* Return to Landing Page Quick Action */}
-                      <div className="pt-1.5 mt-1 border-t border-zinc-100 px-2 space-y-0.5">
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setIsProfileMenuOpen(false);
-                            handleLandingNavigate('home');
-                          }}
-                          className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 transition-colors cursor-pointer text-left"
-                        >
-                          <Home className="w-4 h-4 text-zinc-400" />
-                          <span>Return to Landing Page</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          role="menuitem"
-                          onClick={() => {
-                            setIsProfileMenuOpen(false);
-                            setShowLogoutConfirm(true);
-                          }}
-                          className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-zinc-700 hover:bg-rose-50 hover:text-rose-700 transition-colors cursor-pointer text-left"
-                        >
-                          <LogOut className="w-4 h-4 text-zinc-400" />
-                          <span>Log out</span>
-                        </button>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-bold text-zinc-900 truncate">{displayName}</p>
+                        <p className="text-xs text-zinc-500 truncate">
+                          {user?.email || customerSummary.email}
+                        </p>
                       </div>
                     </div>
-                  </>
-                )}
-              </div>
 
-              {/* Mobile Menu Hamburger */}
+                    {/* Primary Page Navigation Section */}
+                    <div className="py-1.5 px-2 space-y-0.5">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setActiveTab('performance');
+                          setPerfSubTab('progress');
+                          setIsProfileMenuOpen(false);
+                        }}
+                        className={cn(
+                          'w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer text-left',
+                          activeTab === 'performance' && perfSubTab === 'progress'
+                            ? 'bg-zinc-100 text-zinc-950 font-bold'
+                            : 'text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900'
+                        )}
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <TrendingUp className="w-4 h-4 text-[#8B0000]" />
+                          <span>Athlete Performance</span>
+                        </span>
+                        {activeTab === 'performance' && perfSubTab === 'progress' && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#8B0000]" />
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setActiveTab('performance');
+                          setPerfSubTab('stream');
+                          setIsProfileMenuOpen(false);
+                        }}
+                        className={cn(
+                          'w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer text-left',
+                          activeTab === 'performance' && perfSubTab === 'stream'
+                            ? 'bg-zinc-100 text-zinc-950 font-bold'
+                            : 'text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900'
+                        )}
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <Activity className="w-4 h-4 text-[#8B0000]" />
+                          <span>Session Telemetry Stream</span>
+                        </span>
+                        <span className="text-[10px] font-mono font-bold text-zinc-500">
+                          {perfRows.length}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setActiveTab('profile');
+                          setIsProfileMenuOpen(false);
+                        }}
+                        className={cn(
+                          'w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer text-left',
+                          activeTab === 'profile'
+                            ? 'bg-zinc-100 text-zinc-950 font-bold'
+                            : 'text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900'
+                        )}
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <User className="w-4 h-4 text-[#8B0000]" />
+                          <span>Profile &amp; Subscription</span>
+                        </span>
+                        {activeTab === 'profile' && (
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#8B0000]" />
+                        )}
+                      </button>
+                    </div>
+
+                    {/* Return to Landing Page Quick Action */}
+                    <div className="pt-1.5 mt-1 border-t border-zinc-100 px-2 space-y-0.5">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsProfileMenuOpen(false);
+                          handleLandingNavigate('home');
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 transition-colors cursor-pointer text-left"
+                      >
+                        <Home className="w-4 h-4 text-zinc-400" />
+                        <span>Return to Landing Page</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setIsProfileMenuOpen(false);
+                          setShowLogoutConfirm(true);
+                        }}
+                        className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-zinc-700 hover:bg-rose-50 hover:text-rose-700 transition-colors cursor-pointer text-left"
+                      >
+                        <LogOut className="w-4 h-4 text-zinc-400" />
+                        <span>Log out</span>
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Mobile Menu Hamburger */}
+            <button
+              type="button"
+              onClick={() => setIsMobileNavOpen((prev) => !prev)}
+              aria-expanded={isMobileNavOpen}
+              aria-label="Toggle navigation menu"
+              className="lg:hidden min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border border-white/20 bg-white/[0.08] hover:bg-white/[0.14] text-white transition-all cursor-pointer"
+            >
+              {isMobileNavOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+              <span>{isMobileNavOpen ? 'Close' : 'Menu'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile Drawer (Landing Page links) */}
+        {isMobileNavOpen && (
+          <nav
+            aria-label="Mobile Navigation"
+            className="lg:hidden border-t border-white/15 px-4 sm:px-8 pt-3 pb-4 space-y-1.5 bg-[#0F172A]/98 text-white"
+          >
+            <div className="pb-2 mb-2 border-b border-white/10 flex items-center justify-between">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                Landing Page
+              </span>
               <button
                 type="button"
-                onClick={() => setIsMobileNavOpen((prev) => !prev)}
-                aria-expanded={isMobileNavOpen}
-                aria-label="Toggle navigation menu"
-                className="lg:hidden min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-semibold inline-flex items-center gap-1.5 border border-white/20 bg-white/[0.08] hover:bg-white/[0.14] text-white transition-all cursor-pointer"
+                onClick={() => handleLandingNavigate('home')}
+                className="text-xs text-[#EF4444] font-bold flex items-center gap-1 cursor-pointer"
               >
-                {isMobileNavOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
-                <span>{isMobileNavOpen ? 'Close' : 'Menu'}</span>
+                <Home className="w-3.5 h-3.5" />
+                <span>Go to Landing Page</span>
               </button>
             </div>
-          </div>
 
-          {/* Mobile Drawer (Landing Page links + Customer views) */}
-          {isMobileNavOpen && (
-            <nav
-              aria-label="Mobile Navigation"
-              className="lg:hidden border-t border-white/15 px-4 pt-3 pb-4 space-y-1.5 bg-[#0F172A]/95 text-white"
-            >
-              <div className="pb-2 mb-2 border-b border-white/10 flex items-center justify-between">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                  Landing Page
-                </span>
-                <button
-                  type="button"
-                  onClick={() => handleLandingNavigate('home')}
-                  className="text-xs text-[#EF4444] font-bold flex items-center gap-1 cursor-pointer"
-                >
-                  <Home className="w-3.5 h-3.5" />
-                  <span>Go to Landing Page</span>
-                </button>
-              </div>
-
-              {[
-                { label: 'Home', id: 'home' },
-                { label: 'About', id: 'about' },
-                { label: 'Features', id: 'features' },
-                { label: 'How It Works', id: 'how-it-works' },
-                { label: 'Pricing', id: 'pricing' },
-                { label: 'FAQ', id: 'faq' },
-              ].map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleLandingNavigate(item.id)}
-                  className="w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium text-zinc-200 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-                >
-                  {item.label}
-                </button>
-              ))}
-
-              <div className="pt-2 mt-2 border-t border-white/10 space-y-1.5">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 px-3.5 block mb-1">
-                  Customer Portal
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab('performance');
-                    setPerfSubTab('progress');
-                    setIsMobileNavOpen(false);
-                  }}
-                  className={cn(
-                    'w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 cursor-pointer',
-                    activeTab === 'performance' ? 'bg-[#C8102E] text-white' : 'text-zinc-200 hover:bg-white/10'
-                  )}
-                >
-                  <TrendingUp className="w-4 h-4" />
-                  <span>Athlete Performance</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveTab('profile');
-                    setIsMobileNavOpen(false);
-                  }}
-                  className={cn(
-                    'w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center gap-2 cursor-pointer',
-                    activeTab === 'profile' ? 'bg-[#C8102E] text-white' : 'text-zinc-200 hover:bg-white/10'
-                  )}
-                >
-                  <User className="w-4 h-4" />
-                  <span>Profile &amp; Subscription</span>
-                </button>
-              </div>
-            </nav>
-          )}
-        </div>
+            {[
+              { label: 'Home', id: 'home' },
+              { label: 'About', id: 'about' },
+              { label: 'Features', id: 'features' },
+              { label: 'How It Works', id: 'how-it-works' },
+              { label: 'Pricing', id: 'pricing' },
+              { label: 'FAQ', id: 'faq' },
+            ].map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleLandingNavigate(item.id)}
+                className="w-full text-left px-3.5 py-2.5 rounded-xl text-xs font-medium text-zinc-200 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+        )}
       </header>
 
       {/* Logout Confirmation Modal */}
