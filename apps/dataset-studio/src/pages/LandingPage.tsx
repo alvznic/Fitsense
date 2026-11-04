@@ -29,7 +29,11 @@ import ctaBannerImg from '../assets/cta-banner.jpg';
 import scanFrontImg from '../assets/scan-front.jpg';
 import scanSideImg from '../assets/scan-side.jpg';
 import scanBackImg from '../assets/scan-back.jpg';
-import { AdminLoginModal } from '../components/Login';
+import {
+  AdminLoginModal,
+  getCustomerActiveSubscription,
+  redirectToPaymongoCheckout,
+} from '../components/Login';
 
 interface LandingPageProps {
   onAdminLogin: () => void;
@@ -660,10 +664,41 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     }
   };
 
+  const customerSub = React.useMemo(() => {
+    if (!currentUser || currentUser.role !== 'CUSTOMER') return null;
+    return getCustomerActiveSubscription(currentUser);
+  }, [currentUser]);
+  const isAlreadySubscribed = Boolean(customerSub?.isSubscribed);
+
+  const handlePlanSelection = async (plan: 'MONTHLY' | 'YEARLY') => {
+    if (isAlreadySubscribed) {
+      if (onNavigateToCustomer) {
+        onNavigateToCustomer();
+      }
+      return;
+    }
+
+    if (currentUser && currentUser.role === 'CUSTOMER') {
+      const token = localStorage.getItem('fitsense_admin_token') || '';
+      if (token) {
+        await redirectToPaymongoCheckout(plan, token);
+        return;
+      }
+    }
+
+    openLoginModal('customer', plan);
+  };
+
   const openLoginModal = (
     mode: 'customer' | 'admin' = 'admin',
     checkoutPlan: 'MONTHLY' | 'YEARLY' | null = null
   ) => {
+    if (mode === 'customer' && isAlreadySubscribed && checkoutPlan) {
+      if (onNavigateToCustomer) {
+        onNavigateToCustomer();
+      }
+      return;
+    }
     setLoginModalMode(mode);
     setPendingCheckoutPlan(checkoutPlan);
     setMobileMenuOpen(false);
@@ -2375,6 +2410,44 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   </span>
                 </button>
               </div>
+
+              {/* Active Subscription Banner for Logged-In Customers */}
+              {currentUser && currentUser.role === 'CUSTOMER' && isAlreadySubscribed && customerSub && (
+                <div
+                  className={`mt-8 max-w-2xl mx-auto p-4 sm:p-5 rounded-2xl border text-left flex flex-col sm:flex-row items-center justify-between gap-4 transition-colors ${
+                    isDark
+                      ? 'bg-emerald-950/25 border-emerald-500/30 text-white'
+                      : 'bg-emerald-50/90 border-emerald-200 text-zinc-900 shadow-sm'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="p-2.5 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shrink-0">
+                      <Sparkles className="w-5 h-5" />
+                    </span>
+                    <div>
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400 block mb-0.5">
+                        Active Subscription
+                      </span>
+                      <p className="text-sm font-semibold">
+                        You are active on{' '}
+                        <span className="font-extrabold text-emerald-400">
+                          FitSense Pro {customerSub.tier === 'YEARLY' ? 'Yearly' : 'Monthly'}
+                        </span>{' '}
+                        ({customerSub.daysRemaining} days remaining). Duplicate subscriptions are disabled.
+                      </p>
+                    </div>
+                  </div>
+                  {onNavigateToCustomer && (
+                    <button
+                      type="button"
+                      onClick={onNavigateToCustomer}
+                      className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 shrink-0 transition-colors shadow-sm"
+                    >
+                      View Profile
+                    </button>
+                  )}
+                </div>
+              )}
             </RevealBlock>
 
             {/* Plans Grid */}
@@ -2431,13 +2504,32 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   </div>
 
                   <div className="mt-8">
-                    <button
-                      type="button"
-                      onClick={() => openLoginModal('customer')}
-                      className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 hover:bg-blue-500 text-white transition-colors shadow-md text-center block"
-                    >
-                      Start 14-Day Free Trial
-                    </button>
+                    {isAlreadySubscribed ? (
+                      <button
+                        type="button"
+                        disabled
+                        aria-disabled="true"
+                        className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-zinc-800 text-zinc-500 border border-white/5 cursor-not-allowed text-center block"
+                      >
+                        Free Trial Completed
+                      </button>
+                    ) : currentUser && currentUser.role === 'CUSTOMER' ? (
+                      <button
+                        type="button"
+                        onClick={onNavigateToCustomer}
+                        className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 hover:bg-blue-500 text-white transition-colors shadow-md text-center block"
+                      >
+                        Go to Customer Portal
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => openLoginModal('customer')}
+                        className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 hover:bg-blue-500 text-white transition-colors shadow-md text-center block"
+                      >
+                        Start 14-Day Free Trial
+                      </button>
+                    )}
                     <p className="text-[11px] text-center text-zinc-500 mt-2">
                       Instant activation - No credit card needed
                     </p>
@@ -2502,13 +2594,36 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   </div>
 
                   <div className="mt-8">
-                    <button
-                      type="button"
-                      onClick={() => openLoginModal('customer', 'MONTHLY')}
-                      className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-zinc-800 hover:bg-zinc-700 text-white border border-white/10 transition-colors shadow-sm text-center block"
-                    >
-                      Subscribe Monthly
-                    </button>
+                    {isAlreadySubscribed ? (
+                      customerSub?.tier === 'MONTHLY' ? (
+                        <button
+                          type="button"
+                          disabled
+                          aria-disabled="true"
+                          className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 cursor-default text-center block"
+                        >
+                          Current Active Plan ✓
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled
+                          aria-disabled="true"
+                          title="You are already subscribed to another plan"
+                          className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-zinc-800/60 text-zinc-500 border border-white/5 cursor-not-allowed text-center block"
+                        >
+                          Already Subscribed
+                        </button>
+                      )
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handlePlanSelection('MONTHLY')}
+                        className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-zinc-800 hover:bg-zinc-700 text-white border border-white/10 transition-colors shadow-sm text-center block"
+                      >
+                        Subscribe Monthly
+                      </button>
+                    )}
                     <p className="text-[11px] text-center text-zinc-500 mt-2">
                       Billed monthly (₱299/mo) - Cancel anytime
                     </p>
@@ -2590,13 +2705,36 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   </div>
 
                   <div className="mt-8">
-                    <button
-                      type="button"
-                      onClick={() => openLoginModal('customer', 'YEARLY')}
-                      className="w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-zinc-950 transition-all shadow-lg shadow-emerald-500/20 text-center block"
-                    >
-                      Subscribe Yearly - Save 33%
-                    </button>
+                    {isAlreadySubscribed ? (
+                      customerSub?.tier === 'YEARLY' ? (
+                        <button
+                          type="button"
+                          disabled
+                          aria-disabled="true"
+                          className="w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-emerald-600/20 text-emerald-400 border border-emerald-500/40 cursor-default text-center block"
+                        >
+                          Current Active Plan ✓
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled
+                          aria-disabled="true"
+                          title="You are already subscribed to another plan"
+                          className="w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-bold bg-zinc-800/60 text-zinc-500 border border-white/5 cursor-not-allowed text-center block"
+                        >
+                          Already Subscribed
+                        </button>
+                      )
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handlePlanSelection('YEARLY')}
+                        className="w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-zinc-950 transition-all shadow-lg shadow-emerald-500/20 text-center block"
+                      >
+                        Subscribe Yearly - Save 33%
+                      </button>
+                    )}
                     <p className="text-[11px] text-center text-zinc-500 mt-2">
                       Billed annually (₱2,399/yr) - Cancel anytime
                     </p>
@@ -2638,10 +2776,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={() => openLoginModal('customer')}
+                  onClick={() => {
+                    if (currentUser && currentUser.role === 'CUSTOMER' && onNavigateToCustomer) {
+                      onNavigateToCustomer();
+                    } else {
+                      openLoginModal('customer');
+                    }
+                  }}
                   className="px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white text-zinc-950 hover:bg-zinc-100 transition-colors shrink-0 shadow-sm"
                 >
-                  Get Started
+                  {currentUser && currentUser.role === 'CUSTOMER' ? 'Go to Customer Portal' : 'Get Started'}
                 </button>
               </div>
             </RevealBlock>

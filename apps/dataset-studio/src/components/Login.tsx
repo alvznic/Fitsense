@@ -19,6 +19,44 @@ export interface AdminLoginModalProps {
   pendingCheckoutPlan?: 'MONTHLY' | 'YEARLY' | null;
 }
 
+export interface CustomerSubscriptionInfo {
+  isSubscribed: boolean;
+  tier: 'FREE_TRIAL' | 'MONTHLY' | 'YEARLY';
+  daysRemaining: number;
+}
+
+export function getCustomerActiveSubscription(user?: any): CustomerSubscriptionInfo {
+  if (!user) {
+    return { isSubscribed: false, tier: 'FREE_TRIAL', daysRemaining: 0 };
+  }
+  try {
+    const email = (user.email || '').toLowerCase();
+    const subs = JSON.parse(localStorage.getItem('fitsense_user_subscriptions') || '{}');
+    const sub = (email && subs[email]) || subs[String(user.id)] || {};
+    const rawTier = (sub.subscriptionTier || user.subscriptionTier || 'FREE_TRIAL').toUpperCase();
+    const tier: 'FREE_TRIAL' | 'MONTHLY' | 'YEARLY' =
+      rawTier === 'YEARLY' ? 'YEARLY' : rawTier === 'MONTHLY' ? 'MONTHLY' : 'FREE_TRIAL';
+    const status = (sub.subscriptionStatus || user.subscriptionStatus || (tier !== 'FREE_TRIAL' ? 'ACTIVE' : 'INACTIVE')).toUpperCase();
+    const isPaid = (tier === 'MONTHLY' || tier === 'YEARLY') && (status === 'ACTIVE' || !sub.subscriptionStatus);
+    const daysRemaining =
+      typeof sub.daysRemaining === 'number'
+        ? sub.daysRemaining
+        : tier === 'YEARLY'
+        ? 365
+        : tier === 'MONTHLY'
+        ? 30
+        : 14;
+
+    return {
+      isSubscribed: isPaid,
+      tier,
+      daysRemaining,
+    };
+  } catch {
+    return { isSubscribed: false, tier: 'FREE_TRIAL', daysRemaining: 0 };
+  }
+}
+
 export async function redirectToPaymongoCheckout(
   plan: 'MONTHLY' | 'YEARLY',
   token: string
@@ -409,6 +447,13 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
           loginRole === 'customer' &&
           (pendingCheckoutPlan === 'MONTHLY' || pendingCheckoutPlan === 'YEARLY')
         ) {
+          const existingSub = getCustomerActiveSubscription(user);
+          if (existingSub.isSubscribed) {
+            setIsGoogleLoading(false);
+            setIsVisible(false);
+            onLoginSuccess(user, token);
+            return;
+          }
           await redirectToPaymongoCheckout(pendingCheckoutPlan, token);
           return;
         }
@@ -520,6 +565,13 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
         loginRole === 'customer' &&
         (pendingCheckoutPlan === 'MONTHLY' || pendingCheckoutPlan === 'YEARLY')
       ) {
+        const existingSub = getCustomerActiveSubscription(result.user);
+        if (existingSub.isSubscribed) {
+          setIsLoading(false);
+          setIsVisible(false);
+          onLoginSuccess(result.user, result.token);
+          return;
+        }
         await redirectToPaymongoCheckout(pendingCheckoutPlan, result.token);
         setIsLoading(false);
         return;

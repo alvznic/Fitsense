@@ -186,6 +186,16 @@ export class SubscriptionService {
       throw new BadRequestException('Invalid subscription plan. Choose MONTHLY or YEARLY.');
     }
 
+    const currentSub = await this.getCustomerSubscription(userId);
+    if (
+      (currentSub.subscriptionTier === 'MONTHLY' || currentSub.subscriptionTier === 'YEARLY') &&
+      currentSub.subscriptionStatus === 'ACTIVE'
+    ) {
+      throw new BadRequestException(
+        'Customer already has an active ' + currentSub.subscriptionTier + ' subscription. Duplicate subscriptions are not allowed.'
+      );
+    }
+
     const now = new Date();
     const durationDays = dto.plan === SubscriptionPlanType.YEARLY ? 365 : 30;
     const subEnd = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
@@ -247,6 +257,16 @@ export class SubscriptionService {
 
     if (!customer) {
       throw new NotFoundException('Customer profile not found');
+    }
+
+    const currentSub = await this.getCustomerSubscription(userId);
+    if (
+      (currentSub.subscriptionTier === 'MONTHLY' || currentSub.subscriptionTier === 'YEARLY') &&
+      currentSub.subscriptionStatus === 'ACTIVE'
+    ) {
+      throw new BadRequestException(
+        'Customer already has an active ' + currentSub.subscriptionTier + ' subscription. Duplicate subscriptions are not allowed.'
+      );
     }
 
     const isYearly = dto.plan === SubscriptionPlanType.YEARLY;
