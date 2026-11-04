@@ -533,7 +533,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [activeStepIdx, setActiveStepIdx] = useState(0);
   const [isStepAutoPlaying, setIsStepAutoPlaying] = useState(true);
   const [openFaqId, setOpenFaqId] = useState<string>(FAQ_ITEMS[0].id);
-  const [pricingBillingCycle, setPricingBillingCycle] = useState<'monthly' | 'yearly'>('yearly');
   const [pendingCheckoutPlan, setPendingCheckoutPlan] = useState<'MONTHLY' | 'YEARLY' | null>(null);
 
   const toggleTheme = () => {
@@ -2407,35 +2406,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 Every subscription and free trial grants 100% unrestricted access to real-time AI camera tracking, customized workout routines, and performance analytics. Choose the rhythm that fits your goals.
               </p>
 
-              {/* Billing Cycle Switch */}
-              <div className="mt-8 inline-flex items-center p-1.5 rounded-2xl border border-white/10 bg-zinc-900/60 backdrop-blur-md">
-                <button
-                  type="button"
-                  onClick={() => setPricingBillingCycle('monthly')}
-                  className={`px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
-                    pricingBillingCycle === 'monthly'
-                      ? 'bg-[#C8102E] text-white shadow-md'
-                      : 'text-zinc-400 hover:text-white'
-                  }`}
-                >
-                  Monthly Billing
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPricingBillingCycle('yearly')}
-                  className={`relative px-5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center gap-2 ${
-                    pricingBillingCycle === 'yearly'
-                      ? 'bg-[#C8102E] text-white shadow-md'
-                      : 'text-zinc-400 hover:text-white'
-                  }`}
-                >
-                  <span>Yearly Billing</span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                    Save 33%
-                  </span>
-                </button>
-              </div>
-
               {/* Active Subscription Banner for Logged-In Customers */}
               {currentUser && currentUser.role === 'CUSTOMER' && isAlreadySubscribed && customerSub && (
                 <div
@@ -2565,13 +2535,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               {/* Card 2: Pro Monthly */}
               <RevealBlock delayMs={100} className="flex">
                 <div
-                  className={`w-full rounded-2xl border p-7 sm:p-8 flex flex-col justify-between transition-all duration-300 ${
-                    pricingBillingCycle === 'monthly'
-                      ? 'border-[#C8102E] ring-2 ring-[#C8102E]/30'
-                      : 'border-white/10'
-                  } ${
+                  className={`w-full rounded-2xl border p-7 sm:p-8 flex flex-col justify-between transition-all duration-300 hover:border-zinc-500/40 ${
                     isDark
-                      ? 'bg-[#131318] shadow-lg'
+                      ? 'bg-[#131318] border-white/10 shadow-lg'
                       : 'bg-white border-slate-200 shadow-md'
                   }`}
                 >
@@ -2668,14 +2634,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               {/* Card 3: Pro Yearly (Featured) */}
               <RevealBlock delayMs={150} className="flex">
                 <div
-                  className={`w-full rounded-2xl border p-7 sm:p-8 flex flex-col justify-between transition-all duration-300 relative overflow-hidden ${
-                    pricingBillingCycle === 'yearly'
-                      ? 'border-emerald-500 ring-2 ring-emerald-500/30'
-                      : 'border-white/10'
-                  } ${
+                  className={`w-full rounded-2xl border border-emerald-500/50 ring-1 ring-emerald-500/30 p-7 sm:p-8 flex flex-col justify-between transition-all duration-300 relative overflow-hidden ${
                     isDark
                       ? 'bg-gradient-to-b from-[#181820] to-[#121216] shadow-xl'
-                      : 'bg-white border-emerald-200 shadow-xl'
+                      : 'bg-white border-emerald-300 shadow-xl'
                   }`}
                 >
                   {/* Top highlight banner */}
