@@ -687,15 +687,27 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const isAlreadySubscribed = Boolean(customerSub?.isSubscribed);
 
   const handlePlanSelection = async (plan: 'MONTHLY' | 'YEARLY') => {
-    try {
-      const storedToken = localStorage.getItem('fitsense_admin_token') || '';
-      const rawUser = localStorage.getItem('fitsense_admin_user');
-      const storedUser = currentUser || (rawUser ? JSON.parse(rawUser) : null);
-      await redirectToPaymongoCheckout(plan, storedToken, storedUser);
-    } catch (e) {
-      console.error('[PayMongo Checkout Error]', e);
-      window.location.href = 'https://api.paymongo.com/v1/checkout_sessions';
+    const storedToken = localStorage.getItem('fitsense_admin_token') || '';
+    const rawUser = localStorage.getItem('fitsense_admin_user');
+    const storedUser = currentUser || (rawUser ? JSON.parse(rawUser) : null);
+
+    // User must log in first before checking out!
+    if (!storedToken || !storedUser || storedUser.role !== 'CUSTOMER') {
+      openLoginModal('customer', plan);
+      return;
     }
+
+    // If already has an active paid subscription, go to profile
+    const freshSub = await checkUserSubscriptionStatus(storedUser, storedToken);
+    if (freshSub.isSubscribed && (freshSub.tier === 'MONTHLY' || freshSub.tier === 'YEARLY')) {
+      if (onNavigateToCustomer) {
+        onNavigateToCustomer();
+      }
+      return;
+    }
+
+    // Authenticated customer -> Proceed to PayMongo checkout
+    await redirectToPaymongoCheckout(plan, storedToken, storedUser);
   };
 
   const openLoginModal = (
