@@ -5,7 +5,6 @@ import {
   CreditCard,
   Search,
   RefreshCw,
-  CheckCircle2,
   Clock,
   Sparkles,
   AlertCircle,
