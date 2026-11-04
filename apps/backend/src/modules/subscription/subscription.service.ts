@@ -148,8 +148,9 @@ export class SubscriptionService {
   }
 
   async startFreeTrial(userId: number) {
+    const uid = Number(userId);
     const customer = await this.prisma.customers.findFirst({
-      where: { userid: userId },
+      where: { userid: uid },
     });
 
     if (!customer) {
@@ -159,51 +160,70 @@ export class SubscriptionService {
     const now = new Date();
     const trialEnd = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
 
-    await this.prisma.customers.update({
-      where: { id: customer.id },
-      data: {
-        subscriptionTier: 'FREE_TRIAL',
-        subscriptionStatus: 'TRIALING',
-        trialStartDate: now,
-        trialEndDate: trialEnd,
-        isSubscribed: false,
-      } as any,
-    });
+    try {
+      await this.prisma.customers.update({
+        where: { id: customer.id },
+        data: {
+          subscriptionTier: 'FREE_TRIAL',
+          subscriptionStatus: 'TRIALING',
+          trialStartDate: now,
+          trialEndDate: trialEnd,
+          isSubscribed: false,
+        } as any,
+      });
+    } catch (err: any) {
+      console.warn('Prisma update fallback to raw SQL for startFreeTrial:', err.message);
+      await this.prisma.$executeRawUnsafe(
+        `UPDATE "customers" SET "subscriptionTier" = 'FREE_TRIAL', "subscriptionStatus" = 'TRIALING', "isSubscribed" = false, "trialStartDate" = NOW(), "trialEndDate" = NOW() + INTERVAL '14 days' WHERE "id" = $1;`,
+        customer.id
+      );
+    }
 
-    return this.getCustomerSubscription(userId);
+    return this.getCustomerSubscription(uid);
   }
 
   async subscribe(userId: number, dto: SubscribeDto) {
+    const uid = Number(userId);
     const customer = await this.prisma.customers.findFirst({
-      where: { userid: userId },
+      where: { userid: uid },
     });
 
     if (!customer) {
       throw new NotFoundException('Customer profile not found');
     }
 
-    if (![SubscriptionPlanType.MONTHLY, SubscriptionPlanType.YEARLY].includes(dto.plan)) {
+    const plan = String(dto?.plan || '').toUpperCase() as SubscriptionPlanType;
+    if (![SubscriptionPlanType.MONTHLY, SubscriptionPlanType.YEARLY].includes(plan)) {
       throw new BadRequestException('Invalid subscription plan. Choose MONTHLY or YEARLY.');
     }
 
     const now = new Date();
-    const durationDays = dto.plan === SubscriptionPlanType.YEARLY ? 365 : 30;
+    const durationDays = plan === SubscriptionPlanType.YEARLY ? 365 : 30;
     const subEnd = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
 
-    await this.prisma.customers.update({
-      where: { id: customer.id },
-      data: {
-        subscriptionTier: dto.plan,
-        subscriptionStatus: 'ACTIVE',
-        subscriptionStartDate: now,
-        subscriptionEndDate: subEnd,
-        isSubscribed: true,
-      } as any,
-    });
+    try {
+      await this.prisma.customers.update({
+        where: { id: customer.id },
+        data: {
+          subscriptionTier: plan,
+          subscriptionStatus: 'ACTIVE',
+          subscriptionStartDate: now,
+          subscriptionEndDate: subEnd,
+          isSubscribed: true,
+        } as any,
+      });
+    } catch (err: any) {
+      console.warn('Prisma update fallback to raw SQL for subscribe:', err.message);
+      await this.prisma.$executeRawUnsafe(
+        `UPDATE "customers" SET "subscriptionTier" = $1, "subscriptionStatus" = 'ACTIVE', "isSubscribed" = true, "subscriptionStartDate" = NOW(), "subscriptionEndDate" = NOW() + INTERVAL '${durationDays} days' WHERE "id" = $2;`,
+        plan,
+        customer.id
+      );
+    }
 
     return {
-      message: `Successfully subscribed to the ${dto.plan === SubscriptionPlanType.YEARLY ? 'Pro Yearly' : 'Pro Monthly'} plan!`,
-      subscription: await this.getCustomerSubscription(userId),
+      message: `Successfully subscribed to the ${plan === SubscriptionPlanType.YEARLY ? 'Pro Yearly' : 'Pro Monthly'} plan!`,
+      subscription: await this.getCustomerSubscription(uid),
     };
   }
 

@@ -1036,38 +1036,50 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
       }
 
       // Sync to backend database
-      const baseUrls = Array.from(
-        new Set([
-          apiBaseUrl,
-          'https://api.178.128.124.121.sslip.io',
-          'http://localhost:3000',
-        ])
-      ).filter(Boolean) as string[];
+      const syncSubscriptionToBackend = async () => {
+        const baseUrls = Array.from(
+          new Set([
+            apiBaseUrl,
+            'https://api.178.128.124.121.sslip.io',
+            window.location.hostname === 'localhost' ? 'http://localhost:3000' : null,
+          ])
+        ).filter(Boolean) as string[];
 
-      for (const bUrl of baseUrls) {
-        axios.post(
-          `${bUrl}/subscription/subscribe`,
-          { plan: planPaid },
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-              'Content-Type': 'application/json',
-              'Bypass-Tunnel-Reminder': 'true',
-            },
-            timeout: 8000,
-          }
-        ).catch(() => {});
-      }
-
-      // Auto verify session if session_id is in URL
-      const sessionId = params.get('session_id');
-      if (sessionId && !sessionId.startsWith('demo_session_')) {
         for (const bUrl of baseUrls) {
-          axios
-            .get(`${bUrl}/subscription/paymongo/session/${sessionId}`, { timeout: 8000 })
-            .catch(() => {});
+          try {
+            await axios.post(
+              `${bUrl}/subscription/subscribe`,
+              { plan: planPaid },
+              {
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                  'Content-Type': 'application/json',
+                  'Bypass-Tunnel-Reminder': 'true',
+                },
+                timeout: 10000,
+              }
+            );
+            break;
+          } catch (e: any) {
+            console.warn(`[Sync Subscription] Failed on ${bUrl}:`, e.response?.data || e.message);
+          }
         }
-      }
+
+        // Auto verify session if session_id is in URL
+        const sessionId = params.get('session_id');
+        if (sessionId && !sessionId.startsWith('demo_session_')) {
+          for (const bUrl of baseUrls) {
+            try {
+              await axios.get(`${bUrl}/subscription/paymongo/session/${sessionId}`, { timeout: 10000 });
+              break;
+            } catch {
+              // Try next URL
+            }
+          }
+        }
+      };
+
+      syncSubscriptionToBackend();
 
       // Clean URL so user stays right here on the customer overview without query params
       try {
