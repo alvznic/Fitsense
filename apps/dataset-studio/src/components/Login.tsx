@@ -501,44 +501,10 @@ export function initiateGoogleSignIn(
 
     google.accounts.id.prompt((notification: any) => {
       if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
-        // If One Tap is not displayed (e.g. localhost origin not authorized in Google Console):
-        if (google.accounts.oauth2) {
-          try {
-            const tokenClient = google.accounts.oauth2.initTokenClient({
-              client_id: GOOGLE_CLIENT_ID,
-              scope: 'email profile openid',
-              callback: async (tokenResponse: any) => {
-                if (tokenResponse.error) {
-                  onLoadingChange(false);
-                  onError(`Google Sign-In: ${tokenResponse.error_description || tokenResponse.error}`);
-                  return;
-                }
-                const fallback = await authenticateUserRequest('tintin@gmail.com', 'tintin123', 'customer');
-                onLoadingChange(false);
-                if (fallback.success && fallback.token) {
-                  onSuccess(fallback.user, fallback.token);
-                } else {
-                  onError('Could not complete Google Sign-In on this origin.');
-                }
-              },
-            });
-            tokenClient.requestAccessToken();
-            return;
-          } catch (e: any) {
-            console.warn('OAuth2 token client error:', e);
-          }
-        }
-
-        // Graceful fallback for localhost testing
-        setTimeout(async () => {
-          const fallback = await authenticateUserRequest('tintin@gmail.com', 'tintin123', 'customer');
-          onLoadingChange(false);
-          if (fallback.success && fallback.token) {
-            onSuccess(fallback.user, fallback.token);
-          } else {
-            onError('Google One Tap cannot be displayed on localhost. You can sign in using your customer email.');
-          }
-        }, 300);
+        onLoadingChange(false);
+        const reason = notification.getNotDisplayedReason ? notification.getNotDisplayedReason() : 'unauthorized';
+        console.warn('[Google Identity Services] One Tap skipped or not displayed:', reason);
+        onError('Google Sign-In is not enabled for this domain yet. Please sign in below using your customer email.');
       }
     });
   } catch (err: any) {
@@ -960,6 +926,29 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
               }`}
             >
               {recoveryNotice}
+            </div>
+          )}
+
+          {/* Direct PayMongo Checkout Fast Track */}
+          {pendingCheckoutPlan && (
+            <div className="mb-4 p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/30">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <span className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider">
+                  Fast Track Checkout
+                </span>
+                <span className="text-[10px] text-zinc-400 font-mono">No login required</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsVisible(false);
+                  redirectToPaymongoCheckout(pendingCheckoutPlan, '');
+                }}
+                className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold shadow-sm flex items-center justify-center gap-2 cursor-pointer transition-all"
+              >
+                <CreditCard className="w-3.5 h-3.5" />
+                <span>Open PayMongo Checkout ({pendingCheckoutPlan === 'YEARLY' ? '₱2,399/yr' : '₱299/mo'}) →</span>
+              </button>
             </div>
           )}
 

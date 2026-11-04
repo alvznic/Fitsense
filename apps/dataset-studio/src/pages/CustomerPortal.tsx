@@ -1734,29 +1734,39 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
             />
           </a>
 
-          {/* Center: Landing Page Nav Links */}
-          <nav className="hidden lg:flex items-center gap-1 xl:gap-2" aria-label="Primary Navigation">
-            {[
-              { label: 'Home', id: 'home' },
-              { label: 'About', id: 'about' },
-              { label: 'Features', id: 'features' },
-              { label: 'How It Works', id: 'how-it-works' },
-              { label: 'Pricing', id: 'pricing' },
-              { label: 'FAQ', id: 'faq' },
-            ].map((item) => (
-              <a
-                key={item.id}
-                href={`#${item.id}`}
-                onClick={(e) => {
-                  e.preventDefault();
-                  handleLandingNavigate(item.id);
-                }}
-                className="min-h-[38px] px-3.5 inline-flex items-center text-xs xl:text-sm font-medium rounded-xl text-[#E4E4E7] hover:text-white hover:bg-white/[0.08] transition-all duration-200 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E]"
-              >
-                {item.label}
-              </a>
-            ))}
-          </nav>
+          {/* Center: Prominent Customer Portal View Switcher */}
+          <div className="flex items-center gap-2 bg-white/10 p-1 rounded-2xl border border-white/15">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('performance');
+                setPerfSubTab('progress');
+              }}
+              className={cn(
+                'px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2',
+                activeTab === 'performance'
+                  ? 'bg-[#8B0000] text-white shadow-md'
+                  : 'text-zinc-300 hover:text-white hover:bg-white/10'
+              )}
+            >
+              <TrendingUp className="w-3.5 h-3.5 text-red-200" />
+              <span>Athlete Performance</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('profile')}
+              className={cn(
+                'px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2',
+                activeTab === 'profile'
+                  ? 'bg-emerald-600 text-white shadow-md'
+                  : 'text-zinc-300 hover:text-white hover:bg-white/10'
+              )}
+            >
+              <CreditCard className="w-3.5 h-3.5 text-emerald-200" />
+              <span>Profile &amp; Subscription (PayMongo)</span>
+            </button>
+          </div>
 
           {/* Right: Plan Pill + Profile Avatar Dropdown Trigger + Mobile Menu Button */}
           <div className="flex items-center gap-2.5 sm:gap-3">

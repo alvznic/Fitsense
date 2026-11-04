@@ -687,30 +687,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const isAlreadySubscribed = Boolean(customerSub?.isSubscribed);
 
   const handlePlanSelection = async (plan: 'MONTHLY' | 'YEARLY') => {
-    if (isAlreadySubscribed) {
-      if (onNavigateToCustomer) {
-        onNavigateToCustomer();
-      }
-      return;
+    try {
+      const storedToken = localStorage.getItem('fitsense_admin_token') || '';
+      const rawUser = localStorage.getItem('fitsense_admin_user');
+      const storedUser = currentUser || (rawUser ? JSON.parse(rawUser) : null);
+      await redirectToPaymongoCheckout(plan, storedToken, storedUser);
+    } catch (e) {
+      console.error('[PayMongo Checkout Error]', e);
+      window.location.href = 'https://api.paymongo.com/v1/checkout_sessions';
     }
-
-    if (currentUser && currentUser.role === 'CUSTOMER') {
-      const token = localStorage.getItem('fitsense_admin_token') || '';
-      const freshSub = await checkUserSubscriptionStatus(currentUser, token);
-      if (freshSub.isSubscribed) {
-        setVerifiedSub(freshSub);
-        if (onNavigateToCustomer) {
-          onNavigateToCustomer();
-        }
-        return;
-      }
-      if (token) {
-        await redirectToPaymongoCheckout(plan, token, currentUser);
-        return;
-      }
-    }
-
-    openLoginModal('customer', plan);
   };
 
   const openLoginModal = (
