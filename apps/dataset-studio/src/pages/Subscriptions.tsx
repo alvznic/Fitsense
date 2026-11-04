@@ -47,14 +47,6 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
   const [search, setSearch] = useState('');
   const [filterTab, setFilterTab] = useState<'all' | 'trial' | 'monthly' | 'yearly' | 'expired'>('all');
 
-  // Modal state
-  const [selectedSubscriber, setSelectedSubscriber] = useState<SubscriberItem | null>(null);
-  const [modalTier, setModalTier] = useState<'FREE_TRIAL' | 'MONTHLY' | 'YEARLY'>('FREE_TRIAL');
-  const [modalStatus, setModalStatus] = useState<'TRIALING' | 'ACTIVE' | 'EXPIRED' | 'CANCELLED'>('TRIALING');
-  const [addDays, setAddDays] = useState<number>(0);
-  const [saving, setSaving] = useState(false);
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
-
   const fetchSubscriptions = async () => {
     setLoading(true);
     setError(null);
@@ -181,13 +173,6 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
     fetchSubscriptions();
   }, []);
 
-  useEffect(() => {
-    if (toastMessage) {
-      const t = setTimeout(() => setToastMessage(null), 3500);
-      return () => clearTimeout(t);
-    }
-  }, [toastMessage]);
-
   const stats = useMemo(() => {
     let activeTrials = 0;
     let monthlyCount = 0;
@@ -254,95 +239,8 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
     });
   }, [subscribers, search, filterTab]);
 
-  const handleOpenEditModal = (subscriber: SubscriberItem) => {
-    setSelectedSubscriber(subscriber);
-    setModalTier((subscriber.subscriptionTier as any) || 'FREE_TRIAL');
-    setModalStatus((subscriber.subscriptionStatus as any) || 'ACTIVE');
-    setAddDays(0);
-  };
-
-  const handleSaveModal = async () => {
-    if (!selectedSubscriber) return;
-    setSaving(true);
-    try {
-      const token = localStorage.getItem('fitsense_admin_token');
-
-      // Attempt PATCH to /subscription/admin/users/:id or /admin/users/:id
-      try {
-        await axios.patch(
-          `${BACKEND_URL}/subscription/admin/users/${selectedSubscriber.id}`,
-          {
-            subscriptionTier: modalTier,
-            subscriptionStatus: modalStatus,
-            trialDaysToAdd: addDays,
-          },
-          {
-            headers: { Authorization: `Bearer ${token}` },
-            timeout: 15000,
-          }
-        );
-      } catch {
-        // Fallback to standard admin user update
-        await axios.patch(
-          `${BACKEND_URL}/admin/users/${selectedSubscriber.id}`,
-          {
-            subscriptionTier: modalTier,
-            subscriptionStatus: modalStatus,
-            isSubscribed: modalTier === 'MONTHLY' || modalTier === 'YEARLY',
-          },
-          {
-            headers: { Authorization: `Bearer ${token}` },
-            timeout: 15000,
-          }
-        );
-      }
-
-      // Update local storage record as well so all pages remain in sync
-      try {
-        const subs = JSON.parse(localStorage.getItem('fitsense_user_subscriptions') || '{}');
-        const userEmail = selectedSubscriber.email?.toLowerCase();
-        const record = {
-          ...selectedSubscriber,
-          subscriptionTier: modalTier,
-          subscriptionStatus: modalStatus,
-          isSubscribed: modalTier !== 'FREE_TRIAL',
-          subscriptionEndDate:
-            modalTier === 'FREE_TRIAL'
-              ? null
-              : new Date(Date.now() + (modalTier === 'YEARLY' ? 365 : 30) * 86400000).toISOString(),
-          updatedAt: new Date().toISOString(),
-        };
-        if (userEmail) subs[userEmail] = record;
-        if (selectedSubscriber.id) subs[String(selectedSubscriber.id)] = record;
-        localStorage.setItem('fitsense_user_subscriptions', JSON.stringify(subs));
-      } catch {}
-
-      setToastMessage(`Updated ${selectedSubscriber.name}'s subscription successfully!`);
-      setSelectedSubscriber(null);
-      await fetchSubscriptions();
-    } catch (err: any) {
-      alert('Failed to update subscription: ' + (err.response?.data?.message || err.message));
-    } finally {
-      setSaving(false);
-    }
-  };
-
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-6 relative">
-      {/* Toast Notification */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-4 py-3 bg-zinc-900 text-white rounded-xl shadow-2xl border border-zinc-700 animate-in slide-in-from-bottom-5 duration-200">
-          <CheckCircle2 className="w-5 h-5 text-emerald-400 flex-shrink-0" />
-          <span className="text-sm font-medium">{toastMessage}</span>
-          <button
-            onClick={() => setToastMessage(null)}
-            className="ml-2 text-zinc-400 hover:text-white transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      )}
-
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -575,7 +473,6 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
                   <th className="py-3.5 px-4">Platform Access</th>
                   <th className="py-3.5 px-4">Days Left / Expiry</th>
                   <th className="py-3.5 px-4">Registered</th>
-                  <th className="py-3.5 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100 text-zinc-700">
@@ -645,17 +542,6 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
                       <td className="py-3.5 px-4 text-xs text-zinc-500">
                         {sub.registered}
                       </td>
-
-                      {/* Actions */}
-                      <td className="py-3.5 px-4 text-right">
-                        <button
-                          type="button"
-                          onClick={() => handleOpenEditModal(sub)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-zinc-700 bg-zinc-50 hover:bg-zinc-100 border border-zinc-200 transition-all cursor-pointer shadow-xs"
-                        >
-                          Manage Plan
-                        </button>
-                      </td>
                     </tr>
                   );
                 })}
@@ -664,150 +550,6 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
           </div>
         )}
       </div>
-
-      {/* Edit Plan Modal */}
-      {selectedSubscriber && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="w-full max-w-lg bg-white rounded-2xl p-6 shadow-2xl border border-zinc-200 space-y-5 animate-in fade-in zoom-in-95 duration-200">
-            <div className="flex items-center justify-between border-b border-zinc-100 pb-4">
-              <div>
-                <h3 className="text-lg font-bold text-zinc-900 flex items-center gap-2">
-                  <CreditCard className="w-5 h-5 text-[#8B0000]" />
-                  Manage Subscription
-                </h3>
-                <p className="text-xs text-zinc-500 mt-0.5">
-                  {selectedSubscriber.name} ({selectedSubscriber.email})
-                </p>
-              </div>
-              <button
-                onClick={() => setSelectedSubscriber(null)}
-                className="text-zinc-400 hover:text-zinc-700 p-1.5 rounded-lg hover:bg-zinc-100 transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Select Subscription Tier */}
-            <div className="space-y-2.5">
-              <label className="text-xs font-semibold text-zinc-600 uppercase tracking-wider block">
-                Assign Membership Plan
-              </label>
-
-              <div className="grid grid-cols-3 gap-2.5">
-                {[
-                  { id: 'FREE_TRIAL', name: '14-Day Trial', desc: '₱0 / 14d', badge: 'Trial' },
-                  { id: 'MONTHLY', name: 'Pro Monthly', desc: '₱299 / mo', badge: 'Standard' },
-                  { id: 'YEARLY', name: 'Pro Yearly', desc: '₱2,399 / yr', badge: 'Best Value' },
-                ].map((tier) => (
-                  <button
-                    key={tier.id}
-                    type="button"
-                    onClick={() => {
-                      setModalTier(tier.id as any);
-                      if (tier.id === 'FREE_TRIAL') setModalStatus('TRIALING');
-                      else setModalStatus('ACTIVE');
-                    }}
-                    className={cn(
-                      'p-3 rounded-xl border text-left transition-all cursor-pointer',
-                      modalTier === tier.id
-                        ? 'border-[#8B0000] bg-[#8B0000]/5 text-[#8B0000] shadow-xs'
-                        : 'border-zinc-200 bg-zinc-50 text-zinc-600 hover:border-zinc-300'
-                    )}
-                  >
-                    <div className="text-xs font-bold text-zinc-900">{tier.name}</div>
-                    <div className="text-[11px] text-zinc-500 mt-0.5">{tier.desc}</div>
-                    <span
-                      className={cn(
-                        'inline-block mt-2 px-1.5 py-0.5 rounded text-[10px] font-semibold',
-                        modalTier === tier.id
-                          ? 'bg-[#8B0000]/10 text-[#8B0000]'
-                          : 'bg-zinc-200/70 text-zinc-600'
-                      )}
-                    >
-                      {tier.badge}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Access Status */}
-            <div className="space-y-2">
-              <label className="text-xs font-semibold text-zinc-600 uppercase tracking-wider block">
-                Access Status
-              </label>
-              <div className="grid grid-cols-3 gap-2">
-                {[
-                  { id: 'TRIALING', label: 'Trialing' },
-                  { id: 'ACTIVE', label: 'Active (Full Access)' },
-                  { id: 'EXPIRED', label: 'Expired' },
-                ].map((st) => (
-                  <button
-                    key={st.id}
-                    type="button"
-                    onClick={() => setModalStatus(st.id as any)}
-                    className={cn(
-                      'py-2 px-3 rounded-xl text-xs font-medium border text-center transition-colors cursor-pointer',
-                      modalStatus === st.id
-                        ? 'bg-zinc-900 text-white border-zinc-900 font-semibold shadow-xs'
-                        : 'bg-zinc-50 text-zinc-600 border-zinc-200 hover:bg-zinc-100'
-                    )}
-                  >
-                    {st.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Trial Extension */}
-            {modalTier === 'FREE_TRIAL' && (
-              <div className="p-3.5 bg-zinc-50 rounded-xl border border-zinc-200 space-y-2">
-                <div className="text-xs font-medium text-zinc-700 flex items-center justify-between">
-                  <span>Extend Trial Duration</span>
-                  <span className="text-emerald-700 font-bold">+{addDays} days</span>
-                </div>
-                <div className="flex gap-2">
-                  {[0, 7, 14, 30].map((d) => (
-                    <button
-                      key={d}
-                      type="button"
-                      onClick={() => setAddDays(d)}
-                      className={cn(
-                        'flex-1 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer',
-                        addDays === d
-                          ? 'bg-[#8B0000] text-white border-[#8B0000]'
-                          : 'bg-white text-zinc-600 border-zinc-200 hover:bg-zinc-100'
-                      )}
-                    >
-                      {d === 0 ? 'None' : `+${d}d`}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Modal Actions */}
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-zinc-100">
-              <button
-                type="button"
-                onClick={() => setSelectedSubscriber(null)}
-                className="px-4 py-2 text-xs font-semibold text-zinc-600 hover:text-zinc-900 transition-colors cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={saving}
-                onClick={handleSaveModal}
-                className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#8B0000] hover:bg-[#a00000] text-white text-xs font-bold rounded-xl transition-all shadow-md disabled:opacity-50 cursor-pointer"
-              >
-                {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                Save Plan Changes
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };
