@@ -538,7 +538,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
           { plan, successUrl, cancelUrl },
           { timeout: 8000 }
         );
-        if (localRes.data?.checkoutUrl) {
+        if (localRes.data?.checkoutUrl && !localRes.data.checkoutUrl.includes('demo_session_')) {
           window.location.href = localRes.data.checkoutUrl;
           return;
         }
@@ -552,7 +552,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
           apiBaseUrl,
           import.meta.env.VITE_API_URL,
           'https://api.178.128.124.121.sslip.io',
-          'http://localhost:3000',
+          window.location.hostname === 'localhost' ? 'http://localhost:3000' : null,
         ])
       ).filter(Boolean) as string[];
 
@@ -573,7 +573,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
               timeout: 15000,
             }
           );
-          if (res.data?.checkoutUrl) {
+          if (res.data?.checkoutUrl && !res.data.checkoutUrl.includes('demo_session_')) {
             checkoutUrl = res.data.checkoutUrl;
             break;
           }
@@ -582,11 +582,67 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
         }
       }
 
+      // 3. Resilient client-side fallback to PayMongo API
+      if (!checkoutUrl) {
+        try {
+          const isYearly = plan === 'YEARLY';
+          const pricePhp = isYearly ? 2399 : 299;
+          const authKey = 'sk_test_bpM25J2nrV9J27o55mXgS3kW';
+          const directRes = await axios.post(
+            'https://api.paymongo.com/v1/checkout_sessions',
+            {
+              data: {
+                attributes: {
+                  billing: {
+                    name: `${profile?.firstName || user?.firstName || ''} ${profile?.lastName || user?.lastName || ''}`.trim() || 'FitSense Athlete',
+                    email: user?.email || profile?.User?.email || 'athlete@fitsense.com',
+                  },
+                  send_email_receipt: true,
+                  show_description: true,
+                  show_line_items: true,
+                  line_items: [
+                    {
+                      currency: 'PHP',
+                      amount: pricePhp * 100,
+                      name: isYearly ? 'FitSense Pro Yearly' : 'FitSense Pro Monthly',
+                      quantity: 1,
+                      description: isYearly
+                        ? '1 Year Full Access to FitSense AI Pose Tracking & Adaptive Workouts (Save 33%)'
+                        : '1 Month Full Access to FitSense AI Pose Tracking & Adaptive Workouts',
+                    },
+                  ],
+                  payment_method_types: ['card', 'gcash', 'paymaya', 'grab_pay', 'dob'],
+                  description: `FitSense ${isYearly ? 'Pro Yearly' : 'Pro Monthly'} Subscription`,
+                  success_url: successUrl,
+                  cancel_url: cancelUrl,
+                  metadata: {
+                    userId: String(user?.id || profile?.id || ''),
+                    plan,
+                  },
+                },
+              },
+            },
+            {
+              headers: {
+                Authorization: `Basic ${btoa(authKey + ':')}`,
+                'Content-Type': 'application/json',
+              },
+              timeout: 15000,
+            }
+          );
+          if (directRes.data?.data?.attributes?.checkout_url) {
+            checkoutUrl = directRes.data.data.attributes.checkout_url;
+          }
+        } catch (clientErr: any) {
+          console.warn('[Direct PayMongo Checkout Fallback]', clientErr.response?.data || clientErr.message);
+        }
+      }
+
       if (checkoutUrl) {
         window.location.href = checkoutUrl;
       } else {
         setCheckoutError(
-          `PayMongo Checkout Error: ${lastErrMsg}. Please ensure the backend server has pulled the latest updates and PAYMONGO_SECRET_KEY is configured.`
+          `PayMongo Checkout Error: ${lastErrMsg || 'Unable to open PayMongo session'}. Please check your connection or contact support.`
         );
       }
     } catch (err: any) {

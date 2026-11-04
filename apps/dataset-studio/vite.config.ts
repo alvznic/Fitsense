@@ -27,7 +27,11 @@ function paymongoDevPlugin(): Plugin {
             const successUrl = body.successUrl || `${origin}/?payment=success&route=customer&plan=${body.plan || 'MONTHLY'}`;
             const cancelUrl = body.cancelUrl || `${origin}/?payment=cancelled&route=customer`;
 
-            const secretKey = process.env.PAYMONGO_SECRET_KEY || 'sk_test_bpM25J2nrV9J27o55mXgS3kW';
+            let secretKey = process.env.PAYMONGO_SECRET_KEY || 'sk_test_bpM25J2nrV9J27o55mXgS3kW';
+            if (secretKey.startsWith('PAYMONGO_SECRET_KEY=')) {
+              secretKey = secretKey.substring('PAYMONGO_SECRET_KEY='.length);
+            }
+            secretKey = secretKey.replace(/^["']+|["']+$/g, '').trim() || 'sk_test_bpM25J2nrV9J27o55mXgS3kW';
             const authHeader = `Basic ${Buffer.from(secretKey + ':').toString('base64')}`;
 
             const response = await fetch('https://api.paymongo.com/v1/checkout_sessions', {

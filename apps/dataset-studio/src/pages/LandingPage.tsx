@@ -29,7 +29,7 @@ import ctaBannerImg from '../assets/cta-banner.jpg';
 import scanFrontImg from '../assets/scan-front.jpg';
 import scanSideImg from '../assets/scan-side.jpg';
 import scanBackImg from '../assets/scan-back.jpg';
-import { AdminLoginModal } from '../components/Login';
+import { AdminLoginModal, redirectToPaymongoCheckout } from '../components/Login';
 
 interface LandingPageProps {
   onAdminLogin: () => void;
@@ -647,6 +647,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     setPendingCheckoutPlan(checkoutPlan);
     setMobileMenuOpen(false);
     setIsLoginModalOpen(true);
+  };
+
+  const handlePlanCheckoutClick = async (plan: 'MONTHLY' | 'YEARLY') => {
+    try {
+      const storedToken = localStorage.getItem('fitsense_admin_token');
+      const rawUser = localStorage.getItem('fitsense_admin_user');
+      const storedUser = rawUser ? JSON.parse(rawUser) : null;
+      if (storedToken && storedUser && storedUser.role === 'CUSTOMER') {
+        await redirectToPaymongoCheckout(plan, storedToken, storedUser);
+        return;
+      }
+    } catch {}
+
+    openLoginModal('customer', plan);
   };
 
   const handleAdminClick = (e: React.MouseEvent<HTMLAnchorElement | HTMLButtonElement>) => {
@@ -2454,7 +2468,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <div className="mt-8">
                     <button
                       type="button"
-                      onClick={() => openLoginModal('customer', 'MONTHLY')}
+                      onClick={() => handlePlanCheckoutClick('MONTHLY')}
                       className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-zinc-800 hover:bg-zinc-700 text-white border border-white/10 transition-colors shadow-sm text-center block"
                     >
                       Subscribe Monthly
@@ -2542,7 +2556,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <div className="mt-8">
                     <button
                       type="button"
-                      onClick={() => openLoginModal('customer', 'YEARLY')}
+                      onClick={() => handlePlanCheckoutClick('YEARLY')}
                       className="w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-zinc-950 transition-all shadow-lg shadow-emerald-500/20 text-center block"
                     >
                       Subscribe Yearly - Save 33%

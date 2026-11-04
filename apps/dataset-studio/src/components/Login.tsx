@@ -21,7 +21,8 @@ export interface AdminLoginModalProps {
 
 export async function redirectToPaymongoCheckout(
   plan: 'MONTHLY' | 'YEARLY',
-  token: string
+  token: string,
+  user?: any
 ): Promise<void> {
   try {
     localStorage.setItem('fitsense_pending_checkout_plan', plan);
@@ -35,9 +36,9 @@ export async function redirectToPaymongoCheckout(
     const localRes = await axios.post(
       '/api/paymongo/create-checkout',
       { plan, successUrl, cancelUrl },
-      { timeout: 12000 }
+      { timeout: 8000 }
     );
-    if (localRes.data?.checkoutUrl) {
+    if (localRes.data?.checkoutUrl && !localRes.data.checkoutUrl.includes('demo_session_')) {
       window.location.href = localRes.data.checkoutUrl;
       return;
     }
@@ -51,7 +52,7 @@ export async function redirectToPaymongoCheckout(
       import.meta.env.VITE_API_URL,
       'https://api.178.128.124.121.sslip.io',
       'https://fit-sense-mobile-app-vsvn.onrender.com',
-      'http://localhost:3000',
+      window.location.hostname === 'localhost' ? 'http://localhost:3000' : null,
     ])
   ).filter(Boolean) as string[];
 
@@ -66,10 +67,10 @@ export async function redirectToPaymongoCheckout(
             'Content-Type': 'application/json',
             'Bypass-Tunnel-Reminder': 'true',
           },
-          timeout: 12000,
+          timeout: 15000,
         }
       );
-      if (response.data?.checkoutUrl) {
+      if (response.data?.checkoutUrl && !response.data.checkoutUrl.includes('demo_session_')) {
         window.location.href = response.data.checkoutUrl;
         return;
       }
@@ -78,8 +79,63 @@ export async function redirectToPaymongoCheckout(
     }
   }
 
+  // 3. Direct PayMongo API fallback
+  try {
+    const isYearly = plan === 'YEARLY';
+    const pricePhp = isYearly ? 2399 : 299;
+    const authKey = 'sk_test_bpM25J2nrV9J27o55mXgS3kW';
+    const directRes = await axios.post(
+      'https://api.paymongo.com/v1/checkout_sessions',
+      {
+        data: {
+          attributes: {
+            billing: {
+              name: `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || 'FitSense Athlete',
+              email: user?.email || 'athlete@fitsense.com',
+            },
+            send_email_receipt: true,
+            show_description: true,
+            show_line_items: true,
+            line_items: [
+              {
+                currency: 'PHP',
+                amount: pricePhp * 100,
+                name: isYearly ? 'FitSense Pro Yearly' : 'FitSense Pro Monthly',
+                quantity: 1,
+                description: isYearly
+                  ? '1 Year Full Access to FitSense AI Pose Tracking & Adaptive Workouts (Save 33%)'
+                  : '1 Month Full Access to FitSense AI Pose Tracking & Adaptive Workouts',
+              },
+            ],
+            payment_method_types: ['card', 'gcash', 'paymaya', 'grab_pay', 'dob'],
+            description: `FitSense ${isYearly ? 'Pro Yearly' : 'Pro Monthly'} Subscription`,
+            success_url: successUrl,
+            cancel_url: cancelUrl,
+            metadata: {
+              userId: String(user?.id || ''),
+              plan,
+            },
+          },
+        },
+      },
+      {
+        headers: {
+          Authorization: `Basic ${btoa(authKey + ':')}`,
+          'Content-Type': 'application/json',
+        },
+        timeout: 15000,
+      }
+    );
+    if (directRes.data?.data?.attributes?.checkout_url) {
+      window.location.href = directRes.data.data.attributes.checkout_url;
+      return;
+    }
+  } catch (directErr: any) {
+    console.error('[Direct PayMongo Checkout Fallback]', directErr.response?.data || directErr.message);
+  }
+
   alert(
-    'PayMongo Checkout Notice: Unable to initiate session automatically. Please ensure the backend server has pulled the latest updates and PAYMONGO_SECRET_KEY is configured.'
+    'PayMongo Checkout Notice: Unable to initiate session automatically. Please check your connection or contact support.'
   );
 }
 
@@ -325,7 +381,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
         loginRole === 'customer' &&
         (pendingCheckoutPlan === 'MONTHLY' || pendingCheckoutPlan === 'YEARLY')
       ) {
-        await redirectToPaymongoCheckout(pendingCheckoutPlan, result.token);
+        await redirectToPaymongoCheckout(pendingCheckoutPlan, result.token, result.user);
         setIsLoading(false);
         return;
       }
