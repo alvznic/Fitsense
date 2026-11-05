@@ -312,7 +312,7 @@ export default function MembershipScreen() {
       <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
 
       {/* Header */}
-      <View className="flex-row items-center justify-between px-6 pt-3 pb-3 bg-[#F8FAFC]">
+      <View className="flex-row items-center justify-between px-4 sm:px-6 pt-3 pb-3 bg-[#F8FAFC]">
         <TouchableOpacity
           activeOpacity={0.8}
           onPress={() => router.back()}
@@ -334,55 +334,41 @@ export default function MembershipScreen() {
       </View>
 
       <ScrollView
-        className="flex-1 px-6"
+        className="flex-1 px-4 sm:px-6"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 130 }}
+        contentContainerStyle={{ paddingBottom: 140 }}
       >
-        {/* 1. HERO BRAND CARD */}
-        <View className="bg-[#0F172A] rounded-[28px] p-6 my-2 relative overflow-hidden shadow-lg shadow-slate-950/20">
-          <View className="absolute top-0 right-0 w-44 h-44 rounded-full bg-[#E61E4D]/25 -mr-10 -mt-10" />
-
-          <View className="flex-row items-center gap-2 mb-3 z-10">
-            <View className="bg-emerald-500/20 border border-emerald-400/30 px-3 py-1 rounded-full flex-row items-center">
-              <Ionicons name="sparkles" size={12} color="#34D399" style={{ marginRight: 4 }} />
-              <Text className="text-emerald-300 text-[10px] font-black tracking-wider uppercase">
-                AI FORM COACHING & PLANS
-              </Text>
+        {/* 1. COMPACT STATUS BANNER (Replaces bulky hero card) */}
+        <View className="bg-white rounded-2xl p-3.5 mb-3 border border-slate-200/80 flex-row items-center justify-between shadow-xs">
+          <View className="flex-row items-center flex-1 mr-2">
+            <View className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200 items-center justify-center mr-2.5 shrink-0">
+              <Ionicons name="shield-checkmark" size={16} color="#059669" />
             </View>
-          </View>
-
-          <Text className="text-white text-2xl font-black tracking-tight leading-tight z-10">
-            Train with Precision.{'\n'}Reach Your Peak.
-          </Text>
-          <Text className="text-slate-300 text-xs font-medium mt-2 z-10 leading-relaxed">
-            Real-time posture feedback on 33 joints, adaptive 7-day programs, and live audio coaching on every repetition.
-          </Text>
-
-          {/* Current Plan Indicator Banner */}
-          <View className="mt-4 pt-3.5 border-t border-white/10 flex-row items-center justify-between z-10">
-            <View className="flex-row items-center">
-              <Ionicons name="shield-checkmark" size={14} color="#34D399" style={{ marginRight: 6 }} />
-              <Text className="text-slate-300 text-xs font-bold">
+            <View className="flex-1">
+              <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
+                Current Plan
+              </Text>
+              <Text className="text-slate-900 text-xs font-black" numberOfLines={1}>
                 {isCurrentYearly
-                  ? 'Active: Pro Yearly'
+                  ? `Pro Yearly · ${daysRemaining}d left`
                   : isCurrentMonthly
-                  ? 'Active: Pro Monthly'
+                  ? `Pro Monthly · ${daysRemaining}d left`
                   : isTrial
-                  ? `Trial Active (${daysRemaining}d left)`
+                  ? `14-Day Free Trial (${daysRemaining}d left)`
                   : 'Free Athlete'}
               </Text>
             </View>
-            <View className="bg-white/10 px-2.5 py-0.5 rounded-full border border-white/10">
-              <Text className="text-white text-[10px] font-extrabold uppercase">
-                {currentStatus}
-              </Text>
-            </View>
+          </View>
+          <View className="bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full shrink-0">
+            <Text className="text-emerald-700 text-[10px] font-extrabold uppercase">
+              {currentStatus}
+            </Text>
           </View>
         </View>
 
         {/* 2. BILLING TOGGLE */}
-        <View className="mt-4 mb-3">
-          <View className="bg-slate-200 p-1.5 rounded-2xl flex-row items-center">
+        <View className="mb-3.5">
+          <View className="bg-slate-200/80 p-1 rounded-2xl flex-row items-center">
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={() => setSelectedPlan('YEARLY')}
@@ -391,15 +377,15 @@ export default function MembershipScreen() {
                 borderColor: selectedPlan === 'YEARLY' ? '#E2E8F0' : 'transparent',
                 borderWidth: 1,
               }}
-              className="flex-1 py-2.5 rounded-xl flex-row items-center justify-center"
+              className="flex-1 py-2 rounded-xl flex-row items-center justify-center"
             >
               <Text
                 style={{ color: selectedPlan === 'YEARLY' ? '#0F172A' : '#475569' }}
-                className="text-xs font-black mr-1.5"
+                className="text-xs font-black mr-1"
               >
                 Annual
               </Text>
-              <View className="bg-emerald-500 px-2 py-0.5 rounded-full">
+              <View className="bg-emerald-500 px-1.5 py-0.5 rounded-full">
                 <Text className="text-white text-[9px] font-black uppercase">Save 33%</Text>
               </View>
             </TouchableOpacity>
@@ -412,7 +398,7 @@ export default function MembershipScreen() {
                 borderColor: selectedPlan === 'MONTHLY' ? '#E2E8F0' : 'transparent',
                 borderWidth: 1,
               }}
-              className="flex-1 py-2.5 rounded-xl items-center justify-center"
+              className="flex-1 py-2 rounded-xl items-center justify-center"
             >
               <Text
                 style={{ color: selectedPlan === 'MONTHLY' ? '#0F172A' : '#475569' }}
@@ -434,66 +420,75 @@ export default function MembershipScreen() {
             borderWidth: 2,
             backgroundColor: selectedPlan === 'YEARLY' ? '#F0FDF4' : '#FFFFFF',
           }}
-          className="p-5 rounded-[26px] mb-3.5 relative shadow-sm"
+          className="p-4 sm:p-5 rounded-[24px] mb-3 relative shadow-xs"
         >
-          {/* Top Tag Row */}
-          <View className="flex-row items-center justify-between mb-3">
-            <View className="bg-emerald-500 px-3 py-1 rounded-full flex-row items-center">
-              <Ionicons name="sparkles" size={11} color="#FFFFFF" style={{ marginRight: 4 }} />
-              <Text className="text-white text-[10px] font-black tracking-wider uppercase">
-                BEST VALUE · 2 MONTHS FREE
-              </Text>
-            </View>
-
-            {isCurrentYearly && (
-              <View className="bg-emerald-100 border border-emerald-300 px-2.5 py-0.5 rounded-full flex-row items-center">
-                <Ionicons name="checkmark-circle" size={12} color="#059669" style={{ marginRight: 3 }} />
-                <Text className="text-emerald-800 text-[10px] font-black uppercase">
-                  CURRENT PLAN ✓
+          {/* Top Tag & Radio Row */}
+          <View className="flex-row items-center justify-between mb-2.5">
+            <View className="flex-row items-center flex-wrap gap-1.5 flex-1 mr-2">
+              <View className="bg-emerald-500 px-2.5 py-0.5 rounded-full flex-row items-center">
+                <Ionicons name="sparkles" size={10} color="#FFFFFF" style={{ marginRight: 3 }} />
+                <Text className="text-white text-[9px] font-black tracking-wider uppercase">
+                  BEST VALUE · SAVE 33%
                 </Text>
               </View>
-            )}
-          </View>
 
-          <View className="flex-row items-baseline justify-between mb-1 pr-7">
-            <View className="flex-1 mr-2">
-              <Text className="text-slate-900 font-black text-lg">FitSense Pro Yearly</Text>
-              <Text className="text-slate-500 text-xs font-medium">Billed annually · Full 12 months</Text>
+              {isCurrentYearly && (
+                <View className="bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded-full flex-row items-center">
+                  <Ionicons name="checkmark-circle" size={10} color="#059669" style={{ marginRight: 2 }} />
+                  <Text className="text-emerald-800 text-[9px] font-black uppercase">
+                    CURRENT PLAN ✓
+                  </Text>
+                </View>
+              )}
             </View>
-            <View className="items-end">
-              <Text className="text-slate-900 font-black text-xl">₱{yearlyPrice.toLocaleString()}</Text>
-              <Text className="text-emerald-600 text-[11px] font-bold">≈ ₱{yearlyMonthlyPrice} / mo</Text>
-            </View>
-          </View>
 
-          <View className="mt-3 pt-3 border-t border-slate-100 flex-row items-center justify-between">
-            <Text className="text-slate-600 text-xs font-semibold">
-              ✓ Save ₱{yearlySavings.toLocaleString()} vs paying monthly
-            </Text>
-            <Text className="text-slate-400 text-[11px] font-medium">14-Day Guarantee</Text>
-          </View>
-
-          {isCurrentMonthly && daysRemaining > 0 && (
-            <View className="mt-2.5 pt-2.5 border-t border-emerald-100 flex-row items-center">
-              <Ionicons name="gift-outline" size={13} color="#059669" style={{ marginRight: 5 }} />
-              <Text className="text-emerald-700 text-[11px] font-bold">
-                Upgrade Bonus: Your {daysRemaining} remaining days are added (365 + {daysRemaining} days)
-              </Text>
-            </View>
-          )}
-
-          {/* Radio Indicator */}
-          <View className="absolute top-5 right-5">
+            {/* In-flow Radio Indicator */}
             <View
               style={{
                 borderColor: selectedPlan === 'YEARLY' ? '#10B981' : '#CBD5E1',
                 backgroundColor: selectedPlan === 'YEARLY' ? '#10B981' : 'transparent',
               }}
-              className="w-5 h-5 rounded-full border-2 items-center justify-center"
+              className="w-5 h-5 rounded-full border-2 items-center justify-center shrink-0"
             >
               {selectedPlan === 'YEARLY' && <View className="w-2 h-2 rounded-full bg-white" />}
             </View>
           </View>
+
+          {/* Title & Price Row */}
+          <View className="flex-row items-start justify-between mb-1">
+            <View className="flex-1 mr-2">
+              <Text className="text-slate-900 font-black text-base" numberOfLines={1}>
+                FitSense Pro Yearly
+              </Text>
+              <Text className="text-slate-500 text-xs font-medium mt-0.5">
+                Billed annually · Full 12 months
+              </Text>
+            </View>
+            <View className="items-end shrink-0">
+              <Text className="text-slate-900 font-black text-lg">
+                ₱{yearlyPrice.toLocaleString()}
+              </Text>
+              <Text className="text-emerald-600 text-[11px] font-bold">
+                ≈ ₱{yearlyMonthlyPrice} / mo
+              </Text>
+            </View>
+          </View>
+
+          <View className="mt-2.5 pt-2.5 border-t border-slate-100 flex-row items-center justify-between">
+            <Text className="text-slate-600 text-xs font-semibold flex-1 mr-2" numberOfLines={1}>
+              ✓ Save ₱{yearlySavings.toLocaleString()} vs monthly
+            </Text>
+            <Text className="text-slate-400 text-[11px] font-medium shrink-0">14-Day Guarantee</Text>
+          </View>
+
+          {isCurrentMonthly && daysRemaining > 0 && (
+            <View className="mt-2.5 pt-2.5 border-t border-emerald-100 flex-row items-start">
+              <Ionicons name="gift-outline" size={13} color="#059669" style={{ marginRight: 6, marginTop: 1 }} />
+              <Text className="text-emerald-700 text-[11px] font-bold flex-1 leading-snug">
+                Upgrade Bonus: Your {daysRemaining} remaining days are added (365 + {daysRemaining} days total)
+              </Text>
+            </View>
+          )}
         </TouchableOpacity>
 
         {/* Pro Monthly Card */}
@@ -505,64 +500,74 @@ export default function MembershipScreen() {
             borderWidth: 2,
             backgroundColor: selectedPlan === 'MONTHLY' ? '#EEF2FF' : '#FFFFFF',
           }}
-          className="p-5 rounded-[26px] mb-4 relative shadow-sm"
+          className="p-4 sm:p-5 rounded-[24px] mb-3.5 relative shadow-xs"
         >
-          <View className="flex-row items-center justify-between mb-3">
-            <View className="bg-slate-100 px-3 py-1 rounded-full border border-slate-200">
-              <Text className="text-slate-700 text-[10px] font-black tracking-wider uppercase">
-                MONTHLY FLEXIBILITY
-              </Text>
-            </View>
-
-            {isCurrentMonthly && (
-              <View className="bg-emerald-100 border border-emerald-300 px-2.5 py-0.5 rounded-full flex-row items-center">
-                <Ionicons name="checkmark-circle" size={12} color="#059669" style={{ marginRight: 3 }} />
-                <Text className="text-emerald-800 text-[10px] font-black uppercase">
-                  CURRENT PLAN ✓
+          {/* Top Tag & Radio Row */}
+          <View className="flex-row items-center justify-between mb-2.5">
+            <View className="flex-row items-center flex-wrap gap-1.5 flex-1 mr-2">
+              <View className="bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200">
+                <Text className="text-slate-700 text-[9px] font-black tracking-wider uppercase">
+                  MONTHLY FLEXIBILITY
                 </Text>
               </View>
-            )}
-          </View>
 
-          <View className="flex-row items-baseline justify-between mb-1 pr-7">
-            <View className="flex-1 mr-2">
-              <Text className="text-slate-900 font-black text-lg">FitSense Pro Monthly</Text>
-              <Text className="text-slate-500 text-xs font-medium">Billed monthly · Cancel anytime</Text>
+              {isCurrentMonthly && (
+                <View className="bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded-full flex-row items-center">
+                  <Ionicons name="checkmark-circle" size={10} color="#059669" style={{ marginRight: 2 }} />
+                  <Text className="text-emerald-800 text-[9px] font-black uppercase">
+                    CURRENT PLAN ✓
+                  </Text>
+                </View>
+              )}
             </View>
-            <View className="items-end">
-              <Text className="text-slate-900 font-black text-xl">₱{monthlyPrice.toLocaleString()}</Text>
-              <Text className="text-slate-400 text-[11px] font-bold">/ month</Text>
-            </View>
-          </View>
 
-          <View className="mt-3 pt-3 border-t border-slate-100 flex-row items-center justify-between">
-            <Text className="text-slate-600 text-xs font-semibold">
-              ✓ Flexible month-to-month access
-            </Text>
-            <Text className="text-slate-400 text-[11px] font-medium">Cancel anytime</Text>
-          </View>
-
-          {isCurrentYearly && (
-            <View className="mt-2.5 pt-2.5 border-t border-amber-100 flex-row items-center">
-              <Ionicons name="information-circle-outline" size={14} color="#D97706" style={{ marginRight: 5 }} />
-              <Text className="text-amber-800 text-[11px] font-bold flex-1">
-                You have Pro Yearly active ({daysRemaining}d left). You can switch to monthly once your annual plan concludes.
-              </Text>
-            </View>
-          )}
-
-          {/* Radio Indicator */}
-          <View className="absolute top-5 right-5">
+            {/* In-flow Radio Indicator */}
             <View
               style={{
                 borderColor: selectedPlan === 'MONTHLY' ? '#6366F1' : '#CBD5E1',
                 backgroundColor: selectedPlan === 'MONTHLY' ? '#6366F1' : 'transparent',
               }}
-              className="w-5 h-5 rounded-full border-2 items-center justify-center"
+              className="w-5 h-5 rounded-full border-2 items-center justify-center shrink-0"
             >
               {selectedPlan === 'MONTHLY' && <View className="w-2 h-2 rounded-full bg-white" />}
             </View>
           </View>
+
+          {/* Title & Price Row */}
+          <View className="flex-row items-start justify-between mb-1">
+            <View className="flex-1 mr-2">
+              <Text className="text-slate-900 font-black text-base" numberOfLines={1}>
+                FitSense Pro Monthly
+              </Text>
+              <Text className="text-slate-500 text-xs font-medium mt-0.5">
+                Billed monthly · Cancel anytime
+              </Text>
+            </View>
+            <View className="items-end shrink-0">
+              <Text className="text-slate-900 font-black text-lg">
+                ₱{monthlyPrice.toLocaleString()}
+              </Text>
+              <Text className="text-slate-400 text-[11px] font-bold">
+                / month
+              </Text>
+            </View>
+          </View>
+
+          <View className="mt-2.5 pt-2.5 border-t border-slate-100 flex-row items-center justify-between">
+            <Text className="text-slate-600 text-xs font-semibold flex-1 mr-2" numberOfLines={1}>
+              ✓ Flexible month-to-month access
+            </Text>
+            <Text className="text-slate-400 text-[11px] font-medium shrink-0">Cancel anytime</Text>
+          </View>
+
+          {isCurrentYearly && (
+            <View className="mt-2.5 pt-2.5 border-t border-amber-100 flex-row items-start">
+              <Ionicons name="information-circle-outline" size={14} color="#D97706" style={{ marginRight: 6, marginTop: 1 }} />
+              <Text className="text-amber-800 text-[11px] font-bold flex-1 leading-snug">
+                You have Pro Yearly active ({daysRemaining}d left). You can switch to monthly once your annual plan concludes.
+              </Text>
+            </View>
+          )}
         </TouchableOpacity>
 
         {/* 4. FEATURE CHECKLIST */}
@@ -631,30 +636,30 @@ export default function MembershipScreen() {
         </View>
 
         {/* 5. PAYMENT METHODS & SECURITY */}
-        <View className="bg-white rounded-[26px] p-5 mb-4 border border-slate-100 shadow-xs">
-          <View className="flex-row items-center justify-between mb-3">
-            <Text className="text-slate-500 text-[11px] font-bold">
+        <View className="bg-white rounded-[24px] p-4 sm:p-5 mb-4 border border-slate-100 shadow-xs">
+          <View className="mb-2.5">
+            <Text className="text-slate-500 text-[11px] font-bold mb-2">
               Accepted via PayMongo Gateway:
             </Text>
-            <View className="flex-row items-center gap-1">
-              <View className="bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">
+            <View className="flex-row items-center flex-wrap gap-1.5">
+              <View className="bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-lg">
                 <Text className="text-blue-700 text-[10px] font-bold">GCash</Text>
               </View>
-              <View className="bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+              <View className="bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
                 <Text className="text-emerald-700 text-[10px] font-bold">Maya</Text>
               </View>
-              <View className="bg-violet-50 border border-violet-200 px-2 py-0.5 rounded-md">
-                <Text className="text-violet-700 text-[10px] font-bold">Cards</Text>
+              <View className="bg-violet-50 border border-violet-200 px-2.5 py-1 rounded-lg">
+                <Text className="text-violet-700 text-[10px] font-bold">Credit/Debit Card</Text>
               </View>
-              <View className="bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
+              <View className="bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
                 <Text className="text-amber-700 text-[10px] font-bold">GrabPay</Text>
               </View>
             </View>
           </View>
 
-          <View className="flex-row items-center justify-center gap-1.5 pt-2 border-t border-slate-100">
+          <View className="flex-row items-center justify-center gap-1.5 pt-2.5 border-t border-slate-100">
             <Ionicons name="lock-closed" size={13} color="#64748B" />
-            <Text className="text-slate-500 text-[11px] font-semibold">
+            <Text className="text-slate-500 text-[10px] sm:text-[11px] font-semibold text-center" numberOfLines={1}>
               256-Bit SSL Encrypted · PCI-DSS Compliant Gateway
             </Text>
           </View>
@@ -662,13 +667,13 @@ export default function MembershipScreen() {
       </ScrollView>
 
       {/* ── STICKY BOTTOM CHECKOUT ACTION BAR ── */}
-      <View className="absolute bottom-0 inset-x-0 bg-white/95 border-t border-slate-200/80 px-6 pt-3 pb-8 shadow-lg">
+      <View className="absolute bottom-0 inset-x-0 bg-white/95 border-t border-slate-200/80 px-4 sm:px-6 pt-3 pb-8 shadow-lg">
         <View className="flex-row items-center justify-between mb-2">
-          <View>
+          <View className="flex-1 mr-2">
             <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
               TOTAL DUE
             </Text>
-            <Text className="text-slate-900 text-lg font-black">
+            <Text className="text-slate-900 text-lg font-black" numberOfLines={1}>
               {isCurrentYearly && selectedPlan === 'MONTHLY'
                 ? '₱0 · Already Covered'
                 : selectedPlan === 'YEARLY'
@@ -676,7 +681,7 @@ export default function MembershipScreen() {
                 : `₱${monthlyPrice.toLocaleString()} / month`}
             </Text>
           </View>
-          <View className="items-end">
+          <View className="items-end shrink-0">
             <Text className="text-emerald-600 text-xs font-bold">
               {isCurrentYearly && selectedPlan === 'MONTHLY'
                 ? `Pro Yearly active (${daysRemaining}d left)`
@@ -693,7 +698,7 @@ export default function MembershipScreen() {
           activeOpacity={0.85}
           disabled={isCheckoutLoading}
           onPress={handleCreateCheckoutSession}
-          className={`w-full py-4 px-4 rounded-2xl flex-row items-center justify-center shadow-md ${
+          className={`w-full py-3.5 sm:py-4 px-3 sm:px-4 rounded-2xl flex-row items-center justify-center shadow-md ${
             isCurrentYearly && selectedPlan === 'MONTHLY'
               ? 'bg-slate-800 shadow-slate-900/20'
               : 'bg-[#E61E4D] active:bg-[#BE123C] shadow-red-500/25 disabled:opacity-60'
@@ -702,7 +707,7 @@ export default function MembershipScreen() {
           {isCheckoutLoading ? (
             <>
               <ActivityIndicator size="small" color="#FFFFFF" style={{ marginRight: 8 }} />
-              <Text className="text-white text-sm font-black tracking-wider uppercase">
+              <Text className="text-white text-xs sm:text-sm font-black tracking-wider uppercase">
                 Connecting to PayMongo...
               </Text>
             </>
@@ -714,7 +719,11 @@ export default function MembershipScreen() {
                 color="#FFFFFF"
                 style={{ marginRight: 6 }}
               />
-              <Text className="text-white text-sm font-black tracking-wider uppercase">
+              <Text
+                className="text-white text-xs sm:text-sm font-black tracking-wider uppercase text-center flex-shrink"
+                numberOfLines={1}
+                adjustsFontSizeToFit
+              >
                 {isCurrentYearly && selectedPlan === 'MONTHLY'
                   ? `Covered by Pro Yearly (${daysRemaining}d left)`
                   : isCurrentYearly && selectedPlan === 'YEARLY'
