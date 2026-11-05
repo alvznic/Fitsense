@@ -277,20 +277,20 @@ export default function MembershipScreen() {
 
         {/* 2. BILLING TOGGLE */}
         <View className="mt-4 mb-3">
-          <View className="bg-slate-200/80 p-1.5 rounded-2xl flex-row items-center">
+          <View className="bg-slate-200 p-1.5 rounded-2xl flex-row items-center">
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={() => setSelectedPlan('YEARLY')}
-              className={`flex-1 py-2.5 rounded-xl flex-row items-center justify-center transition-all ${
-                selectedPlan === 'YEARLY'
-                  ? 'bg-white shadow-sm border border-slate-200/50'
-                  : 'bg-transparent'
-              }`}
+              style={{
+                backgroundColor: selectedPlan === 'YEARLY' ? '#FFFFFF' : 'transparent',
+                borderColor: selectedPlan === 'YEARLY' ? '#E2E8F0' : 'transparent',
+                borderWidth: 1,
+              }}
+              className="flex-1 py-2.5 rounded-xl flex-row items-center justify-center"
             >
               <Text
-                className={`text-xs font-black mr-1.5 ${
-                  selectedPlan === 'YEARLY' ? 'text-slate-900' : 'text-slate-600'
-                }`}
+                style={{ color: selectedPlan === 'YEARLY' ? '#0F172A' : '#475569' }}
+                className="text-xs font-black mr-1.5"
               >
                 Annual
               </Text>
@@ -302,16 +302,16 @@ export default function MembershipScreen() {
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={() => setSelectedPlan('MONTHLY')}
-              className={`flex-1 py-2.5 rounded-xl items-center justify-center transition-all ${
-                selectedPlan === 'MONTHLY'
-                  ? 'bg-white shadow-sm border border-slate-200/50'
-                  : 'bg-transparent'
-              }`}
+              style={{
+                backgroundColor: selectedPlan === 'MONTHLY' ? '#FFFFFF' : 'transparent',
+                borderColor: selectedPlan === 'MONTHLY' ? '#E2E8F0' : 'transparent',
+                borderWidth: 1,
+              }}
+              className="flex-1 py-2.5 rounded-xl items-center justify-center"
             >
               <Text
-                className={`text-xs font-black ${
-                  selectedPlan === 'MONTHLY' ? 'text-slate-900' : 'text-slate-600'
-                }`}
+                style={{ color: selectedPlan === 'MONTHLY' ? '#0F172A' : '#475569' }}
+                className="text-xs font-black"
               >
                 Monthly
               </Text>
@@ -324,11 +324,12 @@ export default function MembershipScreen() {
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={() => setSelectedPlan('YEARLY')}
-          className={`p-5 rounded-[26px] mb-3.5 border-2 relative transition-all ${
-            selectedPlan === 'YEARLY'
-              ? 'border-emerald-500 bg-white shadow-md shadow-emerald-500/10'
-              : 'border-slate-200 bg-white'
-          }`}
+          style={{
+            borderColor: selectedPlan === 'YEARLY' ? '#10B981' : '#E2E8F0',
+            borderWidth: 2,
+            backgroundColor: selectedPlan === 'YEARLY' ? '#F0FDF4' : '#FFFFFF',
+          }}
+          className="p-5 rounded-[26px] mb-3.5 relative shadow-sm"
         >
           {/* Top Tag Row */}
           <View className="flex-row items-center justify-between mb-3">
@@ -370,9 +371,11 @@ export default function MembershipScreen() {
           {/* Radio Indicator */}
           <View className="absolute top-5 right-5">
             <View
-              className={`w-5 h-5 rounded-full border-2 items-center justify-center ${
-                selectedPlan === 'YEARLY' ? 'border-emerald-500 bg-emerald-500' : 'border-slate-300'
-              }`}
+              style={{
+                borderColor: selectedPlan === 'YEARLY' ? '#10B981' : '#CBD5E1',
+                backgroundColor: selectedPlan === 'YEARLY' ? '#10B981' : 'transparent',
+              }}
+              className="w-5 h-5 rounded-full border-2 items-center justify-center"
             >
               {selectedPlan === 'YEARLY' && <View className="w-2 h-2 rounded-full bg-white" />}
             </View>
@@ -383,11 +386,12 @@ export default function MembershipScreen() {
         <TouchableOpacity
           activeOpacity={0.85}
           onPress={() => setSelectedPlan('MONTHLY')}
-          className={`p-5 rounded-[26px] mb-4 border-2 relative transition-all ${
-            selectedPlan === 'MONTHLY'
-              ? 'border-indigo-500 bg-white shadow-md shadow-indigo-500/10'
-              : 'border-slate-200 bg-white'
-          }`}
+          style={{
+            borderColor: selectedPlan === 'MONTHLY' ? '#6366F1' : '#E2E8F0',
+            borderWidth: 2,
+            backgroundColor: selectedPlan === 'MONTHLY' ? '#EEF2FF' : '#FFFFFF',
+          }}
+          className="p-5 rounded-[26px] mb-4 relative shadow-sm"
         >
           <View className="flex-row items-center justify-between mb-3">
             <View className="bg-slate-100 px-3 py-1 rounded-full border border-slate-200">
@@ -427,9 +431,11 @@ export default function MembershipScreen() {
           {/* Radio Indicator */}
           <View className="absolute top-5 right-5">
             <View
-              className={`w-5 h-5 rounded-full border-2 items-center justify-center ${
-                selectedPlan === 'MONTHLY' ? 'border-indigo-500 bg-indigo-500' : 'border-slate-300'
-              }`}
+              style={{
+                borderColor: selectedPlan === 'MONTHLY' ? '#6366F1' : '#CBD5E1',
+                backgroundColor: selectedPlan === 'MONTHLY' ? '#6366F1' : 'transparent',
+              }}
+              className="w-5 h-5 rounded-full border-2 items-center justify-center"
             >
               {selectedPlan === 'MONTHLY' && <View className="w-2 h-2 rounded-full bg-white" />}
             </View>
