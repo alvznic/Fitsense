@@ -465,6 +465,15 @@ export default function MembershipScreen() {
             <Text className="text-slate-400 text-[11px] font-medium">14-Day Guarantee</Text>
           </View>
 
+          {isCurrentMonthly && daysRemaining > 0 && (
+            <View className="mt-2.5 pt-2.5 border-t border-emerald-100 flex-row items-center">
+              <Ionicons name="gift-outline" size={13} color="#059669" style={{ marginRight: 5 }} />
+              <Text className="text-emerald-700 text-[11px] font-bold">
+                Upgrade Bonus: Your {daysRemaining} remaining days are added (365 + {daysRemaining} days)
+              </Text>
+            </View>
+          )}
+
           {/* Radio Indicator */}
           <View className="absolute top-5 right-5">
             <View
@@ -648,7 +657,11 @@ export default function MembershipScreen() {
           </View>
           <View className="items-end">
             <Text className="text-emerald-600 text-xs font-bold">
-              {selectedPlan === 'YEARLY' ? `Save 33% (₱${yearlyMonthlyPrice}/mo)` : 'Cancel anytime'}
+              {selectedPlan === 'YEARLY' && isCurrentMonthly && daysRemaining > 0
+                ? `Includes +${daysRemaining}d from Monthly`
+                : selectedPlan === 'YEARLY'
+                ? `Save 33% (₱${yearlyMonthlyPrice}/mo)`
+                : 'Cancel anytime'}
             </Text>
           </View>
         </View>

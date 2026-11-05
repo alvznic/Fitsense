@@ -219,16 +219,24 @@ export class SubscriptionService {
     const now = new Date();
     const durationDays = plan === SubscriptionPlanType.YEARLY ? 365 : 30;
 
-    // Extend from existing active subscription end date if still valid, or start from now
+    // Extend from existing active subscription end date if still valid, or start from now.
+    // If the user already has an active subscription (including upgrading from MONTHLY to YEARLY,
+    // or renewing their current tier), preserve all remaining days by stacking on top of subscriptionEndDate.
     let baseDate = now;
-    if (
+    const hasActiveSubscription =
       currentSub.subscriptionEndDate &&
       new Date(currentSub.subscriptionEndDate) > now &&
-      currentSub.subscriptionTier === plan
-    ) {
+      (currentSub.subscriptionStatus === 'ACTIVE' || (customer as any).subscriptionStatus === 'ACTIVE');
+
+    if (hasActiveSubscription && currentSub.subscriptionEndDate) {
       baseDate = new Date(currentSub.subscriptionEndDate);
     }
     const subEnd = new Date(baseDate.getTime() + durationDays * 24 * 60 * 60 * 1000);
+
+    // Keep original subscriptionStartDate if they were already active, otherwise set to now
+    const subStart = hasActiveSubscription && (customer as any).subscriptionStartDate
+      ? (customer as any).subscriptionStartDate
+      : now;
 
     try {
       await this.prisma.customers.update({
@@ -236,16 +244,19 @@ export class SubscriptionService {
         data: {
           subscriptionTier: plan,
           subscriptionStatus: 'ACTIVE',
-          subscriptionStartDate: now,
+          subscriptionStartDate: subStart,
           subscriptionEndDate: subEnd,
           isSubscribed: true,
         } as any,
       });
     } catch (err: any) {
       console.warn('Prisma update fallback to raw SQL for subscribe:', err.message);
+      const diffMs = subEnd.getTime() - now.getTime();
+      const totalIntervalDays = Math.max(durationDays, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
       await this.prisma.$executeRawUnsafe(
-        `UPDATE "customers" SET "subscriptionTier" = $1, "subscriptionStatus" = 'ACTIVE', "isSubscribed" = true, "subscriptionStartDate" = NOW(), "subscriptionEndDate" = NOW() + INTERVAL '${durationDays} days' WHERE "id" = $2;`,
+        `UPDATE "customers" SET "subscriptionTier" = $1, "subscriptionStatus" = 'ACTIVE', "isSubscribed" = true, "subscriptionStartDate" = $2, "subscriptionEndDate" = NOW() + INTERVAL '${totalIntervalDays} days' WHERE "id" = $3;`,
         plan,
+        subStart,
         customer.id
       );
     }
@@ -491,20 +502,28 @@ export class SubscriptionService {
         const durationDays = isYearly ? 365 : 30;
 
         const currentEnd = (customer as any).subscriptionEndDate ? new Date((customer as any).subscriptionEndDate) : null;
-        const expectedEnd = new Date(paidDate.getTime() + durationDays * 24 * 60 * 60 * 1000);
+        const isActive = (customer as any).subscriptionStatus === 'ACTIVE';
 
-        if (!currentEnd || currentEnd < paidDate || (customer as any).subscriptionStatus !== 'ACTIVE' || (customer as any).subscriptionTier !== plan) {
+        // Preserve and stack remaining days if user has an active, unexpired subscription
+        let baseDate = paidDate;
+        if (currentEnd && currentEnd > paidDate && isActive) {
+          baseDate = currentEnd;
+        }
+        const expectedEnd = new Date(baseDate.getTime() + durationDays * 24 * 60 * 60 * 1000);
+
+        if (!currentEnd || currentEnd < paidDate || !isActive || (customer as any).subscriptionTier !== plan) {
+          const startDate = (customer as any).subscriptionStartDate && isActive ? (customer as any).subscriptionStartDate : paidDate;
           await this.prisma.customers.update({
             where: { id: customer.id },
             data: {
               subscriptionTier: plan,
               subscriptionStatus: 'ACTIVE',
               isSubscribed: true,
-              subscriptionStartDate: paidDate,
+              subscriptionStartDate: startDate,
               subscriptionEndDate: expectedEnd,
             } as any,
           });
-          this.logger.log(`[Dynamic PayMongo Sync] Automatically activated ${plan} for customer ${customer.id} based on payment ${matchingPayment.id}`);
+          this.logger.log(`[Dynamic PayMongo Sync] Automatically activated ${plan} (expires: ${expectedEnd.toISOString()}) for customer ${customer.id} based on payment ${matchingPayment.id}`);
           return true;
         }
       }
