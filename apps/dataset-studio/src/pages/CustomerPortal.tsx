@@ -1759,9 +1759,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                 </div>
                 <div className="text-left hidden sm:block">
                   <p className="text-xs font-bold text-white leading-tight">{displayName.split(' ')[0]}</p>
-                  <p className="text-[10px] font-medium text-emerald-400 leading-tight">
-                    {isPaidActive ? `Pro ${tier}` : '14-Day Trial'}
-                  </p>
                 </div>
                 <ChevronDown className={cn('w-3.5 h-3.5 text-zinc-300 transition-transform hidden sm:block', isProfileMenuOpen && 'rotate-180')} />
               </button>

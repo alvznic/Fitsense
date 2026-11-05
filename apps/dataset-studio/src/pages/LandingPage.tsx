@@ -694,7 +694,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     (currentUser?.firstName?.charAt(0) || '') + (currentUser?.lastName?.charAt(0) || '')
   ).toUpperCase() || customerDisplayName.slice(0, 2).toUpperCase() || 'FA';
   const customerFirstName = currentUser?.firstName || customerDisplayName.split(' ')[0];
-  const customerTier = customerSub?.tier || 'FREE_TRIAL';
   const customerIsPaid = Boolean(customerSub?.isSubscribed);
 
   const handlePlanSelection = async (plan: 'MONTHLY' | 'YEARLY') => {
@@ -900,9 +899,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     <p className={`text-xs font-bold leading-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
                       {customerFirstName}
                     </p>
-                    <p className="text-[10px] font-medium text-emerald-400 leading-tight">
-                      {customerIsPaid ? `Pro ${customerTier}` : '14-Day Trial'}
-                    </p>
                   </div>
                   <ChevronDown className="w-3.5 h-3.5 text-zinc-300 transition-transform hidden sm:block" />
                 </button>
@@ -1034,9 +1030,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       </div>
                       <div className="text-left">
                         <p className="text-xs font-bold leading-tight">{customerFirstName}</p>
-                        <p className="text-[10px] font-medium text-emerald-400 leading-tight">
-                          {customerIsPaid ? `Pro ${customerTier}` : '14-Day Trial'}
-                        </p>
                       </div>
                     </div>
                     <span className="text-xs text-zinc-400 font-medium">Dashboard →</span>
