@@ -1671,17 +1671,24 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
       className="min-h-screen flex flex-col bg-[#F3F4F6] text-zinc-900"
       style={{ fontFamily: "'DM Sans', sans-serif" }}
     >
-      {/* Top Header Navbar (Border to Border) */}
-      <header
-        style={{
-          background:
-            'linear-gradient(135deg, rgba(17, 24, 39, 0.96) 0%, rgba(15, 23, 42, 0.98) 52%, rgba(200, 16, 46, 0.12) 100%)',
-          backdropFilter: 'blur(22px) saturate(180%)',
-          WebkitBackdropFilter: 'blur(22px) saturate(180%)',
-        }}
-        className="sticky top-0 z-50 w-full border-b border-white/15 shadow-[0_4px_24px_-4px_rgba(0,0,0,0.35)] select-none transition-all duration-200"
-      >
-        <div className="w-full px-4 sm:px-8 lg:px-10 h-16 flex items-center justify-between gap-4">
+      {/* Top Floating Pill Navbar (Matching Landing Page) */}
+      <header className="sticky top-0 z-50 w-full px-3 sm:px-6 lg:px-8 pt-3 sm:pt-4 pointer-events-none select-none">
+        <div
+          style={{
+            background:
+              'linear-gradient(135deg, rgba(11, 11, 15, 0.94) 0%, rgba(15, 23, 42, 0.96) 52%, rgba(200, 16, 46, 0.12) 100%)',
+            backdropFilter: 'blur(22px) saturate(180%)',
+            WebkitBackdropFilter: 'blur(22px) saturate(180%)',
+          }}
+          className="pointer-events-auto max-w-6xl mx-auto rounded-2xl border border-white/20 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.6),inset_0_1px_1px_0_rgba(255,255,255,0.24),inset_0_-1px_1px_0_rgba(255,255,255,0.06)] relative overflow-visible transition-all duration-300"
+        >
+          {/* Subtle top light edge */}
+          <div
+            className="absolute top-0 inset-x-8 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent pointer-events-none"
+            aria-hidden="true"
+          />
+
+          <div className="px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3 sm:gap-4">
           {/* Left: FitSense Logo (Clicking returns to Landing Page) */}
           <a
             href="#home"
@@ -1700,127 +1707,33 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
             />
           </a>
 
-          {/* Center: Landing Page Nav Links + Customer Portal View Switcher (Desktop) */}
-          <div className="hidden lg:flex items-center gap-2 xl:gap-3 shrink-0">
-            {/* Landing Page Primary Links */}
-            <nav className="flex items-center gap-1 xl:gap-1.5" aria-label="Primary Navigation">
-              {[
-                { label: 'Home', id: 'home' },
-                { label: 'About', id: 'about' },
-                { label: 'Features', id: 'features' },
-                { label: 'How It Works', id: 'how-it-works' },
-                { label: 'Pricing', id: 'pricing' },
-                { label: 'FAQ', id: 'faq' },
-              ].map((item) => (
-                <a
-                  key={item.id}
-                  href={`#${item.id}`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleLandingNavigate(item.id);
-                  }}
-                  className="min-h-[36px] px-2.5 xl:px-3 inline-flex items-center text-xs xl:text-sm font-medium rounded-xl text-[#E4E4E7] hover:text-white hover:bg-white/[0.08] transition-all duration-200 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E]"
-                >
-                  {item.label}
-                </a>
-              ))}
-            </nav>
-
-            <span className="h-4 w-px bg-white/20 mx-0.5" aria-hidden="true" />
-
-            {/* Customer Portal View Switcher */}
-            <div className="flex items-center gap-1.5 bg-white/10 p-1 rounded-2xl border border-white/15">
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab('performance');
-                  setPerfSubTab('progress');
+          {/* Center: Landing Page Nav Links (Matching Landing Page) */}
+          <nav className="hidden md:flex items-center gap-1 xl:gap-2" aria-label="Primary Navigation">
+            {[
+              { label: 'Home', id: 'home' },
+              { label: 'About', id: 'about' },
+              { label: 'Features', id: 'features' },
+              { label: 'How It Works', id: 'how-it-works' },
+              { label: 'Pricing', id: 'pricing' },
+              { label: 'FAQ', id: 'faq' },
+            ].map((item) => (
+              <a
+                key={item.id}
+                href={`#${item.id}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  handleLandingNavigate(item.id);
                 }}
-                className={cn(
-                  'px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5',
-                  activeTab === 'performance'
-                    ? 'bg-[#8B0000] text-white shadow-md'
-                    : 'text-zinc-300 hover:text-white hover:bg-white/10'
-                )}
+                className="min-h-[38px] px-3 inline-flex items-center text-xs xl:text-sm font-medium rounded-xl text-[#E4E4E7] hover:text-white hover:bg-white/[0.08] transition-all duration-200 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E]"
               >
-                <TrendingUp className="w-3.5 h-3.5 text-red-200" />
-                <span>Athlete Performance</span>
-              </button>
+                {item.label}
+              </a>
+            ))}
+          </nav>
 
-              <button
-                type="button"
-                onClick={() => setActiveTab('profile')}
-                className={cn(
-                  'px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5',
-                  activeTab === 'profile'
-                    ? 'bg-emerald-600 text-white shadow-md'
-                    : 'text-zinc-300 hover:text-white hover:bg-white/10'
-                )}
-              >
-                <CreditCard className="w-3.5 h-3.5 text-emerald-200" />
-                <span>Profile &amp; Subscription</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Tablet (md to lg): View Switcher Only */}
-          <div className="hidden md:flex lg:hidden items-center gap-1.5 bg-white/10 p-1 rounded-2xl border border-white/15">
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('performance');
-                setPerfSubTab('progress');
-              }}
-              className={cn(
-                'px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5',
-                activeTab === 'performance'
-                  ? 'bg-[#8B0000] text-white shadow-md'
-                  : 'text-zinc-300 hover:text-white hover:bg-white/10'
-              )}
-            >
-              <TrendingUp className="w-3.5 h-3.5 text-red-200" />
-              <span>Performance</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('profile')}
-              className={cn(
-                'px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5',
-                activeTab === 'profile'
-                  ? 'bg-emerald-600 text-white shadow-md'
-                  : 'text-zinc-300 hover:text-white hover:bg-white/10'
-              )}
-            >
-              <CreditCard className="w-3.5 h-3.5 text-emerald-200" />
-              <span>Subscription</span>
-            </button>
-          </div>
-
-          {/* Right: Plan Pill + Profile Avatar Dropdown Trigger + Mobile Menu Button */}
+          {/* Right: Just the Profile Trigger + Mobile Menu Button */}
           <div className="flex items-center gap-2.5 sm:gap-3">
-            {/* Plan Status Pill */}
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('profile');
-                setIsProfileMenuOpen(false);
-              }}
-              title="View Profile & Subscription"
-              className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.07] hover:bg-white/[0.12] border border-white/15 transition-colors cursor-pointer text-left"
-            >
-              <div className="w-6 h-6 rounded-lg bg-[#8B0000] text-white font-black text-xs flex items-center justify-center shrink-0">
-                F
-              </div>
-              <div className="pr-0.5">
-                <p className="text-xs font-bold text-white leading-tight">{displayName.split(' ')[0]}</p>
-                <p className="text-[10px] font-medium text-emerald-400 leading-tight">
-                  {isPaidActive ? `Pro ${tier}` : '14-Day Trial'}
-                </p>
-              </div>
-            </button>
-
-            {/* Circular Profile Avatar Button */}
+            {/* Unified Profile Trigger */}
             <div className="relative">
               <button
                 type="button"
@@ -1829,19 +1742,25 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                 aria-haspopup="menu"
                 aria-label="Open profile and page navigation menu"
                 className={cn(
-                  'relative w-10 h-10 rounded-full bg-gradient-to-br from-[#8B0000] to-red-700 text-white font-extrabold text-xs flex items-center justify-center shadow-sm transition-all cursor-pointer border-2',
+                  'flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border transition-all cursor-pointer select-none',
                   isProfileMenuOpen
-                    ? 'border-white ring-4 ring-white/20'
-                    : 'border-white/25 hover:border-white/60'
+                    ? 'bg-white/20 border-white ring-2 ring-white/25 text-white'
+                    : 'bg-white/[0.08] hover:bg-white/[0.14] border-white/20 text-white'
                 )}
               >
-                <span>{userInitials}</span>
-                <span
-                  className={cn(
-                    'absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-[#0F172A]',
-                    isPaidActive ? 'bg-emerald-400' : 'bg-blue-400'
-                  )}
-                />
+                <div className="relative w-8 h-8 rounded-full bg-gradient-to-br from-[#8B0000] to-red-700 text-white font-extrabold text-xs flex items-center justify-center shrink-0 border border-white/30">
+                  <span>{userInitials}</span>
+                  <span
+                    className={cn(
+                      'absolute bottom-0 right-0 w-2 h-2 rounded-full border border-[#0F172A]',
+                      isPaidActive ? 'bg-emerald-400' : 'bg-blue-400'
+                    )}
+                  />
+                </div>
+                <div className="text-left hidden sm:block">
+                  <p className="text-xs font-bold text-white leading-tight">{displayName.split(' ')[0]}</p>
+                </div>
+                <ChevronDown className={cn('w-3.5 h-3.5 text-zinc-300 transition-transform hidden sm:block', isProfileMenuOpen && 'rotate-180')} />
               </button>
 
               {/* Click-outside Backdrop + Profile Navigation Popover */}
@@ -1995,7 +1914,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
         {isMobileNavOpen && (
           <nav
             aria-label="Mobile Navigation"
-            className="lg:hidden border-t border-white/15 px-4 sm:px-8 pt-3 pb-4 space-y-1.5 bg-[#0F172A]/98 text-white"
+            className="lg:hidden border-t border-white/15 px-4 sm:px-6 pt-3 pb-4 space-y-1.5 bg-[#0F172A]/98 text-white rounded-b-2xl"
           >
             <div className="pb-2 mb-2 border-b border-white/10 flex items-center justify-between">
               <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
@@ -2065,6 +1984,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
             </div>
           </nav>
         )}
+        </div>
       </header>
 
       {/* Logout Confirmation Modal */}
