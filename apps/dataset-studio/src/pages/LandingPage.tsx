@@ -872,11 +872,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   onClick={onNavigateToCustomer}
                   className={`group min-h-[38px] px-3.5 py-1.5 rounded-xl font-semibold text-xs tracking-wide inline-flex items-center gap-1.5 border transition-all duration-200 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E] cursor-pointer ${
                     isDark
-                      ? 'bg-[#C8102E]/25 hover:bg-[#C8102E] text-white border-[#EF4444]/50 shadow-[0_0_20px_-6px_rgba(200,16,46,0.45)]'
+                      ? 'bg-[#C8102E]/25 hover:bg-[#C8102E] text-white border-[#EF4444]/55 hover:border-[#C8102E] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.25),0_0_20px_-6px_rgba(200,16,46,0.45)]'
                       : 'bg-[#C8102E] hover:bg-[#a80d26] text-white border-[#C8102E] shadow-sm'
                   }`}
                 >
-                  <User className="w-3.5 h-3.5" />
+                  <User
+                    className={`w-3.5 h-3.5 transition-colors ${isDark ? 'text-[#F87171] group-hover:text-white' : 'text-white'
+                      }`}
+                  />
                   <span>Customer Portal</span>
                 </button>
               ) : (
@@ -884,12 +887,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   href="#customer"
                   onClick={handleCustomerClick}
                   className={`group min-h-[38px] px-3.5 py-1.5 rounded-xl font-semibold text-xs tracking-wide inline-flex items-center gap-1.5 border transition-all duration-200 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E] ${isDark
-                    ? 'bg-[#C8102E]/20 hover:bg-[#C8102E]/35 text-[#F87171] hover:text-white border-[#C8102E]/45 hover:border-[#EF4444] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.15)]'
-                    : 'bg-red-50 hover:bg-red-100 text-[#C8102E] hover:text-[#a80d26] border-red-200 shadow-sm'
+                    ? 'bg-[#C8102E]/25 hover:bg-[#C8102E] text-white border-[#EF4444]/55 hover:border-[#C8102E] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.25),0_0_20px_-6px_rgba(200,16,46,0.45)]'
+                    : 'bg-[#C8102E] hover:bg-[#a80d26] text-white border-[#C8102E] shadow-sm'
                     }`}
                 >
                   <User
-                    className={`w-3.5 h-3.5 transition-colors ${isDark ? 'text-[#F87171] group-hover:text-white' : 'text-[#C8102E]'
+                    className={`w-3.5 h-3.5 transition-colors ${isDark ? 'text-[#F87171] group-hover:text-white' : 'text-white'
                       }`}
                   />
                   <span>Customer Login</span>
@@ -993,9 +996,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <a
                     href="#customer"
                     onClick={handleCustomerClick}
-                    className="min-h-[42px] w-full px-4 py-2 rounded-xl bg-[#C8102E]/20 hover:bg-[#C8102E]/35 text-white font-semibold text-sm flex items-center justify-center gap-2 border border-[#C8102E]/40 transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E]"
+                    className="min-h-[42px] w-full px-4 py-2 rounded-xl bg-[#C8102E] hover:bg-[#a80d26] text-white font-semibold text-sm flex items-center justify-center gap-2 border border-white/20 transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E]"
                   >
-                    <User className="w-4 h-4 text-[#F87171]" />
+                    <User className="w-4 h-4" />
                     <span>Customer Login</span>
                   </a>
                 )}
