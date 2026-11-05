@@ -870,6 +870,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <button
                   type="button"
                   onClick={onNavigateToCustomer}
+                  title="Go to Customer Dashboard"
+                  aria-label="Go to Customer Dashboard"
                   className={`group min-h-[38px] px-3.5 py-1.5 rounded-xl font-semibold text-xs tracking-wide inline-flex items-center gap-1.5 border transition-all duration-200 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E] cursor-pointer ${
                     isDark
                       ? 'bg-[#C8102E]/25 hover:bg-[#C8102E] text-white border-[#EF4444]/55 hover:border-[#C8102E] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.25),0_0_20px_-6px_rgba(200,16,46,0.45)]'
@@ -877,43 +879,50 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   }`}
                 >
                   <User
-                    className={`w-3.5 h-3.5 transition-colors ${isDark ? 'text-[#F87171] group-hover:text-white' : 'text-white'
-                      }`}
+                    className={`w-3.5 h-3.5 transition-colors ${
+                      isDark ? 'text-[#F87171] group-hover:text-white' : 'text-white'
+                    }`}
                   />
-                  <span>Customer Portal</span>
+                  <span>Profile</span>
                 </button>
               ) : (
-                <a
-                  href="#customer"
-                  onClick={handleCustomerClick}
-                  className={`group min-h-[38px] px-3.5 py-1.5 rounded-xl font-semibold text-xs tracking-wide inline-flex items-center gap-1.5 border transition-all duration-200 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E] ${isDark
-                    ? 'bg-[#C8102E]/25 hover:bg-[#C8102E] text-white border-[#EF4444]/55 hover:border-[#C8102E] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.25),0_0_20px_-6px_rgba(200,16,46,0.45)]'
-                    : 'bg-[#C8102E] hover:bg-[#a80d26] text-white border-[#C8102E] shadow-sm'
+                <>
+                  <a
+                    href="#customer"
+                    onClick={handleCustomerClick}
+                    className={`group min-h-[38px] px-3.5 py-1.5 rounded-xl font-semibold text-xs tracking-wide inline-flex items-center gap-1.5 border transition-all duration-200 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E] ${
+                      isDark
+                        ? 'bg-[#C8102E]/25 hover:bg-[#C8102E] text-white border-[#EF4444]/55 hover:border-[#C8102E] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.25),0_0_20px_-6px_rgba(200,16,46,0.45)]'
+                        : 'bg-[#C8102E] hover:bg-[#a80d26] text-white border-[#C8102E] shadow-sm'
                     }`}
-                >
-                  <User
-                    className={`w-3.5 h-3.5 transition-colors ${isDark ? 'text-[#F87171] group-hover:text-white' : 'text-white'
+                  >
+                    <User
+                      className={`w-3.5 h-3.5 transition-colors ${
+                        isDark ? 'text-[#F87171] group-hover:text-white' : 'text-white'
                       }`}
-                  />
-                  <span>Customer Login</span>
-                </a>
-              )}
+                    />
+                    <span>Customer Login</span>
+                  </a>
 
-              {/* Administrator Login */}
-              <a
-                href="#login"
-                onClick={handleAdminClick}
-                className={`group min-h-[38px] px-3.5 py-1.5 rounded-xl font-semibold text-xs tracking-wide inline-flex items-center gap-1.5 border transition-all duration-200 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E] ${isDark
-                  ? 'bg-[#C8102E]/25 hover:bg-[#C8102E] text-white border-[#EF4444]/55 hover:border-[#C8102E] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.25),0_0_20px_-6px_rgba(200,16,46,0.45)]'
-                  : 'bg-[#C8102E] hover:bg-[#a80d26] text-white border-[#C8102E] shadow-sm'
-                  }`}
-              >
-                <ShieldCheck
-                  className={`w-3.5 h-3.5 transition-colors ${isDark ? 'text-[#F87171] group-hover:text-white' : 'text-white'
+                  {/* Administrator Login */}
+                  <a
+                    href="#login"
+                    onClick={handleAdminClick}
+                    className={`group min-h-[38px] px-3.5 py-1.5 rounded-xl font-semibold text-xs tracking-wide inline-flex items-center gap-1.5 border transition-all duration-200 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E] ${
+                      isDark
+                        ? 'bg-[#C8102E]/25 hover:bg-[#C8102E] text-white border-[#EF4444]/55 hover:border-[#C8102E] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.25),0_0_20px_-6px_rgba(200,16,46,0.45)]'
+                        : 'bg-[#C8102E] hover:bg-[#a80d26] text-white border-[#C8102E] shadow-sm'
                     }`}
-                />
-                <span>Admin Login</span>
-              </a>
+                  >
+                    <ShieldCheck
+                      className={`w-3.5 h-3.5 transition-colors ${
+                        isDark ? 'text-[#F87171] group-hover:text-white' : 'text-white'
+                      }`}
+                    />
+                    <span>Admin Login</span>
+                  </a>
+                </>
+              )}
             </div>
 
             <div className="flex md:hidden items-center gap-2">
@@ -990,26 +999,28 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     className="min-h-[42px] w-full px-4 py-2 rounded-xl bg-[#C8102E] hover:bg-[#a80d26] text-white font-semibold text-sm flex items-center justify-center gap-2 border border-white/20 transition-all cursor-pointer"
                   >
                     <User className="w-4 h-4" />
-                    <span>Customer Portal</span>
+                    <span>Profile (Dashboard)</span>
                   </button>
                 ) : (
-                  <a
-                    href="#customer"
-                    onClick={handleCustomerClick}
-                    className="min-h-[42px] w-full px-4 py-2 rounded-xl bg-[#C8102E] hover:bg-[#a80d26] text-white font-semibold text-sm flex items-center justify-center gap-2 border border-white/20 transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E]"
-                  >
-                    <User className="w-4 h-4" />
-                    <span>Customer Login</span>
-                  </a>
+                  <>
+                    <a
+                      href="#customer"
+                      onClick={handleCustomerClick}
+                      className="min-h-[42px] w-full px-4 py-2 rounded-xl bg-[#C8102E] hover:bg-[#a80d26] text-white font-semibold text-sm flex items-center justify-center gap-2 border border-white/20 transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E]"
+                    >
+                      <User className="w-4 h-4" />
+                      <span>Customer Login</span>
+                    </a>
+                    <a
+                      href="#login"
+                      onClick={handleAdminClick}
+                      className="min-h-[42px] w-full px-4 py-2 rounded-xl bg-[#C8102E] hover:bg-[#a80d26] text-white font-semibold text-sm flex items-center justify-center gap-2 border border-white/20 transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E]"
+                    >
+                      <ShieldCheck className="w-4 h-4" />
+                      <span>Admin Login</span>
+                    </a>
+                  </>
                 )}
-                <a
-                  href="#login"
-                  onClick={handleAdminClick}
-                  className="min-h-[42px] w-full px-4 py-2 rounded-xl bg-[#C8102E] hover:bg-[#a80d26] text-white font-semibold text-sm flex items-center justify-center gap-2 border border-white/20 transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E]"
-                >
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>Admin Login</span>
-                </a>
               </div>
             </nav>
           )}
