@@ -1671,17 +1671,24 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
       className="min-h-screen flex flex-col bg-[#F3F4F6] text-zinc-900"
       style={{ fontFamily: "'DM Sans', sans-serif" }}
     >
-      {/* Top Header Navbar (Border to Border) */}
-      <header
-        style={{
-          background:
-            'linear-gradient(135deg, rgba(17, 24, 39, 0.96) 0%, rgba(15, 23, 42, 0.98) 52%, rgba(200, 16, 46, 0.12) 100%)',
-          backdropFilter: 'blur(22px) saturate(180%)',
-          WebkitBackdropFilter: 'blur(22px) saturate(180%)',
-        }}
-        className="sticky top-0 z-50 w-full border-b border-white/15 shadow-[0_4px_24px_-4px_rgba(0,0,0,0.35)] select-none transition-all duration-200"
-      >
-        <div className="w-full px-4 sm:px-8 lg:px-10 h-16 flex items-center justify-between gap-4">
+      {/* Top Floating Pill Navbar (Matching Landing Page) */}
+      <header className="sticky top-0 z-50 w-full px-3 sm:px-6 lg:px-8 pt-3 sm:pt-4 pointer-events-none select-none">
+        <div
+          style={{
+            background:
+              'linear-gradient(135deg, rgba(11, 11, 15, 0.94) 0%, rgba(15, 23, 42, 0.96) 52%, rgba(200, 16, 46, 0.12) 100%)',
+            backdropFilter: 'blur(22px) saturate(180%)',
+            WebkitBackdropFilter: 'blur(22px) saturate(180%)',
+          }}
+          className="pointer-events-auto max-w-6xl mx-auto rounded-2xl border border-white/20 shadow-[0_16px_40px_-12px_rgba(0,0,0,0.6),inset_0_1px_1px_0_rgba(255,255,255,0.24),inset_0_-1px_1px_0_rgba(255,255,255,0.06)] relative overflow-visible transition-all duration-300"
+        >
+          {/* Subtle top light edge */}
+          <div
+            className="absolute top-0 inset-x-8 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent pointer-events-none"
+            aria-hidden="true"
+          />
+
+          <div className="px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3 sm:gap-4">
           {/* Left: FitSense Logo (Clicking returns to Landing Page) */}
           <a
             href="#home"
@@ -1995,7 +2002,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
         {isMobileNavOpen && (
           <nav
             aria-label="Mobile Navigation"
-            className="lg:hidden border-t border-white/15 px-4 sm:px-8 pt-3 pb-4 space-y-1.5 bg-[#0F172A]/98 text-white"
+            className="lg:hidden border-t border-white/15 px-4 sm:px-6 pt-3 pb-4 space-y-1.5 bg-[#0F172A]/98 text-white rounded-b-2xl"
           >
             <div className="pb-2 mb-2 border-b border-white/10 flex items-center justify-between">
               <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
@@ -2065,6 +2072,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
             </div>
           </nav>
         )}
+        </div>
       </header>
 
       {/* Logout Confirmation Modal */}
