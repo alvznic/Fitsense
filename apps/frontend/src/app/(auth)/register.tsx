@@ -70,7 +70,7 @@ export default function RegisterScreen() {
       }
 
       const userInfo = await GoogleSignin.signIn();
-      const idToken = userInfo.data?.idToken;
+      const idToken = userInfo.data?.idToken || (userInfo as any)?.idToken;
 
       if (!idToken) {
         throw new Error('No ID token found');
