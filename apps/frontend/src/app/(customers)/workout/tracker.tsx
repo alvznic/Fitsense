@@ -361,7 +361,8 @@ export default function WorkoutTrackingScreen() {
         detectedList.sort((a, b) => b.count - a.count);
 
         const setsCompleted = Math.min(totalSets, currentSetIndex + 1);
-        const cappedReps = (totalSets && targetReps) ? Math.min(reps, totalSets * targetReps) : reps;
+        const maxAllowedReps = (targetReps && setsCompleted) ? setsCompleted * targetReps : ((totalSets && targetReps) ? totalSets * targetReps : null);
+        const cappedReps = maxAllowedReps ? Math.min(reps, maxAllowedReps) : reps;
         const burnEstimate = estimateCompletedBurn(displayName, setsCompleted, totalSets, targetReps);
         const energyKcal = burnEstimate.completedKcal;
 
