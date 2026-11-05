@@ -848,14 +848,31 @@ export default function HistoryScreen() {
     }
   }, [weeklyData.weeklyCards]);
 
-  // ── WORKOUT ACTIVITY FEED CALCULATIONS (OPTION A) ──
-  const groupedWorkouts = useMemo(() => {
+  // ── WORKOUT ACTIVITY FEED CALCULATIONS (CURRENT WEEK ONLY) ──
+  // Current active week bounds (Monday 00:00:00 to Sunday 23:59:59)
+  const currentWeekBounds = useMemo(() => getWeekBounds(new Date()), []);
+
+  // Filter workout sessions strictly to the current week
+  const currentWeekSessions = useMemo(() => {
     if (!sessions || sessions.length === 0) return [];
+    return sessions.filter((s) => {
+      const rawDate = s.completedAt || s.date || s.createdAt;
+      if (!rawDate) return false;
+      const d = new Date(rawDate);
+      if (isNaN(d.getTime())) return false;
+      return d >= currentWeekBounds.startMonday && d <= currentWeekBounds.endSunday;
+    });
+  }, [sessions, currentWeekBounds]);
+
+  const groupedWorkouts = useMemo(() => {
+    if (!currentWeekSessions || currentWeekSessions.length === 0) return [];
 
     const dateMap = new Map<string, any[]>();
-    sessions.forEach((s) => {
-      if (!s.completedAt) return;
-      const d = new Date(s.completedAt);
+    currentWeekSessions.forEach((s) => {
+      const rawDate = s.completedAt || s.date || s.createdAt;
+      if (!rawDate) return;
+      const d = new Date(rawDate);
+      if (isNaN(d.getTime())) return;
       const y = d.getFullYear();
       const m = String(d.getMonth() + 1).padStart(2, '0');
       const day = String(d.getDate()).padStart(2, '0');
@@ -877,7 +894,8 @@ export default function HistoryScreen() {
     return sortedDates.map((dateStr) => {
       const daySessions = dateMap.get(dateStr) || [];
       const firstSession = daySessions[0];
-      const sDate = new Date(firstSession.completedAt);
+      const rawFirstDate = firstSession.completedAt || firstSession.date || firstSession.createdAt;
+      const sDate = rawFirstDate ? new Date(rawFirstDate) : new Date();
       const weekdayName = sDate.toLocaleDateString('en-US', { weekday: 'long' });
       const monthDay = sDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
@@ -1006,7 +1024,7 @@ export default function HistoryScreen() {
         isFullyCompleted,
       };
     });
-  }, [sessions, workoutPlans]);
+  }, [currentWeekSessions, workoutPlans]);
 
   // Weekly strip for current week (Mon-Sun)
   const currentWeekDays = useMemo(() => {
@@ -1041,7 +1059,7 @@ export default function HistoryScreen() {
     });
   }, [groupedWorkouts]);
 
-  // Overall athlete activity metrics strictly based on completed workouts
+  // Current week athlete activity metrics strictly based on completed workouts
   const activitySummary = useMemo(() => {
     const totalWorkouts = groupedWorkouts.length;
     const totalMins = groupedWorkouts.reduce(
@@ -1052,11 +1070,11 @@ export default function HistoryScreen() {
     const remMins = totalMins % 60;
     const timeDisplay = totalHours > 0 ? `${totalHours}h ${remMins}m` : `${remMins}m`;
 
-    const totalAccuracy = sessions.reduce((acc, s) => acc + (s.averageAccuracy || 0), 0);
-    const avgAccuracy = sessions.length > 0 ? Math.round(totalAccuracy / sessions.length) : 0;
+    const totalAccuracy = currentWeekSessions.reduce((acc, s) => acc + (s.averageAccuracy || 0), 0);
+    const avgAccuracy = currentWeekSessions.length > 0 ? Math.round(totalAccuracy / currentWeekSessions.length) : 0;
 
     return { totalWorkouts, timeDisplay, avgAccuracy };
-  }, [groupedWorkouts, sessions]);
+  }, [groupedWorkouts, currentWeekSessions]);
 
   // Filtered workouts list based on tapped weekly strip day
   const filteredWorkouts = useMemo(() => {
@@ -2266,7 +2284,7 @@ export default function HistoryScreen() {
                     className="px-2.5 py-0.5 bg-rose-50 rounded-full border border-rose-200"
                   >
                     <Text className="text-[#8B0000] text-[10px] font-black uppercase">
-                      Show All
+                      Show All Week
                     </Text>
                   </TouchableOpacity>
                 )}
@@ -2343,7 +2361,7 @@ export default function HistoryScreen() {
                   {activitySummary.totalWorkouts}
                 </Text>
                 <Text numberOfLines={1} className="text-slate-400 text-[10px] font-medium mt-0.5">
-                  Logged sessions
+                  This week
                 </Text>
               </View>
 
@@ -2358,7 +2376,7 @@ export default function HistoryScreen() {
                   {activitySummary.timeDisplay}
                 </Text>
                 <Text numberOfLines={1} className="text-slate-400 text-[10px] font-medium mt-0.5">
-                  Camera guided
+                  This week
                 </Text>
               </View>
 
@@ -2373,7 +2391,7 @@ export default function HistoryScreen() {
                   {activitySummary.avgAccuracy}%
                 </Text>
                 <Text numberOfLines={1} className="text-emerald-700 text-[10px] font-bold mt-0.5">
-                  Posture score
+                  This week avg
                 </Text>
               </View>
             </View>
@@ -2381,7 +2399,7 @@ export default function HistoryScreen() {
             {/* 3. GROUPED WORKOUT FEED HEADER */}
             <View className="flex-row items-center justify-between px-1 mt-1 mb-0.5">
               <Text className="text-slate-900 text-xs font-black uppercase tracking-wider">
-                {selectedActivityDate ? `WORKOUTS ON ${selectedActivityDate}` : 'RECORDED WORKOUT SESSIONS'}
+                {selectedActivityDate ? `WORKOUTS ON ${selectedActivityDate}` : "THIS WEEK'S WORKOUT SESSIONS"}
               </Text>
               <Text className="text-slate-400 text-[11px] font-bold font-mono">
                 {filteredWorkouts.length} Routine{filteredWorkouts.length === 1 ? '' : 's'}
@@ -2395,11 +2413,11 @@ export default function HistoryScreen() {
                   <Ionicons name="barbell-outline" size={26} color="#8B0000" />
                 </View>
                 <Text className="text-slate-900 font-extrabold text-base mb-1 text-center">
-                  {selectedActivityDate ? 'No Workouts On This Day' : 'No Workouts Recorded Yet'}
+                  {selectedActivityDate ? 'No Workouts On This Day' : 'No Workouts This Week Yet'}
                 </Text>
                 <Text style={{ maxWidth: 260 }} className="text-slate-400 text-xs text-center font-medium mb-4">
                   {selectedActivityDate
-                    ? 'Tap another day on the weekly strip above or show all workouts.'
+                    ? 'Tap another day on the weekly strip above or show all workouts for this week.'
                     : 'Launch an AI camera tracked exercise from the Workouts tab to see your workout activity feed here.'}
                 </Text>
                 {selectedActivityDate ? (
@@ -2409,7 +2427,7 @@ export default function HistoryScreen() {
                     className="px-5 py-2.5 bg-slate-900 rounded-full"
                   >
                     <Text className="text-white font-black text-xs uppercase tracking-wider">
-                      Show All Workouts
+                      Show All Week
                     </Text>
                   </TouchableOpacity>
                 ) : (
