@@ -516,6 +516,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [loginModalMode, setLoginModalMode] = useState<'customer' | 'admin'>('admin');
+  const [loginModalAuthMode, setLoginModalAuthMode] = useState<'login' | 'register'>('login');
   const [activeNavSection, setActiveNavSection] = useState('home');
   const [scrollProgress, setScrollProgress] = useState(0);
   const [heroParallaxY, setHeroParallaxY] = useState(0);
@@ -715,7 +716,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
   const openLoginModal = (
     mode: 'customer' | 'admin' = 'admin',
-    checkoutPlan: 'MONTHLY' | 'YEARLY' | null = null
+    checkoutPlan: 'MONTHLY' | 'YEARLY' | null = null,
+    authMode: 'login' | 'register' = 'login'
   ) => {
     if (mode === 'customer' && isAlreadySubscribed && checkoutPlan) {
       if (onNavigateToCustomer) {
@@ -724,6 +726,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       return;
     }
     setLoginModalMode(mode);
+    setLoginModalAuthMode(authMode);
     setPendingCheckoutPlan(checkoutPlan);
     setMobileMenuOpen(false);
     setIsLoginModalOpen(true);
@@ -3139,6 +3142,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <AdminLoginModal
         isOpen={isLoginModalOpen}
         initialMode={loginModalMode}
+        initialAuthMode={loginModalAuthMode}
         pendingCheckoutPlan={pendingCheckoutPlan}
         onClose={() => {
           setIsLoginModalOpen(false);
