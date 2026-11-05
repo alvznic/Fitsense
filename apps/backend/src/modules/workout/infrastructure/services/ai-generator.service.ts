@@ -524,6 +524,8 @@ ${formattedCatalog}
       
       EQUIPMENT UTILIZATION RULE: You MUST actively utilize the specific equipment the user has. If their profile says they have Dumbbells, Barbells, or Kettlebells, you MUST prioritize those exercises over basic bodyweight exercises.
       
+      WEIGHT SELECTION RULE: When assigning 'targetWeight' for Dumbbell or Kettlebell exercises, you MUST select ONLY from the specific sizes/weights the user owns as specified in their equipment profile (e.g. if the user has Dumbbells Pairs of 10, 12, 14 kg, choose from 10kg, 12kg, or 14kg appropriate for the movement).
+      
       EXERCISE COUNT RULE: You MUST provide exactly 4 to 6 different exercises per day.
       
       CRITICAL VARIETY RULE: You MUST provide a diverse selection of exercises. Do NOT repeat the exact same exercises every single day.
