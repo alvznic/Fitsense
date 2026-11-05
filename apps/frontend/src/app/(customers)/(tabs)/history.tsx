@@ -1093,12 +1093,6 @@ export default function HistoryScreen() {
     setSelectedDayFilter(dayName);
   };
 
-  const handleDayChipTap = (cardId: string, dayName: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
-    setExpandedWeekId(cardId);
-    setSelectedDayFilter(dayName);
-  };
-
   return (
     <SafeAreaView className="flex-1 bg-[#F8FAFC]" edges={['top']}>
       <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
@@ -1525,66 +1519,6 @@ export default function HistoryScreen() {
                         )}
                       </View>
                     </TouchableOpacity>
-
-                    {/* Weekly Split Routines Chips for THIS week */}
-                    <View className="mt-3.5 pt-3 border-t border-slate-100">
-                      <Text className="text-[10px] font-black uppercase text-slate-400 tracking-wider mb-2">
-                        Weekly Split Routines ({card.days.length} Days)
-                      </Text>
-
-                      {card.days.length > 0 ? (
-                        <ScrollView
-                          horizontal
-                          showsHorizontalScrollIndicator={false}
-                          contentContainerStyle={{ gap: 8, paddingVertical: 2, paddingHorizontal: 1 }}
-                        >
-                          {card.days.map((d) => {
-                            const hasSess = d.sessionsCount > 0;
-                            return (
-                              <TouchableOpacity
-                                key={d.day}
-                                activeOpacity={0.7}
-                                onPress={() => handleDayChipTap(card.id, d.day)}
-                                className={`px-3 py-2 rounded-xl border flex-row items-center ${
-                                  hasSess
-                                    ? 'bg-emerald-50/80 border-emerald-200'
-                                    : 'bg-slate-50 border-slate-200'
-                                }`}
-                              >
-                                <View className="bg-white/90 px-1.5 py-0.5 rounded-md border border-slate-200/60 mr-1.5">
-                                  <Text className="text-[11px] font-extrabold text-slate-900">{d.day}</Text>
-                                </View>
-                                <Text
-                                  numberOfLines={1}
-                                  className="text-xs font-semibold text-slate-700 max-w-[150px] mr-2"
-                                >
-                                  {d.planName}
-                                </Text>
-                                {hasSess ? (
-                                  <View className="flex-row items-center gap-1 shrink-0">
-                                    <View className="bg-emerald-200 px-1.5 py-0.5 rounded-md">
-                                      <Text className="text-[10px] font-black text-emerald-900 font-mono">
-                                        ✓ {d.completedSetsCount}/{d.totalPrescribedSetsCount}s
-                                      </Text>
-                                    </View>
-                                  </View>
-                                ) : (
-                                  <View className="bg-slate-200/70 px-1.5 py-0.5 rounded-md shrink-0">
-                                    <Text className="text-[10px] font-mono font-bold text-slate-500">
-                                      0/{d.totalPrescribedSetsCount}s
-                                    </Text>
-                                  </View>
-                                )}
-                              </TouchableOpacity>
-                            );
-                          })}
-                        </ScrollView>
-                      ) : (
-                        <Text className="text-xs text-slate-400 font-medium py-1">
-                          No daily split routines scheduled for this week.
-                        </Text>
-                      )}
-                    </View>
 
                     {/* Expand / Collapse Indicator Prompt */}
                     <TouchableOpacity
