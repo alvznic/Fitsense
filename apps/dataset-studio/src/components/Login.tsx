@@ -328,6 +328,145 @@ export async function authenticateUserRequest(
 
 export const authenticateAdminRequest = authenticateUserRequest;
 
+export const GOOGLE_CLIENT_ID =
+  '54139438380-o3vi4n5g9m2frpj2b67ps1qm647t3je8.apps.googleusercontent.com';
+
+export function GoogleIcon({ className = 'w-4 h-4' }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="#4285F4"
+        d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
+      />
+    </svg>
+  );
+}
+
+export async function authenticateGoogleRequest(idToken: string): Promise<AuthResult> {
+  const baseUrls = Array.from(
+    new Set([
+      import.meta.env.VITE_API_URL,
+      'https://fit-sense-mobile-app-vsvn.onrender.com',
+      'http://localhost:3000',
+    ])
+  ).filter(Boolean) as string[];
+
+  let lastErrorMsg = 'Failed to authenticate with Google.';
+
+  for (const baseUrl of baseUrls) {
+    try {
+      const response = await axios.post(
+        `${baseUrl}/auth/google`,
+        { idToken, intent: 'login' },
+        {
+          timeout: 45000,
+          headers: {
+            'Content-Type': 'application/json',
+            'Bypass-Tunnel-Reminder': 'true',
+          },
+        }
+      );
+      if (response.data?.access_token) {
+        const user = response.data.user || {};
+        user.role = 'CUSTOMER';
+        user.isAdmin = false;
+        user.provider = 'GOOGLE';
+        try {
+          localStorage.setItem('fitsense_admin_token', response.data.access_token);
+          localStorage.setItem('fitsense_admin_user', JSON.stringify(user));
+        } catch {}
+        return {
+          success: true,
+          user,
+          token: response.data.access_token,
+        };
+      }
+    } catch (err: any) {
+      if (err.response?.data?.message) {
+        lastErrorMsg = Array.isArray(err.response.data.message)
+          ? err.response.data.message.join(', ')
+          : err.response.data.message;
+      }
+    }
+  }
+
+  return {
+    success: false,
+    errorMessage: lastErrorMsg,
+  };
+}
+
+export function initiateGoogleSignIn(
+  onSuccess: (user: any, token: string) => void,
+  onError: (errMsg: string) => void,
+  onLoadingChange: (loading: boolean) => void
+) {
+  onLoadingChange(true);
+
+  const google = (window as any).google;
+  if (!google?.accounts?.id) {
+    onLoadingChange(false);
+    onError('Google Identity Services is loading. If you use an ad-blocker, please allow accounts.google.com or use email login.');
+    return;
+  }
+
+  try {
+    google.accounts.id.initialize({
+      client_id: GOOGLE_CLIENT_ID,
+      auto_select: false,
+      cancel_on_tap_outside: true,
+      callback: async (response: { credential?: string }) => {
+        if (!response.credential) {
+          onLoadingChange(false);
+          onError('Google Sign-In was cancelled.');
+          return;
+        }
+
+        const authRes = await authenticateGoogleRequest(response.credential);
+        onLoadingChange(false);
+        if (authRes.success && authRes.token) {
+          onSuccess(authRes.user, authRes.token);
+        } else {
+          onError(authRes.errorMessage || 'Could not verify Google credentials.');
+        }
+      },
+    });
+
+    google.accounts.id.prompt((notification: any) => {
+      if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
+        onLoadingChange(false);
+        const reason = notification.getNotDisplayedReason ? notification.getNotDisplayedReason() : 'unauthorized';
+        console.warn('[Google Identity Services] One Tap skipped or not displayed:', reason);
+        if (reason === 'suppressed_by_user') {
+          onError('Google prompt was closed. Please try again or sign in with your email.');
+        } else {
+          onError(
+            'Google Sign-In: If not authorized yet, add ' +
+              (typeof window !== 'undefined' ? window.location.origin : 'https://fitsenseweb.vercel.app') +
+              ' to Authorized JavaScript origins in Google Cloud Console. In the meantime, you can sign in with email.'
+          );
+        }
+      }
+    });
+  } catch (err: any) {
+    onLoadingChange(false);
+    onError(err?.message || 'Google Sign-In initialization failed.');
+  }
+}
+
+
 export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
   isOpen,
   onClose,
@@ -344,12 +483,51 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [recoveryNotice, setRecoveryNotice] = useState<string | null>(null);
 
   const modalRef = useRef<HTMLDivElement>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+
+  const handleGoogleSignIn = () => {
+    setErrorMessage(null);
+    setRecoveryNotice(null);
+
+    initiateGoogleSignIn(
+      async (user, token) => {
+        if (
+          loginRole === 'customer' &&
+          (pendingCheckoutPlan === 'MONTHLY' || pendingCheckoutPlan === 'YEARLY')
+        ) {
+          const existingSub = await checkUserSubscriptionStatus(user, token);
+          if (existingSub.isSubscribed) {
+            try {
+              sessionStorage.setItem(
+                'fitsense_active_plan_notice',
+                `Welcome back! You already have an active FitSense Pro ${
+                  existingSub.tier === 'YEARLY' ? 'Yearly' : 'Monthly'
+                } plan (${existingSub.daysRemaining} days remaining). You have not been charged again.`
+              );
+            } catch {}
+            setIsGoogleLoading(false);
+            setIsVisible(false);
+            onLoginSuccess(user, token);
+            return;
+          }
+          await redirectToPaymongoCheckout(pendingCheckoutPlan, token, user);
+          return;
+        }
+        setIsVisible(false);
+        onLoginSuccess(user, token);
+      },
+      (errMsg) => {
+        setErrorMessage(errMsg);
+      },
+      setIsGoogleLoading
+    );
+  };
 
   
   useEffect(() => {
@@ -720,6 +898,44 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
             </div>
           )}
 
+          {/* Continue with Google Button */}
+          <div className="space-y-3.5 mb-5">
+            <button
+              type="button"
+              onClick={handleGoogleSignIn}
+              disabled={isLoading || isGoogleLoading}
+              className={`w-full min-h-[46px] py-2.5 px-4 rounded-xl border font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                isDark
+                  ? 'bg-white/10 hover:bg-white/15 border-white/15 text-white shadow-xs'
+                  : 'bg-white hover:bg-slate-50 border-slate-300 text-slate-800 shadow-xs'
+              }`}
+            >
+              {isGoogleLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin text-blue-500" />
+                  <span>Connecting to Google...</span>
+                </>
+              ) : (
+                <>
+                  <GoogleIcon className="w-4 h-4 shrink-0" />
+                  <span>Continue with Google</span>
+                </>
+              )}
+            </button>
+
+            {/* Divider */}
+            <div className="relative flex items-center justify-center py-0.5">
+              <div className={`w-full border-t ${isDark ? 'border-white/10' : 'border-slate-200'}`} />
+              <span
+                className={`absolute px-3 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider ${
+                  isDark ? 'bg-[#0E0E15] text-zinc-500' : 'bg-white text-slate-400'
+                }`}
+              >
+                or sign in with email
+              </span>
+            </div>
+          </div>
+
           <div className="flex items-center justify-between text-xs mb-3">
             <button
               type="button"
@@ -898,10 +1114,25 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [loginRole, setLoginRole] = useState<'customer' | 'admin'>('admin');
 
   
+  const handleGoogleSignIn = () => {
+    setErrorMessage(null);
+
+    initiateGoogleSignIn(
+      (user, token) => {
+        onLoginSuccess(user, token);
+      },
+      (errMsg) => {
+        setErrorMessage(errMsg);
+      },
+      setIsGoogleLoading
+    );
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password) {
@@ -1012,6 +1243,36 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack }) => {
               <span>{errorMessage}</span>
             </div>
           )}
+
+          {/* Continue with Google Button */}
+          <div className="space-y-3.5 mb-5">
+            <button
+              type="button"
+              onClick={handleGoogleSignIn}
+              disabled={isLoading || isGoogleLoading}
+              className="w-full min-h-[46px] py-2.5 px-4 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-xs"
+            >
+              {isGoogleLoading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin text-blue-500" />
+                  <span>Connecting to Google...</span>
+                </>
+              ) : (
+                <>
+                  <GoogleIcon className="w-4 h-4 shrink-0" />
+                  <span>Continue with Google</span>
+                </>
+              )}
+            </button>
+
+            {/* Divider */}
+            <div className="relative flex items-center justify-center py-0.5">
+              <div className="w-full border-t border-zinc-200" />
+              <span className="absolute px-3 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider bg-white text-zinc-400">
+                or sign in with email
+              </span>
+            </div>
+          </div>
 
           <div className="flex items-center justify-between text-xs mb-3">
             <button
