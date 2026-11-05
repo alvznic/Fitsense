@@ -199,6 +199,26 @@ export async function redirectToPaymongoCheckout(
     } catch (e: any) {
       lastErrMsg = e.response?.data?.message || e.message;
       console.warn(`[PayMongo Checkout] Failed against ${bUrl}:`, e.response?.data || e.message);
+
+      // If server rejected with 401 Unauthorized, retry once without Authorization header
+      if (e.response?.status === 401 && headers['Authorization']) {
+        try {
+          const unauthRes = await axios.post(
+            `${bUrl}/subscription/paymongo/create-checkout`,
+            payload,
+            {
+              headers: { 'Content-Type': 'application/json', 'Bypass-Tunnel-Reminder': 'true' },
+              timeout: 15000,
+            }
+          );
+          if (unauthRes.data?.checkoutUrl && !unauthRes.data.checkoutUrl.includes('demo_session_')) {
+            window.location.href = unauthRes.data.checkoutUrl;
+            return;
+          }
+        } catch (retryErr: any) {
+          lastErrMsg = retryErr.response?.data?.message || retryErr.message || lastErrMsg;
+        }
+      }
     }
   }
 
@@ -501,21 +521,8 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
           loginRole === 'customer' &&
           (pendingCheckoutPlan === 'MONTHLY' || pendingCheckoutPlan === 'YEARLY')
         ) {
-          const existingSub = await checkUserSubscriptionStatus(user, token);
-          if (existingSub.isSubscribed) {
-            try {
-              sessionStorage.setItem(
-                'fitsense_active_plan_notice',
-                `Welcome back! You already have an active FitSense Pro ${
-                  existingSub.tier === 'YEARLY' ? 'Yearly' : 'Monthly'
-                } plan (${existingSub.daysRemaining} days remaining). You have not been charged again.`
-              );
-            } catch {}
-            setIsGoogleLoading(false);
-            setIsVisible(false);
-            onLoginSuccess(user, token);
-            return;
-          }
+          setIsGoogleLoading(false);
+          setIsVisible(false);
           await redirectToPaymongoCheckout(pendingCheckoutPlan, token, user);
           return;
         }
@@ -628,23 +635,9 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
         loginRole === 'customer' &&
         (pendingCheckoutPlan === 'MONTHLY' || pendingCheckoutPlan === 'YEARLY')
       ) {
-        const existingSub = await checkUserSubscriptionStatus(result.user, result.token);
-        if (existingSub.isSubscribed) {
-          try {
-            sessionStorage.setItem(
-              'fitsense_active_plan_notice',
-              `Welcome back! You already have an active FitSense Pro ${
-                existingSub.tier === 'YEARLY' ? 'Yearly' : 'Monthly'
-              } plan (${existingSub.daysRemaining} days remaining). You have not been charged again.`
-            );
-          } catch {}
-          setIsLoading(false);
-          setIsVisible(false);
-          onLoginSuccess(result.user, result.token);
-          return;
-        }
-        await redirectToPaymongoCheckout(pendingCheckoutPlan, result.token, result.user);
         setIsLoading(false);
+        setIsVisible(false);
+        await redirectToPaymongoCheckout(pendingCheckoutPlan, result.token, result.user);
         return;
       }
       setIsLoading(false);

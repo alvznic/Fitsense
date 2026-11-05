@@ -697,15 +697,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       return;
     }
 
-    // If already has an active paid subscription, go to profile
-    const freshSub = await checkUserSubscriptionStatus(storedUser, storedToken);
-    if (freshSub.isSubscribed && (freshSub.tier === 'MONTHLY' || freshSub.tier === 'YEARLY')) {
-      if (onNavigateToCustomer) {
-        onNavigateToCustomer();
-      }
-      return;
-    }
-
     // Authenticated customer -> Proceed to PayMongo checkout
     await redirectToPaymongoCheckout(plan, storedToken, storedUser);
   };
@@ -714,12 +705,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     mode: 'customer' | 'admin' = 'admin',
     checkoutPlan: 'MONTHLY' | 'YEARLY' | null = null
   ) => {
-    if (mode === 'customer' && isAlreadySubscribed && checkoutPlan) {
-      if (onNavigateToCustomer) {
-        onNavigateToCustomer();
-      }
-      return;
-    }
     setLoginModalMode(mode);
     setPendingCheckoutPlan(checkoutPlan);
     setMobileMenuOpen(false);
@@ -2582,34 +2567,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   </div>
 
                   <div className="mt-8">
-                    {isAlreadySubscribed ? (
-                      customerSub?.tier === 'MONTHLY' ? (
-                        <button
-                          type="button"
-                          disabled
-                          aria-disabled="true"
-                          className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 cursor-default text-center block"
-                        >
-                          Current Active Plan ✓
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled
-                          aria-disabled="true"
-                          title="You are already subscribed to another plan"
-                          className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-zinc-800/60 text-zinc-500 border border-white/5 cursor-not-allowed text-center block"
-                        >
-                          Already Subscribed
-                        </button>
-                      )
+                    {isAlreadySubscribed && customerSub?.tier === 'MONTHLY' ? (
+                      <button
+                        type="button"
+                        onClick={() => handlePlanSelection('MONTHLY')}
+                        className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 transition-colors shadow-sm text-center block"
+                      >
+                        Current Plan ✓ (Renew via PayMongo)
+                      </button>
                     ) : (
                       <button
                         type="button"
                         onClick={() => handlePlanSelection('MONTHLY')}
                         className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-zinc-800 hover:bg-zinc-700 text-white border border-white/10 transition-colors shadow-sm text-center block"
                       >
-                        Subscribe Monthly
+                        {isAlreadySubscribed && customerSub?.tier === 'YEARLY'
+                          ? 'Switch to Monthly'
+                          : 'Subscribe Monthly'}
                       </button>
                     )}
                     <p className="text-[11px] text-center text-zinc-500 mt-2">
@@ -2689,34 +2663,23 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   </div>
 
                   <div className="mt-8">
-                    {isAlreadySubscribed ? (
-                      customerSub?.tier === 'YEARLY' ? (
-                        <button
-                          type="button"
-                          disabled
-                          aria-disabled="true"
-                          className="w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-emerald-600/20 text-emerald-400 border border-emerald-500/40 cursor-default text-center block"
-                        >
-                          Current Active Plan ✓
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled
-                          aria-disabled="true"
-                          title="You are already subscribed to another plan"
-                          className="w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-bold bg-zinc-800/60 text-zinc-500 border border-white/5 cursor-not-allowed text-center block"
-                        >
-                          Already Subscribed
-                        </button>
-                      )
+                    {isAlreadySubscribed && customerSub?.tier === 'YEARLY' ? (
+                      <button
+                        type="button"
+                        onClick={() => handlePlanSelection('YEARLY')}
+                        className="w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/50 transition-all shadow-md text-center block"
+                      >
+                        Current Plan ✓ (Renew via PayMongo)
+                      </button>
                     ) : (
                       <button
                         type="button"
                         onClick={() => handlePlanSelection('YEARLY')}
                         className="w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-zinc-950 transition-all shadow-lg shadow-emerald-500/20 text-center block"
                       >
-                        Subscribe Yearly - Save 33%
+                        {isAlreadySubscribed && customerSub?.tier === 'MONTHLY'
+                          ? 'Upgrade to Yearly - Save 33%'
+                          : 'Subscribe Yearly - Save 33%'}
                       </button>
                     )}
                     <p className="text-[11px] text-center text-zinc-500 mt-2">

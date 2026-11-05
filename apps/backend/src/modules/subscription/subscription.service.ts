@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
 import axios from 'axios';
 import { PrismaService } from '../../database/prisma.service';
 import { SubscriptionPlanType, SubscribeDto, UpdateSubscriptionStatusDto, CreateCheckoutSessionDto } from './dto/subscribe.dto';
@@ -68,6 +68,8 @@ const SUBSCRIPTION_PLANS: PlanDefinition[] = [
 
 @Injectable()
 export class SubscriptionService {
+  private readonly logger = new Logger(SubscriptionService.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   getAvailablePlans(): { plans: PlanDefinition[]; allBenefits: string[] } {
@@ -288,17 +290,12 @@ export class SubscriptionService {
 
         if (customer) {
           const currentSub = await this.getCustomerSubscription(userId);
-          if (
-            (currentSub.subscriptionTier === 'MONTHLY' || currentSub.subscriptionTier === 'YEARLY') &&
-            currentSub.subscriptionStatus === 'ACTIVE'
-          ) {
-            throw new BadRequestException(
-              'Customer already has an active ' + currentSub.subscriptionTier + ' subscription. Duplicate subscriptions are not allowed.'
-            );
-          }
+          this.logger.log(
+            `Customer ${userId} creating PayMongo checkout session for ${dto.plan} (Current: ${currentSub.subscriptionTier}, Status: ${currentSub.subscriptionStatus})`
+          );
         }
       } catch (err: any) {
-        if (err instanceof BadRequestException) throw err;
+        this.logger.warn(`Could not lookup customer ${userId} for checkout: ${err.message}`);
       }
     }
 

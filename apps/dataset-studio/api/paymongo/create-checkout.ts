@@ -13,12 +13,30 @@ export default async function handler(req: any, res: any) {
     return;
   }
 
+  if (req.method === 'GET') {
+    return res.status(200).json({
+      status: 'ok',
+      service: 'FitSense PayMongo Checkout API',
+      timestamp: new Date().toISOString(),
+    });
+  }
+
   if (req.method !== 'POST') {
     return res.status(405).json({ message: 'Method Not Allowed' });
   }
 
   try {
-    const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+    let body = req.body;
+    if (typeof body === 'string') {
+      try {
+        body = JSON.parse(body || '{}');
+      } catch {
+        body = {};
+      }
+    } else if (!body) {
+      body = {};
+    }
+
     const plan = (body.plan || 'MONTHLY').toUpperCase();
     const isYearly = plan === 'YEARLY';
     const pricePhp = isYearly ? 2399 : 299;
@@ -98,4 +116,3 @@ export default async function handler(req: any, res: any) {
     });
   }
 }
-

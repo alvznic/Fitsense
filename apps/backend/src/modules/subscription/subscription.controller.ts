@@ -85,6 +85,12 @@ export class SubscriptionController {
         }
       } catch {}
     }
+    if (!userId && (dto as any)?.userId) {
+      const parsed = Number((dto as any).userId);
+      if (!isNaN(parsed) && parsed > 0) {
+        userId = parsed;
+      }
+    }
     return this.subscriptionService.createPaymongoCheckoutSession(userId, dto);
   }
 

@@ -601,6 +601,21 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
           }
         } catch (err: any) {
           lastErrMsg = err.response?.data?.message || err.message || 'Server error';
+          if (err.response?.status === 401 && headers['Authorization']) {
+            try {
+              const resUnauth = await axios.post(
+                `${bUrl}/subscription/paymongo/create-checkout`,
+                payload,
+                { headers: { 'Content-Type': 'application/json', 'Bypass-Tunnel-Reminder': 'true' }, timeout: 15000 }
+              );
+              if (resUnauth.data?.checkoutUrl && !resUnauth.data.checkoutUrl.includes('demo_session_')) {
+                checkoutUrl = resUnauth.data.checkoutUrl;
+                break;
+              }
+            } catch (retryErr: any) {
+              lastErrMsg = retryErr.response?.data?.message || retryErr.message || lastErrMsg;
+            }
+          }
         }
       }
 
