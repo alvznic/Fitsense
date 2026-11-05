@@ -131,13 +131,13 @@ const MOVEMENT_BIOMECHANICS_MAP: Record<string, { mastered: string; proficient: 
 };
 
 const DAY_ORDER: Record<string, number> = {
-  sunday: 0,
   monday: 1,
   tuesday: 2,
   wednesday: 3,
   thursday: 4,
   friday: 5,
   saturday: 6,
+  sunday: 7,
 };
 
 function formatShortMonthDay(d: Date): string {
@@ -691,11 +691,7 @@ export default function HistoryScreen() {
         return d;
       });
 
-      daysPerformance.sort((a, b) => {
-        if (a.isScheduled && !b.isScheduled) return -1;
-        if (!a.isScheduled && b.isScheduled) return 1;
-        return a.dayIndex - b.dayIndex;
-      });
+      daysPerformance.sort((a, b) => a.dayIndex - b.dayIndex);
 
       const weekSessions = wGroup.sessions;
       const weekAvgAccuracy = weekSessions.length > 0
