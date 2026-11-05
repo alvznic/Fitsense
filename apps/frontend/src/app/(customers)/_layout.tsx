@@ -4,6 +4,7 @@ export default function CustomersLayout() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="membership" options={{ presentation: 'card', headerShown: false }} />
       <Stack.Screen name="profile/edit" options={{ presentation: 'modal', headerShown: false }} />
       <Stack.Screen name="workout/tracker" options={{ headerShown: false }} />
       <Stack.Screen name="workout/[id]" options={{ headerShown: false }} />

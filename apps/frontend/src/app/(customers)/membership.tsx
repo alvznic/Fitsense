@@ -1,0 +1,709 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  ScrollView,
+  StatusBar,
+  ActivityIndicator,
+  Modal,
+  Alert,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import { WebView } from 'react-native-webview';
+import { openBrowserAsync, WebBrowserPresentationStyle } from 'expo-web-browser';
+import axios from 'axios';
+import { api } from '../../services/api';
+
+export default function MembershipScreen() {
+  const router = useRouter();
+
+  const [profile, setProfile] = useState<any>(null);
+  const [subscription, setSubscription] = useState<any>(null);
+  const [selectedPlan, setSelectedPlan] = useState<'MONTHLY' | 'YEARLY'>('YEARLY');
+  const [isCheckoutLoading, setIsCheckoutLoading] = useState(false);
+
+  // In-App WebView Checkout state
+  const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
+  const [isWebViewVisible, setIsWebViewVisible] = useState(false);
+  const [isWebViewLoading, setIsWebViewLoading] = useState(true);
+
+  // Success Celebration Modal state
+  const [isSuccessModalVisible, setIsSuccessModalVisible] = useState(false);
+
+  const fetchSubscriptionData = useCallback(async () => {
+    try {
+      const [profileRes, subRes] = await Promise.allSettled([
+        api.get('/auth/profile'),
+        api.get('/subscription/status'),
+      ]);
+      if (profileRes.status === 'fulfilled') {
+        setProfile(profileRes.value.data);
+      }
+      if (subRes.status === 'fulfilled') {
+        setSubscription(subRes.value.data);
+      }
+    } catch (err: any) {
+      console.warn('[Membership] Failed to load subscription data:', err?.message);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchSubscriptionData();
+  }, [fetchSubscriptionData]);
+
+  // Resolve current active tier
+  const currentTier = (
+    subscription?.subscriptionTier ||
+    profile?.subscriptionTier ||
+    'FREE_TRIAL'
+  ).toUpperCase();
+  const currentStatus = (
+    subscription?.subscriptionStatus ||
+    profile?.subscriptionStatus ||
+    'TRIALING'
+  ).toUpperCase();
+
+  const isCurrentYearly = currentTier === 'YEARLY' && currentStatus === 'ACTIVE';
+  const isCurrentMonthly = currentTier === 'MONTHLY' && currentStatus === 'ACTIVE';
+  const isTrial = currentTier === 'FREE_TRIAL';
+
+  // Days remaining
+  const daysRemaining =
+    typeof subscription?.daysRemaining === 'number'
+      ? subscription.daysRemaining
+      : typeof profile?.daysRemaining === 'number'
+      ? profile.daysRemaining
+      : isCurrentYearly
+      ? 365
+      : isCurrentMonthly
+      ? 30
+      : 14;
+
+  const handleCreateCheckoutSession = async () => {
+    try {
+      setIsCheckoutLoading(true);
+
+      const user = profile || {};
+      const payload = {
+        plan: selectedPlan,
+        name: `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || 'FitSense Athlete',
+        email: user?.email || user?.User?.email || 'athlete@fitsense.com',
+        userId: user?.id || user?.userid ? String(user?.id || user?.userid) : '',
+        successUrl: 'https://fitsenseweb.vercel.app/?payment=success&app=mobile',
+        cancelUrl: 'https://fitsenseweb.vercel.app/?payment=cancelled&app=mobile',
+      };
+
+      let sessionUrl: string | null = null;
+      let lastErrMsg = '';
+
+      // 1. Primary mobile backend
+      try {
+        const res = await api.post('/subscription/paymongo/create-checkout', payload, {
+          timeout: 15000,
+        });
+        if (res.data?.checkoutUrl && !res.data.checkoutUrl.includes('demo_session_')) {
+          sessionUrl = res.data.checkoutUrl;
+        }
+      } catch (err: any) {
+        lastErrMsg = err?.response?.data?.message || err?.message || '';
+        console.warn('[Membership] Primary backend checkout error:', lastErrMsg);
+      }
+
+      // 2. Vercel Serverless Function fallback
+      if (!sessionUrl) {
+        try {
+          const res = await axios.post(
+            'https://fitsenseweb.vercel.app/api/paymongo/create-checkout',
+            payload,
+            { timeout: 15000 }
+          );
+          if (res.data?.checkoutUrl && !res.data.checkoutUrl.includes('demo_session_')) {
+            sessionUrl = res.data.checkoutUrl;
+          }
+        } catch (err: any) {
+          lastErrMsg = err?.response?.data?.message || err?.message || lastErrMsg;
+          console.warn('[Membership] Vercel fallback checkout error:', lastErrMsg);
+        }
+      }
+
+      // 3. Render backend fallback
+      if (!sessionUrl) {
+        try {
+          const res = await axios.post(
+            'https://fit-sense-mobile-app-vsvn.onrender.com/subscription/paymongo/create-checkout',
+            payload,
+            { timeout: 15000 }
+          );
+          if (res.data?.checkoutUrl && !res.data.checkoutUrl.includes('demo_session_')) {
+            sessionUrl = res.data.checkoutUrl;
+          }
+        } catch (err: any) {
+          lastErrMsg = err?.response?.data?.message || err?.message || lastErrMsg;
+          console.warn('[Membership] Render fallback checkout error:', lastErrMsg);
+        }
+      }
+
+      if (!sessionUrl) {
+        Alert.alert(
+          'Checkout Unavailable',
+          `Could not initiate PayMongo session (${lastErrMsg || 'Server unreachable'}). Please check your connection.`
+        );
+        return;
+      }
+
+      // Open in-app branded WebView
+      setCheckoutUrl(sessionUrl);
+      setIsWebViewLoading(true);
+      setIsWebViewVisible(true);
+    } catch (err: any) {
+      Alert.alert('Error', err?.message || 'Failed to start PayMongo checkout.');
+    } finally {
+      setIsCheckoutLoading(false);
+    }
+  };
+
+  // Intercept WebView navigation to catch success or cancel
+  const handleWebViewNavigation = (navState: any) => {
+    const url = navState?.url || '';
+
+    // Payment Success Detected
+    if (
+      url.includes('payment=success') ||
+      url.includes('payment%3Dsuccess') ||
+      url.includes('/?payment=success')
+    ) {
+      setIsWebViewVisible(false);
+      setCheckoutUrl(null);
+      setIsSuccessModalVisible(true);
+      fetchSubscriptionData();
+      return;
+    }
+
+    // Payment Cancelled Detected
+    if (url.includes('payment=cancelled') || url.includes('payment%3Dcancelled')) {
+      setIsWebViewVisible(false);
+      setCheckoutUrl(null);
+    }
+  };
+
+  // External browser fallback if desired
+  const handleOpenExternalBrowser = async () => {
+    if (!checkoutUrl) return;
+    try {
+      await openBrowserAsync(checkoutUrl, {
+        presentationStyle: WebBrowserPresentationStyle.AUTOMATIC,
+      });
+      setIsWebViewVisible(false);
+      setCheckoutUrl(null);
+      await fetchSubscriptionData();
+    } catch {}
+  };
+
+  return (
+    <SafeAreaView className="flex-1 bg-[#F8FAFC]" edges={['top']}>
+      <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
+
+      {/* Header */}
+      <View className="flex-row items-center justify-between px-6 pt-3 pb-3 bg-[#F8FAFC]">
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() => router.back()}
+          className="w-10 h-10 rounded-full bg-white border border-slate-200 items-center justify-center shadow-xs"
+        >
+          <Ionicons name="chevron-back" size={20} color="#0F172A" />
+        </TouchableOpacity>
+
+        <View className="items-center">
+          <Text className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
+            MEMBERSHIP
+          </Text>
+          <Text className="text-base font-black text-slate-900 tracking-tight">
+            FitSense Pro
+          </Text>
+        </View>
+
+        <View className="w-10" />
+      </View>
+
+      <ScrollView
+        className="flex-1 px-6"
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 130 }}
+      >
+        {/* 1. HERO BRAND CARD */}
+        <View className="bg-[#0F172A] rounded-[28px] p-6 my-2 relative overflow-hidden shadow-lg shadow-slate-950/20">
+          <View className="absolute top-0 right-0 w-44 h-44 rounded-full bg-[#E61E4D]/25 -mr-10 -mt-10" />
+
+          <View className="flex-row items-center gap-2 mb-3 z-10">
+            <View className="bg-emerald-500/20 border border-emerald-400/30 px-3 py-1 rounded-full flex-row items-center">
+              <Ionicons name="sparkles" size={12} color="#34D399" style={{ marginRight: 4 }} />
+              <Text className="text-emerald-300 text-[10px] font-black tracking-wider uppercase">
+                AI FORM COACHING & PLANS
+              </Text>
+            </View>
+          </View>
+
+          <Text className="text-white text-2xl font-black tracking-tight leading-tight z-10">
+            Train with Precision.{'\n'}Reach Your Peak.
+          </Text>
+          <Text className="text-slate-300 text-xs font-medium mt-2 z-10 leading-relaxed">
+            Real-time posture feedback on 33 joints, adaptive 7-day programs, and live audio coaching on every repetition.
+          </Text>
+
+          {/* Current Plan Indicator Banner */}
+          <View className="mt-4 pt-3.5 border-t border-white/10 flex-row items-center justify-between z-10">
+            <View className="flex-row items-center">
+              <Ionicons name="shield-checkmark" size={14} color="#34D399" style={{ marginRight: 6 }} />
+              <Text className="text-slate-300 text-xs font-bold">
+                {isCurrentYearly
+                  ? 'Active: Pro Yearly'
+                  : isCurrentMonthly
+                  ? 'Active: Pro Monthly'
+                  : isTrial
+                  ? `Trial Active (${daysRemaining}d left)`
+                  : 'Free Athlete'}
+              </Text>
+            </View>
+            <View className="bg-white/10 px-2.5 py-0.5 rounded-full border border-white/10">
+              <Text className="text-white text-[10px] font-extrabold uppercase">
+                {currentStatus}
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        {/* 2. BILLING TOGGLE */}
+        <View className="mt-4 mb-3">
+          <View className="bg-slate-200/80 p-1.5 rounded-2xl flex-row items-center">
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => setSelectedPlan('YEARLY')}
+              className={`flex-1 py-2.5 rounded-xl flex-row items-center justify-center transition-all ${
+                selectedPlan === 'YEARLY'
+                  ? 'bg-white shadow-sm border border-slate-200/50'
+                  : 'bg-transparent'
+              }`}
+            >
+              <Text
+                className={`text-xs font-black mr-1.5 ${
+                  selectedPlan === 'YEARLY' ? 'text-slate-900' : 'text-slate-600'
+                }`}
+              >
+                Annual
+              </Text>
+              <View className="bg-emerald-500 px-2 py-0.5 rounded-full">
+                <Text className="text-white text-[9px] font-black uppercase">Save 33%</Text>
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => setSelectedPlan('MONTHLY')}
+              className={`flex-1 py-2.5 rounded-xl items-center justify-center transition-all ${
+                selectedPlan === 'MONTHLY'
+                  ? 'bg-white shadow-sm border border-slate-200/50'
+                  : 'bg-transparent'
+              }`}
+            >
+              <Text
+                className={`text-xs font-black ${
+                  selectedPlan === 'MONTHLY' ? 'text-slate-900' : 'text-slate-600'
+                }`}
+              >
+                Monthly
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* 3. PLAN SELECTION CARDS */}
+        {/* Pro Yearly Card */}
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={() => setSelectedPlan('YEARLY')}
+          className={`p-5 rounded-[26px] mb-3.5 border-2 relative transition-all ${
+            selectedPlan === 'YEARLY'
+              ? 'border-emerald-500 bg-white shadow-md shadow-emerald-500/10'
+              : 'border-slate-200 bg-white'
+          }`}
+        >
+          {/* Top Tag Row */}
+          <View className="flex-row items-center justify-between mb-3">
+            <View className="bg-emerald-500 px-3 py-1 rounded-full flex-row items-center">
+              <Ionicons name="sparkles" size={11} color="#FFFFFF" style={{ marginRight: 4 }} />
+              <Text className="text-white text-[10px] font-black tracking-wider uppercase">
+                BEST VALUE · 2 MONTHS FREE
+              </Text>
+            </View>
+
+            {isCurrentYearly && (
+              <View className="bg-emerald-100 border border-emerald-300 px-2.5 py-0.5 rounded-full flex-row items-center">
+                <Ionicons name="checkmark-circle" size={12} color="#059669" style={{ marginRight: 3 }} />
+                <Text className="text-emerald-800 text-[10px] font-black uppercase">
+                  CURRENT PLAN ✓
+                </Text>
+              </View>
+            )}
+          </View>
+
+          <View className="flex-row items-baseline justify-between mb-1 pr-7">
+            <View className="flex-1 mr-2">
+              <Text className="text-slate-900 font-black text-lg">FitSense Pro Yearly</Text>
+              <Text className="text-slate-500 text-xs font-medium">Billed annually · Full 12 months</Text>
+            </View>
+            <View className="items-end">
+              <Text className="text-slate-900 font-black text-xl">₱2,399</Text>
+              <Text className="text-emerald-600 text-[11px] font-bold">≈ ₱199 / mo</Text>
+            </View>
+          </View>
+
+          <View className="mt-3 pt-3 border-t border-slate-100 flex-row items-center justify-between">
+            <Text className="text-slate-600 text-xs font-semibold">
+              ✓ Save ₱1,189 vs paying monthly
+            </Text>
+            <Text className="text-slate-400 text-[11px] font-medium">14-Day Guarantee</Text>
+          </View>
+
+          {/* Radio Indicator */}
+          <View className="absolute top-5 right-5">
+            <View
+              className={`w-5 h-5 rounded-full border-2 items-center justify-center ${
+                selectedPlan === 'YEARLY' ? 'border-emerald-500 bg-emerald-500' : 'border-slate-300'
+              }`}
+            >
+              {selectedPlan === 'YEARLY' && <View className="w-2 h-2 rounded-full bg-white" />}
+            </View>
+          </View>
+        </TouchableOpacity>
+
+        {/* Pro Monthly Card */}
+        <TouchableOpacity
+          activeOpacity={0.85}
+          onPress={() => setSelectedPlan('MONTHLY')}
+          className={`p-5 rounded-[26px] mb-4 border-2 relative transition-all ${
+            selectedPlan === 'MONTHLY'
+              ? 'border-indigo-500 bg-white shadow-md shadow-indigo-500/10'
+              : 'border-slate-200 bg-white'
+          }`}
+        >
+          <View className="flex-row items-center justify-between mb-3">
+            <View className="bg-slate-100 px-3 py-1 rounded-full border border-slate-200">
+              <Text className="text-slate-700 text-[10px] font-black tracking-wider uppercase">
+                MONTHLY FLEXIBILITY
+              </Text>
+            </View>
+
+            {isCurrentMonthly && (
+              <View className="bg-emerald-100 border border-emerald-300 px-2.5 py-0.5 rounded-full flex-row items-center">
+                <Ionicons name="checkmark-circle" size={12} color="#059669" style={{ marginRight: 3 }} />
+                <Text className="text-emerald-800 text-[10px] font-black uppercase">
+                  CURRENT PLAN ✓
+                </Text>
+              </View>
+            )}
+          </View>
+
+          <View className="flex-row items-baseline justify-between mb-1 pr-7">
+            <View className="flex-1 mr-2">
+              <Text className="text-slate-900 font-black text-lg">FitSense Pro Monthly</Text>
+              <Text className="text-slate-500 text-xs font-medium">Billed monthly · Cancel anytime</Text>
+            </View>
+            <View className="items-end">
+              <Text className="text-slate-900 font-black text-xl">₱299</Text>
+              <Text className="text-slate-400 text-[11px] font-bold">/ month</Text>
+            </View>
+          </View>
+
+          <View className="mt-3 pt-3 border-t border-slate-100 flex-row items-center justify-between">
+            <Text className="text-slate-600 text-xs font-semibold">
+              ✓ Flexible month-to-month access
+            </Text>
+            <Text className="text-slate-400 text-[11px] font-medium">Cancel anytime</Text>
+          </View>
+
+          {/* Radio Indicator */}
+          <View className="absolute top-5 right-5">
+            <View
+              className={`w-5 h-5 rounded-full border-2 items-center justify-center ${
+                selectedPlan === 'MONTHLY' ? 'border-indigo-500 bg-indigo-500' : 'border-slate-300'
+              }`}
+            >
+              {selectedPlan === 'MONTHLY' && <View className="w-2 h-2 rounded-full bg-white" />}
+            </View>
+          </View>
+        </TouchableOpacity>
+
+        {/* 4. FEATURE CHECKLIST */}
+        <View className="bg-white rounded-[26px] p-5 mb-4 border border-slate-100 shadow-xs">
+          <Text className="text-slate-900 text-xs font-black uppercase tracking-wider mb-3">
+            WHAT’S INCLUDED IN FITSENSE PRO
+          </Text>
+
+          <View className="space-y-3">
+            <View className="flex-row items-start py-1">
+              <View className="w-6 h-6 rounded-full bg-emerald-50 items-center justify-center mr-3 mt-0.5 border border-emerald-100">
+                <Ionicons name="checkmark" size={14} color="#059669" />
+              </View>
+              <View className="flex-1">
+                <Text className="text-slate-900 text-xs font-bold">
+                  33-Point Real-Time AI Pose Tracking
+                </Text>
+                <Text className="text-slate-500 text-[11px] mt-0.5">
+                  Tracks movement arcs, posture sway, and lockouts through your camera.
+                </Text>
+              </View>
+            </View>
+
+            <View className="flex-row items-start py-1">
+              <View className="w-6 h-6 rounded-full bg-emerald-50 items-center justify-center mr-3 mt-0.5 border border-emerald-100">
+                <Ionicons name="checkmark" size={14} color="#059669" />
+              </View>
+              <View className="flex-1">
+                <Text className="text-slate-900 text-xs font-bold">
+                  Personalized Adaptive 7-Day Workout Routine
+                </Text>
+                <Text className="text-slate-500 text-[11px] mt-0.5">
+                  Tailored to your goal, experience, and available equipment.
+                </Text>
+              </View>
+            </View>
+
+            <View className="flex-row items-start py-1">
+              <View className="w-6 h-6 rounded-full bg-emerald-50 items-center justify-center mr-3 mt-0.5 border border-emerald-100">
+                <Ionicons name="checkmark" size={14} color="#059669" />
+              </View>
+              <View className="flex-1">
+                <Text className="text-slate-900 text-xs font-bold">
+                  Live Voice Coaching & Auto Rep Counting
+                </Text>
+                <Text className="text-slate-500 text-[11px] mt-0.5">
+                  Hands-free audio cues so you don't need to stare at the phone mid-set.
+                </Text>
+              </View>
+            </View>
+
+            <View className="flex-row items-start py-1">
+              <View className="w-6 h-6 rounded-full bg-emerald-50 items-center justify-center mr-3 mt-0.5 border border-emerald-100">
+                <Ionicons name="checkmark" size={14} color="#059669" />
+              </View>
+              <View className="flex-1">
+                <Text className="text-slate-900 text-xs font-bold">
+                  Weekly Performance & Rep Accuracy Reports
+                </Text>
+                <Text className="text-slate-500 text-[11px] mt-0.5">
+                  Consecutive daily breakdown, workout volume, and form consistency metrics.
+                </Text>
+              </View>
+            </View>
+          </View>
+        </View>
+
+        {/* 5. PAYMENT METHODS & SECURITY */}
+        <View className="bg-white rounded-[26px] p-5 mb-4 border border-slate-100 shadow-xs">
+          <View className="flex-row items-center justify-between mb-3">
+            <Text className="text-slate-500 text-[11px] font-bold">
+              Accepted via PayMongo Gateway:
+            </Text>
+            <View className="flex-row items-center gap-1">
+              <View className="bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">
+                <Text className="text-blue-700 text-[10px] font-bold">GCash</Text>
+              </View>
+              <View className="bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                <Text className="text-emerald-700 text-[10px] font-bold">Maya</Text>
+              </View>
+              <View className="bg-violet-50 border border-violet-200 px-2 py-0.5 rounded-md">
+                <Text className="text-violet-700 text-[10px] font-bold">Cards</Text>
+              </View>
+              <View className="bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-md">
+                <Text className="text-amber-700 text-[10px] font-bold">GrabPay</Text>
+              </View>
+            </View>
+          </View>
+
+          <View className="flex-row items-center justify-center gap-1.5 pt-2 border-t border-slate-100">
+            <Ionicons name="lock-closed" size={13} color="#64748B" />
+            <Text className="text-slate-500 text-[11px] font-semibold">
+              256-Bit SSL Encrypted · PCI-DSS Compliant Gateway
+            </Text>
+          </View>
+        </View>
+      </ScrollView>
+
+      {/* ── STICKY BOTTOM CHECKOUT ACTION BAR ── */}
+      <View className="absolute bottom-0 inset-x-0 bg-white/95 border-t border-slate-200/80 px-6 pt-3 pb-8 shadow-lg">
+        <View className="flex-row items-center justify-between mb-2">
+          <View>
+            <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
+              TOTAL DUE
+            </Text>
+            <Text className="text-slate-900 text-lg font-black">
+              {selectedPlan === 'YEARLY' ? '₱2,399 / year' : '₱299 / month'}
+            </Text>
+          </View>
+          <View className="items-end">
+            <Text className="text-emerald-600 text-xs font-bold">
+              {selectedPlan === 'YEARLY' ? 'Save 33% (₱199/mo)' : 'Cancel anytime'}
+            </Text>
+          </View>
+        </View>
+
+        <TouchableOpacity
+          activeOpacity={0.85}
+          disabled={isCheckoutLoading}
+          onPress={handleCreateCheckoutSession}
+          className="w-full py-4 px-4 rounded-2xl bg-[#E61E4D] active:bg-[#BE123C] flex-row items-center justify-center shadow-md shadow-red-500/25 disabled:opacity-60"
+        >
+          {isCheckoutLoading ? (
+            <>
+              <ActivityIndicator size="small" color="#FFFFFF" style={{ marginRight: 8 }} />
+              <Text className="text-white text-sm font-black tracking-wider uppercase">
+                Connecting to PayMongo...
+              </Text>
+            </>
+          ) : (
+            <>
+              <Ionicons name="lock-closed" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+              <Text className="text-white text-sm font-black tracking-wider uppercase">
+                {isCurrentYearly && selectedPlan === 'YEARLY'
+                  ? 'Renew Pro Yearly (₱2,399)'
+                  : isCurrentMonthly && selectedPlan === 'MONTHLY'
+                  ? 'Renew Pro Monthly (₱299)'
+                  : `Proceed to PayMongo (${selectedPlan === 'YEARLY' ? '₱2,399' : '₱299'})`}
+              </Text>
+            </>
+          )}
+        </TouchableOpacity>
+      </View>
+
+      {/* ── IN-APP BRANDED PAYMONGO WEBVIEW SHEET ── */}
+      <Modal
+        visible={isWebViewVisible}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => {
+          setIsWebViewVisible(false);
+          setCheckoutUrl(null);
+        }}
+      >
+        <SafeAreaView className="flex-1 bg-[#0F172A]" edges={['top', 'bottom']}>
+          {/* Branded Web Header */}
+          <View className="flex-row items-center justify-between px-5 py-3.5 bg-[#0F172A] border-b border-white/10">
+            <View className="flex-row items-center flex-1 mr-3">
+              <View className="w-8 h-8 rounded-xl bg-emerald-500/20 border border-emerald-400/40 items-center justify-center mr-2.5">
+                <Ionicons name="lock-closed" size={14} color="#34D399" />
+              </View>
+              <View className="flex-1">
+                <Text className="text-white text-xs font-black tracking-tight">
+                  PayMongo Checkout
+                </Text>
+                <Text className="text-slate-400 text-[10px] font-medium" numberOfLines={1}>
+                  checkout.paymongo.com · 256-bit SSL
+                </Text>
+              </View>
+            </View>
+
+            <View className="flex-row items-center gap-2">
+              {/* Fallback button to open in external browser if needed */}
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={handleOpenExternalBrowser}
+                className="w-8 h-8 rounded-full bg-white/10 items-center justify-center mr-1"
+                accessibilityLabel="Open in External Browser"
+              >
+                <Ionicons name="open-outline" size={15} color="#FFFFFF" />
+              </TouchableOpacity>
+
+              {/* Close Button */}
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={() => {
+                  setIsWebViewVisible(false);
+                  setCheckoutUrl(null);
+                }}
+                className="w-8 h-8 rounded-full bg-white/10 items-center justify-center"
+              >
+                <Ionicons name="close" size={18} color="#FFFFFF" />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Inline Loading Bar */}
+          {isWebViewLoading && (
+            <View className="py-2 bg-[#1E293B] flex-row items-center justify-center gap-2">
+              <ActivityIndicator size="small" color="#34D399" />
+              <Text className="text-slate-300 text-[11px] font-semibold">
+                Loading secure PayMongo gateway...
+              </Text>
+            </View>
+          )}
+
+          {/* The WebView */}
+          {checkoutUrl && (
+            <WebView
+              source={{ uri: checkoutUrl }}
+              javaScriptEnabled
+              domStorageEnabled
+              startInLoadingState
+              onLoadEnd={() => setIsWebViewLoading(false)}
+              onNavigationStateChange={handleWebViewNavigation}
+              className="flex-1 bg-white"
+            />
+          )}
+        </SafeAreaView>
+      </Modal>
+
+      {/* ── CELEBRATION / SUCCESS MODAL ── */}
+      <Modal
+        visible={isSuccessModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setIsSuccessModalVisible(false)}
+      >
+        <View className="flex-1 bg-black/70 items-center justify-center px-6">
+          <View className="w-full bg-white rounded-[32px] p-6 items-center shadow-2xl">
+            <View className="w-20 h-20 rounded-full bg-emerald-50 border-4 border-emerald-100 items-center justify-center mb-4">
+              <Ionicons name="sparkles" size={36} color="#059669" />
+            </View>
+
+            <Text className="text-slate-900 text-2xl font-black text-center tracking-tight mb-1">
+              Welcome to FitSense Pro! 🎉
+            </Text>
+
+            <Text className="text-slate-500 text-xs font-medium text-center leading-relaxed mb-6 px-2">
+              Your payment was successfully processed via PayMongo. Your account now has full access to 33-point AI pose tracking, custom adaptive routines, and real-time voice coaching.
+            </Text>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => {
+                setIsSuccessModalVisible(false);
+                router.replace('/(customers)/(tabs)/workouts');
+              }}
+              className="w-full py-4 rounded-2xl bg-[#E61E4D] active:bg-[#BE123C] items-center justify-center shadow-md shadow-red-500/25 mb-2"
+            >
+              <Text className="text-white text-xs font-black uppercase tracking-wider">
+                Start Training Now
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => {
+                setIsSuccessModalVisible(false);
+                router.back();
+              }}
+              className="py-2.5"
+            >
+              <Text className="text-slate-400 text-xs font-bold">
+                Back to Profile
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+    </SafeAreaView>
+  );
+}
