@@ -27,6 +27,7 @@ export default function MembershipScreen() {
 
   // In-App WebView Checkout state
   const [checkoutUrl, setCheckoutUrl] = useState<string | null>(null);
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
   const [isWebViewVisible, setIsWebViewVisible] = useState(false);
   const [isWebViewLoading, setIsWebViewLoading] = useState(true);
 
@@ -92,11 +93,12 @@ export default function MembershipScreen() {
         name: `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || 'FitSense Athlete',
         email: user?.email || user?.User?.email || 'athlete@fitsense.com',
         userId: user?.id || user?.userid ? String(user?.id || user?.userid) : '',
-        successUrl: 'https://fitsenseweb.vercel.app/?payment=success&app=mobile',
+        successUrl: `https://fitsenseweb.vercel.app/?payment=success&app=mobile&plan=${selectedPlan}`,
         cancelUrl: 'https://fitsenseweb.vercel.app/?payment=cancelled&app=mobile',
       };
 
       let sessionUrl: string | null = null;
+      let returnedSessionId: string | null = null;
       let lastErrMsg = '';
 
       // 1. Primary mobile backend
@@ -106,6 +108,7 @@ export default function MembershipScreen() {
         });
         if (res.data?.checkoutUrl && !res.data.checkoutUrl.includes('demo_session_')) {
           sessionUrl = res.data.checkoutUrl;
+          returnedSessionId = res.data.sessionId || null;
         }
       } catch (err: any) {
         lastErrMsg = err?.response?.data?.message || err?.message || '';
@@ -122,6 +125,7 @@ export default function MembershipScreen() {
           );
           if (res.data?.checkoutUrl && !res.data.checkoutUrl.includes('demo_session_')) {
             sessionUrl = res.data.checkoutUrl;
+            returnedSessionId = res.data.sessionId || null;
           }
         } catch (err: any) {
           lastErrMsg = err?.response?.data?.message || err?.message || lastErrMsg;
@@ -139,6 +143,7 @@ export default function MembershipScreen() {
           );
           if (res.data?.checkoutUrl && !res.data.checkoutUrl.includes('demo_session_')) {
             sessionUrl = res.data.checkoutUrl;
+            returnedSessionId = res.data.sessionId || null;
           }
         } catch (err: any) {
           lastErrMsg = err?.response?.data?.message || err?.message || lastErrMsg;
@@ -154,6 +159,11 @@ export default function MembershipScreen() {
         return;
       }
 
+      // Save session id if available
+      if (returnedSessionId) {
+        setActiveSessionId(returnedSessionId);
+      }
+
       // Open in-app branded WebView
       setCheckoutUrl(sessionUrl);
       setIsWebViewLoading(true);
@@ -165,8 +175,26 @@ export default function MembershipScreen() {
     }
   };
 
+  // Sync paid subscription with backend database
+  const syncSubscriptionWithBackend = async (planToSync: 'MONTHLY' | 'YEARLY', sessId?: string | null) => {
+    try {
+      // 1. Activate plan directly via subscribe endpoint
+      await api.post('/subscription/subscribe', { plan: planToSync }).catch((err) => {
+        console.warn('[Membership] Primary subscribe error:', err?.response?.data?.message || err?.message);
+      });
+
+      // 2. Verify PayMongo session if session ID is present
+      const sessionIdToVerify = sessId || activeSessionId;
+      if (sessionIdToVerify && !sessionIdToVerify.startsWith('demo_session_')) {
+        await api.get(`/subscription/paymongo/session/${sessionIdToVerify}`).catch(() => {});
+      }
+    } catch (err: any) {
+      console.warn('[Membership] Sync subscription error:', err?.message);
+    }
+  };
+
   // Intercept WebView navigation to catch success or cancel
-  const handleWebViewNavigation = (navState: any) => {
+  const handleWebViewNavigation = async (navState: any) => {
     const url = navState?.url || '';
 
     // Payment Success Detected
@@ -178,7 +206,22 @@ export default function MembershipScreen() {
       setIsWebViewVisible(false);
       setCheckoutUrl(null);
       setIsSuccessModalVisible(true);
-      fetchSubscriptionData();
+
+      // Determine purchased plan from URL or active selection
+      let planPaid = selectedPlan;
+      if (url.includes('plan=YEARLY') || url.includes('plan%3DYEARLY')) planPaid = 'YEARLY';
+      if (url.includes('plan=MONTHLY') || url.includes('plan%3DMONTHLY')) planPaid = 'MONTHLY';
+
+      // Extract session_id from URL if present
+      let sessIdFromUrl = activeSessionId;
+      const match = url.match(/session_id=([^&]+)/);
+      if (match && match[1]) {
+        sessIdFromUrl = match[1];
+      }
+
+      // Activate in database and refresh state
+      await syncSubscriptionWithBackend(planPaid, sessIdFromUrl);
+      await fetchSubscriptionData();
       return;
     }
 
@@ -198,6 +241,9 @@ export default function MembershipScreen() {
       });
       setIsWebViewVisible(false);
       setCheckoutUrl(null);
+
+      // Verify and sync upon returning from browser
+      await syncSubscriptionWithBackend(selectedPlan, activeSessionId);
       await fetchSubscriptionData();
     } catch {}
   };

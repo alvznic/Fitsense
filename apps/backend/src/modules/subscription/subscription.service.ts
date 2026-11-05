@@ -200,18 +200,19 @@ export class SubscriptionService {
     }
 
     const currentSub = await this.getCustomerSubscription(userId);
-    if (
-      (currentSub.subscriptionTier === 'MONTHLY' || currentSub.subscriptionTier === 'YEARLY') &&
-      currentSub.subscriptionStatus === 'ACTIVE'
-    ) {
-      throw new BadRequestException(
-        'Customer already has an active ' + currentSub.subscriptionTier + ' subscription. Duplicate subscriptions are not allowed.'
-      );
-    }
-
     const now = new Date();
     const durationDays = plan === SubscriptionPlanType.YEARLY ? 365 : 30;
-    const subEnd = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
+
+    // Extend from existing active subscription end date if still valid, or start from now
+    let baseDate = now;
+    if (
+      currentSub.subscriptionEndDate &&
+      new Date(currentSub.subscriptionEndDate) > now &&
+      currentSub.subscriptionTier === plan
+    ) {
+      baseDate = new Date(currentSub.subscriptionEndDate);
+    }
+    const subEnd = new Date(baseDate.getTime() + durationDays * 24 * 60 * 60 * 1000);
 
     try {
       await this.prisma.customers.update({
