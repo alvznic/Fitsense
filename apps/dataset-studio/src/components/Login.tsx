@@ -900,7 +900,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                 </>
               ) : (
                 <>
-                  <User className="w-3.5 h-3.5 text-blue-400" />
+                  <User className="w-3.5 h-3.5 text-[#EF4444]" />
                   <span>
                     {authMode === 'register'
                       ? 'New Athlete Registration'
@@ -936,17 +936,9 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                   className="h-7 w-auto object-contain md:hidden"
                 />
                 <span
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider border ${
-                    loginRole === 'admin'
-                      ? 'bg-[#C8102E]/15 text-[#F87171] border-[#C8102E]/35'
-                      : 'bg-blue-500/15 text-blue-400 border-blue-500/35'
-                  }`}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold uppercase tracking-wider border bg-[#C8102E]/15 text-[#F87171] border-[#C8102E]/35"
                 >
-                  <span
-                    className={`w-1.5 h-1.5 rounded-full animate-pulse ${
-                      loginRole === 'admin' ? 'bg-[#EF4444]' : 'bg-blue-400'
-                    }`}
-                  />
+                  <span className="w-1.5 h-1.5 rounded-full animate-pulse bg-[#EF4444]" />
                   <span>
                     {loginRole === 'admin'
                       ? 'Admin Access'
@@ -1033,7 +1025,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
               }}
               className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                 loginRole === 'customer'
-                  ? 'bg-blue-600 text-white shadow-md'
+                  ? 'bg-[#C8102E] text-white shadow-md'
                   : 'text-zinc-400 hover:text-white'
               }`}
             >
@@ -1055,7 +1047,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                 }}
                 className={`flex-1 py-1.5 px-3 rounded-md text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                   authMode === 'login'
-                    ? 'bg-blue-600 text-white shadow-xs'
+                    ? 'bg-[#C8102E] text-white shadow-xs'
                     : 'text-zinc-400 hover:text-white'
                 }`}
               >
@@ -1071,7 +1063,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                 }}
                 className={`flex-1 py-1.5 px-3 rounded-md text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                   authMode === 'register'
-                    ? 'bg-blue-600 text-white shadow-xs'
+                    ? 'bg-[#C8102E] text-white shadow-xs'
                     : 'text-zinc-400 hover:text-white'
                 }`}
               >
@@ -1128,7 +1120,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                       setPassword('tintin123');
                       setErrorMessage(null);
                     }}
-                    className="self-start text-[11px] font-bold text-blue-400 hover:text-blue-300 underline cursor-pointer"
+                    className="self-start text-[11px] font-bold text-[#F87171] hover:text-[#EF4444] underline cursor-pointer"
                   >
                     Use Demo Customer (tintin@gmail.com)
                   </button>
@@ -1177,7 +1169,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
             >
               {isGoogleLoading ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin text-blue-500" />
+                  <Loader2 className="w-4 h-4 animate-spin text-[#EF4444]" />
                   <span>Connecting to Google...</span>
                   <button
                     type="button"
@@ -1260,10 +1252,10 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                         if (errorMessage) setErrorMessage(null);
                       }}
                       placeholder="Alex"
-                      className={`w-full min-h-[46px] pl-10 pr-3 py-2.5 rounded-xl border text-sm transition-all focus:outline-none focus:ring-2 focus:ring-blue-500/40 ${
+                      className={`w-full min-h-[46px] pl-10 pr-3 py-2.5 rounded-xl border text-sm transition-all focus:outline-none focus:ring-2 focus:ring-[#C8102E]/40 ${
                         isDark
-                          ? 'bg-[#161621] border-white/15 text-white placeholder-[#71717A] focus:border-blue-500 focus:bg-[#1A1A26]'
-                          : 'bg-slate-50 border-slate-300 text-[#0F172A] placeholder-slate-400 focus:border-blue-500 focus:bg-white'
+                          ? 'bg-[#161621] border-white/15 text-white placeholder-[#71717A] focus:border-[#EF4444] focus:bg-[#1A1A26]'
+                          : 'bg-slate-50 border-slate-300 text-[#0F172A] placeholder-slate-400 focus:border-[#C8102E] focus:bg-white'
                       }`}
                     />
                   </div>
@@ -1289,10 +1281,10 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                       if (errorMessage) setErrorMessage(null);
                     }}
                     placeholder="Morgan"
-                    className={`w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border text-sm transition-all focus:outline-none focus:ring-2 focus:ring-blue-500/40 ${
+                    className={`w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border text-sm transition-all focus:outline-none focus:ring-2 focus:ring-[#C8102E]/40 ${
                       isDark
-                        ? 'bg-[#161621] border-white/15 text-white placeholder-[#71717A] focus:border-blue-500 focus:bg-[#1A1A26]'
-                        : 'bg-slate-50 border-slate-300 text-[#0F172A] placeholder-slate-400 focus:border-blue-500 focus:bg-white'
+                        ? 'bg-[#161621] border-white/15 text-white placeholder-[#71717A] focus:border-[#EF4444] focus:bg-[#1A1A26]'
+                        : 'bg-slate-50 border-slate-300 text-[#0F172A] placeholder-slate-400 focus:border-[#C8102E] focus:bg-white'
                     }`}
                   />
                 </div>
@@ -1428,11 +1420,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
             <button
               type="submit"
               disabled={isLoading}
-              className={`w-full min-h-[48px] mt-2 py-3 px-6 rounded-xl text-white font-bold text-sm tracking-wide transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer focus-visible:outline focus-visible:outline-2 ${
-                loginRole === 'admin'
-                  ? 'bg-[#C8102E] hover:bg-[#a80d26] shadow-[0_10px_25px_-8px_rgba(200,16,46,0.6)]'
-                  : 'bg-blue-600 hover:bg-blue-500 shadow-[0_10px_25px_-8px_rgba(37,99,235,0.6)]'
-              }`}
+              className="w-full min-h-[48px] mt-2 py-3 px-6 rounded-xl text-white font-bold text-sm tracking-wide transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer focus-visible:outline focus-visible:outline-2 bg-[#C8102E] hover:bg-[#a80d26] shadow-[0_10px_25px_-8px_rgba(200,16,46,0.6)]"
             >
               {isLoading ? (
                 <>
@@ -1499,7 +1487,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                         setPassword('');
                         setErrorMessage(null);
                       }}
-                      className="font-bold text-blue-400 hover:text-blue-300 underline cursor-pointer"
+                      className="font-bold text-[#F87171] hover:text-[#EF4444] underline cursor-pointer"
                     >
                       Create one here
                     </button>
@@ -1515,7 +1503,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                         setPassword('tintin123');
                         setErrorMessage(null);
                       }}
-                      className="font-bold text-blue-400 hover:text-blue-300 underline cursor-pointer"
+                      className="font-bold text-[#F87171] hover:text-[#EF4444] underline cursor-pointer"
                     >
                       Sign in here
                     </button>
@@ -1684,7 +1672,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack, initialAut
               }}
               className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                 loginRole === 'customer'
-                  ? 'bg-blue-600 text-white shadow-md'
+                  ? 'bg-[#C8102E] text-white shadow-md'
                   : 'text-zinc-600 hover:text-zinc-900'
               }`}
             >
@@ -1705,7 +1693,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack, initialAut
                 }}
                 className={`flex-1 py-1.5 px-3 rounded-md text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                   authMode === 'login'
-                    ? 'bg-blue-600 text-white shadow-xs'
+                    ? 'bg-[#C8102E] text-white shadow-xs'
                     : 'text-zinc-600 hover:text-zinc-900'
                 }`}
               >
@@ -1721,7 +1709,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack, initialAut
                 }}
                 className={`flex-1 py-1.5 px-3 rounded-md text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                   authMode === 'register'
-                    ? 'bg-blue-600 text-white shadow-xs'
+                    ? 'bg-[#C8102E] text-white shadow-xs'
                     : 'text-zinc-600 hover:text-zinc-900'
                 }`}
               >
@@ -1764,7 +1752,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack, initialAut
                       setPassword('tintin123');
                       setErrorMessage(null);
                     }}
-                    className="self-start text-xs font-bold text-blue-600 hover:underline cursor-pointer"
+                    className="self-start text-xs font-bold text-[#C8102E] hover:underline cursor-pointer"
                   >
                     Use Demo Customer (tintin@gmail.com)
                   </button>
@@ -1782,7 +1770,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack, initialAut
             >
               {isGoogleLoading ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin text-blue-500" />
+                  <Loader2 className="w-4 h-4 animate-spin text-[#EF4444]" />
                   <span>Connecting to Google...</span>
                   <button
                     type="button"
@@ -1826,7 +1814,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack, initialAut
                 setEmail('tintin@gmail.com');
                 setPassword('tintin123');
               }}
-              className="text-[11px] text-blue-600 hover:underline font-semibold cursor-pointer"
+              className="text-[11px] text-[#C8102E] hover:underline font-semibold cursor-pointer"
             >
               Fill Demo Customer (tintin@gmail.com)
             </button>
@@ -1856,7 +1844,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack, initialAut
                     value={firstName}
                     onChange={(e) => setFirstName(e.target.value)}
                     placeholder="Alex"
-                    className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-zinc-200 text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                    className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-zinc-200 text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-[#C8102E]/20 focus:border-[#C8102E]"
                   />
                 </div>
                 <div>
@@ -1869,7 +1857,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack, initialAut
                     value={lastName}
                     onChange={(e) => setLastName(e.target.value)}
                     placeholder="Morgan"
-                    className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-zinc-200 text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                    className="w-full min-h-[46px] px-3.5 py-2.5 rounded-xl border border-zinc-200 text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-[#C8102E]/20 focus:border-[#C8102E]"
                   />
                 </div>
               </div>
@@ -1945,11 +1933,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack, initialAut
             <button
               type="submit"
               disabled={isLoading}
-              className={`w-full min-h-[48px] py-3 px-6 rounded-xl text-white font-bold text-sm tracking-wide transition-all flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer ${
-                loginRole === 'admin'
-                  ? 'bg-[#C8102E] hover:bg-[#a80d26]'
-                  : 'bg-blue-600 hover:bg-blue-500'
-              }`}
+              className="w-full min-h-[48px] py-3 px-6 rounded-xl text-white font-bold text-sm tracking-wide transition-all flex items-center justify-center gap-2 disabled:opacity-60 cursor-pointer bg-[#C8102E] hover:bg-[#a80d26]"
             >
               {isLoading ? (
                 <>
@@ -1976,7 +1960,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack, initialAut
                         setPassword('');
                         setErrorMessage(null);
                       }}
-                      className="font-bold text-blue-600 hover:underline cursor-pointer"
+                      className="font-bold text-[#C8102E] hover:underline cursor-pointer"
                     >
                       Create one here
                     </button>
@@ -1992,7 +1976,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack, initialAut
                         setPassword('tintin123');
                         setErrorMessage(null);
                       }}
-                      className="font-bold text-blue-600 hover:underline cursor-pointer"
+                      className="font-bold text-[#C8102E] hover:underline cursor-pointer"
                     >
                       Sign in here
                     </button>
