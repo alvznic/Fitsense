@@ -546,19 +546,24 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
       const successUrl = `${window.location.origin}/?payment=success&route=customer&plan=${plan}`;
       const cancelUrl = `${window.location.origin}/?payment=cancelled&route=customer`;
 
-      // 1. Try local Vite dev proxy first if running locally
+      const payload = {
+        plan,
+        successUrl,
+        cancelUrl,
+        name: `${profile?.firstName || user?.firstName || ''} ${profile?.lastName || user?.lastName || ''}`.trim() || 'FitSense Athlete',
+        email: user?.email || profile?.User?.email || 'athlete@fitsense.com',
+        userId: user?.id || profile?.id || '',
+      };
+
+      // 1. Try same-origin /api/paymongo/create-checkout (Vercel Serverless Function & Vite dev proxy)
       try {
-        const localRes = await axios.post(
-          '/api/paymongo/create-checkout',
-          { plan, successUrl, cancelUrl },
-          { timeout: 8000 }
-        );
+        const localRes = await axios.post('/api/paymongo/create-checkout', payload, { timeout: 10000 });
         if (localRes.data?.checkoutUrl && !localRes.data.checkoutUrl.includes('demo_session_')) {
           window.location.href = localRes.data.checkoutUrl;
           return;
         }
-      } catch {
-        // Fall through to backend endpoints
+      } catch (proxyErr: any) {
+        console.warn('[Same-Origin Proxy] Falling back to backend endpoints...', proxyErr?.message);
       }
 
       // 2. Try backend endpoints
@@ -567,9 +572,18 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
           apiBaseUrl,
           import.meta.env.VITE_API_URL,
           'https://api.178.128.124.121.sslip.io',
+          'https://fit-sense-mobile-app-vsvn.onrender.com',
           window.location.hostname === 'localhost' ? 'http://localhost:3000' : null,
         ])
       ).filter(Boolean) as string[];
+
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'Bypass-Tunnel-Reminder': 'true',
+      };
+      if (token && token.trim()) {
+        headers['Authorization'] = `Bearer ${token.trim()}`;
+      }
 
       let checkoutUrl: string | null = null;
       let lastErrMsg = '';
@@ -578,15 +592,8 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
         try {
           const res = await axios.post(
             `${bUrl}/subscription/paymongo/create-checkout`,
-            { plan, successUrl, cancelUrl },
-            {
-              headers: {
-                Authorization: `Bearer ${token}`,
-                'Content-Type': 'application/json',
-                'Bypass-Tunnel-Reminder': 'true',
-              },
-              timeout: 15000,
-            }
+            payload,
+            { headers, timeout: 15000 }
           );
           if (res.data?.checkoutUrl && !res.data.checkoutUrl.includes('demo_session_')) {
             checkoutUrl = res.data.checkoutUrl;
@@ -594,62 +601,21 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
           }
         } catch (err: any) {
           lastErrMsg = err.response?.data?.message || err.message || 'Server error';
-        }
-      }
-
-      // 3. Resilient client-side fallback to PayMongo API
-      if (!checkoutUrl) {
-        try {
-          const isYearly = plan === 'YEARLY';
-          const pricePhp = isYearly ? 2399 : 299;
-          const authKey = 'sk_test_bpM25J2nrV9J27o55mXgS3kW';
-          const directRes = await axios.post(
-            'https://api.paymongo.com/v1/checkout_sessions',
-            {
-              data: {
-                attributes: {
-                  billing: {
-                    name: `${profile?.firstName || user?.firstName || ''} ${profile?.lastName || user?.lastName || ''}`.trim() || 'FitSense Athlete',
-                    email: user?.email || profile?.User?.email || 'athlete@fitsense.com',
-                  },
-                  send_email_receipt: true,
-                  show_description: true,
-                  show_line_items: true,
-                  line_items: [
-                    {
-                      currency: 'PHP',
-                      amount: pricePhp * 100,
-                      name: isYearly ? 'FitSense Pro Yearly' : 'FitSense Pro Monthly',
-                      quantity: 1,
-                      description: isYearly
-                        ? '1 Year Full Access to FitSense AI Pose Tracking & Adaptive Workouts (Save 33%)'
-                        : '1 Month Full Access to FitSense AI Pose Tracking & Adaptive Workouts',
-                    },
-                  ],
-                  payment_method_types: ['card', 'gcash', 'paymaya', 'grab_pay', 'dob'],
-                  description: `FitSense ${isYearly ? 'Pro Yearly' : 'Pro Monthly'} Subscription`,
-                  success_url: successUrl,
-                  cancel_url: cancelUrl,
-                  metadata: {
-                    userId: String(user?.id || profile?.id || ''),
-                    plan,
-                  },
-                },
-              },
-            },
-            {
-              headers: {
-                Authorization: `Basic ${btoa(authKey + ':')}`,
-                'Content-Type': 'application/json',
-              },
-              timeout: 15000,
+          if (err.response?.status === 401 && headers['Authorization']) {
+            try {
+              const resUnauth = await axios.post(
+                `${bUrl}/subscription/paymongo/create-checkout`,
+                payload,
+                { headers: { 'Content-Type': 'application/json', 'Bypass-Tunnel-Reminder': 'true' }, timeout: 15000 }
+              );
+              if (resUnauth.data?.checkoutUrl && !resUnauth.data.checkoutUrl.includes('demo_session_')) {
+                checkoutUrl = resUnauth.data.checkoutUrl;
+                break;
+              }
+            } catch (retryErr: any) {
+              lastErrMsg = retryErr.response?.data?.message || retryErr.message || lastErrMsg;
             }
-          );
-          if (directRes.data?.data?.attributes?.checkout_url) {
-            checkoutUrl = directRes.data.data.attributes.checkout_url;
           }
-        } catch (clientErr: any) {
-          console.warn('[Direct PayMongo Checkout Fallback]', clientErr.response?.data || clientErr.message);
         }
       }
 
@@ -1734,29 +1700,39 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
             />
           </a>
 
-          {/* Center: Landing Page Nav Links */}
-          <nav className="hidden lg:flex items-center gap-1 xl:gap-2" aria-label="Primary Navigation">
-            {[
-              { label: 'Home', id: 'home' },
-              { label: 'About', id: 'about' },
-              { label: 'Features', id: 'features' },
-              { label: 'How It Works', id: 'how-it-works' },
-              { label: 'Pricing', id: 'pricing' },
-              { label: 'FAQ', id: 'faq' },
-            ].map((item) => (
-              <a
-                key={item.id}
-                href={`#${item.id}`}
-                onClick={(e) => {
-                  e.preventDefault();
-                  handleLandingNavigate(item.id);
-                }}
-                className="min-h-[38px] px-3.5 inline-flex items-center text-xs xl:text-sm font-medium rounded-xl text-[#E4E4E7] hover:text-white hover:bg-white/[0.08] transition-all duration-200 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E]"
-              >
-                {item.label}
-              </a>
-            ))}
-          </nav>
+          {/* Center: Prominent Customer Portal View Switcher */}
+          <div className="flex items-center gap-2 bg-white/10 p-1 rounded-2xl border border-white/15">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('performance');
+                setPerfSubTab('progress');
+              }}
+              className={cn(
+                'px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2',
+                activeTab === 'performance'
+                  ? 'bg-[#8B0000] text-white shadow-md'
+                  : 'text-zinc-300 hover:text-white hover:bg-white/10'
+              )}
+            >
+              <TrendingUp className="w-3.5 h-3.5 text-red-200" />
+              <span>Athlete Performance</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab('profile')}
+              className={cn(
+                'px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2',
+                activeTab === 'profile'
+                  ? 'bg-emerald-600 text-white shadow-md'
+                  : 'text-zinc-300 hover:text-white hover:bg-white/10'
+              )}
+            >
+              <CreditCard className="w-3.5 h-3.5 text-emerald-200" />
+              <span>Profile &amp; Subscription (PayMongo)</span>
+            </button>
+          </div>
 
           {/* Right: Plan Pill + Profile Avatar Dropdown Trigger + Mobile Menu Button */}
           <div className="flex items-center gap-2.5 sm:gap-3">

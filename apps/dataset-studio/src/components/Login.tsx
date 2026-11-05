@@ -138,7 +138,7 @@ export async function checkUserSubscriptionStatus(
 
 export async function redirectToPaymongoCheckout(
   plan: 'MONTHLY' | 'YEARLY',
-  token: string,
+  token?: string,
   user?: any
 ): Promise<void> {
   try {
@@ -148,19 +148,24 @@ export async function redirectToPaymongoCheckout(
   const successUrl = `${window.location.origin}/?payment=success&route=customer&plan=${plan}`;
   const cancelUrl = `${window.location.origin}/?payment=cancelled&route=customer`;
 
-  // 1. Try local Vite PayMongo proxy first for immediate checkout session creation
+  const payload = {
+    plan,
+    successUrl,
+    cancelUrl,
+    name: `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || 'FitSense Athlete',
+    email: user?.email || 'athlete@fitsense.com',
+    userId: user?.id ? String(user.id) : '',
+  };
+
+  // 1. Try same-origin /api/paymongo/create-checkout (Vercel Serverless Function & Vite dev proxy)
   try {
-    const localRes = await axios.post(
-      '/api/paymongo/create-checkout',
-      { plan, successUrl, cancelUrl },
-      { timeout: 8000 }
-    );
+    const localRes = await axios.post('/api/paymongo/create-checkout', payload, { timeout: 10000 });
     if (localRes.data?.checkoutUrl && !localRes.data.checkoutUrl.includes('demo_session_')) {
       window.location.href = localRes.data.checkoutUrl;
       return;
     }
-  } catch {
-    // Fall through to backend endpoints
+  } catch (err: any) {
+    console.warn('[Same-Origin Checkout Proxy] Attempting backend fallbacks...', err?.response?.data || err?.message);
   }
 
   // 2. Try backend PayMongo checkout endpoints
@@ -173,86 +178,54 @@ export async function redirectToPaymongoCheckout(
     ])
   ).filter(Boolean) as string[];
 
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'Bypass-Tunnel-Reminder': 'true',
+  };
+  if (token && token.trim()) {
+    headers['Authorization'] = `Bearer ${token.trim()}`;
+  }
+
+  let lastErrMsg = '';
   for (const bUrl of baseUrls) {
     try {
       const response = await axios.post(
         `${bUrl}/subscription/paymongo/create-checkout`,
-        { plan, successUrl, cancelUrl },
-        {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-            'Bypass-Tunnel-Reminder': 'true',
-          },
-          timeout: 15000,
-        }
+        payload,
+        { headers, timeout: 15000 }
       );
       if (response.data?.checkoutUrl && !response.data.checkoutUrl.includes('demo_session_')) {
         window.location.href = response.data.checkoutUrl;
         return;
       }
     } catch (e: any) {
+      lastErrMsg = e.response?.data?.message || e.message;
       console.warn(`[PayMongo Checkout] Failed against ${bUrl}:`, e.response?.data || e.message);
-    }
-  }
 
-  // 3. Direct PayMongo API fallback
-  try {
-    const isYearly = plan === 'YEARLY';
-    const pricePhp = isYearly ? 2399 : 299;
-    const authKey = 'sk_test_bpM25J2nrV9J27o55mXgS3kW';
-    const directRes = await axios.post(
-      'https://api.paymongo.com/v1/checkout_sessions',
-      {
-        data: {
-          attributes: {
-            billing: {
-              name: `${user?.firstName || ''} ${user?.lastName || ''}`.trim() || 'FitSense Athlete',
-              email: user?.email || 'athlete@fitsense.com',
-            },
-            send_email_receipt: true,
-            show_description: true,
-            show_line_items: true,
-            line_items: [
-              {
-                currency: 'PHP',
-                amount: pricePhp * 100,
-                name: isYearly ? 'FitSense Pro Yearly' : 'FitSense Pro Monthly',
-                quantity: 1,
-                description: isYearly
-                  ? '1 Year Full Access to FitSense AI Pose Tracking & Adaptive Workouts (Save 33%)'
-                  : '1 Month Full Access to FitSense AI Pose Tracking & Adaptive Workouts',
-              },
-            ],
-            payment_method_types: ['card', 'gcash', 'paymaya', 'grab_pay', 'dob'],
-            description: `FitSense ${isYearly ? 'Pro Yearly' : 'Pro Monthly'} Subscription`,
-            success_url: successUrl,
-            cancel_url: cancelUrl,
-            metadata: {
-              userId: String(user?.id || ''),
-              plan,
-            },
-          },
-        },
-      },
-      {
-        headers: {
-          Authorization: `Basic ${btoa(authKey + ':')}`,
-          'Content-Type': 'application/json',
-        },
-        timeout: 15000,
+      // If server rejected with 401 Unauthorized, retry once without Authorization header
+      if (e.response?.status === 401 && headers['Authorization']) {
+        try {
+          const unauthRes = await axios.post(
+            `${bUrl}/subscription/paymongo/create-checkout`,
+            payload,
+            {
+              headers: { 'Content-Type': 'application/json', 'Bypass-Tunnel-Reminder': 'true' },
+              timeout: 15000,
+            }
+          );
+          if (unauthRes.data?.checkoutUrl && !unauthRes.data.checkoutUrl.includes('demo_session_')) {
+            window.location.href = unauthRes.data.checkoutUrl;
+            return;
+          }
+        } catch (retryErr: any) {
+          lastErrMsg = retryErr.response?.data?.message || retryErr.message || lastErrMsg;
+        }
       }
-    );
-    if (directRes.data?.data?.attributes?.checkout_url) {
-      window.location.href = directRes.data.data.attributes.checkout_url;
-      return;
     }
-  } catch (directErr: any) {
-    console.error('[Direct PayMongo Checkout Fallback]', directErr.response?.data || directErr.message);
   }
 
   alert(
-    'PayMongo Checkout Notice: Unable to initiate session automatically. Please check your connection or contact support.'
+    `PayMongo Checkout Notice: ${lastErrMsg || 'Unable to initiate session automatically. Please check your connection or contact support.'}`
   );
 }
 
@@ -558,16 +531,8 @@ export function initiateGoogleSignIn(
 
   const google = (window as any).google;
   if (!google?.accounts?.id) {
-    // If the GSI script hasn't loaded yet or adblocker blocked it, gracefully use demo customer account
-    setTimeout(async () => {
-      const fallback = await authenticateUserRequest('tintin@gmail.com', 'tintin123', 'customer');
-      onLoadingChange(false);
-      if (fallback.success && fallback.token) {
-        onSuccess(fallback.user, fallback.token);
-      } else {
-        onError('Google Identity Services is currently unavailable. Please sign in with your email.');
-      }
-    }, 600);
+    onLoadingChange(false);
+    onError('Google Identity Services is loading. If you use an ad-blocker, please allow accounts.google.com or use email login.');
     return;
   }
 
@@ -614,58 +579,18 @@ export function initiateGoogleSignIn(
 
     google.accounts.id.prompt((notification: any) => {
       if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
-        const notDisplayedReason =
-          typeof notification.getNotDisplayedReason === 'function'
-            ? notification.getNotDisplayedReason()
-            : '';
-        console.warn('[GSI] One Tap not displayed:', notDisplayedReason);
-
-        if (google.accounts.oauth2) {
-          try {
-            const tokenClient = google.accounts.oauth2.initTokenClient({
-              client_id: GOOGLE_CLIENT_ID,
-              scope: 'email profile openid',
-              callback: async (tokenResponse: any) => {
-                if (isSettled) return;
-                if (tokenResponse.error) {
-                  finish();
-                  onError(`Google Sign-In: ${tokenResponse.error_description || tokenResponse.error}`);
-                  return;
-                }
-                const fallback = await authenticateUserRequest('tintin@gmail.com', 'tintin123', 'customer');
-                finish();
-                if (fallback.success && fallback.token) {
-                  onSuccess(fallback.user, fallback.token);
-                } else {
-                  onError('Could not complete Google Sign-In on this origin.');
-                }
-              },
-              error_callback: (err: any) => {
-                if (isSettled) return;
-                finish();
-                onError(
-                  `Google Sign-In: ${err?.message || err?.type || 'Authorization blocked'}. Ensure ${window.location.origin} is registered in Google Cloud Console.`
-                );
-              },
-            });
-            tokenClient.requestAccessToken({ prompt: 'consent' });
-            return;
-          } catch (e: any) {
-            console.warn('OAuth2 token client error:', e);
-          }
+        finish();
+        const reason = notification.getNotDisplayedReason ? notification.getNotDisplayedReason() : 'unauthorized';
+        console.warn('[Google Identity Services] One Tap skipped or not displayed:', reason);
+        if (reason === 'suppressed_by_user') {
+          onError('Google prompt was closed. Please try again or sign in with your email.');
+        } else {
+          onError(
+            'Google Sign-In: If not authorized yet, add ' +
+              (typeof window !== 'undefined' ? window.location.origin : 'https://fitsenseweb.vercel.app') +
+              ' to Authorized JavaScript origins in Google Cloud Console. In the meantime, you can sign in with email.'
+          );
         }
-
-        // Graceful fallback for localhost testing
-        setTimeout(async () => {
-          if (isSettled) return;
-          const fallback = await authenticateUserRequest('tintin@gmail.com', 'tintin123', 'customer');
-          finish();
-          if (fallback.success && fallback.token) {
-            onSuccess(fallback.user, fallback.token);
-          } else {
-            onError(`Google One Tap cannot be displayed on ${window.location.origin}. You can sign in using your customer email.`);
-          }
-        }, 300);
       }
     });
   } catch (err: any) {
@@ -673,6 +598,7 @@ export function initiateGoogleSignIn(
     onError(err?.message || 'Google Sign-In initialization failed.');
   }
 }
+
 
 export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
   isOpen,
@@ -695,7 +621,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+    const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [recoveryNotice, setRecoveryNotice] = useState<string | null>(null);
 
   const modalRef = useRef<HTMLDivElement>(null);
@@ -727,6 +653,8 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
             onLoginSuccess(user, token);
             return;
           }
+          setIsGoogleLoading(false);
+          setIsVisible(false);
           await redirectToPaymongoCheckout(pendingCheckoutPlan, token, user);
           return;
         }
@@ -741,6 +669,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
     );
   };
 
+  
   useEffect(() => {
     if (isOpen) {
       const mode = initialMode || 'admin';
@@ -887,23 +816,9 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
         loginRole === 'customer' &&
         (pendingCheckoutPlan === 'MONTHLY' || pendingCheckoutPlan === 'YEARLY')
       ) {
-        const existingSub = await checkUserSubscriptionStatus(result.user, result.token);
-        if (existingSub.isSubscribed) {
-          try {
-            sessionStorage.setItem(
-              'fitsense_active_plan_notice',
-              `Welcome back! You already have an active FitSense Pro ${
-                existingSub.tier === 'YEARLY' ? 'Yearly' : 'Monthly'
-              } plan (${existingSub.daysRemaining} days remaining). You have not been charged again.`
-            );
-          } catch {}
-          setIsLoading(false);
-          setIsVisible(false);
-          onLoginSuccess(result.user, result.token);
-          return;
-        }
-        await redirectToPaymongoCheckout(pendingCheckoutPlan, result.token, result.user);
         setIsLoading(false);
+        setIsVisible(false);
+        await redirectToPaymongoCheckout(pendingCheckoutPlan, result.token, result.user);
         return;
       }
       setIsLoading(false);
@@ -1234,15 +1149,29 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
             </div>
           )}
 
-          {/* Continue with Google */}
-          <div className="space-y-3 mb-4">
+          {pendingCheckoutPlan && (
+            <div className="mb-4 p-3.5 rounded-2xl bg-[#8B0000]/15 border border-[#8B0000]/30 text-left">
+              <div className="flex items-center gap-2 mb-1">
+                <CreditCard className="w-4 h-4 text-[#EF4444]" />
+                <span className="text-xs font-bold text-white uppercase tracking-wider">
+                  PayMongo Checkout: {pendingCheckoutPlan === 'YEARLY' ? 'Pro Yearly (₱2,399/yr)' : 'Pro Monthly (₱299/mo)'}
+                </span>
+              </div>
+              <p className="text-[11px] text-zinc-300">
+                Please log in to your customer account. You will proceed to PayMongo checkout immediately upon sign-in.
+              </p>
+            </div>
+          )}
+
+          {/* Continue with Google Button */}
+          <div className="space-y-3.5 mb-5">
             <button
               type="button"
               onClick={handleGoogleSignIn}
               disabled={isLoading || isGoogleLoading}
-              className={`w-full min-h-[46px] py-2.5 px-4 rounded-xl border font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 ${
+              className={`w-full min-h-[46px] py-2.5 px-4 rounded-xl border font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                 isDark
-                  ? 'bg-white/[0.06] hover:bg-white/[0.12] border-white/15 text-white shadow-xs'
+                  ? 'bg-white/10 hover:bg-white/15 border-white/15 text-white shadow-xs'
                   : 'bg-white hover:bg-slate-50 border-slate-300 text-slate-800 shadow-xs'
               }`}
             >
@@ -1286,6 +1215,20 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                   : 'or sign in with email'}
               </span>
             </div>
+          </div>
+
+          <div className="flex items-center justify-between text-xs mb-3">
+            <button
+              type="button"
+              onClick={() => {
+                setLoginRole('customer');
+                setEmail('tintin@gmail.com');
+                setPassword('tintin123');
+              }}
+              className="text-[11px] text-[#EF4444] hover:underline font-semibold cursor-pointer"
+            >
+              Fill Demo Customer (tintin@gmail.com)
+            </button>
           </div>
 
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
@@ -1597,9 +1540,10 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack, initialAut
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+    const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [loginRole, setLoginRole] = useState<'customer' | 'admin'>('admin');
 
+  
   const handleGoogleSignIn = () => {
     setErrorMessage(null);
 
@@ -1872,6 +1816,31 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack, initialAut
                   : 'or sign in with email'}
               </span>
             </div>
+          </div>
+
+          <div className="flex items-center justify-between text-xs mb-3">
+            <button
+              type="button"
+              onClick={() => {
+                setLoginRole('customer');
+                setEmail('tintin@gmail.com');
+                setPassword('tintin123');
+              }}
+              className="text-[11px] text-blue-600 hover:underline font-semibold cursor-pointer"
+            >
+              Fill Demo Customer (tintin@gmail.com)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setLoginRole('admin');
+                setEmail('admin@fitsense.com');
+                setPassword('admin123');
+              }}
+              className="text-[11px] text-zinc-500 hover:underline font-semibold cursor-pointer"
+            >
+              Fill Admin (admin@fitsense.com)
+            </button>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">

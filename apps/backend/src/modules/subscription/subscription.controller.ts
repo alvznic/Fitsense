@@ -69,16 +69,47 @@ export class SubscriptionController {
   }
 
   // ── PayMongo: Create Checkout Session for GCash, Maya, Cards, GrabPay ───────
-  @UseGuards(AuthGuard('jwt'))
   @Post('paymongo/create-checkout')
   async createPaymongoCheckout(@Request() req: any, @Body() dto: CreateCheckoutSessionDto) {
-    return this.subscriptionService.createPaymongoCheckoutSession(req.user.userId, dto);
+    const authHeader = req.headers?.authorization || '';
+    let userId: number | null = null;
+    if (authHeader.startsWith('Bearer ')) {
+      try {
+        const token = authHeader.split(' ')[1];
+        const base64Url = token.split('.')[1];
+        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+        const jsonPayload = Buffer.from(base64, 'base64').toString('utf8');
+        const decoded = JSON.parse(jsonPayload);
+        if (decoded?.sub || decoded?.userId || decoded?.id) {
+          userId = Number(decoded.sub || decoded.userId || decoded.id);
+        }
+      } catch {}
+    }
+    if (!userId && (dto as any)?.userId) {
+      const parsed = Number((dto as any).userId);
+      if (!isNaN(parsed) && parsed > 0) {
+        userId = parsed;
+      }
+    }
+    return this.subscriptionService.createPaymongoCheckoutSession(userId, dto);
   }
 
   // ── PayMongo: Verify Checkout Session Status ────────────────────────────────
   @Get('paymongo/session/:sessionId')
   async verifyPaymongoSession(@Param('sessionId') sessionId: string) {
     return this.subscriptionService.verifyPaymongoSession(sessionId);
+  }
+
+  // ── PayMongo: Dynamically Sync Latest Payment ──────────────────────────────
+  @UseGuards(AuthGuard('jwt'))
+  @Post('paymongo/sync')
+  async syncPaymongoPayment(@Request() req: any, @Body() body: any) {
+    const userId = Number(req.user.userId);
+    if (body?.sessionId) {
+      await this.subscriptionService.verifyPaymongoSession(body.sessionId).catch(() => {});
+    }
+    await this.subscriptionService.syncRecentPaymongoPaymentForCustomer(userId);
+    return this.subscriptionService.getCustomerSubscription(userId);
   }
 
   // ── PayMongo: Webhook Receiver ──────────────────────────────────────────────

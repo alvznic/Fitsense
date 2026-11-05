@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
 import axios from 'axios';
 import { PrismaService } from '../../database/prisma.service';
 import { SubscriptionPlanType, SubscribeDto, UpdateSubscriptionStatusDto, CreateCheckoutSessionDto } from './dto/subscribe.dto';
@@ -68,6 +68,8 @@ const SUBSCRIPTION_PLANS: PlanDefinition[] = [
 
 @Injectable()
 export class SubscriptionService {
+  private readonly logger = new Logger(SubscriptionService.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   getAvailablePlans(): { plans: PlanDefinition[]; allBenefits: string[] } {
@@ -78,7 +80,7 @@ export class SubscriptionService {
   }
 
   async getCustomerSubscription(userId: number) {
-    const customer = await this.prisma.customers.findFirst({
+    let customer = await this.prisma.customers.findFirst({
       where: { userid: userId },
     });
 
@@ -86,9 +88,25 @@ export class SubscriptionService {
       throw new NotFoundException('Customer profile not found');
     }
 
-    const now = new Date();
     let tier = (customer as any).subscriptionTier || 'FREE_TRIAL';
     let status = (customer as any).subscriptionStatus || 'TRIALING';
+
+    // If on Free Trial or Expired, dynamically check for any recent successful PayMongo payment
+    if (tier === 'FREE_TRIAL' || status === 'EXPIRED') {
+      try {
+        const synced = await this.syncRecentPaymongoPaymentForCustomer(userId);
+        if (synced) {
+          const updatedCustomer = await this.prisma.customers.findFirst({ where: { userid: userId } });
+          if (updatedCustomer) {
+            customer = updatedCustomer;
+            tier = (customer as any).subscriptionTier || tier;
+            status = (customer as any).subscriptionStatus || status;
+          }
+        }
+      } catch {}
+    }
+
+    const now = new Date();
     let trialStart = (customer as any).trialStartDate ? new Date((customer as any).trialStartDate) : customer.createdAt;
     let trialEnd = (customer as any).trialEndDate
       ? new Date((customer as any).trialEndDate)
@@ -198,18 +216,39 @@ export class SubscriptionService {
     }
 
     const currentSub = await this.getCustomerSubscription(userId);
+
+    // Downgrade protection: if user currently has active Pro Yearly, prevent accidental downgrade to Monthly
     if (
-      (currentSub.subscriptionTier === 'MONTHLY' || currentSub.subscriptionTier === 'YEARLY') &&
-      currentSub.subscriptionStatus === 'ACTIVE'
+      currentSub.subscriptionTier === SubscriptionPlanType.YEARLY &&
+      currentSub.subscriptionStatus === 'ACTIVE' &&
+      plan === SubscriptionPlanType.MONTHLY
     ) {
       throw new BadRequestException(
-        'Customer already has an active ' + currentSub.subscriptionTier + ' subscription. Duplicate subscriptions are not allowed.'
+        `You currently have an active FitSense Pro Yearly subscription (${currentSub.daysRemaining || 0} days remaining). You already have full access and do not need to purchase Monthly until your annual plan expires.`
       );
     }
 
     const now = new Date();
     const durationDays = plan === SubscriptionPlanType.YEARLY ? 365 : 30;
-    const subEnd = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000);
+
+    // Extend from existing active subscription end date if still valid, or start from now.
+    // If the user already has an active subscription (including upgrading from MONTHLY to YEARLY,
+    // or renewing their current tier), preserve all remaining days by stacking on top of subscriptionEndDate.
+    let baseDate = now;
+    const hasActiveSubscription =
+      currentSub.subscriptionEndDate &&
+      new Date(currentSub.subscriptionEndDate) > now &&
+      (currentSub.subscriptionStatus === 'ACTIVE' || (customer as any).subscriptionStatus === 'ACTIVE');
+
+    if (hasActiveSubscription && currentSub.subscriptionEndDate) {
+      baseDate = new Date(currentSub.subscriptionEndDate);
+    }
+    const subEnd = new Date(baseDate.getTime() + durationDays * 24 * 60 * 60 * 1000);
+
+    // Keep original subscriptionStartDate if they were already active, otherwise set to now
+    const subStart = hasActiveSubscription && (customer as any).subscriptionStartDate
+      ? (customer as any).subscriptionStartDate
+      : now;
 
     try {
       await this.prisma.customers.update({
@@ -217,16 +256,19 @@ export class SubscriptionService {
         data: {
           subscriptionTier: plan,
           subscriptionStatus: 'ACTIVE',
-          subscriptionStartDate: now,
+          subscriptionStartDate: subStart,
           subscriptionEndDate: subEnd,
           isSubscribed: true,
         } as any,
       });
     } catch (err: any) {
       console.warn('Prisma update fallback to raw SQL for subscribe:', err.message);
+      const diffMs = subEnd.getTime() - now.getTime();
+      const totalIntervalDays = Math.max(durationDays, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
       await this.prisma.$executeRawUnsafe(
-        `UPDATE "customers" SET "subscriptionTier" = $1, "subscriptionStatus" = 'ACTIVE', "isSubscribed" = true, "subscriptionStartDate" = NOW(), "subscriptionEndDate" = NOW() + INTERVAL '${durationDays} days' WHERE "id" = $2;`,
+        `UPDATE "customers" SET "subscriptionTier" = $1, "subscriptionStatus" = 'ACTIVE', "isSubscribed" = true, "subscriptionStartDate" = $2, "subscriptionEndDate" = NOW() + INTERVAL '${totalIntervalDays} days' WHERE "id" = $3;`,
         plan,
+        subStart,
         customer.id
       );
     }
@@ -277,24 +319,36 @@ export class SubscriptionService {
     return raw || 'sk_test_bpM25J2nrV9J27o55mXgS3kW';
   }
 
-  async createPaymongoCheckoutSession(userId: number, dto: CreateCheckoutSessionDto) {
-    const customer = await this.prisma.customers.findFirst({
-      where: { userid: userId },
-      include: { User: { select: { email: true } } },
-    });
+  async createPaymongoCheckoutSession(userId: number | null, dto: CreateCheckoutSessionDto) {
+    let customer: any = null;
+    if (userId) {
+      try {
+        customer = await this.prisma.customers.findFirst({
+          where: { userid: userId },
+          include: { User: { select: { email: true } } },
+        });
 
-    if (!customer) {
-      throw new NotFoundException('Customer profile not found');
-    }
+        if (customer) {
+          const currentSub = await this.getCustomerSubscription(userId);
 
-    const currentSub = await this.getCustomerSubscription(userId);
-    if (
-      (currentSub.subscriptionTier === 'MONTHLY' || currentSub.subscriptionTier === 'YEARLY') &&
-      currentSub.subscriptionStatus === 'ACTIVE'
-    ) {
-      throw new BadRequestException(
-        'Customer already has an active ' + currentSub.subscriptionTier + ' subscription. Duplicate subscriptions are not allowed.'
-      );
+          // Downgrade protection: Prevent creating a PayMongo checkout for Monthly if user is on active Yearly
+          if (
+            currentSub.subscriptionTier === SubscriptionPlanType.YEARLY &&
+            currentSub.subscriptionStatus === 'ACTIVE' &&
+            dto.plan === SubscriptionPlanType.MONTHLY
+          ) {
+            throw new BadRequestException(
+              `You already have an active FitSense Pro Yearly subscription (${currentSub.daysRemaining || 0} days remaining). You do not need to purchase Monthly until your annual plan expires.`
+            );
+          }
+
+          this.logger.log(
+            `Customer ${userId} creating PayMongo checkout session for ${dto.plan} (Current: ${currentSub.subscriptionTier}, Status: ${currentSub.subscriptionStatus})`
+          );
+        }
+      } catch (err: any) {
+        this.logger.warn(`Could not lookup customer ${userId} for checkout: ${err.message}`);
+      }
     }
 
     const isYearly = dto.plan === SubscriptionPlanType.YEARLY;
@@ -316,8 +370,8 @@ export class SubscriptionService {
         data: {
           attributes: {
             billing: {
-              name: (customer as any).name || `${customer.firstName || ''} ${customer.lastName || ''}`.trim() || 'FitSense Athlete',
-              email: customer.User?.email || 'athlete@fitsense.com',
+              name: customer ? ((customer as any).name || `${customer.firstName || ''} ${customer.lastName || ''}`.trim() || 'FitSense Athlete') : 'FitSense Athlete',
+              email: customer?.User?.email || 'athlete@fitsense.com',
             },
             send_email_receipt: true,
             show_description: true,
@@ -336,8 +390,8 @@ export class SubscriptionService {
             success_url: successUrl,
             cancel_url: cancelUrl,
             metadata: {
-              userId: String(userId),
-              customerId: String(customer.id),
+              userId: userId ? String(userId) : '',
+              customerId: customer?.id ? String(customer.id) : '',
               plan: dto.plan,
             },
           },
@@ -422,6 +476,97 @@ export class SubscriptionService {
     } catch (err: any) {
       const errMsg = err.response?.data?.errors?.[0]?.detail || err.message || 'Failed to verify PayMongo checkout';
       throw new BadRequestException(`PayMongo Verification Error: ${errMsg}`);
+    }
+  }
+
+  async syncRecentPaymongoPaymentForCustomer(userId: number): Promise<boolean> {
+    try {
+      const customer = await this.prisma.customers.findFirst({
+        where: { userid: userId },
+        include: { User: true },
+      });
+      if (!customer) return false;
+
+      const secretKey = this.getPaymongoSecretKey();
+      if (!secretKey) return false;
+
+      const authHeader = `Basic ${Buffer.from(secretKey + ':').toString('base64')}`;
+      const res = await axios.get('https://api.paymongo.com/v1/payments?limit=25', {
+        headers: { Authorization: authHeader },
+        timeout: 10000,
+      });
+
+      const payments = res.data?.data || [];
+      const userEmail = (customer.User?.email || '').toLowerCase().trim();
+      const customerName = `${customer.firstName || ''} ${customer.lastName || ''}`.toLowerCase().trim();
+
+      const matchingPayment = payments.find((p: any) => {
+        if (p.attributes?.status !== 'paid') return false;
+
+        const billingEmail = (p.attributes?.billing?.email || '').toLowerCase().trim();
+        const billingName = (p.attributes?.billing?.name || '').toLowerCase().trim();
+        const metaUserId = String(p.attributes?.metadata?.userId || '');
+        const metaCustomerId = String(p.attributes?.metadata?.customerId || '');
+
+        if (metaUserId && metaUserId === String(userId)) return true;
+        if (metaCustomerId && metaCustomerId === String(customer.id)) return true;
+        if (userEmail && billingEmail && userEmail === billingEmail) return true;
+        if (customerName && billingName && (customerName === billingName || billingName.includes(customerName) || customerName.includes(billingName))) return true;
+
+        return false;
+      });
+
+      if (matchingPayment) {
+        const amount = matchingPayment.attributes?.amount || 0;
+        const paidAtSeconds = matchingPayment.attributes?.paid_at;
+        const paidDate = paidAtSeconds ? new Date(paidAtSeconds * 1000) : new Date();
+
+        const isYearly = amount >= 200000 || (matchingPayment.attributes?.description || '').toLowerCase().includes('yearly');
+        const plan = isYearly ? SubscriptionPlanType.YEARLY : SubscriptionPlanType.MONTHLY;
+        const durationDays = isYearly ? 365 : 30;
+
+        const currentEnd = (customer as any).subscriptionEndDate ? new Date((customer as any).subscriptionEndDate) : null;
+        const isActive = (customer as any).subscriptionStatus === 'ACTIVE';
+
+        // Do not let a monthly payment downgrade an active yearly subscription that hasn't expired yet
+        if (
+          (customer as any).subscriptionTier === SubscriptionPlanType.YEARLY &&
+          isActive &&
+          currentEnd &&
+          currentEnd > paidDate &&
+          plan === SubscriptionPlanType.MONTHLY
+        ) {
+          this.logger.log(`[Dynamic PayMongo Sync] Preserved active Yearly plan for customer ${customer.id}; rejected monthly downgrade`);
+          return false;
+        }
+
+        // Preserve and stack remaining days if user has an active, unexpired subscription
+        let baseDate = paidDate;
+        if (currentEnd && currentEnd > paidDate && isActive) {
+          baseDate = currentEnd;
+        }
+        const expectedEnd = new Date(baseDate.getTime() + durationDays * 24 * 60 * 60 * 1000);
+
+        if (!currentEnd || currentEnd < paidDate || !isActive || (customer as any).subscriptionTier !== plan) {
+          const startDate = (customer as any).subscriptionStartDate && isActive ? (customer as any).subscriptionStartDate : paidDate;
+          await this.prisma.customers.update({
+            where: { id: customer.id },
+            data: {
+              subscriptionTier: plan,
+              subscriptionStatus: 'ACTIVE',
+              isSubscribed: true,
+              subscriptionStartDate: startDate,
+              subscriptionEndDate: expectedEnd,
+            } as any,
+          });
+          this.logger.log(`[Dynamic PayMongo Sync] Automatically activated ${plan} (expires: ${expectedEnd.toISOString()}) for customer ${customer.id} based on payment ${matchingPayment.id}`);
+          return true;
+        }
+      }
+      return false;
+    } catch (err: any) {
+      this.logger.warn(`[Dynamic PayMongo Sync] Error syncing for user ${userId}: ${err.message}`);
+      return false;
     }
   }
 
