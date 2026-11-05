@@ -687,6 +687,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   }, [currentUser, verifiedSub]);
   const isAlreadySubscribed = Boolean(customerSub?.isSubscribed);
 
+  const customerDisplayName = currentUser?.firstName
+    ? `${currentUser.firstName} ${currentUser.lastName || ''}`.trim()
+    : currentUser?.name || currentUser?.email?.split('@')[0] || 'Athlete';
+  const customerInitials = (
+    (currentUser?.firstName?.charAt(0) || '') + (currentUser?.lastName?.charAt(0) || '')
+  ).toUpperCase() || customerDisplayName.slice(0, 2).toUpperCase() || 'FA';
+  const customerFirstName = currentUser?.firstName || customerDisplayName.split(' ')[0];
+  const customerTier = customerSub?.tier || 'FREE_TRIAL';
+  const customerIsPaid = Boolean(customerSub?.isSubscribed);
+
   const handlePlanSelection = async (plan: 'MONTHLY' | 'YEARLY') => {
     const storedToken = localStorage.getItem('fitsense_admin_token') || '';
     const rawUser = localStorage.getItem('fitsense_admin_user');
@@ -872,18 +882,29 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   onClick={onNavigateToCustomer}
                   title="Go to Customer Dashboard"
                   aria-label="Go to Customer Dashboard"
-                  className={`group min-h-[38px] px-3.5 py-1.5 rounded-xl font-semibold text-xs tracking-wide inline-flex items-center gap-1.5 border transition-all duration-200 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E] cursor-pointer ${
+                  className={`flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border transition-all cursor-pointer select-none ${
                     isDark
-                      ? 'bg-[#C8102E]/25 hover:bg-[#C8102E] text-white border-[#EF4444]/55 hover:border-[#C8102E] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.25),0_0_20px_-6px_rgba(200,16,46,0.45)]'
-                      : 'bg-[#C8102E] hover:bg-[#a80d26] text-white border-[#C8102E] shadow-sm'
+                      ? 'bg-white/[0.08] hover:bg-white/[0.14] border-white/20 text-white shadow-sm'
+                      : 'bg-white hover:bg-slate-50 border-slate-300 text-slate-800 shadow-xs'
                   }`}
                 >
-                  <User
-                    className={`w-3.5 h-3.5 transition-colors ${
-                      isDark ? 'text-[#F87171] group-hover:text-white' : 'text-white'
-                    }`}
-                  />
-                  <span>Profile</span>
+                  <div className="relative w-8 h-8 rounded-full bg-gradient-to-br from-[#8B0000] to-red-700 text-white font-extrabold text-xs flex items-center justify-center shrink-0 border border-white/30">
+                    <span>{customerInitials}</span>
+                    <span
+                      className={`absolute bottom-0 right-0 w-2 h-2 rounded-full border border-[#0F172A] ${
+                        customerIsPaid ? 'bg-emerald-400' : 'bg-blue-400'
+                      }`}
+                    />
+                  </div>
+                  <div className="text-left hidden sm:block">
+                    <p className={`text-xs font-bold leading-tight ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                      {customerFirstName}
+                    </p>
+                    <p className="text-[10px] font-medium text-emerald-400 leading-tight">
+                      {customerIsPaid ? `Pro ${customerTier}` : '14-Day Trial'}
+                    </p>
+                  </div>
+                  <ChevronDown className="w-3.5 h-3.5 text-zinc-300 transition-transform hidden sm:block" />
                 </button>
               ) : (
                 <>
@@ -996,10 +1017,29 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       setMobileMenuOpen(false);
                       onNavigateToCustomer?.();
                     }}
-                    className="min-h-[42px] w-full px-4 py-2 rounded-xl bg-[#C8102E] hover:bg-[#a80d26] text-white font-semibold text-sm flex items-center justify-center gap-2 border border-white/20 transition-all cursor-pointer"
+                    className={`min-h-[44px] w-full px-4 py-2 rounded-xl flex items-center justify-between border transition-all cursor-pointer ${
+                      isDark
+                        ? 'bg-white/10 hover:bg-white/15 border-white/20 text-white'
+                        : 'bg-white hover:bg-slate-50 border-slate-300 text-slate-900'
+                    }`}
                   >
-                    <User className="w-4 h-4" />
-                    <span>Profile (Dashboard)</span>
+                    <div className="flex items-center gap-2.5">
+                      <div className="relative w-7 h-7 rounded-full bg-gradient-to-br from-[#8B0000] to-red-700 text-white font-extrabold text-xs flex items-center justify-center shrink-0 border border-white/30">
+                        <span>{customerInitials}</span>
+                        <span
+                          className={`absolute bottom-0 right-0 w-2 h-2 rounded-full border border-[#0F172A] ${
+                            customerIsPaid ? 'bg-emerald-400' : 'bg-blue-400'
+                          }`}
+                        />
+                      </div>
+                      <div className="text-left">
+                        <p className="text-xs font-bold leading-tight">{customerFirstName}</p>
+                        <p className="text-[10px] font-medium text-emerald-400 leading-tight">
+                          {customerIsPaid ? `Pro ${customerTier}` : '14-Day Trial'}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-xs text-zinc-400 font-medium">Dashboard →</span>
                   </button>
                 ) : (
                   <>
