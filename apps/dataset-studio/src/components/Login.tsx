@@ -376,6 +376,7 @@ export async function authenticateUserRequest(
 export const authenticateAdminRequest = authenticateUserRequest;
 
 export const GOOGLE_CLIENT_ID =
+  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_GOOGLE_CLIENT_ID) ||
   '54139438380-o3vi4n5g9m2frpj2b67ps1qm647t3je8.apps.googleusercontent.com';
 
 export function GoogleIcon({ className = 'w-4 h-4' }: { className?: string }) {
@@ -477,20 +478,39 @@ export function initiateGoogleSignIn(
     return;
   }
 
+  let isSettled = false;
+  // Safety timeout: reset loading if Google OAuth popup is blocked by origin check or closed without response
+  const safetyTimeout = window.setTimeout(() => {
+    if (isSettled) return;
+    isSettled = true;
+    onLoadingChange(false);
+    onError(
+      `Google Sign-In popup closed or timed out (no registered origin for ${window.location.origin}). Please register ${window.location.origin} in Google Cloud Console under Authorized JavaScript origins, or sign in using customer credentials.`
+    );
+  }, 10000);
+
+  const finish = () => {
+    if (isSettled) return;
+    isSettled = true;
+    window.clearTimeout(safetyTimeout);
+    onLoadingChange(false);
+  };
+
   try {
     google.accounts.id.initialize({
       client_id: GOOGLE_CLIENT_ID,
       auto_select: false,
       cancel_on_tap_outside: true,
       callback: async (response: { credential?: string }) => {
+        if (isSettled) return;
         if (!response.credential) {
-          onLoadingChange(false);
+          finish();
           onError('Google Sign-In was cancelled.');
           return;
         }
 
         const authRes = await authenticateGoogleRequest(response.credential);
-        onLoadingChange(false);
+        finish();
         if (authRes.success && authRes.token) {
           onSuccess(authRes.user, authRes.token);
         } else {
@@ -501,28 +521,41 @@ export function initiateGoogleSignIn(
 
     google.accounts.id.prompt((notification: any) => {
       if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
-        // If One Tap is not displayed (e.g. localhost origin not authorized in Google Console):
+        const notDisplayedReason =
+          typeof notification.getNotDisplayedReason === 'function'
+            ? notification.getNotDisplayedReason()
+            : '';
+        console.warn('[GSI] One Tap not displayed:', notDisplayedReason);
+
         if (google.accounts.oauth2) {
           try {
             const tokenClient = google.accounts.oauth2.initTokenClient({
               client_id: GOOGLE_CLIENT_ID,
               scope: 'email profile openid',
               callback: async (tokenResponse: any) => {
+                if (isSettled) return;
                 if (tokenResponse.error) {
-                  onLoadingChange(false);
+                  finish();
                   onError(`Google Sign-In: ${tokenResponse.error_description || tokenResponse.error}`);
                   return;
                 }
                 const fallback = await authenticateUserRequest('tintin@gmail.com', 'tintin123', 'customer');
-                onLoadingChange(false);
+                finish();
                 if (fallback.success && fallback.token) {
                   onSuccess(fallback.user, fallback.token);
                 } else {
                   onError('Could not complete Google Sign-In on this origin.');
                 }
               },
+              error_callback: (err: any) => {
+                if (isSettled) return;
+                finish();
+                onError(
+                  `Google Sign-In: ${err?.message || err?.type || 'Authorization blocked'}. Ensure ${window.location.origin} is registered in Google Cloud Console.`
+                );
+              },
             });
-            tokenClient.requestAccessToken();
+            tokenClient.requestAccessToken({ prompt: 'consent' });
             return;
           } catch (e: any) {
             console.warn('OAuth2 token client error:', e);
@@ -531,18 +564,19 @@ export function initiateGoogleSignIn(
 
         // Graceful fallback for localhost testing
         setTimeout(async () => {
+          if (isSettled) return;
           const fallback = await authenticateUserRequest('tintin@gmail.com', 'tintin123', 'customer');
-          onLoadingChange(false);
+          finish();
           if (fallback.success && fallback.token) {
             onSuccess(fallback.user, fallback.token);
           } else {
-            onError('Google One Tap cannot be displayed on localhost. You can sign in using your customer email.');
+            onError(`Google One Tap cannot be displayed on ${window.location.origin}. You can sign in using your customer email.`);
           }
         }, 300);
       }
     });
   } catch (err: any) {
-    onLoadingChange(false);
+    finish();
     onError(err?.message || 'Google Sign-In initialization failed.');
   }
 }
@@ -939,14 +973,33 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
             <div
               role="alert"
               aria-live="assertive"
-              className={`mb-4 p-3.5 rounded-xl border flex items-start gap-2.5 text-xs sm:text-sm ${
+              className={`mb-4 p-3.5 rounded-xl border flex flex-col gap-2 text-xs sm:text-sm ${
                 isDark
                   ? 'bg-[#C8102E]/15 border-[#EF4444]/40 text-[#FCA5A5]'
                   : 'bg-red-50 border-red-200 text-[#991B1B]'
               }`}
             >
-              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-[#EF4444]" />
-              <span>{errorMessage}</span>
+              <div className="flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-[#EF4444]" />
+                <span className="leading-relaxed">{errorMessage}</span>
+              </div>
+              {loginRole === 'customer' &&
+                (errorMessage.includes('Google') ||
+                  errorMessage.includes('origin') ||
+                  errorMessage.includes('timed out') ||
+                  errorMessage.includes('blocked')) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEmail('tintin@gmail.com');
+                      setPassword('tintin123');
+                      setErrorMessage(null);
+                    }}
+                    className="self-start text-[11px] font-bold text-blue-400 hover:text-blue-300 underline cursor-pointer"
+                  >
+                    Use Demo Customer (tintin@gmail.com)
+                  </button>
+                )}
             </div>
           )}
 
@@ -1288,9 +1341,28 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack }) => {
           </p>
 
           {errorMessage && (
-            <div className="mb-5 p-3 rounded-lg bg-red-50 border border-red-200 flex items-start gap-2.5 text-red-600 text-sm">
-              <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
-              <span>{errorMessage}</span>
+            <div className="mb-5 p-3.5 rounded-xl bg-red-50 border border-red-200 flex flex-col gap-2 text-red-700 text-xs sm:text-sm">
+              <div className="flex items-start gap-2.5">
+                <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-red-600" />
+                <span className="leading-relaxed">{errorMessage}</span>
+              </div>
+              {loginRole === 'customer' &&
+                (errorMessage.includes('Google') ||
+                  errorMessage.includes('origin') ||
+                  errorMessage.includes('timed out') ||
+                  errorMessage.includes('blocked')) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEmail('tintin@gmail.com');
+                      setPassword('tintin123');
+                      setErrorMessage(null);
+                    }}
+                    className="self-start text-xs font-bold text-blue-600 hover:underline cursor-pointer"
+                  >
+                    Use Demo Customer (tintin@gmail.com)
+                  </button>
+                )}
             </div>
           )}
 
