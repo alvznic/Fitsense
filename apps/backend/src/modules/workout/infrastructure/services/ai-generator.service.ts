@@ -409,6 +409,47 @@ export class AiGeneratorService {
       }
     }
 
+    // Industry Standard Pillar 2: Equipment-Aware Pre-Filtering
+    // Filter out exercises that require gear the athlete does not own.
+    // Bodyweight exercises are always accessible to every athlete.
+    const rawEquip = customerProfile.equipment;
+    const userEquipments: string[] = (
+      Array.isArray(rawEquip)
+        ? rawEquip
+        : typeof rawEquip === 'string'
+        ? rawEquip.split(',')
+        : []
+    ).map((eq: string) => eq.toLowerCase().trim()).filter(Boolean);
+
+    const hasFullGym = userEquipments.some((eq) => eq.includes('full gym') || eq.includes('commercial gym'));
+
+    if (userEquipments.length > 0 && !hasFullGym) {
+      const hasDumbbells = userEquipments.some((eq) => eq.includes('dumbbell'));
+      const hasBarbells = userEquipments.some((eq) => eq.includes('barbell'));
+      const hasKettlebells = userEquipments.some((eq) => eq.includes('kettlebell'));
+      const hasBands = userEquipments.some((eq) => eq.includes('band'));
+      const hasPullUp = userEquipments.some((eq) => eq.includes('pull-up') || eq.includes('pull up') || eq.includes('chin-up') || eq.includes('chin up'));
+
+      const equipFiltered = safeCatalog.filter((ex) => {
+        const exEquip = (ex.equipment || 'Bodyweight').toLowerCase();
+        if (exEquip.includes('bodyweight')) return true;
+        if (exEquip.includes('dumbbell') && hasDumbbells) return true;
+        if (exEquip.includes('barbell') && hasBarbells) return true;
+        if (exEquip.includes('kettlebell') && hasKettlebells) return true;
+        if (exEquip.includes('band') && hasBands) return true;
+        if (exEquip.includes('pull-up') && hasPullUp) return true;
+        return false;
+      });
+
+      if (equipFiltered.length >= 4) {
+        safeCatalog = equipFiltered;
+        this.logger.log(`Equipment Filtering Active: Filtered catalog to ${safeCatalog.length} exercises matching gear: [${userEquipments.join(', ')}]`);
+      } else {
+        this.logger.warn(`Severely constrained equipment catalog (${equipFiltered.length} left). Using available safe exercises.`);
+        safeCatalog = equipFiltered.length > 0 ? equipFiltered : safeCatalog;
+      }
+    }
+
     const formattedCatalog = safeCatalog
       .map(
         (e) =>
@@ -454,6 +495,15 @@ ${formattedCatalog}
       1. UPPER BODY ROUTINES MUST ONLY CONTAIN UPPER BODY EXERCISES (Chest, Back, Arms, Shoulders) and safe Core. NEVER substitute Lower Body movements (like Deadlifts, Squats, Glute Bridges, Lateral Walks) into an Upper Body routine!
       2. LOWER BODY ROUTINES MUST ONLY CONTAIN LOWER BODY EXERCISES (Quads, Hamstrings, Glutes, Calves) and safe Core. NEVER substitute Upper Body movements into a Lower Body routine!
       3. If injuries limit an area (e.g. Shoulder injury on an Upper Body day), you MUST use ONLY the safe Upper Body exercises provided in the catalog above (such as Banded Face Pulls, Banded Pull Aparts, Dumbbell Rows, Dumbbell Bicep Curls, Resistance Band Bicep Curls) plus safe Core. Do NOT inject leg exercises on an Upper Body day!
+
+      CRITICAL EQUIPMENT SELECTION CONSTRAINT (MANDATORY):
+      The user's available equipment is: "${equipment}".
+      You MUST ONLY choose exercises that use the equipment the user owns.
+      - If the user does NOT have Barbells, NEVER include any Barbell exercises.
+      - If the user does NOT have Dumbbells, NEVER include any Dumbbell exercises.
+      - If the user does NOT have Kettlebells, NEVER include any Kettlebell exercises.
+      - If the user does NOT have Resistance Bands, NEVER include any Resistance Band exercises.
+      - Bodyweight exercises are always accessible and acceptable.
 
       ${injuries.toLowerCase().includes('knee') ? "CRITICAL INJURY RULE: The user has a Knee injury. You MUST strictly AVOID ALL Squats, Lunges, Deadlifts (including Romanian Deadlifts), and jumping cardio. For Lower Body days, stick strictly to Banded Glute Bridges, Banded Lateral Walks, and Bodyweight Calf Raises. Use safe Upper Body and Core exercises." : ""}
       ${injuries.toLowerCase().includes('lower back') ? "CRITICAL INJURY RULE: The user has a Lower Back injury. You MUST strictly AVOID Deadlifts, Romanian Deadlifts, Barbell Back Squats, Bent-Over Rows, and Swings. Focus on supported exercises (e.g. Dumbbell Bench Press, Dumbbell Rows, Glute Bridges, Calf Raises, Bicep Curls) and core stability." : ""}

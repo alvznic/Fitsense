@@ -24,6 +24,16 @@ const INJURY_LIST = [
   { id: 'Ankles', label: 'Ankles', desc: 'Emphasizes stable, grounded athletic bases' },
 ];
 
+const EQUIPMENT_LIST = [
+  { id: 'Bodyweight only', label: 'Bodyweight Only', desc: 'No equipment needed · Calisthenics & core' },
+  { id: 'Dumbbells', label: 'Dumbbells', desc: 'Adjustable or fixed pairs for full-body strength' },
+  { id: 'Barbells', label: 'Barbells', desc: 'Olympic or standard barbell with weight plates' },
+  { id: 'Resistance Bands', label: 'Resistance Bands', desc: 'Loop or tube bands for progressive tension' },
+  { id: 'Kettlebells', label: 'Kettlebells', desc: 'Kettlebells for ballistic & compound strength' },
+  { id: 'Pull-up Bar', label: 'Pull-up Bar', desc: 'Doorway or wall-mounted pull-up bar' },
+  { id: 'Bench', label: 'Workout Bench', desc: 'Flat, incline, or adjustable exercise bench' },
+];
+
 const WEEK_DAYS_LIST = [
   { key: 'Monday', label: 'Monday', short: 'Mon' },
   { key: 'Tuesday', label: 'Tuesday', short: 'Tue' },
@@ -63,15 +73,17 @@ export default function WorkoutsTabScreen() {
   // Available training days from the user's profile
   const [availableDays, setAvailableDays] = useState<string[]>([]);
 
-  // User profile data & injuries for quick routine adaptation
+  // User profile data, injuries & equipment for quick routine adaptation
   const [userProfileData, setUserProfileData] = useState<any>(null);
   const [userInjuries, setUserInjuries] = useState<string[]>(['None']);
+  const [userEquipment, setUserEquipment] = useState<string[]>(['Bodyweight only']);
 
   // Routine Hub Modal & Quick Adjusters State
   const [isRoutineModalVisible, setIsRoutineModalVisible] = useState(false);
-  const [routineModalView, setRoutineModalView] = useState<'menu' | 'schedule' | 'injuries'>('menu');
+  const [routineModalView, setRoutineModalView] = useState<'menu' | 'schedule' | 'injuries' | 'equipment'>('menu');
   const [tempSelectedDays, setTempSelectedDays] = useState<string[]>([]);
   const [tempSelectedInjuries, setTempSelectedInjuries] = useState<string[]>([]);
+  const [tempSelectedEquipment, setTempSelectedEquipment] = useState<string[]>([]);
   const [isSavingPreferences, setIsSavingPreferences] = useState(false);
   
   // Exercise expansion state
@@ -279,6 +291,14 @@ export default function WorkoutsTabScreen() {
         } else {
           setUserInjuries(['None']);
         }
+        const rawEquip = profileRes.data?.equipment;
+        if (Array.isArray(rawEquip) && rawEquip.length > 0) {
+          setUserEquipment(rawEquip);
+        } else if (typeof rawEquip === 'string' && rawEquip.trim()) {
+          setUserEquipment(rawEquip.split(',').map((s: string) => s.trim()).filter(Boolean));
+        } else {
+          setUserEquipment(['Bodyweight only']);
+        }
       }
     } catch (error) {
       console.error('Error fetching plans:', error);
@@ -480,6 +500,75 @@ export default function WorkoutsTabScreen() {
       console.error("Failed to update injuries:", error?.response?.data || error);
       const msg = error?.response?.data?.message;
       const formattedMsg = Array.isArray(msg) ? msg.join(', ') : (msg || "Could not update injury protections. Please try again.");
+      Alert.alert("Update Failed", formattedMsg);
+    } finally {
+      setIsSavingPreferences(false);
+    }
+  };
+
+  const handleSaveEquipment = async () => {
+    try {
+      setIsSavingPreferences(true);
+      try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch {}
+
+      const finalEquipment = tempSelectedEquipment.length === 0 ? ['Bodyweight only'] : tempSelectedEquipment;
+
+      const payload = {
+        gender: userProfileData?.gender,
+        age: typeof userProfileData?.age === 'number' ? userProfileData.age : undefined,
+        weight: typeof userProfileData?.weight === 'number' ? userProfileData.weight : undefined,
+        weightUnit: userProfileData?.weightUnit || 'kg',
+        height: typeof userProfileData?.height === 'number' ? userProfileData.height : undefined,
+        goal: userProfileData?.goal || undefined,
+        fitnessLevel: typeof userProfileData?.fitnessLevel === 'number' ? userProfileData.fitnessLevel : undefined,
+        commitmentDays: availableDays.length,
+        equipment: finalEquipment,
+        availableDays: availableDays,
+        injuries: userInjuries.length > 0 ? userInjuries : ['None'],
+        workoutDuration: userProfileData?.workoutDuration || undefined,
+        targetAreas: Array.isArray(userProfileData?.targetAreas) ? userProfileData.targetAreas : [],
+        environment: userProfileData?.environment || undefined,
+        dislikes: Array.isArray(userProfileData?.dislikes) ? userProfileData.dislikes : [],
+        pacing: userProfileData?.pacing || undefined,
+      };
+      await api.post('/auth/onboarding', payload);
+
+      const genRes = await api.post('/workouts/generate', { forceRegenerate: true });
+      let updatedPlans: any[] = [];
+      if (Array.isArray(genRes.data)) {
+        updatedPlans = genRes.data;
+      } else if (genRes.data?.data && Array.isArray(genRes.data.data)) {
+        updatedPlans = genRes.data.data;
+      }
+
+      setUserEquipment(finalEquipment);
+      if (userProfileData) {
+        setUserProfileData({ ...userProfileData, equipment: finalEquipment });
+      }
+      if (updatedPlans.length > 0) {
+        setWeeklyPlans(updatedPlans);
+      }
+
+      DeviceEventEmitter.emit('WORKOUTS_UPDATED', {
+        availableDays: availableDays,
+        plans: updatedPlans,
+        targetDay: selectedDay,
+      });
+      DeviceEventEmitter.emit('profile_updated');
+
+      try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch {}
+      setIsRoutineModalVisible(false);
+      setRoutineModalView('menu');
+      await fetchPlans();
+
+      Alert.alert(
+        "Equipment Updated",
+        `Your gear has been updated (${finalEquipment.join(', ')}). Remaining days this week have been tailored to your equipment!`
+      );
+    } catch (error: any) {
+      console.error("Failed to update equipment:", error?.response?.data || error);
+      const msg = error?.response?.data?.message;
+      const formattedMsg = Array.isArray(msg) ? msg.join(', ') : (msg || "Could not update equipment. Please try again.");
       Alert.alert("Update Failed", formattedMsg);
     } finally {
       setIsSavingPreferences(false);
@@ -2114,6 +2203,29 @@ export default function WorkoutsTabScreen() {
                     <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
                   </TouchableOpacity>
 
+                  {/* Available Equipment Card */}
+                  <TouchableOpacity
+                    activeOpacity={0.75}
+                    onPress={() => {
+                      setTempSelectedEquipment([...userEquipment]);
+                      setRoutineModalView('equipment');
+                    }}
+                    className="flex-row items-center justify-between p-4 rounded-2xl bg-slate-50 border border-slate-200/70"
+                  >
+                    <View className="flex-row items-center flex-1 mr-2">
+                      <View className="w-11 h-11 rounded-2xl bg-indigo-50 border border-indigo-100 items-center justify-center mr-3.5">
+                        <Ionicons name="barbell" size={20} color="#6366F1" />
+                      </View>
+                      <View className="flex-1">
+                        <Text className="text-slate-900 font-extrabold text-sm">Available Equipment</Text>
+                        <Text className="text-slate-500 font-medium text-xs mt-0.5" numberOfLines={1}>
+                          {userEquipment.length > 0 ? userEquipment.join(', ') : 'Bodyweight only'}
+                        </Text>
+                      </View>
+                    </View>
+                    <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
+                  </TouchableOpacity>
+
                   {/* Regenerate AI Plan Card */}
                   <TouchableOpacity
                     activeOpacity={0.75}
@@ -2403,6 +2515,120 @@ export default function WorkoutsTabScreen() {
                       <Ionicons name="shield-checkmark" size={17} color="#FFFFFF" style={{ marginRight: 6 }} />
                       <Text className="text-white font-black text-xs uppercase tracking-wider">
                         Save & Adapt AI Protection
+                      </Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              </View>
+            )}
+
+            {/* View 4: Available Equipment Manager */}
+            {routineModalView === 'equipment' && (
+              <View>
+                <View className="flex-row items-center justify-between mb-2">
+                  <TouchableOpacity 
+                    onPress={() => setRoutineModalView('menu')}
+                    className="flex-row items-center py-1 pr-2"
+                  >
+                    <Ionicons name="chevron-back" size={18} color="#E61E4D" style={{ marginRight: 2 }} />
+                    <Text className="text-[#E61E4D] font-extrabold text-xs">Back</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity 
+                    onPress={() => setIsRoutineModalVisible(false)}
+                    className="w-8 h-8 rounded-full bg-slate-100 items-center justify-center"
+                  >
+                    <Ionicons name="close" size={18} color="#64748B" />
+                  </TouchableOpacity>
+                </View>
+
+                <Text className="text-slate-900 font-black text-xl">Available Equipment</Text>
+                <Text className="text-slate-400 text-xs font-medium mt-1 mb-3.5 leading-4">
+                  Select your available gear. Remaining days this week will automatically adapt to use only exercises with your selected equipment.
+                </Text>
+
+                <ScrollView className="max-h-[290px] mb-4" showsVerticalScrollIndicator={false}>
+                  <View className="gap-2">
+                    {EQUIPMENT_LIST.map((item) => {
+                      const isSelected = tempSelectedEquipment.some(
+                        (e) => e.toLowerCase().includes(item.id.toLowerCase())
+                      );
+
+                      return (
+                        <TouchableOpacity
+                          key={item.id}
+                          activeOpacity={0.8}
+                          onPress={() => {
+                            try { Haptics.selectionAsync(); } catch {}
+                            setTempSelectedEquipment((prev) => {
+                              const exists = prev.some((e) => e.toLowerCase().includes(item.id.toLowerCase()));
+                              if (item.id === 'Bodyweight only') {
+                                if (exists) {
+                                  const others = prev.filter((e) => !e.toLowerCase().includes('bodyweight'));
+                                  return others.length > 0 ? others : ['Bodyweight only'];
+                                } else {
+                                  return [...prev, 'Bodyweight only'];
+                                }
+                              } else {
+                                if (exists) {
+                                  const next = prev.filter((e) => !e.toLowerCase().includes(item.id.toLowerCase()));
+                                  return next.length === 0 ? ['Bodyweight only'] : next;
+                                } else {
+                                  const withoutOnlyBodyweight = prev.filter((e) => e.toLowerCase() !== 'bodyweight only');
+                                  return [...withoutOnlyBodyweight, item.id];
+                                }
+                              }
+                            });
+                          }}
+                          className={`p-3.5 rounded-2xl border ${
+                            isSelected 
+                              ? 'bg-rose-50/80 border-[#E61E4D]' 
+                              : 'bg-slate-50 border-slate-200/80'
+                          }`}
+                        >
+                          <View className="flex-row items-center justify-between">
+                            <View className="flex-row items-center flex-1 mr-2">
+                              <View 
+                                className={`w-6 h-6 rounded-full items-center justify-center mr-3 border ${
+                                  isSelected ? 'bg-[#E61E4D] border-[#E61E4D]' : 'bg-white border-slate-300'
+                                }`}
+                              >
+                                {isSelected && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
+                              </View>
+                              <View className="flex-1">
+                                <Text className={`font-extrabold text-sm ${isSelected ? 'text-slate-900' : 'text-slate-700'}`}>
+                                  {item.label}
+                                </Text>
+                                <Text className="text-slate-500 font-medium text-xs mt-0.5 leading-4">
+                                  {item.desc}
+                                </Text>
+                              </View>
+                            </View>
+
+                            {isSelected && (
+                              <View className="bg-[#FFF1F2] px-2 py-0.5 rounded-md border border-[#FECDD3] shrink-0">
+                                <Text className="text-[#E61E4D] font-extrabold text-[10px]">SELECTED</Text>
+                              </View>
+                            )}
+                          </View>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </ScrollView>
+
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  disabled={isSavingPreferences}
+                  onPress={handleSaveEquipment}
+                  className="w-full bg-[#E61E4D] py-4 rounded-2xl items-center justify-center flex-row shadow-md shadow-rose-500/25"
+                >
+                  {isSavingPreferences ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <>
+                      <Ionicons name="sparkles" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+                      <Text className="text-white font-black text-xs uppercase tracking-wider">
+                        Save & Update Remaining Days
                       </Text>
                     </>
                   )}
