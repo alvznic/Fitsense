@@ -135,6 +135,11 @@ export default function MembershipScreen() {
       : 14;
 
   const handleCreateCheckoutSession = async () => {
+    // If Yearly plan is the current active plan, do not allow checkout
+    if (isCurrentYearly && selectedPlan === 'YEARLY') {
+      return;
+    }
+
     if (isCurrentYearly && selectedPlan === 'MONTHLY') {
       Alert.alert(
         'Pro Yearly Active',
@@ -674,7 +679,9 @@ export default function MembershipScreen() {
               TOTAL DUE
             </Text>
             <Text className="text-slate-900 text-lg font-black" numberOfLines={1}>
-              {isCurrentYearly && selectedPlan === 'MONTHLY'
+              {isCurrentYearly && selectedPlan === 'YEARLY'
+                ? 'Current Plan ✓'
+                : isCurrentYearly && selectedPlan === 'MONTHLY'
                 ? '₱0 · Already Covered'
                 : selectedPlan === 'YEARLY'
                 ? `₱${yearlyPrice.toLocaleString()} / year`
@@ -683,7 +690,9 @@ export default function MembershipScreen() {
           </View>
           <View className="items-end shrink-0">
             <Text className="text-emerald-600 text-xs font-bold">
-              {isCurrentYearly && selectedPlan === 'MONTHLY'
+              {isCurrentYearly && selectedPlan === 'YEARLY'
+                ? `Active · ${daysRemaining} days left`
+                : isCurrentYearly && selectedPlan === 'MONTHLY'
                 ? `Pro Yearly active (${daysRemaining}d left)`
                 : selectedPlan === 'YEARLY' && isCurrentMonthly && daysRemaining > 0
                 ? `Includes +${daysRemaining}d from Monthly`
@@ -696,10 +705,12 @@ export default function MembershipScreen() {
 
         <TouchableOpacity
           activeOpacity={0.85}
-          disabled={isCheckoutLoading}
+          disabled={isCheckoutLoading || (isCurrentYearly && selectedPlan === 'YEARLY')}
           onPress={handleCreateCheckoutSession}
           className={`w-full py-3.5 sm:py-4 px-3 sm:px-4 rounded-2xl flex-row items-center justify-center shadow-md ${
-            isCurrentYearly && selectedPlan === 'MONTHLY'
+            isCurrentYearly && selectedPlan === 'YEARLY'
+              ? 'bg-slate-800 shadow-slate-900/20 opacity-80'
+              : isCurrentYearly && selectedPlan === 'MONTHLY'
               ? 'bg-slate-800 shadow-slate-900/20'
               : 'bg-[#E61E4D] active:bg-[#BE123C] shadow-red-500/25 disabled:opacity-60'
           }`}
@@ -714,9 +725,15 @@ export default function MembershipScreen() {
           ) : (
             <>
               <Ionicons
-                name={isCurrentYearly && selectedPlan === 'MONTHLY' ? 'shield-checkmark' : 'lock-closed'}
+                name={
+                  isCurrentYearly && selectedPlan === 'YEARLY'
+                    ? 'checkmark-circle'
+                    : isCurrentYearly && selectedPlan === 'MONTHLY'
+                    ? 'shield-checkmark'
+                    : 'lock-closed'
+                }
                 size={16}
-                color="#FFFFFF"
+                color={isCurrentYearly && selectedPlan === 'YEARLY' ? '#34D399' : '#FFFFFF'}
                 style={{ marginRight: 6 }}
               />
               <Text
@@ -724,10 +741,10 @@ export default function MembershipScreen() {
                 numberOfLines={1}
                 adjustsFontSizeToFit
               >
-                {isCurrentYearly && selectedPlan === 'MONTHLY'
+                {isCurrentYearly && selectedPlan === 'YEARLY'
+                  ? `Current Plan: Pro Yearly (${daysRemaining}d left)`
+                  : isCurrentYearly && selectedPlan === 'MONTHLY'
                   ? `Covered by Pro Yearly (${daysRemaining}d left)`
-                  : isCurrentYearly && selectedPlan === 'YEARLY'
-                  ? `Renew Pro Yearly (₱${yearlyPrice.toLocaleString()})`
                   : isCurrentMonthly && selectedPlan === 'MONTHLY'
                   ? `Renew Pro Monthly (₱${monthlyPrice.toLocaleString()})`
                   : isCurrentMonthly && selectedPlan === 'YEARLY'
