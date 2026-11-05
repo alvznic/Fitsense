@@ -615,44 +615,70 @@ export default function WorkoutsTabScreen() {
         return eq;
       });
 
-      const payload = {
-        gender: userProfileData?.gender,
-        age: typeof userProfileData?.age === 'number' ? userProfileData.age : undefined,
-        weight: typeof userProfileData?.weight === 'number' ? userProfileData.weight : undefined,
-        weightUnit: equipWeightUnit,
-        height: typeof userProfileData?.height === 'number' ? userProfileData.height : undefined,
-        goal: userProfileData?.goal || undefined,
-        fitnessLevel: typeof userProfileData?.fitnessLevel === 'number' ? userProfileData.fitnessLevel : undefined,
-        commitmentDays: availableDays.length,
-        equipment: finalEquipment,
-        availableDays: availableDays,
-        injuries: userInjuries.length > 0 ? userInjuries : ['None'],
-        workoutDuration: userProfileData?.workoutDuration || undefined,
-        targetAreas: Array.isArray(userProfileData?.targetAreas) ? userProfileData.targetAreas : [],
-        environment: userProfileData?.environment || undefined,
-        dislikes: Array.isArray(userProfileData?.dislikes) ? userProfileData.dislikes : [],
-        pacing: userProfileData?.pacing || undefined,
-      };
-      await api.post('/auth/onboarding', payload);
+      const parsedWeight = typeof userProfileData?.weight === 'number'
+        ? userProfileData.weight
+        : parseFloat(userProfileData?.weight) || undefined;
+      const parsedHeight = typeof userProfileData?.height === 'number'
+        ? userProfileData.height
+        : parseFloat(userProfileData?.height) || undefined;
+      const parsedAge = typeof userProfileData?.age === 'number'
+        ? userProfileData.age
+        : parseInt(userProfileData?.age, 10) || undefined;
+      const parsedFitness = typeof userProfileData?.fitnessLevel === 'number'
+        ? userProfileData.fitnessLevel
+        : parseInt(userProfileData?.fitnessLevel, 10) || 3;
 
-      const genRes = await api.post('/workouts/generate', { forceRegenerate: true });
-      let updatedPlans: any[] = [];
-      if (Array.isArray(genRes.data)) {
-        updatedPlans = genRes.data;
-      } else if (genRes.data?.data && Array.isArray(genRes.data.data)) {
-        updatedPlans = genRes.data.data;
-      }
+      const validDays = Array.isArray(availableDays) && availableDays.length > 0
+        ? availableDays
+        : (Array.isArray(userProfileData?.availableDays) && userProfileData.availableDays.length > 0
+            ? userProfileData.availableDays
+            : ['Monday', 'Wednesday', 'Friday']);
+
+      const payload: Record<string, any> = {
+        equipment: finalEquipment,
+        weightUnit: equipWeightUnit || 'kg',
+        commitmentDays: validDays.length,
+        availableDays: validDays,
+        injuries: Array.isArray(userInjuries) && userInjuries.length > 0 ? userInjuries : ['None'],
+      };
+
+      if (userProfileData?.gender && typeof userProfileData.gender === 'string') payload.gender = userProfileData.gender;
+      if (typeof parsedAge === 'number' && !isNaN(parsedAge)) payload.age = parsedAge;
+      if (typeof parsedWeight === 'number' && !isNaN(parsedWeight)) payload.weight = parsedWeight;
+      if (typeof parsedHeight === 'number' && !isNaN(parsedHeight)) payload.height = parsedHeight;
+      if (userProfileData?.goal && typeof userProfileData.goal === 'string') payload.goal = userProfileData.goal;
+      if (typeof parsedFitness === 'number' && !isNaN(parsedFitness)) payload.fitnessLevel = parsedFitness;
+      if (userProfileData?.workoutDuration && typeof userProfileData.workoutDuration === 'string') payload.workoutDuration = userProfileData.workoutDuration;
+      if (Array.isArray(userProfileData?.targetAreas) && userProfileData.targetAreas.length > 0) payload.targetAreas = userProfileData.targetAreas;
+      if (userProfileData?.environment && typeof userProfileData.environment === 'string') payload.environment = userProfileData.environment;
+      if (Array.isArray(userProfileData?.dislikes) && userProfileData.dislikes.length > 0) payload.dislikes = userProfileData.dislikes;
+      if (userProfileData?.pacing && typeof userProfileData.pacing === 'string') payload.pacing = userProfileData.pacing;
+
+      await api.post('/auth/onboarding', payload);
 
       setUserEquipment(finalEquipment);
       if (userProfileData) {
         setUserProfileData({ ...userProfileData, equipment: finalEquipment, weightUnit: equipWeightUnit });
       }
+
+      let updatedPlans: any[] = [];
+      try {
+        const genRes = await api.post('/workouts/generate', { forceRegenerate: true });
+        if (Array.isArray(genRes.data)) {
+          updatedPlans = genRes.data;
+        } else if (genRes.data?.data && Array.isArray(genRes.data.data)) {
+          updatedPlans = genRes.data.data;
+        }
+      } catch (genErr) {
+        console.warn('AI routine generation notice:', genErr);
+      }
+
       if (updatedPlans.length > 0) {
         setWeeklyPlans(updatedPlans);
       }
 
       DeviceEventEmitter.emit('WORKOUTS_UPDATED', {
-        availableDays: availableDays,
+        availableDays: validDays,
         plans: updatedPlans,
         targetDay: selectedDay,
       });
@@ -661,7 +687,7 @@ export default function WorkoutsTabScreen() {
       try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch {}
       setIsRoutineModalVisible(false);
       setRoutineModalView('menu');
-      await fetchPlans();
+      fetchPlans().catch(() => {});
 
       Alert.alert(
         "Equipment Updated",
@@ -2233,7 +2259,7 @@ export default function WorkoutsTabScreen() {
             className="flex-1"
           />
 
-          <View className="bg-white rounded-t-[32px] px-6 pt-3 pb-9 max-h-[88%] shadow-2xl">
+          <View className="bg-white rounded-t-[32px] px-6 pt-3 pb-8 max-h-[92%] shadow-2xl">
             {/* Grab Handle */}
             <View className="w-12 h-1.5 rounded-full bg-slate-200 self-center mb-3" />
 
@@ -2643,8 +2669,8 @@ export default function WorkoutsTabScreen() {
                           setEquipWeightUnit('kg');
                         }}
                         style={{
-                          paddingHorizontal: 10,
-                          paddingVertical: 3,
+                          paddingHorizontal: 12,
+                          paddingVertical: 4,
                           borderRadius: 999,
                           backgroundColor: equipWeightUnit === 'kg' ? '#E61E4D' : 'transparent',
                         }}
@@ -2660,8 +2686,8 @@ export default function WorkoutsTabScreen() {
                           setEquipWeightUnit('lbs');
                         }}
                         style={{
-                          paddingHorizontal: 10,
-                          paddingVertical: 3,
+                          paddingHorizontal: 12,
+                          paddingVertical: 4,
                           borderRadius: 999,
                           backgroundColor: equipWeightUnit === 'lbs' ? '#E61E4D' : 'transparent',
                         }}
@@ -2682,12 +2708,16 @@ export default function WorkoutsTabScreen() {
                 </View>
 
                 <Text className="text-slate-900 font-black text-xl">Available Equipment</Text>
-                <Text className="text-slate-400 text-xs font-medium mt-1 mb-3.5 leading-4">
-                  Select your available gear and weights. Remaining days this week will automatically adapt to your equipment and sizes.
+                <Text className="text-slate-400 text-xs font-medium mt-1 mb-3 leading-4">
+                  Select your available gear and weights. Remaining days this week will automatically adapt to your equipment.
                 </Text>
 
-                <ScrollView className="max-h-[360px] mb-4" showsVerticalScrollIndicator={false} nestedScrollEnabled={true}>
-                  <View className="gap-2.5">
+                <ScrollView 
+                  style={{ maxHeight: 370 }}
+                  showsVerticalScrollIndicator={true}
+                  keyboardShouldPersistTaps="handled"
+                >
+                  <View className="gap-2.5 pb-2">
                     {EQUIPMENT_LIST.map((item) => {
                       const isSelected = tempSelectedEquipment.some(
                         (e) => e.toLowerCase().includes(item.id.toLowerCase())
@@ -2753,12 +2783,12 @@ export default function WorkoutsTabScreen() {
                             )}
                           </TouchableOpacity>
 
-                          {/* Dumbbells Weight Picker */}
+                          {/* Dumbbells Weight Grid */}
                           {item.id === 'Dumbbells' && isSelected && (
                             <View className="mt-3 pt-3 border-t border-rose-200/70">
                               <View className="flex-row items-center justify-between mb-1">
                                 <Text className="text-slate-900 font-extrabold text-xs">
-                                  Dumbbell Pairs Available ({equipWeightUnit.toUpperCase()})
+                                  Dumbbell Pairs ({equipWeightUnit.toUpperCase()})
                                 </Text>
                                 {selectedDumbbells.length > 0 && (
                                   <Text className="text-[#E61E4D] font-extrabold text-[10px]">
@@ -2769,12 +2799,7 @@ export default function WorkoutsTabScreen() {
                               <Text className="text-slate-400 text-[10px] font-medium mb-2.5">
                                 Tap weights you currently own
                               </Text>
-                              <ScrollView
-                                horizontal
-                                showsHorizontalScrollIndicator={false}
-                                nestedScrollEnabled={true}
-                                className="flex-row py-0.5"
-                              >
+                              <View className="flex-row flex-wrap">
                                 {(equipWeightUnit === 'kg' ? DUMBBELL_SIZES_KG : DUMBBELL_SIZES_LBS).map((w) => {
                                   const sel = selectedDumbbells.includes(w);
                                   return (
@@ -2786,7 +2811,7 @@ export default function WorkoutsTabScreen() {
                                         backgroundColor: sel ? '#0F172A' : '#FFFFFF',
                                         borderColor: sel ? '#0F172A' : '#CBD5E1',
                                       }}
-                                      className="mr-2 w-12 h-12 rounded-full items-center justify-center border-2 shadow-xs"
+                                      className="mr-2 mb-2 w-11 h-11 rounded-full items-center justify-center border-2 shadow-xs"
                                     >
                                       <Text
                                         style={{ color: sel ? '#FFFFFF' : '#334155' }}
@@ -2797,11 +2822,11 @@ export default function WorkoutsTabScreen() {
                                     </TouchableOpacity>
                                   );
                                 })}
-                              </ScrollView>
+                              </View>
                             </View>
                           )}
 
-                          {/* Kettlebells Weight Picker */}
+                          {/* Kettlebells Weight Grid */}
                           {item.id === 'Kettlebells' && isSelected && (
                             <View className="mt-3 pt-3 border-t border-rose-200/70">
                               <View className="flex-row items-center justify-between mb-1">
@@ -2815,14 +2840,9 @@ export default function WorkoutsTabScreen() {
                                 )}
                               </View>
                               <Text className="text-slate-400 text-[10px] font-medium mb-2.5">
-                                Tap weights you currently own
+                                Tap sizes you currently own
                               </Text>
-                              <ScrollView
-                                horizontal
-                                showsHorizontalScrollIndicator={false}
-                                nestedScrollEnabled={true}
-                                className="flex-row py-0.5"
-                              >
+                              <View className="flex-row flex-wrap">
                                 {(equipWeightUnit === 'kg' ? KETTLEBELL_SIZES_KG : KETTLEBELL_SIZES_LBS).map((w) => {
                                   const sel = selectedKettlebells.includes(w);
                                   return (
@@ -2834,7 +2854,7 @@ export default function WorkoutsTabScreen() {
                                         backgroundColor: sel ? '#0F172A' : '#FFFFFF',
                                         borderColor: sel ? '#0F172A' : '#CBD5E1',
                                       }}
-                                      className="mr-2 w-12 h-12 rounded-full items-center justify-center border-2 shadow-xs"
+                                      className="mr-2 mb-2 w-11 h-11 rounded-full items-center justify-center border-2 shadow-xs"
                                     >
                                       <Text
                                         style={{ color: sel ? '#FFFFFF' : '#334155' }}
@@ -2845,7 +2865,7 @@ export default function WorkoutsTabScreen() {
                                     </TouchableOpacity>
                                   );
                                 })}
-                              </ScrollView>
+                              </View>
                             </View>
                           )}
                         </View>
@@ -2854,23 +2874,26 @@ export default function WorkoutsTabScreen() {
                   </View>
                 </ScrollView>
 
-                <TouchableOpacity
-                  activeOpacity={0.85}
-                  disabled={isSavingPreferences}
-                  onPress={handleSaveEquipment}
-                  className="w-full bg-[#E61E4D] py-4 rounded-2xl items-center justify-center flex-row shadow-md shadow-rose-500/25"
-                >
-                  {isSavingPreferences ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <>
-                      <Ionicons name="sparkles" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
-                      <Text className="text-white font-black text-xs uppercase tracking-wider">
-                        Save & Update Remaining Days
-                      </Text>
-                    </>
-                  )}
-                </TouchableOpacity>
+                {/* Docked Save Button */}
+                <View style={{ paddingTop: 10 }}>
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    disabled={isSavingPreferences}
+                    onPress={handleSaveEquipment}
+                    className="w-full bg-[#E61E4D] py-4 rounded-2xl items-center justify-center flex-row shadow-md shadow-rose-500/25"
+                  >
+                    {isSavingPreferences ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <>
+                        <Ionicons name="sparkles" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+                        <Text className="text-white font-black text-xs uppercase tracking-wider">
+                          Save & Update Remaining Days
+                        </Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
+                </View>
               </View>
             )}
           </View>
