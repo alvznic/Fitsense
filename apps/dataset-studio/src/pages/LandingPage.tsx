@@ -516,6 +516,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [loginModalMode, setLoginModalMode] = useState<'customer' | 'admin'>('admin');
+  const [loginModalAuthMode, setLoginModalAuthMode] = useState<'login' | 'register'>('login');
   const [activeNavSection, setActiveNavSection] = useState('home');
   const [scrollProgress, setScrollProgress] = useState(0);
   const [heroParallaxY, setHeroParallaxY] = useState(0);
@@ -703,9 +704,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
   const openLoginModal = (
     mode: 'customer' | 'admin' = 'admin',
-    checkoutPlan: 'MONTHLY' | 'YEARLY' | null = null
+    checkoutPlan: 'MONTHLY' | 'YEARLY' | null = null,
+    authMode: 'login' | 'register' = 'login'
   ) => {
     setLoginModalMode(mode);
+    setLoginModalAuthMode(authMode);
     setPendingCheckoutPlan(checkoutPlan);
     setMobileMenuOpen(false);
     setIsLoginModalOpen(true);
@@ -867,26 +870,29 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <button
                   type="button"
                   onClick={onNavigateToCustomer}
-                  className={`group min-h-[38px] px-3.5 py-1.5 rounded-xl font-semibold text-xs tracking-wide inline-flex items-center gap-1.5 border transition-all duration-200 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 cursor-pointer ${
+                  className={`group min-h-[38px] px-3.5 py-1.5 rounded-xl font-semibold text-xs tracking-wide inline-flex items-center gap-1.5 border transition-all duration-200 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E] cursor-pointer ${
                     isDark
-                      ? 'bg-blue-600/25 hover:bg-blue-600 text-white border-blue-400/50 shadow-[0_0_20px_-6px_rgba(37,99,235,0.45)]'
-                      : 'bg-blue-600 hover:bg-blue-700 text-white border-blue-600 shadow-sm'
+                      ? 'bg-[#C8102E]/25 hover:bg-[#C8102E] text-white border-[#EF4444]/55 hover:border-[#C8102E] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.25),0_0_20px_-6px_rgba(200,16,46,0.45)]'
+                      : 'bg-[#C8102E] hover:bg-[#a80d26] text-white border-[#C8102E] shadow-sm'
                   }`}
                 >
-                  <User className="w-3.5 h-3.5" />
+                  <User
+                    className={`w-3.5 h-3.5 transition-colors ${isDark ? 'text-[#F87171] group-hover:text-white' : 'text-white'
+                      }`}
+                  />
                   <span>Customer Portal</span>
                 </button>
               ) : (
                 <a
                   href="#customer"
                   onClick={handleCustomerClick}
-                  className={`group min-h-[38px] px-3.5 py-1.5 rounded-xl font-semibold text-xs tracking-wide inline-flex items-center gap-1.5 border transition-all duration-200 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500 ${isDark
-                    ? 'bg-blue-600/20 hover:bg-blue-600/35 text-blue-300 hover:text-white border-blue-500/40 hover:border-blue-400 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.15)]'
-                    : 'bg-blue-50 hover:bg-blue-100 text-blue-700 hover:text-blue-800 border-blue-200 shadow-sm'
+                  className={`group min-h-[38px] px-3.5 py-1.5 rounded-xl font-semibold text-xs tracking-wide inline-flex items-center gap-1.5 border transition-all duration-200 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E] ${isDark
+                    ? 'bg-[#C8102E]/25 hover:bg-[#C8102E] text-white border-[#EF4444]/55 hover:border-[#C8102E] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.25),0_0_20px_-6px_rgba(200,16,46,0.45)]'
+                    : 'bg-[#C8102E] hover:bg-[#a80d26] text-white border-[#C8102E] shadow-sm'
                     }`}
                 >
                   <User
-                    className={`w-3.5 h-3.5 transition-colors ${isDark ? 'text-blue-400 group-hover:text-white' : 'text-blue-600'
+                    className={`w-3.5 h-3.5 transition-colors ${isDark ? 'text-[#F87171] group-hover:text-white' : 'text-white'
                       }`}
                   />
                   <span>Customer Login</span>
@@ -981,7 +987,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       setMobileMenuOpen(false);
                       onNavigateToCustomer?.();
                     }}
-                    className="min-h-[42px] w-full px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm flex items-center justify-center gap-2 border border-blue-400/30 transition-all cursor-pointer"
+                    className="min-h-[42px] w-full px-4 py-2 rounded-xl bg-[#C8102E] hover:bg-[#a80d26] text-white font-semibold text-sm flex items-center justify-center gap-2 border border-white/20 transition-all cursor-pointer"
                   >
                     <User className="w-4 h-4" />
                     <span>Customer Portal</span>
@@ -990,7 +996,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   <a
                     href="#customer"
                     onClick={handleCustomerClick}
-                    className="min-h-[42px] w-full px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm flex items-center justify-center gap-2 border border-blue-400/30 transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"
+                    className="min-h-[42px] w-full px-4 py-2 rounded-xl bg-[#C8102E] hover:bg-[#a80d26] text-white font-semibold text-sm flex items-center justify-center gap-2 border border-white/20 transition-all focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#C8102E]"
                   >
                     <User className="w-4 h-4" />
                     <span>Customer Login</span>
@@ -2432,7 +2438,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               {/* Card 1: 14-Day Free Trial */}
               <RevealBlock delayMs={50} className="flex">
                 <div
-                  className={`w-full rounded-2xl border p-7 sm:p-8 flex flex-col justify-between transition-all duration-300 hover:border-blue-500/40 ${
+                  className={`w-full rounded-2xl border p-7 sm:p-8 flex flex-col justify-between transition-all duration-300 hover:border-[#C8102E]/40 ${
                     isDark
                       ? 'bg-[#131318] border-white/10 shadow-lg'
                       : 'bg-slate-50 border-slate-200 shadow-md'
@@ -2440,7 +2446,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 mb-4">
-                      <span className="px-3 py-1 rounded-full text-xs font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/30 flex items-center gap-1.5">
+                      <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#C8102E]/10 text-[#F87171] border border-[#C8102E]/30 flex items-center gap-1.5">
                         <Clock className="w-3.5 h-3.5" />
                         14-Day Free Trial
                       </span>
@@ -2462,7 +2468,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     </div>
 
                     <div className="space-y-3 pt-5 border-t border-white/10">
-                      <p className="text-xs font-bold uppercase tracking-wider text-blue-400">
+                      <p className="text-xs font-bold uppercase tracking-wider text-[#EF4444]">
                         What You Get:
                       </p>
                       {[
@@ -2473,7 +2479,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         'Workout Logging & Calorie Burn Analytics',
                       ].map((item, idx) => (
                         <div key={idx} className="flex items-start gap-2.5 text-xs text-zinc-300">
-                          <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
+                          <CheckCircle2 className="w-4 h-4 text-[#EF4444] shrink-0 mt-0.5" />
                           <span>{item}</span>
                         </div>
                       ))}
@@ -2494,7 +2500,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       <button
                         type="button"
                         onClick={onNavigateToCustomer}
-                        className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 hover:bg-blue-500 text-white transition-colors shadow-md text-center block"
+                        className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-[#C8102E] hover:bg-[#a80d26] text-white transition-colors shadow-md text-center block cursor-pointer"
                       >
                         Go to Customer Portal
                       </button>
@@ -2502,7 +2508,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       <button
                         type="button"
                         onClick={() => openLoginModal('customer')}
-                        className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-blue-600 hover:bg-blue-500 text-white transition-colors shadow-md text-center block"
+                        className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-[#C8102E] hover:bg-[#a80d26] text-white transition-colors shadow-md text-center block cursor-pointer"
                       >
                         Start 14-Day Free Trial
                       </button>
@@ -3085,6 +3091,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       <AdminLoginModal
         isOpen={isLoginModalOpen}
         initialMode={loginModalMode}
+        initialAuthMode={loginModalAuthMode}
         pendingCheckoutPlan={pendingCheckoutPlan}
         onClose={() => {
           setIsLoginModalOpen(false);
