@@ -72,6 +72,51 @@ export function parseExerciseWeightKg(weightStr: string = '', exerciseName: stri
   return 10;
 }
 
+export function findMatchingPrescribedExercise(
+  prescribedList: any[],
+  exerciseName: string,
+  workoutExerciseId?: number | null
+): any | null {
+  if (!Array.isArray(prescribedList) || prescribedList.length === 0) return null;
+
+  if (workoutExerciseId) {
+    const byId = prescribedList.find((p) => p.id === workoutExerciseId);
+    if (byId) return byId;
+  }
+
+  const cleanName = (exerciseName || '').trim().toLowerCase();
+  if (!cleanName) return null;
+
+  // 1. Exact match
+  const exact = prescribedList.find(
+    (p) => (p.name || p.exerciseName || '').trim().toLowerCase() === cleanName
+  );
+  if (exact) return exact;
+
+  // 2. Normalized match (stripping equipment words/prefixes)
+  const stripEquip = (str: string) =>
+    str
+      .toLowerCase()
+      .replace(/\b(dumbbell|dumbbells|barbell|barbells|kettlebell|kettlebells|bodyweight|cable|machine|band|bands|weighted)\b/g, '')
+      .replace(/[^a-z0-9]/g, '')
+      .trim();
+
+  const cleanStripped = stripEquip(cleanName);
+  if (cleanStripped.length >= 3) {
+    const norm = prescribedList.find((p) => {
+      const pStripped = stripEquip(p.name || p.exerciseName || '');
+      return (
+        pStripped === cleanStripped ||
+        (pStripped.length >= 3 && cleanStripped.includes(pStripped)) ||
+        (cleanStripped.length >= 3 && pStripped.includes(cleanStripped))
+      );
+    });
+    if (norm) return norm;
+  }
+
+  return null;
+}
+
 const MOVEMENT_BIOMECHANICS_MAP: Record<string, { mastered: string; proficient: string; needsFocus: string }> = {
   'dumbbell lateral raises': {
     mastered: 'Good form! Keep it up! Zero movement violations detected by camera.',
@@ -559,17 +604,20 @@ export default function HistoryScreen() {
             d.lastCompletedDate = dates[0];
           }
 
-          const exAgg = new Map<string, { sets: number; reps: number; accuracies: number[]; lastDate?: string }>();
+          const exAgg = new Map<string, { sets: number; reps: number; accuracies: number[]; lastDate?: string; workoutExerciseId?: number }>();
           for (const sess of sList) {
             for (const ex of sess.exercises) {
               if (!exAgg.has(ex.exerciseName)) {
-                exAgg.set(ex.exerciseName, { sets: 0, reps: 0, accuracies: [], lastDate: sess.date });
+                exAgg.set(ex.exerciseName, { sets: 0, reps: 0, accuracies: [], lastDate: sess.date, workoutExerciseId: ex.workoutExerciseId });
               }
               const val = exAgg.get(ex.exerciseName)!;
               val.sets += 1;
-              val.reps += ex.repsCompleted || 10;
+              val.reps += ex.repsCompleted || 0;
               val.accuracies.push(ex.accuracyScore || 85);
               if (sess.date) val.lastDate = sess.date;
+              if (ex.workoutExerciseId && !val.workoutExerciseId) {
+                val.workoutExerciseId = ex.workoutExerciseId;
+              }
             }
           }
 
@@ -577,6 +625,7 @@ export default function HistoryScreen() {
             const sessionWithPlan = sList.find((s) => s.workoutPlan?.exercises && s.workoutPlan.exercises.length > 0);
             if (sessionWithPlan) {
               d.prescribedExercises = sessionWithPlan.workoutPlan.exercises.map((e: any) => ({
+                id: e.id,
                 name: e.name,
                 sets: e.sets,
                 reps: e.reps,
@@ -587,17 +636,31 @@ export default function HistoryScreen() {
           }
 
           d.exercisesDone = Array.from(exAgg.entries()).map(([name, val]) => {
-            const matchedPex = d.prescribedExercises.find(
-              (p) => p.name.trim().toLowerCase() === name.trim().toLowerCase()
-            );
-            const targetSets = matchedPex?.sets || null;
-            const targetReps = matchedPex?.reps || null;
-            const targetTotalReps = targetSets && targetReps ? targetSets * targetReps : null;
+            const matchedPex = findMatchingPrescribedExercise(d.prescribedExercises, name, val.workoutExerciseId);
+            const targetSets = matchedPex?.sets || 3;
+            const targetReps = matchedPex?.reps || 10;
+            const targetTotalReps = targetSets * targetReps;
 
-            // Option 2 (Strict Hard Cap): cap sets & reps to prescribed volume
-            const cappedSets = targetSets ? Math.min(val.sets, targetSets) : val.sets;
-            const cappedReps = targetTotalReps ? Math.min(val.reps, targetTotalReps) : val.reps;
-            const isTargetReached = targetSets ? val.sets >= targetSets : true;
+            const inferredSets = targetReps > 0 ? Math.floor(val.reps / targetReps) : 0;
+            const effectiveSets = Math.max(val.sets, inferredSets);
+
+            const isTargetReached =
+              val.reps >= targetTotalReps ||
+              (effectiveSets >= targetSets && val.reps >= targetSets * Math.max(1, targetReps - 1));
+
+            let cappedSets: number;
+            let cappedReps: number;
+
+            if (isTargetReached) {
+              // Target reached: show strictly the required sets and reps, never exceeding
+              cappedSets = targetSets;
+              cappedReps = targetReps;
+            } else {
+              // Short of target: show what was achieved below target
+              cappedSets = Math.min(Math.max(1, effectiveSets), targetSets);
+              const achievedRepsPerSet = Math.round(val.reps / Math.max(1, cappedSets));
+              cappedReps = Math.min(Math.max(1, achievedRepsPerSet), targetReps);
+            }
 
             const burn = estimateCompletedBurn(name, cappedSets, targetSets, targetReps);
             const duration = estimateCompletedDuration(name, cappedSets, targetSets, targetReps);
@@ -619,8 +682,8 @@ export default function HistoryScreen() {
 
           const executedNames = new Set(d.exercisesDone.map((e) => e.name.toLowerCase()));
           for (const pex of d.prescribedExercises) {
-            const matchedDone = d.exercisesDone.find(
-              (e) => e.name.trim().toLowerCase() === pex.name.trim().toLowerCase()
+            const matchedDone = d.exercisesDone.find((e) =>
+              !!findMatchingPrescribedExercise([pex], e.name)
             );
             pex.executed = !!matchedDone;
             const targetSets = pex.sets || 3;
@@ -908,11 +971,27 @@ export default function HistoryScreen() {
         workoutPlans.find((p) => (p.day || '').trim().toLowerCase() === weekdayName.toLowerCase());
 
       const planName = plan?.name || firstSession.name || `${weekdayName} Routine`;
-      const prescribedExercises = plan?.exercises || [];
+
+      const prescribedMap = new Map<string, any>();
+      if (plan?.exercises) {
+        plan.exercises.forEach((e: any) => prescribedMap.set((e.name || '').trim().toLowerCase(), e));
+      }
+      daySessions.forEach((s) => {
+        if (s.workoutPlan?.exercises) {
+          s.workoutPlan.exercises.forEach((e: any) => prescribedMap.set((e.name || '').trim().toLowerCase(), e));
+        }
+        if (s.workoutPlanId) {
+          const wp = workoutPlans.find((p) => p.id === s.workoutPlanId);
+          if (wp?.exercises) {
+            wp.exercises.forEach((e: any) => prescribedMap.set((e.name || '').trim().toLowerCase(), e));
+          }
+        }
+      });
+      const prescribedExercises = Array.from(prescribedMap.values());
       const prescribedCount = prescribedExercises.length;
 
       // Consolidate exercises executed
-      const exerciseMap = new Map<string, { reps: number; sets: number; totalAccuracy: number; count: number }>();
+      const exerciseMap = new Map<string, { reps: number; sets: number; totalAccuracy: number; count: number; workoutExerciseId?: number }>();
       let totalAccuracySum = 0;
 
       daySessions.forEach((s) => {
@@ -920,11 +999,14 @@ export default function HistoryScreen() {
 
         (s.exercises || []).forEach((ex: any) => {
           const exName = (ex.exerciseName || 'Exercise').trim();
-          const existing = exerciseMap.get(exName) || { reps: 0, sets: 0, totalAccuracy: 0, count: 0 };
+          const existing = exerciseMap.get(exName) || { reps: 0, sets: 0, totalAccuracy: 0, count: 0, workoutExerciseId: ex.workoutExerciseId };
           existing.reps += ex.repsCompleted || 0;
           existing.sets += 1;
           existing.totalAccuracy += ex.accuracyScore || 85;
           existing.count += 1;
+          if (ex.workoutExerciseId && !existing.workoutExerciseId) {
+            existing.workoutExerciseId = ex.workoutExerciseId;
+          }
           exerciseMap.set(exName, existing);
         });
       });
@@ -940,17 +1022,32 @@ export default function HistoryScreen() {
             accuracyScore >= 90 ? mapEntry.mastered : accuracyScore >= 75 ? mapEntry.proficient : mapEntry.needsFocus;
         }
 
-        const matchedPex = prescribedExercises.find(
-          (pex: any) => (pex.name || pex.exerciseName || '').trim().toLowerCase() === exerciseName.toLowerCase()
-        );
-        const targetSets = matchedPex?.sets || null;
-        const targetReps = matchedPex?.reps || null;
-        const targetTotalReps = targetSets && targetReps ? targetSets * targetReps : null;
+        const matchedPex = findMatchingPrescribedExercise(prescribedExercises, exerciseName, stats.workoutExerciseId);
+        const targetSets = matchedPex?.sets || 3;
+        const targetReps = matchedPex?.reps || 10;
+        const targetTotalReps = targetSets * targetReps;
 
-        // Option 2 (Strict Hard Cap): cap sets & reps to prescribed volume
-        const sets = targetSets ? Math.min(stats.sets, targetSets) : stats.sets;
-        const repsCompleted = targetTotalReps ? Math.min(stats.reps, targetTotalReps) : stats.reps;
-        const isTargetReached = targetSets ? stats.sets >= targetSets : true;
+        // Inferred sets from volume (in case multiple sets were reported in one session)
+        const inferredSets = targetReps > 0 ? Math.floor(stats.reps / targetReps) : 0;
+        const effectiveSets = Math.max(stats.sets, inferredSets);
+
+        const isTargetReached =
+          stats.reps >= targetTotalReps ||
+          (effectiveSets >= targetSets && stats.reps >= targetSets * Math.max(1, targetReps - 1));
+
+        let sets: number;
+        let repsCompleted: number;
+
+        if (isTargetReached) {
+          // Rule: target being reached is only that matters -> show strictly the required sets and reps
+          sets = targetSets;
+          repsCompleted = targetReps;
+        } else {
+          // Rule: if short, still record according to what is achieved below target, labeled executed
+          sets = Math.min(Math.max(1, effectiveSets), targetSets);
+          const achievedRepsPerSet = Math.round(stats.reps / Math.max(1, sets));
+          repsCompleted = Math.min(Math.max(1, achievedRepsPerSet), targetReps);
+        }
 
         const burn = estimateCompletedBurn(exerciseName, sets, targetSets, targetReps);
         const duration = estimateCompletedDuration(exerciseName, sets, targetSets, targetReps);
@@ -998,9 +1095,8 @@ export default function HistoryScreen() {
         ? dayCalculatedDurationMins
         : Math.round(totalDurationSecs / 60);
 
-      const executedNames = new Set(exercises.map((e) => e.exerciseName.toLowerCase()));
       const completedCount = prescribedExercises.filter((pex: any) =>
-        executedNames.has((pex.name || '').trim().toLowerCase())
+        exercises.some((e) => !!findMatchingPrescribedExercise([pex], e.exerciseName))
       ).length;
 
       const isFullyCompleted = prescribedCount > 0 ? completedCount >= prescribedCount : exercises.length > 0;
@@ -2505,7 +2601,11 @@ export default function HistoryScreen() {
                             {/* Row 1: Exercise Name & Form Score Badge */}
                             <View className="flex-row items-center justify-between mb-2">
                               <View className="flex-row items-center flex-1 mr-2">
-                                <View className="w-5 h-5 rounded-full bg-emerald-500 items-center justify-center mr-2">
+                                <View
+                                  className={`w-5 h-5 rounded-full items-center justify-center mr-2 ${
+                                    ex.isTargetReached ? 'bg-emerald-500' : 'bg-slate-400'
+                                  }`}
+                                >
                                   <Text className="text-white text-[10px] font-black">✓</Text>
                                 </View>
                                 <Text className="text-slate-900 font-extrabold text-xs flex-1 leading-snug">

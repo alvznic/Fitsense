@@ -74,6 +74,30 @@ export class WorkoutController {
 
     const { workoutPlanId, name, durationSecs, energyKcal, averageAccuracy, completedAt, exercises } = body;
 
+    // Sanitize exercises to ensure no exceeding reps are recorded if workoutExercise target exists
+    const sanitizedExercises = await Promise.all(
+      (exercises || []).map(async (ex: any) => {
+        let cappedReps = ex.repsCompleted || 0;
+        if (ex.workoutExerciseId) {
+          const wEx = await this.prisma.workoutExercise.findUnique({
+            where: { id: ex.workoutExerciseId },
+          });
+          if (wEx && wEx.sets && wEx.reps) {
+            const maxReps = wEx.sets * wEx.reps;
+            if (cappedReps > maxReps) {
+              cappedReps = maxReps;
+            }
+          }
+        }
+        return {
+          workoutExerciseId: ex.workoutExerciseId,
+          exerciseName: ex.exerciseName || 'Unknown Exercise',
+          repsCompleted: cappedReps,
+          accuracyScore: ex.accuracyScore || 0,
+        };
+      })
+    );
+
     const session = await this.prisma.workoutSession.create({
       data: {
         customerId: customer.id,
@@ -84,12 +108,7 @@ export class WorkoutController {
         averageAccuracy: averageAccuracy || 0,
         completedAt: completedAt ? new Date(completedAt) : new Date(),
         exercises: {
-          create: exercises?.map((ex: any) => ({
-            workoutExerciseId: ex.workoutExerciseId,
-            exerciseName: ex.exerciseName || 'Unknown Exercise',
-            repsCompleted: ex.repsCompleted || 0,
-            accuracyScore: ex.accuracyScore || 0,
-          })) || []
+          create: sanitizedExercises
         }
       },
       include: { exercises: true }
