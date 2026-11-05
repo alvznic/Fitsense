@@ -216,6 +216,18 @@ export class SubscriptionService {
     }
 
     const currentSub = await this.getCustomerSubscription(userId);
+
+    // Downgrade protection: if user currently has active Pro Yearly, prevent accidental downgrade to Monthly
+    if (
+      currentSub.subscriptionTier === SubscriptionPlanType.YEARLY &&
+      currentSub.subscriptionStatus === 'ACTIVE' &&
+      plan === SubscriptionPlanType.MONTHLY
+    ) {
+      throw new BadRequestException(
+        `You currently have an active FitSense Pro Yearly subscription (${currentSub.daysRemaining || 0} days remaining). You already have full access and do not need to purchase Monthly until your annual plan expires.`
+      );
+    }
+
     const now = new Date();
     const durationDays = plan === SubscriptionPlanType.YEARLY ? 365 : 30;
 
@@ -318,6 +330,18 @@ export class SubscriptionService {
 
         if (customer) {
           const currentSub = await this.getCustomerSubscription(userId);
+
+          // Downgrade protection: Prevent creating a PayMongo checkout for Monthly if user is on active Yearly
+          if (
+            currentSub.subscriptionTier === SubscriptionPlanType.YEARLY &&
+            currentSub.subscriptionStatus === 'ACTIVE' &&
+            dto.plan === SubscriptionPlanType.MONTHLY
+          ) {
+            throw new BadRequestException(
+              `You already have an active FitSense Pro Yearly subscription (${currentSub.daysRemaining || 0} days remaining). You do not need to purchase Monthly until your annual plan expires.`
+            );
+          }
+
           this.logger.log(
             `Customer ${userId} creating PayMongo checkout session for ${dto.plan} (Current: ${currentSub.subscriptionTier}, Status: ${currentSub.subscriptionStatus})`
           );
@@ -503,6 +527,18 @@ export class SubscriptionService {
 
         const currentEnd = (customer as any).subscriptionEndDate ? new Date((customer as any).subscriptionEndDate) : null;
         const isActive = (customer as any).subscriptionStatus === 'ACTIVE';
+
+        // Do not let a monthly payment downgrade an active yearly subscription that hasn't expired yet
+        if (
+          (customer as any).subscriptionTier === SubscriptionPlanType.YEARLY &&
+          isActive &&
+          currentEnd &&
+          currentEnd > paidDate &&
+          plan === SubscriptionPlanType.MONTHLY
+        ) {
+          this.logger.log(`[Dynamic PayMongo Sync] Preserved active Yearly plan for customer ${customer.id}; rejected monthly downgrade`);
+          return false;
+        }
 
         // Preserve and stack remaining days if user has an active, unexpired subscription
         let baseDate = paidDate;

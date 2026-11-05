@@ -135,6 +135,14 @@ export default function MembershipScreen() {
       : 14;
 
   const handleCreateCheckoutSession = async () => {
+    if (isCurrentYearly && selectedPlan === 'MONTHLY') {
+      Alert.alert(
+        'Pro Yearly Active',
+        `You currently have Pro Yearly active with ${daysRemaining} days remaining. You already have full access to all premium features and do not need to pay for monthly right now. You can renew as monthly once your annual subscription concludes.`
+      );
+      return;
+    }
+
     try {
       setIsCheckoutLoading(true);
 
@@ -534,6 +542,15 @@ export default function MembershipScreen() {
             <Text className="text-slate-400 text-[11px] font-medium">Cancel anytime</Text>
           </View>
 
+          {isCurrentYearly && (
+            <View className="mt-2.5 pt-2.5 border-t border-amber-100 flex-row items-center">
+              <Ionicons name="information-circle-outline" size={14} color="#D97706" style={{ marginRight: 5 }} />
+              <Text className="text-amber-800 text-[11px] font-bold flex-1">
+                You have Pro Yearly active ({daysRemaining}d left). You can switch to monthly once your annual plan concludes.
+              </Text>
+            </View>
+          )}
+
           {/* Radio Indicator */}
           <View className="absolute top-5 right-5">
             <View
@@ -652,12 +669,18 @@ export default function MembershipScreen() {
               TOTAL DUE
             </Text>
             <Text className="text-slate-900 text-lg font-black">
-              {selectedPlan === 'YEARLY' ? `₱${yearlyPrice.toLocaleString()} / year` : `₱${monthlyPrice.toLocaleString()} / month`}
+              {isCurrentYearly && selectedPlan === 'MONTHLY'
+                ? '₱0 · Already Covered'
+                : selectedPlan === 'YEARLY'
+                ? `₱${yearlyPrice.toLocaleString()} / year`
+                : `₱${monthlyPrice.toLocaleString()} / month`}
             </Text>
           </View>
           <View className="items-end">
             <Text className="text-emerald-600 text-xs font-bold">
-              {selectedPlan === 'YEARLY' && isCurrentMonthly && daysRemaining > 0
+              {isCurrentYearly && selectedPlan === 'MONTHLY'
+                ? `Pro Yearly active (${daysRemaining}d left)`
+                : selectedPlan === 'YEARLY' && isCurrentMonthly && daysRemaining > 0
                 ? `Includes +${daysRemaining}d from Monthly`
                 : selectedPlan === 'YEARLY'
                 ? `Save 33% (₱${yearlyMonthlyPrice}/mo)`
@@ -670,7 +693,11 @@ export default function MembershipScreen() {
           activeOpacity={0.85}
           disabled={isCheckoutLoading}
           onPress={handleCreateCheckoutSession}
-          className="w-full py-4 px-4 rounded-2xl bg-[#E61E4D] active:bg-[#BE123C] flex-row items-center justify-center shadow-md shadow-red-500/25 disabled:opacity-60"
+          className={`w-full py-4 px-4 rounded-2xl flex-row items-center justify-center shadow-md ${
+            isCurrentYearly && selectedPlan === 'MONTHLY'
+              ? 'bg-slate-800 shadow-slate-900/20'
+              : 'bg-[#E61E4D] active:bg-[#BE123C] shadow-red-500/25 disabled:opacity-60'
+          }`}
         >
           {isCheckoutLoading ? (
             <>
@@ -681,12 +708,21 @@ export default function MembershipScreen() {
             </>
           ) : (
             <>
-              <Ionicons name="lock-closed" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+              <Ionicons
+                name={isCurrentYearly && selectedPlan === 'MONTHLY' ? 'shield-checkmark' : 'lock-closed'}
+                size={16}
+                color="#FFFFFF"
+                style={{ marginRight: 6 }}
+              />
               <Text className="text-white text-sm font-black tracking-wider uppercase">
-                {isCurrentYearly && selectedPlan === 'YEARLY'
+                {isCurrentYearly && selectedPlan === 'MONTHLY'
+                  ? `Covered by Pro Yearly (${daysRemaining}d left)`
+                  : isCurrentYearly && selectedPlan === 'YEARLY'
                   ? `Renew Pro Yearly (₱${yearlyPrice.toLocaleString()})`
                   : isCurrentMonthly && selectedPlan === 'MONTHLY'
                   ? `Renew Pro Monthly (₱${monthlyPrice.toLocaleString()})`
+                  : isCurrentMonthly && selectedPlan === 'YEARLY'
+                  ? `Upgrade to Yearly (₱${yearlyPrice.toLocaleString()})`
                   : `Proceed to PayMongo (${selectedPlan === 'YEARLY' ? `₱${yearlyPrice.toLocaleString()}` : `₱${monthlyPrice.toLocaleString()}`})`}
               </Text>
             </>
