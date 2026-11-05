@@ -100,6 +100,18 @@ export class SubscriptionController {
     return this.subscriptionService.verifyPaymongoSession(sessionId);
   }
 
+  // ── PayMongo: Dynamically Sync Latest Payment ──────────────────────────────
+  @UseGuards(AuthGuard('jwt'))
+  @Post('paymongo/sync')
+  async syncPaymongoPayment(@Request() req: any, @Body() body: any) {
+    const userId = Number(req.user.userId);
+    if (body?.sessionId) {
+      await this.subscriptionService.verifyPaymongoSession(body.sessionId).catch(() => {});
+    }
+    await this.subscriptionService.syncRecentPaymongoPaymentForCustomer(userId);
+    return this.subscriptionService.getCustomerSubscription(userId);
+  }
+
   // ── PayMongo: Webhook Receiver ──────────────────────────────────────────────
   @Post('paymongo/webhook')
   async handlePaymongoWebhook(@Body() payload: any) {

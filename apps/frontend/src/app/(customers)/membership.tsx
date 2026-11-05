@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Modal,
   Alert,
+  DeviceEventEmitter,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -22,6 +23,7 @@ export default function MembershipScreen() {
 
   const [profile, setProfile] = useState<any>(null);
   const [subscription, setSubscription] = useState<any>(null);
+  const [plansList, setPlansList] = useState<any[]>([]);
   const [selectedPlan, setSelectedPlan] = useState<'MONTHLY' | 'YEARLY'>('YEARLY');
   const [isCheckoutLoading, setIsCheckoutLoading] = useState(false);
 
@@ -33,18 +35,23 @@ export default function MembershipScreen() {
 
   // Success Celebration Modal state
   const [isSuccessModalVisible, setIsSuccessModalVisible] = useState(false);
+  const isPollingRef = useRef(false);
 
   const fetchSubscriptionData = useCallback(async () => {
     try {
-      const [profileRes, subRes] = await Promise.allSettled([
+      const [profileRes, subRes, plansRes] = await Promise.allSettled([
         api.get('/auth/profile'),
         api.get('/subscription/status'),
+        api.get('/subscription/plans'),
       ]);
       if (profileRes.status === 'fulfilled') {
         setProfile(profileRes.value.data);
       }
       if (subRes.status === 'fulfilled') {
         setSubscription(subRes.value.data);
+      }
+      if (plansRes.status === 'fulfilled' && Array.isArray(plansRes.value.data?.plans)) {
+        setPlansList(plansRes.value.data.plans);
       }
     } catch (err: any) {
       console.warn('[Membership] Failed to load subscription data:', err?.message);
@@ -54,6 +61,50 @@ export default function MembershipScreen() {
   useEffect(() => {
     fetchSubscriptionData();
   }, [fetchSubscriptionData]);
+
+  // Dynamic pricing from backend or fallback
+  const monthlyPlanDef = plansList.find((p) => p.billingCycle === 'monthly' || p.id === 'monthly');
+  const yearlyPlanDef = plansList.find((p) => p.billingCycle === 'yearly' || p.id === 'yearly');
+  const monthlyPrice = monthlyPlanDef?.price || 299;
+  const yearlyPrice = yearlyPlanDef?.price || 2399;
+  const yearlyMonthlyPrice = Math.round(yearlyPrice / 12);
+  const yearlySavings = (monthlyPrice * 12) - yearlyPrice;
+
+  // Real-time dynamic polling while checkout is open
+  useEffect(() => {
+    if (!isWebViewVisible) {
+      isPollingRef.current = false;
+      return;
+    }
+
+    isPollingRef.current = true;
+    const interval = setInterval(async () => {
+      if (!isPollingRef.current) return;
+      try {
+        const syncRes = await api.post('/subscription/paymongo/sync', {
+          sessionId: activeSessionId,
+        });
+        const subData = syncRes.data;
+        if (
+          subData?.subscriptionStatus === 'ACTIVE' &&
+          (subData?.subscriptionTier === 'MONTHLY' || subData?.subscriptionTier === 'YEARLY')
+        ) {
+          isPollingRef.current = false;
+          clearInterval(interval);
+          setIsWebViewVisible(false);
+          setCheckoutUrl(null);
+          setIsSuccessModalVisible(true);
+          DeviceEventEmitter.emit('subscription_updated', subData);
+          await fetchSubscriptionData();
+        }
+      } catch {}
+    }, 3000);
+
+    return () => {
+      isPollingRef.current = false;
+      clearInterval(interval);
+    };
+  }, [isWebViewVisible, activeSessionId, fetchSubscriptionData]);
 
   // Resolve current active tier
   const currentTier = (
@@ -402,14 +453,14 @@ export default function MembershipScreen() {
               <Text className="text-slate-500 text-xs font-medium">Billed annually · Full 12 months</Text>
             </View>
             <View className="items-end">
-              <Text className="text-slate-900 font-black text-xl">₱2,399</Text>
-              <Text className="text-emerald-600 text-[11px] font-bold">≈ ₱199 / mo</Text>
+              <Text className="text-slate-900 font-black text-xl">₱{yearlyPrice.toLocaleString()}</Text>
+              <Text className="text-emerald-600 text-[11px] font-bold">≈ ₱{yearlyMonthlyPrice} / mo</Text>
             </View>
           </View>
 
           <View className="mt-3 pt-3 border-t border-slate-100 flex-row items-center justify-between">
             <Text className="text-slate-600 text-xs font-semibold">
-              ✓ Save ₱1,189 vs paying monthly
+              ✓ Save ₱{yearlySavings.toLocaleString()} vs paying monthly
             </Text>
             <Text className="text-slate-400 text-[11px] font-medium">14-Day Guarantee</Text>
           </View>
@@ -462,7 +513,7 @@ export default function MembershipScreen() {
               <Text className="text-slate-500 text-xs font-medium">Billed monthly · Cancel anytime</Text>
             </View>
             <View className="items-end">
-              <Text className="text-slate-900 font-black text-xl">₱299</Text>
+              <Text className="text-slate-900 font-black text-xl">₱{monthlyPrice.toLocaleString()}</Text>
               <Text className="text-slate-400 text-[11px] font-bold">/ month</Text>
             </View>
           </View>
@@ -592,12 +643,12 @@ export default function MembershipScreen() {
               TOTAL DUE
             </Text>
             <Text className="text-slate-900 text-lg font-black">
-              {selectedPlan === 'YEARLY' ? '₱2,399 / year' : '₱299 / month'}
+              {selectedPlan === 'YEARLY' ? `₱${yearlyPrice.toLocaleString()} / year` : `₱${monthlyPrice.toLocaleString()} / month`}
             </Text>
           </View>
           <View className="items-end">
             <Text className="text-emerald-600 text-xs font-bold">
-              {selectedPlan === 'YEARLY' ? 'Save 33% (₱199/mo)' : 'Cancel anytime'}
+              {selectedPlan === 'YEARLY' ? `Save 33% (₱${yearlyMonthlyPrice}/mo)` : 'Cancel anytime'}
             </Text>
           </View>
         </View>
@@ -620,10 +671,10 @@ export default function MembershipScreen() {
               <Ionicons name="lock-closed" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
               <Text className="text-white text-sm font-black tracking-wider uppercase">
                 {isCurrentYearly && selectedPlan === 'YEARLY'
-                  ? 'Renew Pro Yearly (₱2,399)'
+                  ? `Renew Pro Yearly (₱${yearlyPrice.toLocaleString()})`
                   : isCurrentMonthly && selectedPlan === 'MONTHLY'
-                  ? 'Renew Pro Monthly (₱299)'
-                  : `Proceed to PayMongo (${selectedPlan === 'YEARLY' ? '₱2,399' : '₱299'})`}
+                  ? `Renew Pro Monthly (₱${monthlyPrice.toLocaleString()})`
+                  : `Proceed to PayMongo (${selectedPlan === 'YEARLY' ? `₱${yearlyPrice.toLocaleString()}` : `₱${monthlyPrice.toLocaleString()}`})`}
               </Text>
             </>
           )}
@@ -732,6 +783,7 @@ export default function MembershipScreen() {
               activeOpacity={0.85}
               onPress={() => {
                 setIsSuccessModalVisible(false);
+                DeviceEventEmitter.emit('subscription_updated');
                 router.replace('/(customers)/(tabs)/workouts');
               }}
               className="w-full py-4 rounded-2xl bg-[#E61E4D] active:bg-[#BE123C] items-center justify-center shadow-md shadow-red-500/25 mb-2"
@@ -745,6 +797,7 @@ export default function MembershipScreen() {
               activeOpacity={0.7}
               onPress={() => {
                 setIsSuccessModalVisible(false);
+                DeviceEventEmitter.emit('subscription_updated');
                 router.back();
               }}
               className="py-2.5"

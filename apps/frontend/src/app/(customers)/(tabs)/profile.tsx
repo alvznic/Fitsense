@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   Alert,
   StatusBar,
   RefreshControl,
+  DeviceEventEmitter,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -22,6 +23,20 @@ export default function ProfileScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
+  // Dynamic real-time subscription update listener
+  useEffect(() => {
+    const sub = DeviceEventEmitter.addListener('subscription_updated', () => {
+      fetchProfile(true);
+    });
+    const subProfile = DeviceEventEmitter.addListener('profile_updated', () => {
+      fetchProfile(true);
+    });
+    return () => {
+      sub.remove();
+      subProfile.remove();
+    };
+  }, []);
+
   useFocusEffect(
     useCallback(() => {
       fetchProfile();
@@ -32,6 +47,8 @@ export default function ProfileScreen() {
     try {
       if (refresh) {
         setIsRefreshing(true);
+        // Automatically sync latest PayMongo transactions on refresh
+        await api.post('/subscription/paymongo/sync', {}).catch(() => {});
       } else {
         setIsLoading(true);
       }

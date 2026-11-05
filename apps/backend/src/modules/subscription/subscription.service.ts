@@ -80,7 +80,7 @@ export class SubscriptionService {
   }
 
   async getCustomerSubscription(userId: number) {
-    const customer = await this.prisma.customers.findFirst({
+    let customer = await this.prisma.customers.findFirst({
       where: { userid: userId },
     });
 
@@ -88,9 +88,25 @@ export class SubscriptionService {
       throw new NotFoundException('Customer profile not found');
     }
 
-    const now = new Date();
     let tier = (customer as any).subscriptionTier || 'FREE_TRIAL';
     let status = (customer as any).subscriptionStatus || 'TRIALING';
+
+    // If on Free Trial or Expired, dynamically check for any recent successful PayMongo payment
+    if (tier === 'FREE_TRIAL' || status === 'EXPIRED') {
+      try {
+        const synced = await this.syncRecentPaymongoPaymentForCustomer(userId);
+        if (synced) {
+          const updatedCustomer = await this.prisma.customers.findFirst({ where: { userid: userId } });
+          if (updatedCustomer) {
+            customer = updatedCustomer;
+            tier = (customer as any).subscriptionTier || tier;
+            status = (customer as any).subscriptionStatus || status;
+          }
+        }
+      } catch {}
+    }
+
+    const now = new Date();
     let trialStart = (customer as any).trialStartDate ? new Date((customer as any).trialStartDate) : customer.createdAt;
     let trialEnd = (customer as any).trialEndDate
       ? new Date((customer as any).trialEndDate)
@@ -425,6 +441,77 @@ export class SubscriptionService {
     } catch (err: any) {
       const errMsg = err.response?.data?.errors?.[0]?.detail || err.message || 'Failed to verify PayMongo checkout';
       throw new BadRequestException(`PayMongo Verification Error: ${errMsg}`);
+    }
+  }
+
+  async syncRecentPaymongoPaymentForCustomer(userId: number): Promise<boolean> {
+    try {
+      const customer = await this.prisma.customers.findFirst({
+        where: { userid: userId },
+        include: { User: true },
+      });
+      if (!customer) return false;
+
+      const secretKey = this.getPaymongoSecretKey();
+      if (!secretKey) return false;
+
+      const authHeader = `Basic ${Buffer.from(secretKey + ':').toString('base64')}`;
+      const res = await axios.get('https://api.paymongo.com/v1/payments?limit=25', {
+        headers: { Authorization: authHeader },
+        timeout: 10000,
+      });
+
+      const payments = res.data?.data || [];
+      const userEmail = (customer.User?.email || '').toLowerCase().trim();
+      const customerName = `${customer.firstName || ''} ${customer.lastName || ''}`.toLowerCase().trim();
+
+      const matchingPayment = payments.find((p: any) => {
+        if (p.attributes?.status !== 'paid') return false;
+
+        const billingEmail = (p.attributes?.billing?.email || '').toLowerCase().trim();
+        const billingName = (p.attributes?.billing?.name || '').toLowerCase().trim();
+        const metaUserId = String(p.attributes?.metadata?.userId || '');
+        const metaCustomerId = String(p.attributes?.metadata?.customerId || '');
+
+        if (metaUserId && metaUserId === String(userId)) return true;
+        if (metaCustomerId && metaCustomerId === String(customer.id)) return true;
+        if (userEmail && billingEmail && userEmail === billingEmail) return true;
+        if (customerName && billingName && (customerName === billingName || billingName.includes(customerName) || customerName.includes(billingName))) return true;
+
+        return false;
+      });
+
+      if (matchingPayment) {
+        const amount = matchingPayment.attributes?.amount || 0;
+        const paidAtSeconds = matchingPayment.attributes?.paid_at;
+        const paidDate = paidAtSeconds ? new Date(paidAtSeconds * 1000) : new Date();
+
+        const isYearly = amount >= 200000 || (matchingPayment.attributes?.description || '').toLowerCase().includes('yearly');
+        const plan = isYearly ? SubscriptionPlanType.YEARLY : SubscriptionPlanType.MONTHLY;
+        const durationDays = isYearly ? 365 : 30;
+
+        const currentEnd = (customer as any).subscriptionEndDate ? new Date((customer as any).subscriptionEndDate) : null;
+        const expectedEnd = new Date(paidDate.getTime() + durationDays * 24 * 60 * 60 * 1000);
+
+        if (!currentEnd || currentEnd < paidDate || (customer as any).subscriptionStatus !== 'ACTIVE' || (customer as any).subscriptionTier !== plan) {
+          await this.prisma.customers.update({
+            where: { id: customer.id },
+            data: {
+              subscriptionTier: plan,
+              subscriptionStatus: 'ACTIVE',
+              isSubscribed: true,
+              subscriptionStartDate: paidDate,
+              subscriptionEndDate: expectedEnd,
+            } as any,
+          });
+          this.logger.log(`[Dynamic PayMongo Sync] Automatically activated ${plan} for customer ${customer.id} based on payment ${matchingPayment.id}`);
+          return true;
+        }
+      }
+      return false;
+    } catch (err: any) {
+      this.logger.warn(`[Dynamic PayMongo Sync] Error syncing for user ${userId}: ${err.message}`);
+      return false;
     }
   }
 
