@@ -101,9 +101,15 @@ export const getCanonicalExerciseAliases = (raw: string | number = ''): string[]
   } else if (norm.includes('barbellbicepcurl') || slug.includes('barbell_bicep_curl')) {
     aliases.add('barbell_bicep_curls');
     aliases.add('barbellbicepcurls');
+    aliases.add('dumbbell_bicep_curls');
+    aliases.add('bicep_curl');
+    aliases.add('bicep_curls');
   } else if (norm.includes('resistancebandbicepcurl') || slug.includes('resistance_band_bicep_curl')) {
     aliases.add('resistance_band_bicep_curls');
     aliases.add('resistancebandbicepcurls');
+    aliases.add('dumbbell_bicep_curls');
+    aliases.add('bicep_curl');
+    aliases.add('bicep_curls');
   } else if (norm.includes('bicepcurl') || slug.includes('bicep_curl') || slug === 'bicep_curl' || slug === 'bicep_curls') {
     aliases.add('dumbbell_bicep_curls');
     aliases.add('dumbbellbicepcurls');

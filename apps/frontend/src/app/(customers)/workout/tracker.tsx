@@ -19,6 +19,12 @@ const getExerciseMeta = (id: string) => {
     const map: Record<string, { title: string, shadowColor: string }> = {
         'bicep_curl': { title: 'DUMBBELL BICEP CURLS', shadowColor: '#00F0FF' },
         'dumbbell_bicep_curls': { title: 'DUMBBELL BICEP CURLS', shadowColor: '#00F0FF' },
+        'barbell_bicep_curls': { title: 'BARBELL BICEP CURLS', shadowColor: '#0284C7' },
+        'barbell_bicep_curl': { title: 'BARBELL BICEP CURLS', shadowColor: '#0284C7' },
+        'barbell_curl': { title: 'BARBELL BICEP CURLS', shadowColor: '#0284C7' },
+        'resistance_band_bicep_curls': { title: 'RESISTANCE BAND BICEP CURLS', shadowColor: '#0EA5E9' },
+        'resistance_band_bicep_curl': { title: 'RESISTANCE BAND BICEP CURLS', shadowColor: '#0EA5E9' },
+        'resistance_band_curl': { title: 'RESISTANCE BAND BICEP CURLS', shadowColor: '#0EA5E9' },
         'lateral_raise': { title: 'DUMBBELL LATERAL RAISES', shadowColor: '#FF0055' },
         'dumbbell_lateral_raises': { title: 'DUMBBELL LATERAL RAISES', shadowColor: '#FF0055' },
         'shoulder_press': { title: 'DUMBBELL SHOULDER PRESS', shadowColor: '#7000FF' },
@@ -42,6 +48,12 @@ const getExerciseMeta = (id: string) => {
 const defaultRepsMap: Record<string, number> = {
     'bicep_curl': 12,
     'dumbbell_bicep_curls': 12,
+    'barbell_bicep_curls': 10,
+    'barbell_bicep_curl': 10,
+    'barbell_curl': 10,
+    'resistance_band_bicep_curls': 15,
+    'resistance_band_bicep_curl': 15,
+    'resistance_band_curl': 15,
     'lateral_raise': 15,
     'dumbbell_lateral_raises': 15,
     'shoulder_press': 10,
@@ -249,6 +261,8 @@ export default function WorkoutTrackingScreen() {
         if (combined.includes('deadlift')) return 'barbell_deadlift';
         if (combined.includes('push') && combined.includes('up')) return 'bodyweight_push_ups';
         if (combined.includes('squat')) return 'bodyweight_squats';
+        if (combined.includes('barbell') && (combined.includes('bicep') || combined.includes('curl'))) return 'barbell_bicep_curls';
+        if ((combined.includes('resistance') || combined.includes('band')) && (combined.includes('bicep') || combined.includes('curl'))) return 'resistance_band_bicep_curls';
         if (combined.includes('bicep') || combined.includes('curl')) return 'dumbbell_bicep_curls';
         return cleanId || 'dumbbell_bicep_curls';
     }, [id, exerciseName]);

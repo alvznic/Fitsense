@@ -41,7 +41,9 @@ def load_exercise_model(exercise_name: str):
     
     # Internal module/model aliases
     clean_exercise = str(exercise_name or '').lower().strip().replace(" ", "_").replace("-", "_")
-    if "bicep" in clean_exercise and "curl" in clean_exercise:
+    if ("bicep" in clean_exercise and "curl" in clean_exercise) or \
+       "barbell_bicep" in clean_exercise or "resistance_band_bicep" in clean_exercise or \
+       "dumbbell_bicep" in clean_exercise or clean_exercise in ["barbell_curl", "barbell_curls", "band_bicep_curl", "band_bicep_curls", "band_curl"]:
         internal_name = "bicep_curl"
     elif "lateral" in clean_exercise and "raise" in clean_exercise:
         internal_name = "lateral_raise"

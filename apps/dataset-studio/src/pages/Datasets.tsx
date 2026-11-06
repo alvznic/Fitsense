@@ -71,6 +71,8 @@ export interface DatasetItem {
 const FALLBACK_EXERCISES: ExerciseItem[] = [
   { id: 'barbell_bench_press', name: 'Barbell Bench Press', category: 'Strength', targetMuscle: 'Chest', equipment: 'Barbell', aiStatus: 'Active' },
   { id: 'dumbbell_bicep_curls', name: 'Dumbbell Bicep Curls', category: 'Strength', targetMuscle: 'Arms', equipment: 'Dumbbells', aiStatus: 'Active' },
+  { id: 'barbell_bicep_curls', name: 'Barbell Bicep Curls', category: 'Strength', targetMuscle: 'Arms', equipment: 'Barbell', aiStatus: 'Active' },
+  { id: 'resistance_band_bicep_curls', name: 'Resistance Band Bicep Curls', category: 'Strength', targetMuscle: 'Arms', equipment: 'Resistance Bands', aiStatus: 'Active' },
   { id: 'barbell_back_squat', name: 'Barbell Back Squat', category: 'Strength', targetMuscle: 'Legs', equipment: 'Barbell', aiStatus: 'Active' },
   { id: 'bodyweight_squats', name: 'Bodyweight Squats', category: 'Bodyweight', targetMuscle: 'Legs', equipment: 'Bodyweight', aiStatus: 'Active' },
   { id: 'bodyweight_push_ups', name: 'Bodyweight Push-Ups', category: 'Bodyweight', targetMuscle: 'Chest', equipment: 'Bodyweight', aiStatus: 'Active' },
