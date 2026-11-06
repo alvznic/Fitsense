@@ -2605,8 +2605,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         'Unlimited AI Workout Plan Generations',
                         'Real-time Posture & Alignment Guidance',
                         'Biometrics, Calorie & Rep Accuracy Analytics',
-                        'Cross-Platform Cloud Sync & History',
-                        'Cancel anytime in 1 click',
                       ].map((item, idx) => (
                         <div key={idx} className="flex items-start gap-2.5 text-xs text-zinc-300">
                           <CheckCircle2 className="w-4 h-4 text-[#EF4444] shrink-0 mt-0.5" />
@@ -2699,10 +2697,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       {[
                         'All features in Monthly Plan included',
                         '2 Full Months Free (Save 33%)',
-                        'Early Access to New Exercises & Routines',
-                        'Priority Cloud Sync & Fast Routine Generation',
-                        'Year-round Guided Workout Tracking',
-                        '14-Day Money-Back Guarantee',
                       ].map((item, idx) => (
                         <div key={idx} className="flex items-start gap-2.5 text-xs text-zinc-200">
                           <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
