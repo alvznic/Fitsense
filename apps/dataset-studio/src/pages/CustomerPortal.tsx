@@ -2274,10 +2274,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                         ? [
                             'All features in Monthly Plan included',
                             '2 Full Months Free (Save 33%)',
-                            'Early Access to New Exercises & Routines',
-                            'Priority Cloud Sync & Fast Routine Generation',
-                            'Year-round Guided Workout Tracking',
-                            '14-Day Money-Back Guarantee',
                           ]
                         : tier === 'MONTHLY'
                         ? [
@@ -2285,8 +2281,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                             'Unlimited AI Workout Plan Generations',
                             'Real-time Posture & Alignment Guidance',
                             'Biometrics, Calorie & Rep Accuracy Analytics',
-                            'Cross-Platform Cloud Sync & History',
-                            'Cancel anytime in 1 click',
                           ]
                         : [
                             'Full Real-Time AI Camera Pose Tracking',
