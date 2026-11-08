@@ -2890,26 +2890,6 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                   </span>
                   <div className="flex items-center gap-3">
                     <span className="text-zinc-400">Captured on {activeSample.createdAt}</span>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDownloadVideo(
-                          activeSample.url,
-                          `${viewingDataset.exerciseName}_${activeSample.label || 'sample'}`
-                        );
-                      }}
-                      disabled={downloadingUrl === activeSample.url}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 bg-zinc-800 hover:bg-zinc-700 text-white rounded-lg text-xs font-semibold transition-all cursor-pointer border border-zinc-700 hover:border-zinc-500 shadow-2xs disabled:opacity-50"
-                      title="Download this video"
-                    >
-                      {downloadingUrl === activeSample.url ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-400" />
-                      ) : (
-                        <Download className="w-3.5 h-3.5 text-zinc-300" />
-                      )}
-                      <span>Download Video</span>
-                    </button>
                     <a
                       href={activeSample.url}
                       target="_blank"
@@ -2917,7 +2897,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                       className="text-xs text-rose-300 hover:text-white underline transition-colors"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      Direct Link ↗
+                      Direct Video Link ↗
                     </a>
                   </div>
                 </div>
@@ -3004,27 +2984,6 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                   {isSettingReference === viewingDataset.id ? 'Saving...' : 'Set as Mobile Reference Video'}
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => {
-                  if (activeSample?.url) {
-                    handleDownloadVideo(
-                      activeSample.url,
-                      `${viewingDataset.exerciseName}_${activeSample.label || 'sample'}`
-                    );
-                  }
-                }}
-                disabled={!activeSample?.url || downloadingUrl === activeSample?.url}
-                className="flex items-center gap-1.5 px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-bold rounded-xl transition-all cursor-pointer disabled:opacity-50"
-                title="Download this video file"
-              >
-                {downloadingUrl === activeSample?.url ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#8B0000]" />
-                ) : (
-                  <Download className="w-3.5 h-3.5 text-zinc-600" />
-                )}
-                <span>Download Video</span>
-              </button>
               <button
                 onClick={() => {
                   const dsToManage = viewingDataset;
