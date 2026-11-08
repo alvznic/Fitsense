@@ -127,6 +127,13 @@ const EXERCISE_ALIASES: Record<string, string> = {
   bicyclecrunch: 'Bicycle Crunches',
   bicyclecrunches: 'Bicycle Crunches',
   crunch: 'Crunches',
+  dip: 'Triceps Dips',
+  dips: 'Triceps Dips',
+  tricepdip: 'Triceps Dips',
+  tricepdips: 'Triceps Dips',
+  tricepsdip: 'Triceps Dips',
+  tricepsdips: 'Triceps Dips',
+  tricepsdipsusingasturdychairbench: 'Triceps Dips',
   crunches: 'Crunches',
 };
 
@@ -136,6 +143,17 @@ function getCanonicalExerciseName(name: string): string {
   const key = normalizeExerciseKey(raw);
   if (EXERCISE_ALIASES[key]) {
     return EXERCISE_ALIASES[key];
+  }
+
+  // Dips & Triceps Dips: canonicalize all dip variants strictly to 'Triceps Dips'
+  if (
+    key === 'dip' ||
+    key === 'dips' ||
+    (key.includes('tricep') && key.includes('dip')) ||
+    key.includes('chairbench') ||
+    key.includes('sturdychair')
+  ) {
+    return 'Triceps Dips';
   }
 
   // Banded Resistance Exercises
@@ -1730,6 +1748,11 @@ export class AdminController {
     // Build dbExercise lookup map so database IDs are respected and never overridden by hardcoded defaults
     const dbExerciseMap = new Map<string, any>();
     dbExercises.forEach((dbEx: any) => {
+      // Filter out duplicate dip entries in step 3
+      const rawNorm = normalizeExerciseKey(dbEx.name);
+      if (rawNorm === 'dip' || rawNorm === 'dips' || rawNorm.includes('chairbench') || rawNorm.includes('sturdychair')) {
+        return;
+      }
       const k = normalizeExerciseKey(dbEx.name);
       if (k) dbExerciseMap.set(k, dbEx);
     });
@@ -1841,6 +1864,11 @@ export class AdminController {
     // 4. Process Non-Catalog exercises from DB usage
     let nextId = 100;
     for (const [canonicalName, count] of Object.entries(usageCountMap)) {
+      // Filter out duplicate dip entries in step 4
+      const rawNorm = normalizeExerciseKey(canonicalName);
+      if (rawNorm === 'dip' || rawNorm === 'dips' || rawNorm.includes('chairbench') || rawNorm.includes('sturdychair')) {
+        continue;
+      }
       const key = normalizeExerciseKey(canonicalName);
       if (
         !catalogKeyMap.has(key) &&

@@ -8,7 +8,7 @@ UPPER BODY
 [Bodyweight]
 - Push-ups
 - Pike Push-ups
-- Dips
+- Triceps Dips
 
 [Dumbbell]
 - Bicep Curls
@@ -91,9 +91,9 @@ INJURY RESTRICTIONS (FORBIDDEN EXERCISES)
 -----------------------------------------
 - KNEE: Squats (all), Lunges (all), High-impact cardio (Jumping Jacks, High Knees, Burpees, Mountain Climbers), Leg Raises, Bicycle Crunches.
 - LOWER BACK: Deadlifts (all), Barbell Back Squat, Barbell Bent-Over Row, Kettlebell Swings.
-- SHOULDER: Overhead Presses (all), Dips, Bench Presses (all variants), Push-ups, Pike Push-ups, Lateral Raises, Dumbbell/Barbell Rows, Tricep Extensions, Planks, Mountain Climbers, Burpees, Banded Pull-Aparts/Face Pulls.
+- SHOULDER: Overhead Presses (all), Triceps Dips, Bench Presses (all variants), Push-ups, Pike Push-ups, Lateral Raises, Dumbbell/Barbell Rows, Tricep Extensions, Planks, Mountain Climbers, Burpees, Banded Pull-Aparts/Face Pulls.
 - NECK: Barbell Back Squats, Crunches.
-- CHESTS: Bench Presses (all variants), Push-ups, Pike Push-ups, Dips.
+- CHESTS: Bench Presses (all variants), Push-ups, Pike Push-ups, Triceps Dips.
 - ELBOWS: Tricep Extensions, Overhead Presses (all), Bench Presses (all variants), Dumbbell/Barbell/Kettlebell Rows.
 - OBLIQUES: Crunches, Bicycle Crunches, Leg Raises, Russian Twists, Plank, Heavy Squats, Heavy Deadlifts.
 - ABS: Crunches, Bicycle Crunches, Leg Raises, Russian Twists, Plank, Heavy Squats, Heavy Deadlifts.

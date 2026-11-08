@@ -64,6 +64,16 @@ export const getExerciseSlug = (name: string | number = ''): string => {
   if (norm === 'legraise' || norm === 'legraises') return 'hanging_leg_raises';
   if (norm === 'russiantwist' || norm === 'russiantwists') return 'kettlebell_russian_twists';
   if (norm === 'glutebridge' || norm === 'glutebridges') return 'banded_glute_bridges';
+  // triceps_dips slug mapping
+  if (
+    norm === 'dip' ||
+    norm === 'dips' ||
+    (norm.includes('tricep') && norm.includes('dip')) ||
+    norm.includes('chairbench') ||
+    norm.includes('sturdychair')
+  ) {
+    return 'triceps_dips';
+  }
   return String(name)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')
@@ -79,6 +89,22 @@ export const getCanonicalExerciseAliases = (raw: string | number = ''): string[]
   if (norm) aliases.add(norm);
   if (slug) aliases.add(slug);
   if (rawStr) aliases.add(rawStr);
+
+  if (
+        norm === 'dip' ||
+        norm === 'dips' ||
+        (norm.includes('tricep') && norm.includes('dip')) ||
+        norm.includes('chairbench') ||
+        norm.includes('sturdychair')
+      ) {
+        aliases.add('triceps_dips');
+        aliases.add('tricepsdips');
+        aliases.add('tricepdips');
+        aliases.add('tricepsdip');
+        aliases.add('tricepdip');
+        aliases.add('dip');
+        aliases.add('dips');
+      }
 
   // Banded Resistance Exercises
   if (norm.includes('bandedpullapart') || slug.includes('banded_pull_apart')) {

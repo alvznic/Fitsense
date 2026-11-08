@@ -104,6 +104,7 @@ const FALLBACK_EXERCISES: ExerciseItem[] = [
   { id: 'banded_glute_bridges', name: 'Banded Glute Bridges', category: 'Bodyweight', targetMuscle: 'Legs', equipment: 'Resistance Bands', aiStatus: 'Active' },
   { id: 'hanging_leg_raises', name: 'Hanging Leg Raises', category: 'Core', targetMuscle: 'Core', equipment: 'Pull-Up Bar', aiStatus: 'Active' },
   { id: 'pike_push_ups', name: 'Pike Push Ups', category: 'Bodyweight', targetMuscle: 'Shoulders', equipment: 'Bodyweight', aiStatus: 'Untrained' },
+  { id: 'triceps_dips', name: 'Triceps Dips', category: 'Upper Body', targetMuscle: 'Triceps Brachii', equipment: 'Bodyweight', aiStatus: 'Active' },
 ];
 
 const INITIAL_DATASETS: DatasetItem[] = [];
@@ -135,6 +136,17 @@ export const extractCloudinaryPublicId = (item: any): string | null => {
 };
 
 export const getExerciseSlug = (name: string | number = ''): string => {
+  // triceps_dips slug mapping
+  const normForSlug = normalizeExerciseKey(name);
+  if (
+    normForSlug === 'dip' ||
+    normForSlug === 'dips' ||
+    (normForSlug.includes('tricep') && normForSlug.includes('dip')) ||
+    normForSlug.includes('chairbench') ||
+    normForSlug.includes('sturdychair')
+  ) {
+    return 'triceps_dips';
+  }
   return String(name || '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')
@@ -150,6 +162,16 @@ export const normalizeExerciseKey = (str: string | number = ''): string => {
 
 export const getCanonicalExerciseName = (str: string = ''): string => {
   const norm = normalizeExerciseKey(str);
+  // Dips & Triceps Dips canonicalization
+  if (
+    norm === 'dip' ||
+    norm === 'dips' ||
+    (norm.includes('tricep') && norm.includes('dip')) ||
+    norm.includes('chairbench') ||
+    norm.includes('sturdychair')
+  ) {
+    return 'Triceps Dips';
+  }
   if (norm.includes('bandedpullapart') || norm.includes('bandpullapart')) return 'Banded Pull Aparts';
   if (norm.includes('bandedlateralwalk') || norm.includes('bandlateralwalk')) return 'Banded Lateral Walks';
   if (norm.includes('bandedfacepull') || norm.includes('bandfacepull')) return 'Banded Face Pulls';
@@ -572,6 +594,11 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
 
           const usedIds = new Set<string>();
           res.data.forEach((e: any) => {
+            // Drop duplicate / retired dip variants
+            const rawNorm = normalizeExerciseKey(e.name);
+            if (rawNorm === 'dip' || rawNorm === 'dips' || rawNorm.includes('chairbench') || rawNorm.includes('sturdychair')) {
+              return;
+            }
             const name = getCanonicalExerciseName(e.name);
             const slug = getExerciseSlug(name);
             let id = e.id !== undefined && e.id !== null ? String(e.id) : slug;

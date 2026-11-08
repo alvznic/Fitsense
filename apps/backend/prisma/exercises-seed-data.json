@@ -700,20 +700,6 @@
     "hasAiTracking": false
   },
   {
-    "name": "Dips",
-    "category": "Upper Body",
-    "primaryMuscles": "Triceps Brachii, Lower Pectorals",
-    "secondaryMuscles": "Anterior Deltoids",
-    "equipment": "Bodyweight",
-    "difficulty": "Intermediate",
-    "movementType": "Compound",
-    "aiStatus": "Active",
-    "description": "Upper body pressing exercise building tricep mass and lower pectoral definition on parallel bars.",
-    "instructions": "Support body on parallel bars. Lower body by bending elbows until shoulders are below elbows, then press back up.",
-    "formCues": [],
-    "hasAiTracking": false
-  },
-  {
     "name": "Triceps Dips",
     "category": "Upper Body",
     "primaryMuscles": "Triceps Brachii",
