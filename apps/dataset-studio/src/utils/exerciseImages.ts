@@ -26,6 +26,8 @@ export const DEFAULT_EXERCISE_IMAGES: Record<string, string> = {
     'https://images.unsplash.com/photo-1518611012118-696072aa579a?w=600&auto=format&fit=crop&q=80',
   dumbbell_shoulder_press:
     'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=600&auto=format&fit=crop&q=80',
+  resistance_band_shoulder_press:
+    'https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?w=600&auto=format&fit=crop&q=80',
   shoulder_press:
     'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=600&auto=format&fit=crop&q=80',
   barbell_overhead_press:
@@ -149,13 +151,17 @@ export const getCanonicalExerciseSlug = (nameOrId: string | number = ''): string
   if (!norm) return '';
 
   // Bicep curls: specific equipment variants evaluated before generic names
-  if (norm.includes('barbellbicepcurl') || norm.includes('barbellcurl')) return 'barbell_bicep_curls';
-  if (norm.includes('resistancebandbicepcurl') || norm.includes('bandbicepcurl')) return 'resistance_band_bicep_curls';
+  if (norm.includes('barbellbicepcurl') || norm.includes('barbellcurl') || (norm.includes('bicepcurl') && norm.includes('barbell'))) return 'barbell_bicep_curls';
+  if (norm.includes('resistancebandbicepcurl') || norm.includes('bandbicepcurl') || (norm.includes('bicepcurl') && (norm.includes('resistanceband') || norm.includes('band')))) return 'resistance_band_bicep_curls';
   if (norm.includes('dumbbellbicepcurl') || norm.includes('dbbicepcurl')) return 'dumbbell_bicep_curls';
   if (norm === 'bicepcurl' || norm === 'bicepcurls') return 'dumbbell_bicep_curls';
 
   // Lateral raises: specific equipment variants evaluated before generic names
-  if (norm.includes('resistancebandlateralraise') || norm.includes('bandlateralraise')) return 'resistance_band_lateral_raises';
+  if (
+    norm.includes('resistancebandlateralraise') ||
+    norm.includes('bandlateralraise') ||
+    (norm.includes('lateralraise') && (norm.includes('resistanceband') || norm.includes('band')))
+  ) return 'resistance_band_lateral_raises';
   if (norm.includes('dumbbelllateralraise') || norm.includes('dblateralraise')) return 'dumbbell_lateral_raises';
   if (norm === 'lateralraise' || norm === 'lateralraises') return 'dumbbell_lateral_raises';
 
@@ -181,6 +187,11 @@ export const getCanonicalExerciseSlug = (nameOrId: string | number = ''): string
   // Shoulder / Overhead Press
   if (norm.includes('barbelloverheadpress')) return 'barbell_overhead_press';
   if (norm.includes('kettlebelloverheadpress')) return 'kettlebell_overhead_press';
+  if (
+    norm.includes('resistancebandshoulderpress') ||
+    norm.includes('bandshoulderpress') ||
+    ((norm.includes('shoulderpress') || norm.includes('overheadpress')) && (norm.includes('resistanceband') || norm.includes('band')))
+  ) return 'resistance_band_shoulder_press';
   if (norm.includes('dumbbellshoulderpress') || norm.includes('dbshoulderpress')) return 'dumbbell_shoulder_press';
   if (norm === 'shoulderpress' || norm === 'shoulderpres' || norm === 'overheadpress') return 'dumbbell_shoulder_press';
 

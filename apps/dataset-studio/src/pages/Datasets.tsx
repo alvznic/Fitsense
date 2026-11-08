@@ -29,6 +29,8 @@ import {
   Target,
   Smartphone,
   Star,
+  Download,
+  Loader2,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import { StatCard } from '../components/StatCard';
@@ -71,6 +73,8 @@ export interface DatasetItem {
 const FALLBACK_EXERCISES: ExerciseItem[] = [
   { id: 'barbell_bench_press', name: 'Barbell Bench Press', category: 'Strength', targetMuscle: 'Chest', equipment: 'Barbell', aiStatus: 'Active' },
   { id: 'dumbbell_bicep_curls', name: 'Dumbbell Bicep Curls', category: 'Strength', targetMuscle: 'Arms', equipment: 'Dumbbells', aiStatus: 'Active' },
+  { id: 'barbell_bicep_curls', name: 'Barbell Bicep Curls', category: 'Strength', targetMuscle: 'Arms', equipment: 'Barbell', aiStatus: 'Active' },
+  { id: 'resistance_band_bicep_curls', name: 'Resistance Band Bicep Curls', category: 'Strength', targetMuscle: 'Arms', equipment: 'Resistance Bands', aiStatus: 'Active' },
   { id: 'barbell_back_squat', name: 'Barbell Back Squat', category: 'Strength', targetMuscle: 'Legs', equipment: 'Barbell', aiStatus: 'Active' },
   { id: 'bodyweight_squats', name: 'Bodyweight Squats', category: 'Bodyweight', targetMuscle: 'Legs', equipment: 'Bodyweight', aiStatus: 'Active' },
   { id: 'bodyweight_push_ups', name: 'Bodyweight Push-Ups', category: 'Bodyweight', targetMuscle: 'Chest', equipment: 'Bodyweight', aiStatus: 'Active' },
@@ -78,7 +82,9 @@ const FALLBACK_EXERCISES: ExerciseItem[] = [
   { id: 'bulgarian_split_squats', name: 'Bulgarian Split Squats', category: 'Strength', targetMuscle: 'Legs', equipment: 'Dumbbells', aiStatus: 'Training' },
   { id: 'pull_ups', name: 'Pull-Up', category: 'Bodyweight', targetMuscle: 'Back', equipment: 'Pull-Up Bar', aiStatus: 'Active' },
   { id: 'dumbbell_lateral_raises', name: 'Dumbbell Lateral Raises', category: 'Strength', targetMuscle: 'Shoulders', equipment: 'Dumbbells', aiStatus: 'Active' },
+  { id: 'resistance_band_lateral_raises', name: 'Resistance Band Lateral Raises', category: 'Strength', targetMuscle: 'Shoulders', equipment: 'Resistance Bands', aiStatus: 'Active' },
   { id: 'dumbbell_shoulder_press', name: 'Dumbbell Shoulder Press', category: 'Strength', targetMuscle: 'Shoulders', equipment: 'Dumbbells', aiStatus: 'Active' },
+  { id: 'resistance_band_shoulder_press', name: 'Resistance Band Shoulder Press', category: 'Strength', targetMuscle: 'Shoulders', equipment: 'Resistance Bands', aiStatus: 'Active' },
   { id: 'dumbbell_shrugs', name: 'Dumbbell Shrugs', category: 'Strength', targetMuscle: 'Back', equipment: 'Dumbbells', aiStatus: 'Active' },
   { id: 'kettlebell_russian_twists', name: 'Kettlebell Russian Twists', category: 'Core', targetMuscle: 'Core', equipment: 'Kettlebell', aiStatus: 'Active' },
   { id: 'goblet_squats_kettlebell', name: 'Goblet Squats Kettlebell', category: 'Strength', targetMuscle: 'Legs', equipment: 'Kettlebell', aiStatus: 'Active' },
@@ -91,6 +97,9 @@ const FALLBACK_EXERCISES: ExerciseItem[] = [
   { id: 'incline_dumbbell_press', name: 'Incline Dumbbell Press', category: 'Strength', targetMuscle: 'Chest', equipment: 'Dumbbells', aiStatus: 'Active' },
   { id: 'kettlebell_swings', name: 'Kettlebell Swings', category: 'Cardio', targetMuscle: 'Full Body', equipment: 'Kettlebell', aiStatus: 'Training' },
   { id: 'banded_face_pulls', name: 'Banded Face Pulls', category: 'Strength', targetMuscle: 'Shoulders', equipment: 'Resistance Bands', aiStatus: 'Active' },
+  { id: 'banded_pull_aparts', name: 'Banded Pull Aparts', category: 'Strength', targetMuscle: 'Upper Back', equipment: 'Resistance Bands', aiStatus: 'Active' },
+  { id: 'banded_lateral_walks', name: 'Banded Lateral Walks', category: 'Strength', targetMuscle: 'Legs', equipment: 'Resistance Bands', aiStatus: 'Active' },
+  { id: 'banded_push_downs', name: 'Banded Push-downs', category: 'Strength', targetMuscle: 'Arms', equipment: 'Resistance Bands', aiStatus: 'Active' },
   { id: 'decline_barbell_bench_press', name: 'Decline Barbell Bench Press', category: 'Strength', targetMuscle: 'Chest', equipment: 'Barbell', aiStatus: 'Training' },
   { id: 'banded_glute_bridges', name: 'Banded Glute Bridges', category: 'Bodyweight', targetMuscle: 'Legs', equipment: 'Resistance Bands', aiStatus: 'Active' },
   { id: 'hanging_leg_raises', name: 'Hanging Leg Raises', category: 'Core', targetMuscle: 'Core', equipment: 'Pull-Up Bar', aiStatus: 'Active' },
@@ -141,6 +150,44 @@ export const normalizeExerciseKey = (str: string | number = ''): string => {
 
 export const getCanonicalExerciseName = (str: string = ''): string => {
   const norm = normalizeExerciseKey(str);
+  if (norm.includes('bandedpullapart') || norm.includes('bandpullapart')) return 'Banded Pull Aparts';
+  if (norm.includes('bandedlateralwalk') || norm.includes('bandlateralwalk')) return 'Banded Lateral Walks';
+  if (norm.includes('bandedfacepull') || norm.includes('bandfacepull')) return 'Banded Face Pulls';
+  if (norm.includes('bandedpushdown') || norm.includes('bandpushdown')) return 'Banded Push-downs';
+  if (norm.includes('resistancebandshoulderpress') || (norm.includes('shoulderpress') && (norm.includes('resistanceband') || norm.includes('band')))) return 'Resistance Band Shoulder Press';
+  if (norm.includes('resistancebandlateralraise') || (norm.includes('lateralraise') && (norm.includes('resistanceband') || norm.includes('band')))) return 'Resistance Band Lateral Raises';
+  if (norm.includes('resistancebandbicepcurl') || (norm.includes('bicepcurl') && (norm.includes('resistanceband') || norm.includes('band')))) return 'Resistance Band Bicep Curls';
+  if (norm.includes('bandedglutebridge') || norm.includes('bandglutebridge') || norm === 'glutebridge' || norm === 'glutebridges') return 'Banded Glute Bridges';
+
+  // Specific Deadlifts
+  if (norm.includes('barbellromaniandeadlift') || norm.includes('romaniandeadlift')) return 'Barbell Romanian Deadlift';
+  if (norm.includes('kettlebellromaniandeadlift')) return 'Kettlebell Romanian Deadlift';
+  if (norm.includes('dumbbellromaniandeadlift')) return 'Dumbbell Romanian Deadlifts';
+
+  // Specific Squats
+  if (norm.includes('barbellbacksquat')) return 'Barbell Back Squat';
+  if (norm.includes('gobletsquat')) return 'Goblet Squats Kettlebell';
+  if (norm.includes('bulgariansplit')) return 'Bulgarian Split Squats';
+  if (norm.includes('jumpsquat')) return 'Jump Squats';
+
+  // Specific Presses & Bench Press
+  if (norm.includes('inclinebarbellbenchpress')) return 'Incline Barbell Bench Press';
+  if (norm.includes('declinebarbellbenchpress')) return 'Decline Barbell Bench Press';
+  if (norm.includes('inclinedumbbellpress')) return 'Incline Dumbbell Press';
+  if (norm.includes('declinedumbbellpress')) return 'Decline Dumbbell Press';
+  if (norm.includes('dumbbellbenchpress')) return 'Dumbbell Bench Press';
+  if (norm.includes('barbellbenchpress')) return 'Barbell Bench Press';
+
+  // Specific Push-Ups
+  if (norm.includes('pikepushup')) return 'Pike Push Ups';
+  if (norm.includes('inclinepushup')) return 'Incline Push-ups';
+  if (norm.includes('diamondpushup')) return 'Diamond Push-ups';
+
+  // Specific Biceps
+  if (norm.includes('barbellbicepcurl')) return 'Barbell Bicep Curls';
+  if (norm.includes('hammercurl')) return 'Hammer Curls';
+
+  // Generic Fallbacks
   if (norm === 'bicepcurl') return 'Dumbbell Bicep Curls';
   if (norm === 'lateralraise') return 'Dumbbell Lateral Raises';
   if (norm === 'shoulderpress' || norm === 'shoulderpres') return 'Dumbbell Shoulder Press';
@@ -150,23 +197,64 @@ export const getCanonicalExerciseName = (str: string = ''): string => {
   if (norm === 'calfraise' || norm === 'calfraises') return 'Bodyweight Calf Raises';
   if (norm === 'legraise' || norm === 'legraises') return 'Hanging Leg Raises';
   if (norm === 'russiantwist' || norm === 'russiantwists') return 'Kettlebell Russian Twists';
-  if (norm === 'glutebridge' || norm === 'glutebridges') return 'Banded Glute Bridges';
   return str;
 };
 
 export const getCanonicalExerciseId = (str: string = ''): string => {
-  const norm = normalizeExerciseKey(str);
-  if (norm === 'bicepcurl' || str === '1' || str === 'bicep_curl') return 'dumbbell_bicep_curls';
-  if (norm === 'lateralraise' || str === '5' || str === 'lateral_raise') return 'dumbbell_lateral_raises';
-  if (norm === 'shoulderpress' || norm === 'shoulderpres' || str === '15' || str === 'shoulder_press') return 'dumbbell_shoulder_press';
-  if (norm === 'deadlift' || str === '4') return 'barbell_deadlift';
-  if (norm === 'squat' || norm === 'squats' || str === 'squat') return 'bodyweight_squats';
-  if (norm === 'pushup' || norm === 'pushups' || str === '6' || str === 'push_ups') return 'bodyweight_push_ups';
-  if (norm === 'calfraise' || norm === 'calfraises' || str === 'calf_raises') return 'bodyweight_calf_raises';
-  if (norm === 'legraise' || norm === 'legraises' || str === 'leg_raises') return 'hanging_leg_raises';
-  if (norm === 'russiantwist' || norm === 'russiantwists' || str === '9' || str === 'russian_twists') return 'kettlebell_russian_twists';
-  if (norm === 'glutebridge' || norm === 'glutebridges' || str === 'glute_bridges') return 'banded_glute_bridges';
-  return str;
+  if (!str) return '';
+  const trimmed = String(str).trim();
+  // Preserve pure numeric database IDs intact (never rewrite numeric IDs!)
+  if (/^\d+$/.test(trimmed)) return trimmed;
+
+  const norm = normalizeExerciseKey(trimmed);
+  if (norm.includes('bandedpullapart') || norm.includes('bandpullapart')) return 'banded_pull_aparts';
+  if (norm.includes('bandedlateralwalk') || norm.includes('bandlateralwalk')) return 'banded_lateral_walks';
+  if (norm.includes('bandedfacepull') || norm.includes('bandfacepull')) return 'banded_face_pulls';
+  if (norm.includes('bandedpushdown') || norm.includes('bandpushdown')) return 'banded_push_downs';
+  if (norm.includes('resistancebandshoulderpress') || (norm.includes('shoulderpress') && (norm.includes('resistanceband') || norm.includes('band')))) return 'resistance_band_shoulder_press';
+  if (norm.includes('resistancebandlateralraise') || (norm.includes('lateralraise') && (norm.includes('resistanceband') || norm.includes('band')))) return 'resistance_band_lateral_raises';
+  if (norm.includes('resistancebandbicepcurl') || (norm.includes('bicepcurl') && (norm.includes('resistanceband') || norm.includes('band')))) return 'resistance_band_bicep_curls';
+  if (norm.includes('bandedglutebridge') || norm.includes('bandglutebridge') || norm === 'glutebridge' || norm === 'glutebridges') return 'banded_glute_bridges';
+
+  // Specific Deadlifts
+  if (norm.includes('barbellromaniandeadlift') || norm.includes('romaniandeadlift')) return 'barbell_romanian_deadlift';
+  if (norm.includes('kettlebellromaniandeadlift')) return 'kettlebell_romanian_deadlift';
+  if (norm.includes('dumbbellromaniandeadlift')) return 'dumbbell_romanian_deadlifts';
+
+  // Specific Squats
+  if (norm.includes('barbellbacksquat')) return 'barbell_back_squat';
+  if (norm.includes('gobletsquat')) return 'goblet_squats_kettlebell';
+  if (norm.includes('bulgariansplit')) return 'bulgarian_split_squats';
+  if (norm.includes('jumpsquat')) return 'jump_squats';
+
+  // Specific Presses & Bench Press
+  if (norm.includes('inclinebarbellbenchpress')) return 'incline_barbell_bench_press';
+  if (norm.includes('declinebarbellbenchpress')) return 'decline_barbell_bench_press';
+  if (norm.includes('inclinedumbbellpress')) return 'incline_dumbbell_press';
+  if (norm.includes('declinedumbbellpress')) return 'decline_dumbbell_press';
+  if (norm.includes('dumbbellbenchpress')) return 'dumbbell_bench_press';
+  if (norm.includes('barbellbenchpress')) return 'barbell_bench_press';
+
+  // Specific Push-Ups
+  if (norm.includes('pikepushup')) return 'pike_push_ups';
+  if (norm.includes('inclinepushup')) return 'incline_push_ups';
+  if (norm.includes('diamondpushup')) return 'diamond_push_ups';
+
+  // Specific Biceps
+  if (norm.includes('barbellbicepcurl')) return 'barbell_bicep_curls';
+  if (norm.includes('hammercurl')) return 'hammer_curls';
+
+  // Generic Fallbacks
+  if (norm === 'bicepcurl' || trimmed === 'bicep_curl') return 'dumbbell_bicep_curls';
+  if (norm === 'lateralraise' || trimmed === 'lateral_raise') return 'dumbbell_lateral_raises';
+  if (norm === 'shoulderpress' || norm === 'shoulderpres' || trimmed === 'shoulder_press') return 'dumbbell_shoulder_press';
+  if (norm === 'deadlift' || trimmed === 'deadlift') return 'barbell_deadlift';
+  if (norm === 'squat' || norm === 'squats' || trimmed === 'squat') return 'bodyweight_squats';
+  if (norm === 'pushup' || norm === 'pushups' || trimmed === 'push_ups') return 'bodyweight_push_ups';
+  if (norm === 'calfraise' || norm === 'calfraises' || trimmed === 'calf_raises') return 'bodyweight_calf_raises';
+  if (norm === 'legraise' || norm === 'legraises' || trimmed === 'leg_raises') return 'hanging_leg_raises';
+  if (norm === 'russiantwist' || norm === 'russiantwists' || trimmed === 'russian_twists') return 'kettlebell_russian_twists';
+  return trimmed;
 };
 
 const DATASETS_PER_PAGE = 9;
@@ -245,6 +333,47 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
     return {};
   });
   const [isSettingReference, setIsSettingReference] = useState<string | null>(null);
+  const [downloadingUrl, setDownloadingUrl] = useState<string | null>(null);
+
+  const handleDownloadVideo = async (url?: string, suggestedFilename?: string) => {
+    if (!url) return;
+    setDownloadingUrl(url);
+    try {
+      const cleanUrl = url.split('?')[0].split('#')[0];
+      const urlExt = cleanUrl.includes('.') ? cleanUrl.substring(cleanUrl.lastIndexOf('.')) : '.mp4';
+      const hasExt = ['.mp4', '.mov', '.webm', '.avi', '.mkv'].some((ext) =>
+        suggestedFilename?.toLowerCase().endsWith(ext)
+      );
+      const ext = hasExt ? '' : urlExt;
+      const baseName = suggestedFilename || cleanUrl.substring(cleanUrl.lastIndexOf('/') + 1) || 'training_video';
+      const finalName = `${baseName}${ext}`.replace(/[^a-zA-Z0-9._-]/g, '_');
+
+      // Attempt native blob download to force browser Save dialog with proper filename
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('Fetch failed');
+      const blob = await response.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = finalName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(blobUrl);
+    } catch (err) {
+      console.warn('Blob download fallback to direct anchor click:', err);
+      const link = document.createElement('a');
+      link.href = url;
+      link.target = '_blank';
+      link.download = suggestedFilename || 'training_video.mp4';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } finally {
+      setDownloadingUrl(null);
+    }
+  };
 
   const cleanVideoUrl = (u?: string): string => {
     if (!u) return '';
@@ -443,7 +572,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
 
           res.data.forEach((e: any) => {
             const name = getCanonicalExerciseName(e.name);
-            const id = getCanonicalExerciseId(String(e.id));
+            const id = e.id ? String(e.id) : getCanonicalExerciseId(name);
             const key = normalizeExerciseKey(name);
             if (!deletedKeys.has(key) && !deletedKeys.has(String(e.id)) && !deletedKeys.has(id) && !exMap.has(key)) {
               exMap.set(key, {
@@ -468,7 +597,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
             const exMap = new Map<string, ExerciseItem>();
             aiRes.data.exercises.forEach((e: any) => {
               const name = getCanonicalExerciseName(e.name);
-              const id = getCanonicalExerciseId(String(e.id));
+              const id = e.id ? String(e.id) : getCanonicalExerciseId(name);
               const key = normalizeExerciseKey(name);
               if (!exMap.has(key)) {
                 exMap.set(key, {
@@ -1227,14 +1356,15 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
     setIsUploading(true);
     setUploadProgress(20);
 
-    const targetEx = exercises.find((ex) => String(ex.id) === String(targetExId));
-    const exerciseName = targetEx ? targetEx.name : 'Custom Exercise';
+    const targetEx = exercises.find((ex) => String(ex.id) === String(targetExId)) ||
+      exercises.find((ex) => ex.name.toLowerCase() === uploadExerciseSearch.trim().toLowerCase());
+    const exerciseName = targetEx ? targetEx.name : (uploadExerciseSearch.trim() || 'Custom Exercise');
     const fallbackMatch = FALLBACK_EXERCISES.find(
-      (f) => f.name.toLowerCase() === exerciseName.toLowerCase() || String(f.id).toLowerCase() === String(targetExId).toLowerCase()
+      (f) => f.name.toLowerCase() === exerciseName.toLowerCase() || normalizeExerciseKey(f.id) === normalizeExerciseKey(exerciseName)
     );
     const exerciseSlug = fallbackMatch
       ? String(fallbackMatch.id)
-      : exerciseName.toLowerCase().trim().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+      : getExerciseSlug(exerciseName);
 
     try {
       const uploadedSamples: any[] = [];
@@ -1290,7 +1420,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
 
         return {
           id: `ds-new-${Date.now()}-${idx}`,
-          exerciseId: uploadExerciseId,
+          exerciseId: targetEx ? String(targetEx.id) : exerciseSlug,
           exerciseName: exerciseName,
           name: singleName,
           category: targetEx?.category || 'Strength',
@@ -1949,6 +2079,30 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                     <div className="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors flex items-center justify-center pointer-events-none">
                       <PlayCircle className="w-10 h-10 text-white/70 group-hover:opacity-0 transition-opacity" />
                     </div>
+
+                    {/* Quick Download Button on Hover */}
+                    {hasSamples && ds.samples![0]?.url && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDownloadVideo(
+                            ds.samples![0].url,
+                            `${ds.exerciseName || 'video'}_${ds.name || ds.id}`
+                          );
+                        }}
+                        disabled={downloadingUrl === ds.samples![0].url}
+                        className="absolute bottom-2.5 right-2.5 z-10 flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/75 hover:bg-black text-white border border-white/25 text-xs font-semibold opacity-0 group-hover:opacity-100 transition-all cursor-pointer shadow-sm hover:scale-105 disabled:opacity-50"
+                        title="Download training video"
+                      >
+                        {downloadingUrl === ds.samples![0].url ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-400" />
+                        ) : (
+                          <Download className="w-3.5 h-3.5" />
+                        )}
+                        <span>Download</span>
+                      </button>
+                    )}
                   </div>
 
                   {/* Content Info */}
@@ -2019,6 +2173,29 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                     className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg bg-white border border-zinc-200 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 hover:border-zinc-300 transition-all cursor-pointer shadow-2xs"
                   >
                     <Settings className="w-3.5 h-3.5 text-zinc-500" /> Manage
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const sampleUrl = ds.samples?.[0]?.url;
+                      if (sampleUrl) {
+                        handleDownloadVideo(
+                          sampleUrl,
+                          `${ds.exerciseName || 'video'}_${ds.name || ds.id}`
+                        );
+                      }
+                    }}
+                    disabled={!ds.samples?.[0]?.url || downloadingUrl === ds.samples?.[0]?.url}
+                    className="flex items-center gap-1.5 py-1.5 px-2.5 rounded-lg bg-white border border-zinc-200 text-xs font-semibold text-zinc-700 hover:text-[#8B0000] hover:border-zinc-300 hover:bg-zinc-100 transition-all cursor-pointer shadow-2xs disabled:opacity-40"
+                    title="Download training video"
+                  >
+                    {downloadingUrl === ds.samples?.[0]?.url ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#8B0000]" />
+                    ) : (
+                      <Download className="w-3.5 h-3.5 text-zinc-500" />
+                    )}
+                    <span className="hidden sm:inline">Download</span>
                   </button>
                   <button
                     onClick={() => setDeletingDataset(ds)}
@@ -2661,6 +2838,26 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                   </span>
                   <div className="flex items-center gap-3">
                     <span className="text-zinc-400">Captured on {activeSample.createdAt}</span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDownloadVideo(
+                          activeSample.url,
+                          `${viewingDataset.exerciseName}_${activeSample.label || 'sample'}`
+                        );
+                      }}
+                      disabled={downloadingUrl === activeSample.url}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 bg-zinc-800 hover:bg-zinc-700 text-white rounded-lg text-xs font-semibold transition-all cursor-pointer border border-zinc-700 hover:border-zinc-500 shadow-2xs disabled:opacity-50"
+                      title="Download this video"
+                    >
+                      {downloadingUrl === activeSample.url ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-400" />
+                      ) : (
+                        <Download className="w-3.5 h-3.5 text-zinc-300" />
+                      )}
+                      <span>Download Video</span>
+                    </button>
                     <a
                       href={activeSample.url}
                       target="_blank"
@@ -2668,7 +2865,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                       className="text-xs text-rose-300 hover:text-white underline transition-colors"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      Direct Video Link ↗
+                      Direct Link ↗
                     </a>
                   </div>
                 </div>
@@ -2755,6 +2952,27 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                   {isSettingReference === viewingDataset.id ? 'Saving...' : 'Set as Mobile Reference Video'}
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => {
+                  if (activeSample?.url) {
+                    handleDownloadVideo(
+                      activeSample.url,
+                      `${viewingDataset.exerciseName}_${activeSample.label || 'sample'}`
+                    );
+                  }
+                }}
+                disabled={!activeSample?.url || downloadingUrl === activeSample?.url}
+                className="flex items-center gap-1.5 px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-bold rounded-xl transition-all cursor-pointer disabled:opacity-50"
+                title="Download this video file"
+              >
+                {downloadingUrl === activeSample?.url ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#8B0000]" />
+                ) : (
+                  <Download className="w-3.5 h-3.5 text-zinc-600" />
+                )}
+                <span>Download Video</span>
+              </button>
               <button
                 onClick={() => {
                   const dsToManage = viewingDataset;

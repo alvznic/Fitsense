@@ -29,6 +29,8 @@ import {
   Star,
   Smartphone,
   Video,
+  Download,
+  Loader2,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import axios from 'axios';
@@ -78,12 +80,116 @@ export const getCanonicalExerciseAliases = (raw: string | number = ''): string[]
   if (slug) aliases.add(slug);
   if (rawStr) aliases.add(rawStr);
 
-  if (norm.includes('bandedlateralwalk') || slug.includes('banded_lateral_walk')) {
+  // Banded Resistance Exercises
+  if (norm.includes('bandedpullapart') || slug.includes('banded_pull_apart')) {
+    aliases.add('banded_pull_aparts');
+    aliases.add('bandedpullapart');
+    aliases.add('bandedpullaparts');
+  } else if (norm.includes('bandedlateralwalk') || slug.includes('banded_lateral_walk')) {
     aliases.add('banded_lateral_walks');
     aliases.add('bandedlateralwalks');
-  } else if (norm.includes('resistancebandlateralraise') || slug.includes('resistance_band_lateral_raise')) {
+  } else if (norm.includes('bandedfacepull') || slug.includes('banded_face_pull')) {
+    aliases.add('banded_face_pulls');
+    aliases.add('bandedfacepulls');
+  } else if (norm.includes('bandedpushdown') || slug.includes('banded_push_down')) {
+    aliases.add('banded_push_downs');
+    aliases.add('bandedpushdowns');
+  } else if (
+    norm.includes('resistancebandlateralraise') ||
+    slug.includes('resistance_band_lateral_raise') ||
+    (norm.includes('lateralraise') && (norm.includes('resistanceband') || norm.includes('band')))
+  ) {
     aliases.add('resistance_band_lateral_raises');
     aliases.add('resistancebandlateralraises');
+  } else if (
+    norm.includes('resistancebandshoulderpress') ||
+    slug.includes('resistance_band_shoulder_press') ||
+    ((norm.includes('shoulderpress') || norm.includes('overheadpress')) && (norm.includes('resistanceband') || norm.includes('band')))
+  ) {
+    aliases.add('resistance_band_shoulder_press');
+    aliases.add('resistancebandshoulderpress');
+  } else if (
+    norm.includes('resistancebandbicepcurl') ||
+    slug.includes('resistance_band_bicep_curl') ||
+    (norm.includes('bicepcurl') && (norm.includes('resistanceband') || norm.includes('band')))
+  ) {
+    aliases.add('resistance_band_bicep_curls');
+    aliases.add('resistancebandbicepcurls');
+  } else if (norm.includes('bandedglutebridge') || slug.includes('banded_glute_bridge')) {
+    aliases.add('banded_glute_bridges');
+    aliases.add('bandedglutebridges');
+  } else if (norm.includes('barbellromaniandeadlift') || slug.includes('barbell_romanian_deadlift')) {
+    aliases.add('barbell_romanian_deadlift');
+    aliases.add('barbellromaniandeadlift');
+  } else if (norm.includes('kettlebellromaniandeadlift') || slug.includes('kettlebell_romanian_deadlift')) {
+    aliases.add('kettlebell_romanian_deadlift');
+    aliases.add('kettlebellromaniandeadlift');
+  } else if (norm.includes('dumbbellromaniandeadlift') || slug.includes('dumbbell_romanian_deadlift')) {
+    aliases.add('dumbbell_romanian_deadlifts');
+    aliases.add('dumbbellromaniandeadlifts');
+  } else if (norm.includes('barbelldeadlift') || slug === 'barbell_deadlift' || slug === 'deadlift' || norm === 'deadlift') {
+    aliases.add('barbell_deadlift');
+    aliases.add('barbelldeadlift');
+    aliases.add('deadlift');
+    aliases.add('deadlifts');
+  } else if (norm.includes('pikepushup') || slug.includes('pike_push_up')) {
+    aliases.add('pike_push_ups');
+    aliases.add('pikepushups');
+  } else if (norm.includes('inclinepushup') || slug.includes('incline_push_up')) {
+    aliases.add('incline_push_ups');
+    aliases.add('inclinepushups');
+  } else if (norm.includes('diamondpushup') || slug.includes('diamond_push_up')) {
+    aliases.add('diamond_push_ups');
+    aliases.add('diamondpushups');
+  } else if (norm.includes('bodyweightpushup') || slug === 'push_ups' || slug === 'pushup' || norm === 'pushup') {
+    aliases.add('bodyweight_push_ups');
+    aliases.add('bodyweightpushups');
+    aliases.add('push_ups');
+    aliases.add('pushup');
+    aliases.add('pushups');
+  } else if (norm.includes('barbellbacksquat') || slug.includes('barbell_back_squat')) {
+    aliases.add('barbell_back_squat');
+    aliases.add('barbellbacksquat');
+  } else if (norm.includes('gobletsquat') || slug.includes('goblet_squat')) {
+    aliases.add('goblet_squats_kettlebell');
+    aliases.add('gobletsquatskettlebell');
+  } else if (norm.includes('bulgariansplit') || slug.includes('bulgarian_split')) {
+    aliases.add('bulgarian_split_squats');
+    aliases.add('bulgariansplitsquats');
+  } else if (norm.includes('jumpsquat') || slug.includes('jump_squat')) {
+    aliases.add('jump_squats');
+    aliases.add('jumpsquats');
+  } else if (norm.includes('bodyweightsquat') || slug === 'squat' || slug === 'squats' || norm === 'squat') {
+    aliases.add('bodyweight_squats');
+    aliases.add('bodyweightsquats');
+    aliases.add('squat');
+    aliases.add('squats');
+  } else if (norm.includes('dumbbellbenchpress') || slug.includes('dumbbell_bench_press')) {
+    aliases.add('dumbbell_bench_press');
+    aliases.add('dumbbellbenchpress');
+  } else if (norm.includes('inclinebarbellbenchpress') || slug.includes('incline_barbell_bench_press')) {
+    aliases.add('incline_barbell_bench_press');
+    aliases.add('inclinebarbellbenchpress');
+  } else if (norm.includes('declinebarbellbenchpress') || slug.includes('decline_barbell_bench_press')) {
+    aliases.add('decline_barbell_bench_press');
+    aliases.add('declinebarbellbenchpress');
+  } else if (norm.includes('barbellbenchpress') || slug === 'bench_press' || norm === 'benchpress') {
+    aliases.add('barbell_bench_press');
+    aliases.add('barbellbenchpress');
+  } else if (norm.includes('barbellbicepcurl') || slug.includes('barbell_bicep_curl')) {
+    aliases.add('barbell_bicep_curls');
+    aliases.add('barbellbicepcurls');
+  } else if (norm.includes('hammercurl') || slug.includes('hammer_curl')) {
+    aliases.add('hammer_curls');
+    aliases.add('hammercurls');
+  } else if (norm.includes('bicepcurl') || slug.includes('bicep_curl') || slug === 'bicep_curl' || slug === 'bicep_curls') {
+    aliases.add('dumbbell_bicep_curls');
+    aliases.add('dumbbellbicepcurls');
+    aliases.add('dumbbellbicepcurl');
+    aliases.add('bicep_curl');
+    aliases.add('bicep_curls');
+    aliases.add('bicepcurl');
+    aliases.add('bicepcurls');
   } else if (
     norm.includes('lateralraise') ||
     slug.includes('lateral_raise') ||
@@ -98,41 +204,11 @@ export const getCanonicalExerciseAliases = (raw: string | number = ''): string[]
     aliases.add('lateralraise');
     aliases.add('lateralraises');
     aliases.add('dumbbell_lateral_raise');
-  } else if (norm.includes('barbellbicepcurl') || slug.includes('barbell_bicep_curl')) {
-    aliases.add('barbell_bicep_curls');
-    aliases.add('barbellbicepcurls');
-  } else if (norm.includes('resistancebandbicepcurl') || slug.includes('resistance_band_bicep_curl')) {
-    aliases.add('resistance_band_bicep_curls');
-    aliases.add('resistancebandbicepcurls');
-  } else if (norm.includes('bicepcurl') || slug.includes('bicep_curl') || slug === 'bicep_curl' || slug === 'bicep_curls') {
-    aliases.add('dumbbell_bicep_curls');
-    aliases.add('dumbbellbicepcurls');
-    aliases.add('dumbbellbicepcurl');
-    aliases.add('bicep_curl');
-    aliases.add('bicep_curls');
-    aliases.add('bicepcurl');
-    aliases.add('bicepcurls');
   } else if (norm.includes('shoulderpress') || slug.includes('shoulder_press')) {
     aliases.add('dumbbell_shoulder_press');
     aliases.add('dumbbellshoulderpress');
     aliases.add('shoulder_press');
     aliases.add('shoulderpress');
-  } else if (norm.includes('deadlift') || slug.includes('deadlift')) {
-    aliases.add('barbell_deadlift');
-    aliases.add('barbelldeadlift');
-    aliases.add('deadlift');
-    aliases.add('deadlifts');
-  } else if (norm.includes('squat') || slug.includes('squat')) {
-    aliases.add('bodyweight_squats');
-    aliases.add('bodyweightsquats');
-    aliases.add('squat');
-    aliases.add('squats');
-  } else if (norm.includes('pushup') || slug.includes('push_up') || norm.includes('pushups')) {
-    aliases.add('bodyweight_push_ups');
-    aliases.add('bodyweightpushups');
-    aliases.add('push_ups');
-    aliases.add('pushup');
-    aliases.add('pushups');
   } else if (norm.includes('calfraise') || slug.includes('calf_raise') || norm.includes('calfraises')) {
     aliases.add('bodyweight_calf_raises');
     aliases.add('bodyweightcalfraises');
@@ -352,6 +428,7 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
   const [availableRefVideos, setAvailableRefVideos] = useState<Array<{ id: string; url: string; label: string; createdAt?: string }>>([]);
   const [loadingRefVideos, setLoadingRefVideos] = useState<boolean>(false);
   const [previewingRefVideo, setPreviewingRefVideo] = useState<{ url: string; title: string; label: string } | null>(null);
+  const [isDownloadingRef, setIsDownloadingRef] = useState(false);
 
   const cleanVideoUrl = (u?: string): string => {
     if (!u) return '';
@@ -3056,16 +3133,57 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                 />
               </div>
             </div>
-            <div className="p-4 bg-zinc-50 border-t border-zinc-100 flex items-center justify-between">
+            <div className="p-4 bg-zinc-50 border-t border-zinc-100 flex items-center justify-between gap-3">
               <p className="text-xs text-zinc-500">
                 This video is actively shown to mobile users in the workout movement guide.
               </p>
-              <button
-                onClick={() => setPreviewingRefVideo(null)}
-                className="px-4 py-1.5 bg-zinc-800 text-white rounded-xl text-xs font-semibold hover:bg-zinc-900 transition-colors cursor-pointer"
-              >
-                Close
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!previewingRefVideo?.url) return;
+                    setIsDownloadingRef(true);
+                    try {
+                      const res = await fetch(previewingRefVideo.url);
+                      const blob = await res.blob();
+                      const blobUrl = window.URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = blobUrl;
+                      a.download = `${previewingRefVideo.title.replace(/[^a-zA-Z0-9_-]/g, '_')}_reference.mp4`;
+                      document.body.appendChild(a);
+                      a.click();
+                      document.body.removeChild(a);
+                      window.URL.revokeObjectURL(blobUrl);
+                    } catch {
+                      const a = document.createElement('a');
+                      a.href = previewingRefVideo.url;
+                      a.target = '_blank';
+                      a.download = `${previewingRefVideo.title}_reference.mp4`;
+                      document.body.appendChild(a);
+                      a.click();
+                      document.body.removeChild(a);
+                    } finally {
+                      setIsDownloadingRef(false);
+                    }
+                  }}
+                  disabled={isDownloadingRef}
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-xl text-xs font-semibold transition-colors cursor-pointer border border-zinc-200 disabled:opacity-50"
+                  title="Download reference video"
+                >
+                  {isDownloadingRef ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#8B0000]" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5 text-zinc-600" />
+                  )}
+                  <span>Download</span>
+                </button>
+                <button
+                  onClick={() => setPreviewingRefVideo(null)}
+                  className="px-4 py-1.5 bg-zinc-800 text-white rounded-xl text-xs font-semibold hover:bg-zinc-900 transition-colors cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
             </div>
           </div>
         </div>

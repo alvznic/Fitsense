@@ -41,11 +41,19 @@ def load_exercise_model(exercise_name: str):
     
     # Internal module/model aliases
     clean_exercise = str(exercise_name or '').lower().strip().replace(" ", "_").replace("-", "_")
-    if "bicep" in clean_exercise and "curl" in clean_exercise:
+    if ("bicep" in clean_exercise and "curl" in clean_exercise) or \
+       "barbell_bicep" in clean_exercise or "resistance_band_bicep" in clean_exercise or \
+       "dumbbell_bicep" in clean_exercise or clean_exercise in ["barbell_curl", "barbell_curls", "band_bicep_curl", "band_bicep_curls", "band_curl"]:
         internal_name = "bicep_curl"
-    elif "lateral" in clean_exercise and "raise" in clean_exercise:
+    elif ("lateral" in clean_exercise and "raise" in clean_exercise) or \
+         ("lateral" in clean_exercise and ("band" in clean_exercise or "resistance" in clean_exercise)) or \
+         "resistance_band_lateral" in clean_exercise or "dumbbell_lateral" in clean_exercise or \
+         clean_exercise in ["band_lateral_raise", "band_lateral_raises", "lateral_raise", "lateral_raises", "lateral_raise_resistance_band", "lateral_raises_resistance_band"]:
         internal_name = "lateral_raise"
-    elif "shoulder" in clean_exercise and "press" in clean_exercise:
+    elif ("shoulder" in clean_exercise and "press" in clean_exercise) or \
+         ("overhead" in clean_exercise and "press" in clean_exercise) or \
+         "resistance_band_shoulder" in clean_exercise or "dumbbell_shoulder" in clean_exercise or \
+         clean_exercise in ["band_shoulder_press", "band_shoulder_presses", "shoulder_press", "shoulder_presses", "shoulder_press_resistance_band", "shoulder_presses_resistance_band"]:
         internal_name = "shoulder_press"
     elif "squat" in clean_exercise:
         internal_name = "bodyweight_squats"

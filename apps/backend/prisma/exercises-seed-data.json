@@ -84,6 +84,20 @@
     "hasAiTracking": true
   },
   {
+    "name": "Resistance Band Shoulder Press",
+    "category": "Upper Body",
+    "primaryMuscles": "Anterior Deltoids, Lateral Deltoids",
+    "secondaryMuscles": "Triceps Brachii, Upper Trapezius",
+    "equipment": "Resistance Bands",
+    "difficulty": "Beginner",
+    "movementType": "Compound",
+    "aiStatus": "Active",
+    "description": "Vertical pressing movement utilizing elastic resistance to target the anterior and lateral deltoid heads while sparing the rotator cuff.",
+    "instructions": "Stand on the center of the band. Bring handles to shoulder height with elbows bent and palms facing forward. Press vertically overhead to full lockout without shrugging, then lower with control.",
+    "formCues": [],
+    "hasAiTracking": true
+  },
+  {
     "name": "Banded Push-downs",
     "category": "Upper Body",
     "primaryMuscles": "Triceps Brachii",
@@ -221,7 +235,7 @@
     "description": "Supinated barbell curl allowing heavier loading across both heads of the biceps.",
     "instructions": "Grip straight or EZ bar shoulder-width. Keep elbows stationary beside ribcage and curl bar upwards in an arc.",
     "formCues": [],
-    "hasAiTracking": false
+    "hasAiTracking": true
   },
   {
     "name": "Dumbbell Bicep Curls",

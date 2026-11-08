@@ -82,6 +82,12 @@ export class DatasetController {
     if (safeExercise === 'dumbbell_bicep_curls' || safeExercise === 'bicep_curl' || safeExercise === 'bicep_curls') {
       exerciseAliases.push('dumbbell_bicep_curls', 'bicep_curl', 'bicep_curls');
     }
+    if (safeExercise === 'resistance_band_bicep_curls' || safeExercise === 'resistance_band_bicep_curl') {
+      exerciseAliases.push('resistance_band_bicep_curls', 'resistance_band_bicep_curl');
+    }
+    if (safeExercise === 'barbell_bicep_curls' || safeExercise === 'barbell_bicep_curl') {
+      exerciseAliases.push('barbell_bicep_curls', 'barbell_bicep_curl');
+    }
     if (
       safeExercise === 'dumbbell_lateral_raises' ||
       safeExercise === 'lateral_raises' ||
@@ -89,8 +95,29 @@ export class DatasetController {
     ) {
       exerciseAliases.push('dumbbell_lateral_raises', 'lateral_raises', 'lateral_raise');
     }
+    if (safeExercise === 'resistance_band_lateral_raises' || safeExercise === 'resistance_band_lateral_raise') {
+      exerciseAliases.push('resistance_band_lateral_raises', 'resistance_band_lateral_raise');
+    }
     if (safeExercise === 'dumbbell_shoulder_press' || safeExercise === 'shoulder_press') {
       exerciseAliases.push('dumbbell_shoulder_press', 'shoulder_press');
+    }
+    if (safeExercise === 'resistance_band_shoulder_press') {
+      exerciseAliases.push('resistance_band_shoulder_press');
+    }
+    if (safeExercise === 'banded_pull_aparts' || safeExercise === 'banded_pull_apart') {
+      exerciseAliases.push('banded_pull_aparts', 'banded_pull_apart');
+    }
+    if (safeExercise === 'banded_lateral_walks' || safeExercise === 'banded_lateral_walk') {
+      exerciseAliases.push('banded_lateral_walks', 'banded_lateral_walk');
+    }
+    if (safeExercise === 'banded_face_pulls' || safeExercise === 'banded_face_pull') {
+      exerciseAliases.push('banded_face_pulls', 'banded_face_pull');
+    }
+    if (safeExercise === 'banded_glute_bridges' || safeExercise === 'banded_glute_bridge') {
+      exerciseAliases.push('banded_glute_bridges', 'banded_glute_bridge');
+    }
+    if (safeExercise === 'banded_push_downs' || safeExercise === 'banded_push_down') {
+      exerciseAliases.push('banded_push_downs', 'banded_push_down');
     }
     if (
       safeExercise === 'bodyweight_squats' ||
@@ -102,6 +129,18 @@ export class DatasetController {
     }
     if (safeExercise === 'barbell_deadlift' || safeExercise === 'deadlift') {
       exerciseAliases.push('barbell_deadlift', 'deadlift');
+    }
+    if (safeExercise === 'barbell_romanian_deadlift' || safeExercise === 'romanian_deadlift') {
+      exerciseAliases.push('barbell_romanian_deadlift', 'romanian_deadlift');
+    }
+    if (safeExercise === 'kettlebell_romanian_deadlift') {
+      exerciseAliases.push('kettlebell_romanian_deadlift');
+    }
+    if (safeExercise === 'dumbbell_bench_press') {
+      exerciseAliases.push('dumbbell_bench_press');
+    }
+    if (safeExercise === 'pike_push_ups' || safeExercise === 'pike_push_up') {
+      exerciseAliases.push('pike_push_ups', 'pike_push_up');
     }
     if (
       safeExercise === 'bodyweight_push_ups' ||

@@ -32,6 +32,10 @@ const EXERCISE_ALIASES: Record<string, string> = {
   dumbbelllateralraises: 'Dumbbell Lateral Raises',
   resistancebandlateralraise: 'Resistance Band Lateral Raises',
   resistancebandlateralraises: 'Resistance Band Lateral Raises',
+  lateralraiseresistanceband: 'Resistance Band Lateral Raises',
+  lateralraisesresistanceband: 'Resistance Band Lateral Raises',
+  lateralraiseresistancebands: 'Resistance Band Lateral Raises',
+  lateralraisesresistancebands: 'Resistance Band Lateral Raises',
   bicepcurl: 'Dumbbell Bicep Curls',
   bicepcurls: 'Dumbbell Bicep Curls',
   barbellbicepcurl: 'Barbell Bicep Curls',
@@ -40,35 +44,54 @@ const EXERCISE_ALIASES: Record<string, string> = {
   dumbbellbicepcurls: 'Dumbbell Bicep Curls',
   resistancebandbicepcurl: 'Resistance Band Bicep Curls',
   resistancebandbicepcurls: 'Resistance Band Bicep Curls',
-  hammercurl: 'Dumbbell Bicep Curls',
-  hammercurls: 'Dumbbell Bicep Curls',
+  bicepcurlresistanceband: 'Resistance Band Bicep Curls',
+  bicepcurlsresistanceband: 'Resistance Band Bicep Curls',
+  hammercurl: 'Hammer Curls',
+  hammercurls: 'Hammer Curls',
   squat: 'Bodyweight Squats',
   squats: 'Bodyweight Squats',
   barbellbacksquat: 'Barbell Back Squat',
   bodyweightsquat: 'Bodyweight Squats',
   bodyweightsquats: 'Bodyweight Squats',
-  jumpsquat: 'Barbell Back Squat',
+  jumpsquat: 'Jump Squats',
+  jumpsquats: 'Jump Squats',
   benchpress: 'Barbell Bench Press',
   barbellbenchpress: 'Barbell Bench Press',
-  dumbbellbenchpress: 'Barbell Bench Press',
+  dumbbellbenchpress: 'Dumbbell Bench Press',
+  inclinebarbellbenchpress: 'Incline Barbell Bench Press',
+  declinebarbellbenchpress: 'Decline Barbell Bench Press',
+  inclinedumbbellpress: 'Incline Dumbbell Press',
+  declinedumbbellpress: 'Decline Dumbbell Press',
   pushup: 'Bodyweight Push-Ups',
   pushups: 'Bodyweight Push-Ups',
   bodyweightpushup: 'Bodyweight Push-Ups',
   bodyweightpushups: 'Bodyweight Push-Ups',
-  inclinepushup: 'Bodyweight Push-Ups',
-  diamondpushup: 'Bodyweight Push-Ups',
+  inclinepushup: 'Incline Push-ups',
+  inclinepushups: 'Incline Push-ups',
+  diamondpushup: 'Diamond Push-ups',
+  diamondpushups: 'Diamond Push-ups',
   pikepushup: 'Pike Push Ups',
+  pikepushups: 'Pike Push Ups',
   pullup: 'Pull-Up',
   pullups: 'Pull-Up',
-  chinup: 'Pull-Up',
+  chinup: 'Chin-ups',
+  chinups: 'Chin-ups',
   shoulderpress: 'Dumbbell Shoulder Press',
   shoulderpres: 'Dumbbell Shoulder Press',
   dumbbellshoulderpress: 'Dumbbell Shoulder Press',
-  barbelloverheadpress: 'Dumbbell Shoulder Press',
+  resistancebandshoulderpress: 'Resistance Band Shoulder Press',
+  resistancebandshoulderpresses: 'Resistance Band Shoulder Press',
+  shoulderpressresistanceband: 'Resistance Band Shoulder Press',
+  shoulderpressresistancebands: 'Resistance Band Shoulder Press',
+  barbelloverheadpress: 'Barbell Overhead Press',
   deadlift: 'Barbell Deadlift',
   barbelldeadlift: 'Barbell Deadlift',
-  romaniandeadlift: 'Barbell Deadlift',
-  dumbbellromaniandeadlift: 'Barbell Deadlift',
+  romaniandeadlift: 'Barbell Romanian Deadlift',
+  barbellromaniandeadlift: 'Barbell Romanian Deadlift',
+  dumbbellromaniandeadlift: 'Dumbbell Romanian Deadlifts',
+  dumbbellromaniandeadlifts: 'Dumbbell Romanian Deadlifts',
+  kettlebellromaniandeadlift: 'Kettlebell Romanian Deadlift',
+  kettlebellromaniandeadlifts: 'Kettlebell Romanian Deadlift',
   bulgariansplitsquat: 'Bulgarian Split Squats',
   bulgariansplitsquats: 'Bulgarian Split Squats',
   russiantwist: 'Kettlebell Russian Twists',
@@ -91,6 +114,14 @@ const EXERCISE_ALIASES: Record<string, string> = {
   glutebridges: 'Banded Glute Bridges',
   bandedglutebridge: 'Banded Glute Bridges',
   bandedglutebridges: 'Banded Glute Bridges',
+  bandedpullapart: 'Banded Pull Aparts',
+  bandedpullaparts: 'Banded Pull Aparts',
+  bandpullapart: 'Banded Pull Aparts',
+  bandpullaparts: 'Banded Pull Aparts',
+  bandedlateralwalk: 'Banded Lateral Walks',
+  bandedlateralwalks: 'Banded Lateral Walks',
+  bandedfacepull: 'Banded Face Pulls',
+  bandedfacepulls: 'Banded Face Pulls',
   legraise: 'Hanging Leg Raises',
   legraises: 'Hanging Leg Raises',
   bicyclecrunch: 'Bicycle Crunches',
@@ -106,16 +137,58 @@ function getCanonicalExerciseName(name: string): string {
   if (EXERCISE_ALIASES[key]) {
     return EXERCISE_ALIASES[key];
   }
-  if (key.includes('resistancebandlateralraise')) return 'Resistance Band Lateral Raises';
-  if (key.includes('lateralraise')) return 'Dumbbell Lateral Raises';
-  if (key.includes('barbellbicepcurl')) return 'Barbell Bicep Curls';
-  if (key.includes('resistancebandbicepcurl')) return 'Resistance Band Bicep Curls';
-  if (key.includes('bicepcurl')) return 'Dumbbell Bicep Curls';
-  if (key.includes('shoulderpress')) return 'Dumbbell Shoulder Press';
-  if (key.includes('deadlift')) return 'Barbell Deadlift';
+
+  // Banded Resistance Exercises
+  if (key.includes('bandedpullapart') || key.includes('bandpullapart')) return 'Banded Pull Aparts';
+  if (key.includes('bandedlateralwalk') || key.includes('bandlateralwalk')) return 'Banded Lateral Walks';
+  if (key.includes('bandedfacepull') || key.includes('bandfacepull')) return 'Banded Face Pulls';
+  if (key.includes('bandedpushdown') || key.includes('bandpushdown')) return 'Banded Push-downs';
+  if (key.includes('resistancebandshoulderpress') || (key.includes('shoulderpress') && (key.includes('band') || key.includes('resistance')))) return 'Resistance Band Shoulder Press';
+  if (key.includes('resistancebandlateralraise') || (key.includes('lateralraise') && (key.includes('band') || key.includes('resistance')))) return 'Resistance Band Lateral Raises';
+  if (key.includes('resistancebandbicepcurl') || (key.includes('bicepcurl') && (key.includes('band') || key.includes('resistance')))) return 'Resistance Band Bicep Curls';
+  if (key.includes('bandedglutebridge') || key.includes('bandglutebridge')) return 'Banded Glute Bridges';
+
+  // Specific Deadlifts
+  if (key.includes('barbellromaniandeadlift') || key.includes('romaniandeadlift')) return 'Barbell Romanian Deadlift';
+  if (key.includes('kettlebellromaniandeadlift')) return 'Kettlebell Romanian Deadlift';
+  if (key.includes('dumbbellromaniandeadlift')) return 'Dumbbell Romanian Deadlifts';
+  if (key.includes('barbelldeadlift') || key === 'deadlift' || key === 'deadlifts') return 'Barbell Deadlift';
+
+  // Specific Squats
+  if (key.includes('barbellbacksquat')) return 'Barbell Back Squat';
+  if (key.includes('gobletsquat')) return 'Goblet Squats Kettlebell';
+  if (key.includes('bulgariansplit')) return 'Bulgarian Split Squats';
+  if (key.includes('jumpsquat')) return 'Jump Squats';
   if (key === 'squat' || key === 'squats' || key.includes('bodyweightsquat')) return 'Bodyweight Squats';
-  if (key.includes('pushup')) return 'Bodyweight Push-Ups';
+
+  // Specific Presses & Bench Press
+  if (key.includes('inclinebarbellbenchpress')) return 'Incline Barbell Bench Press';
+  if (key.includes('declinebarbellbenchpress')) return 'Decline Barbell Bench Press';
+  if (key.includes('inclinedumbbellpress')) return 'Incline Dumbbell Press';
+  if (key.includes('declinedumbbellpress')) return 'Decline Dumbbell Press';
+  if (key.includes('dumbbellbenchpress')) return 'Dumbbell Bench Press';
+  if (key.includes('barbellbenchpress') || key === 'benchpress' || key === 'benchpresses') return 'Barbell Bench Press';
+
+  // Specific Push-Ups
+  if (key.includes('pikepushup')) return 'Pike Push Ups';
+  if (key.includes('inclinepushup')) return 'Incline Push-ups';
+  if (key.includes('diamondpushup')) return 'Diamond Push-ups';
+  if (key.includes('bodyweightpushup') || key === 'pushup' || key === 'pushups') return 'Bodyweight Push-Ups';
+
+  // Specific Biceps
+  if (key.includes('barbellbicepcurl')) return 'Barbell Bicep Curls';
+  if (key.includes('hammercurl')) return 'Hammer Curls';
+  if (key.includes('bicepcurl')) return 'Dumbbell Bicep Curls';
+
+  // Specific Shoulders
+  if (key.includes('barbelloverheadpress')) return 'Barbell Overhead Press';
+  if (key.includes('kettlebelloverheadpress')) return 'Kettlebell Overhead Press';
+  if (key.includes('dumbbellshoulderpress') || key === 'shoulderpress' || key === 'shoulderpres') return 'Dumbbell Shoulder Press';
+  if (key.includes('dumbbelllateralraise') || key === 'lateralraise' || key === 'lateralraises') return 'Dumbbell Lateral Raises';
+
+  // Other Movements
   if (key.includes('pullup')) return 'Pull-Up';
+  if (key.includes('chinup')) return 'Chin-ups';
   if (key.includes('russiantwist')) return 'Kettlebell Russian Twists';
   if (key.includes('mountainclimber')) return 'Mountain Climbers';
   if (key.includes('bulgariansplit')) return 'Bulgarian Split Squats';
@@ -144,7 +217,7 @@ export class AdminController {
     if (!fs.existsSync(dir)) {
       try {
         fs.mkdirSync(dir, { recursive: true });
-      } catch {}
+      } catch { }
     }
     return path.join(dir, 'admin_persistence.json');
   }
@@ -206,7 +279,7 @@ export class AdminController {
     return false;
   }
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   // ── Guard helper ─────────────────────────────────────────────────────────────
   private async assertAdmin(req: any) {
@@ -1170,10 +1243,11 @@ export class AdminController {
     await this.assertAdmin(req);
     AdminController.loadPersistence();
 
-    // Collect distinct exercises from WorkoutExercise and ExerciseSession in the DB
-    const [workoutExercises, exerciseSessions] = await Promise.all([
+    // Collect distinct exercises from WorkoutExercise, ExerciseSession, and Exercise database catalog
+    const [workoutExercises, exerciseSessions, dbExercises] = await Promise.all([
       this.prisma.workoutExercise.findMany({ select: { name: true } }),
       this.prisma.exerciseSession.findMany({ select: { exerciseName: true } }),
+      this.prisma.exercise.findMany().catch((): any[] => []),
     ]);
 
     const usageCountMap: Record<string, number> = {};
@@ -1542,6 +1616,100 @@ export class AdminController {
           { name: 'Uneven Press', description: 'Pressing one arm faster or higher than the other', severity: 'Medium' as const, detectionStatus: 'Active' as const }
         ],
       },
+      {
+        id: 16,
+        name: 'Resistance Band Lateral Raises',
+        category: 'Strength',
+        targetMuscle: 'Lateral Deltoids',
+        primaryMuscles: 'Lateral Deltoid',
+        secondaryMuscles: 'Upper Trapezius, Core',
+        equipment: 'Resistance Bands',
+        difficulty: 'Beginner' as const,
+        aiStatus: 'Active' as const,
+        description: 'Joint-friendly shoulder exercise providing smooth accommodating resistance directly where delts are strongest.',
+        instructions: '1. Stand with one or both feet anchored on the middle of the resistance band.\n2. Hold handles or ends down at your sides with palms facing inwards and elbows softly unlocked.\n3. Raise arms outward and slightly forward in the scapular plane until elbows reach parallel with shoulders.\n4. Hold the peak contraction against the stretched band for 1 full second.\n5. Lower smoothly back to starting position without letting the elastic band snap arms down.',
+        formCues: [
+          'Lead movement with elbows rather than wrists or hands',
+          'Keep shoulders depressed away from ears throughout motion',
+          'Maintain continuous band tension even at the bottom position',
+          'Slight forward torso hinge to align with the scapular plane',
+          'Control the eccentric lowering phase against band recoil'
+        ],
+        commonMistakes: [
+          { name: 'Shrugging Trapezius Upward', description: 'Elevating shoulder girdle to compensate for lateral delt fatigue', severity: 'Medium' as const, detectionStatus: 'Active' as const },
+          { name: 'Using Torso Momentum / Body Swing', description: 'Rocking torso backward to heave the band upward', severity: 'High' as const, detectionStatus: 'Active' as const },
+          { name: 'Hands Higher Than Elbows', description: 'Raising hands higher than elbows causing internal shoulder impingement', severity: 'High' as const, detectionStatus: 'Active' as const },
+          { name: 'Band Recoil Snap-Down', description: 'Allowing the band tension to abruptly snap arms downward without control', severity: 'Medium' as const, detectionStatus: 'Active' as const }
+        ],
+      },
+      {
+        id: 17,
+        name: 'Resistance Band Shoulder Press',
+        category: 'Strength',
+        targetMuscle: 'Deltoids, Triceps',
+        primaryMuscles: 'Anterior Deltoid, Lateral Deltoid',
+        secondaryMuscles: 'Triceps Brachii, Upper Trapezius',
+        equipment: 'Resistance Bands',
+        difficulty: 'Beginner' as const,
+        aiStatus: 'Active' as const,
+        description: 'Accommodating overhead press strengthening deltoids and triceps with joint-friendly elastic curve.',
+        instructions: '1. Stand on the center of the resistance band with feet shoulder-width apart.\n2. Bring handles to shoulder level with palms facing forward and forearms vertical.\n3. Press hands overhead in a smooth arc until arms are extended.\n4. Lower with a controlled cadence back to clavicle level.',
+        formCues: [
+          'Maintain braced core and neutral pelvis without hyperextending lumbar spine',
+          'Keep forearms vertical directly under hands',
+          'Press in scapular plane slightly in front of ears',
+          'Control eccentric descent without letting band drop hands'
+        ],
+        commonMistakes: [
+          { name: 'Excessive Lumbar Arch', description: 'Leaning backward to press band using chest leverage', severity: 'High' as const, detectionStatus: 'Active' as const },
+          { name: 'Flared Outward Elbows', description: 'Flaring elbows 90 degrees wide pinching shoulder joints', severity: 'Medium' as const, detectionStatus: 'Active' as const },
+          { name: 'Uneven Arm Lockout', description: 'Pressing one side faster or higher than the other', severity: 'Medium' as const, detectionStatus: 'Active' as const }
+        ],
+      },
+      {
+        id: 18,
+        name: 'Resistance Band Bicep Curls',
+        category: 'Strength',
+        targetMuscle: 'Biceps, Forearms',
+        primaryMuscles: 'Biceps Brachii',
+        secondaryMuscles: 'Brachialis, Forearms',
+        equipment: 'Resistance Bands',
+        difficulty: 'Beginner' as const,
+        aiStatus: 'Active' as const,
+        description: 'Ascending tension arm flexion movement delivering peak overload at full elbow flexion.',
+        instructions: '1. Stand on center of band with feet hip-width apart.\n2. Grip ends with palms supinated (facing forward).\n3. Keep elbows stationary beside torso and curl upwards to full bicep contraction.\n4. Squeeze for 1 second, then lower under steady control.',
+        formCues: [
+          'Pin elbows beside torso without letting them drift forward',
+          'Maintain continuous band tension across the entire range of motion',
+          'Avoid torso swaying or leaning backward'
+        ],
+        commonMistakes: [
+          { name: 'Elbow Drift Forward', description: 'Swinging elbows forward turning curl into front shoulder raise', severity: 'Medium' as const, detectionStatus: 'Active' as const },
+          { name: 'Torso Momentum', description: 'Hyperextending spine to bounce band tension', severity: 'High' as const, detectionStatus: 'Active' as const }
+        ],
+      },
+      {
+        id: 19,
+        name: 'Barbell Bicep Curls',
+        category: 'Strength',
+        targetMuscle: 'Biceps, Forearms',
+        primaryMuscles: 'Biceps Brachii',
+        secondaryMuscles: 'Brachialis, Forearm Flexors',
+        equipment: 'Barbell',
+        difficulty: 'Beginner' as const,
+        aiStatus: 'Active' as const,
+        description: 'Heavy bilateral bicep builder allowing maximum overload across both bicep heads.',
+        instructions: '1. Stand upright holding barbell with an underhand shoulder-width grip.\n2. Pin elbows to ribs, inhale, and curl bar toward upper chest.\n3. Contract biceps hard at the peak, then lower under 2-3 second control.',
+        formCues: [
+          'Keep elbows locked into ribs throughout repetition',
+          'Stand tall with braced abdominal wall',
+          'Achieve full arm extension before initiating next repetition'
+        ],
+        commonMistakes: [
+          { name: 'Hip Thrust / Body Swing', description: 'Using hip and back momentum to swing the barbell up', severity: 'High' as const, detectionStatus: 'Active' as const },
+          { name: 'Elbows Traveling Forward', description: 'Drifting elbows forward taking tension off biceps', severity: 'Medium' as const, detectionStatus: 'Active' as const }
+        ],
+      },
     ];
 
     // Compute dataset counts across synced disk datasets and in-memory uploaded datasets
@@ -1559,6 +1727,13 @@ export class AdminController {
     const catalogKeyMap = new Map<string, any>();
     const result: any[] = [];
 
+    // Build dbExercise lookup map so database IDs are respected and never overridden by hardcoded defaults
+    const dbExerciseMap = new Map<string, any>();
+    dbExercises.forEach((dbEx: any) => {
+      const k = normalizeExerciseKey(dbEx.name);
+      if (k) dbExerciseMap.set(k, dbEx);
+    });
+
     // 1. Process Default Catalog
     defaultCatalog.forEach((item) => {
       const key = normalizeExerciseKey(item.name);
@@ -1566,11 +1741,14 @@ export class AdminController {
         !AdminController.deletedExerciseKeys.has(key) &&
         !AdminController.deletedExerciseKeys.has(String(item.id))
       ) {
+        const dbMatch = dbExerciseMap.get(key);
+        const resolvedId = dbMatch ? dbMatch.id : item.id;
         catalogKeyMap.set(key, item);
-        const imageUrl = AdminController.exerciseImages[key] || AdminController.exerciseImages[String(item.id)] || (item as any).imageUrl;
-        const refVideo = AdminController.referenceVideos[key] || AdminController.referenceVideos[String(item.id)];
+        const imageUrl = AdminController.exerciseImages[key] || AdminController.exerciseImages[String(resolvedId)] || AdminController.exerciseImages[String(item.id)] || (item as any).imageUrl;
+        const refVideo = AdminController.referenceVideos[key] || AdminController.referenceVideos[String(resolvedId)] || AdminController.referenceVideos[String(item.id)];
         result.push({
           ...item,
+          id: resolvedId,
           imageUrl,
           videoUrl: refVideo?.url || (item as any).videoUrl,
           referenceVideo: refVideo,
@@ -1602,7 +1780,46 @@ export class AdminController {
       }
     });
 
-    // 3. Process Non-Catalog exercises from DB usage
+    // 3. Process Exercises from PostgreSQL Database Catalog (prisma.exercise)
+    dbExercises.forEach((dbEx: any) => {
+      const canonicalName = getCanonicalExerciseName(dbEx.name) || dbEx.name;
+      const key = normalizeExerciseKey(canonicalName);
+      if (
+        !catalogKeyMap.has(key) &&
+        !AdminController.deletedExerciseKeys.has(key) &&
+        !AdminController.deletedExerciseKeys.has(String(dbEx.id)) &&
+        canonicalName.trim().length > 0
+      ) {
+        catalogKeyMap.set(key, dbEx);
+        const imageUrl = AdminController.exerciseImages[key] || AdminController.exerciseImages[String(dbEx.id)] || dbEx.imageUrl;
+        const refVideo = AdminController.referenceVideos[key] || AdminController.referenceVideos[String(dbEx.id)];
+        result.push({
+          id: dbEx.id,
+          name: canonicalName,
+          category: dbEx.category || 'Strength',
+          targetMuscle: `${dbEx.primaryMuscles || ''}, ${dbEx.secondaryMuscles || ''}`.replace(/^, |, $/g, '') || 'Full Body',
+          primaryMuscles: dbEx.primaryMuscles || 'Primary Muscles',
+          secondaryMuscles: dbEx.secondaryMuscles || 'Secondary Stabilizers',
+          equipment: dbEx.equipment || 'General',
+          difficulty: (dbEx.difficulty as any) || 'Beginner',
+          aiStatus: (dbEx.aiStatus as any) || 'Active',
+          description: dbEx.description || '',
+          instructions: dbEx.instructions || 'Perform exercise with controlled cadence, neutral spinal alignment, and steady rhythmic breathing.',
+          imageUrl,
+          videoUrl: refVideo?.url || dbEx.referenceVideoUrl,
+          referenceVideo: refVideo,
+          formCues: dbEx.formCues?.length ? dbEx.formCues : ['Maintain neutral spinal alignment', 'Control movement through full range'],
+          commonMistakes: [
+            { name: 'Excessive Momentum', description: 'Using body swing rather than isolated muscle contraction', severity: 'Medium' as const, detectionStatus: 'Active' as const },
+            { name: 'Compromised Joint Alignment', description: 'Joint deviation under heavy loads', severity: 'High' as const, detectionStatus: 'Active' as const }
+          ],
+          usageCount: usageCountMap[canonicalName] || 0,
+          datasetCount: datasetCountMap[canonicalName] || 0,
+        });
+      }
+    });
+
+    // 4. Process Non-Catalog exercises from DB usage
     let nextId = 100;
     for (const [canonicalName, count] of Object.entries(usageCountMap)) {
       const key = normalizeExerciseKey(canonicalName);
@@ -1644,7 +1861,7 @@ export class AdminController {
       }
     }
 
-    // 4. Strictly deduplicate result by canonical key
+    // 5. Strictly deduplicate result by canonical key
     const seen = new Set<string>();
     const deduplicatedResult: any[] = [];
     result.forEach((item) => {

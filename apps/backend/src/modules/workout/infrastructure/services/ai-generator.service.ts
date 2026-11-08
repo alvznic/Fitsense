@@ -33,10 +33,27 @@ export class AiGeneratorService {
    */
   async getDatabaseExercises(): Promise<ExerciseCatalogItem[]> {
     try {
-      // Ensure recently integrated AI models (like Dumbbell Shrugs & Bodyweight Calf Raises) are marked active with AI tracking
+      // Ensure recently integrated AI models are marked active with AI tracking
       await this.prisma.exercise.updateMany({
         where: {
-          name: { in: ['Dumbbell Shrugs', 'dumbbell_shrugs', 'Bodyweight Calf Raises', 'bodyweight_calf_raises', 'Calf Raises', 'calf_raises'] },
+          name: {
+            in: [
+              'Dumbbell Shrugs',
+              'dumbbell_shrugs',
+              'Bodyweight Calf Raises',
+              'bodyweight_calf_raises',
+              'Calf Raises',
+              'calf_raises',
+              'Resistance Band Lateral Raises',
+              'resistance_band_lateral_raises',
+              'Resistance Band Shoulder Press',
+              'resistance_band_shoulder_press',
+              'Resistance Band Bicep Curls',
+              'resistance_band_bicep_curls',
+              'Barbell Bicep Curls',
+              'barbell_bicep_curls',
+            ],
+          },
           hasAiTracking: false,
         },
         data: {
@@ -50,7 +67,26 @@ export class AiGeneratorService {
           aiStatus: 'Active',
           OR: [
             { hasAiTracking: true },
-            { name: { in: ['Dumbbell Shrugs', 'dumbbell_shrugs', 'Bodyweight Calf Raises', 'bodyweight_calf_raises', 'Calf Raises', 'calf_raises', 'Dumbbell Rows', 'dumbbell_rows'] } },
+            {
+              name: {
+                in: [
+                  'Dumbbell Shrugs',
+                  'dumbbell_shrugs',
+                  'Bodyweight Calf Raises',
+                  'bodyweight_calf_raises',
+                  'Calf Raises',
+                  'calf_raises',
+                  'Dumbbell Rows',
+                  'dumbbell_rows',
+                  'Resistance Band Lateral Raises',
+                  'resistance_band_lateral_raises',
+                  'Resistance Band Shoulder Press',
+                  'resistance_band_shoulder_press',
+                  'Barbell Bicep Curls',
+                  'barbell_bicep_curls',
+                ],
+              },
+            },
           ],
         },
         select: {
@@ -105,6 +141,7 @@ export class AiGeneratorService {
       {"id":"barbell_back_squat","name":"Barbell Back Squat"},
       {"id":"barbell_bench_press","name":"Barbell Bench Press"},
       {"id":"barbell_bent_over_row","name":"Barbell Bent Over Row"},
+      {"id":"barbell_bicep_curls","name":"Barbell Bicep Curls"},
       {"id":"barbell_deadlift","name":"Barbell Deadlift"},
       {"id":"barbell_overhead_press","name":"Barbell Overhead Press"},
       {"id":"barbell_romanian_deadlift","name":"Barbell Romanian Deadlift"},
@@ -139,7 +176,8 @@ export class AiGeneratorService {
       {"id":"mountain_climbers","name":"Mountain Climbers"},
       {"id":"pike_push_ups","name":"Pike Push Ups"},
       {"id":"resistance_band_bicep_curls","name":"Resistance Band Bicep Curls"},
-      {"id":"resistance_band_lateral_raises","name":"Resistance Band Lateral Raises"}
+      {"id":"resistance_band_lateral_raises","name":"Resistance Band Lateral Raises"},
+      {"id":"resistance_band_shoulder_press","name":"Resistance Band Shoulder Press"}
     ].map((item) => this.inferExerciseMetadata(item.name));
   }
 
@@ -173,12 +211,24 @@ export class AiGeneratorService {
       clean.includes('high knee') ||
       clean.includes('climber');
 
+    let primaryMuscles = '';
+    if (clean.includes('lateral raise')) primaryMuscles = 'Lateral Deltoids';
+    else if (clean.includes('bicep curl')) primaryMuscles = 'Biceps Brachii';
+    else if (clean.includes('shoulder press') || clean.includes('overhead press')) primaryMuscles = 'Deltoids, Triceps';
+    else if (clean.includes('bench press') || clean.includes('push-up') || clean.includes('push up')) primaryMuscles = 'Chest, Triceps';
+    else if (clean.includes('squat')) primaryMuscles = 'Quadriceps, Glutes';
+    else if (clean.includes('deadlift')) primaryMuscles = 'Hamstrings, Glutes, Lower Back';
+    else if (clean.includes('lunge')) primaryMuscles = 'Quadriceps, Glutes';
+    else if (clean.includes('row') || clean.includes('pull')) primaryMuscles = 'Back, Biceps';
+    else if (clean.includes('crunch') || clean.includes('twist') || clean.includes('plank')) primaryMuscles = 'Core, Abs';
+    else if (clean.includes('calf')) primaryMuscles = 'Calves';
+
     return {
       name,
       category: isCardio ? 'Cardio' : clean.includes('squat') || clean.includes('lunge') || clean.includes('deadlift') || clean.includes('calf') || clean.includes('bridge') ? 'Lower Body' : 'Upper Body',
       equipment,
       movementType: isCardio ? 'Cardio' : isIsolation ? 'Isolation' : 'Compound',
-      primaryMuscles: '',
+      primaryMuscles,
       hasAiTracking: true,
     };
   }
@@ -487,14 +537,15 @@ ${formattedCatalog}
       - Dumbbell Compound (e.g. Shoulder Press, Bench Press, Lunges, Rows, Pullover): '${dbCmpKg} kg (${dbCmpLbs} lbs)' per hand.
       - Barbell Compound (e.g. Back Squat, Bench Press, Deadlift, Bent Over Row, Overhead Press): '${bbCmpKg} kg (${bbCmpLbs} lbs)'.
       - Kettlebell Movements (e.g. Swings, Goblet Squats, Lunges, Rows): '${kbCmpKg} kg (${kbCmpLbs} lbs)'. Core/twists: '${Math.max(4, Math.round(kbCmpKg * 0.6))} kg (${Math.max(10, Math.round(kbCmpKg * 0.6 * 2.2))} lbs)'.
-      - Resistance Band Movements: Output 'Light Band', 'Medium Band', or 'Heavy Band'.
+      - Resistance Band Isolation (e.g. Resistance Band Lateral Raises, Resistance Band Bicep Curls, Banded Face Pulls, Banded Pull Aparts): Output 'Light Band' or 'Medium Band'.
+      - Resistance Band Compound (e.g. Resistance Band Shoulder Press, Banded Glute Bridges, Banded Lateral Walks): Output 'Medium Band' or 'Heavy Band'.
       - Bodyweight Movements (e.g. Push-Ups, Squats, Calf Raises, Planks, Crunches, Burpees, Jumping Jacks, High Knees): Output 'Bodyweight'.
       CRITICAL: NEVER output 'Bodyweight' or null for a Dumbbell, Barbell, or Kettlebell exercise!
       
       CRITICAL SPLIT INTEGRITY RULES (MANDATORY):
       1. UPPER BODY ROUTINES MUST ONLY CONTAIN UPPER BODY EXERCISES (Chest, Back, Arms, Shoulders) and safe Core. NEVER substitute Lower Body movements (like Deadlifts, Squats, Glute Bridges, Lateral Walks) into an Upper Body routine!
       2. LOWER BODY ROUTINES MUST ONLY CONTAIN LOWER BODY EXERCISES (Quads, Hamstrings, Glutes, Calves) and safe Core. NEVER substitute Upper Body movements into a Lower Body routine!
-      3. If injuries limit an area (e.g. Shoulder injury on an Upper Body day), you MUST use ONLY the safe Upper Body exercises provided in the catalog above (such as Banded Face Pulls, Banded Pull Aparts, Dumbbell Rows, Dumbbell Bicep Curls, Resistance Band Bicep Curls) plus safe Core. Do NOT inject leg exercises on an Upper Body day!
+      3. If injuries limit an area (e.g. Shoulder injury on an Upper Body day), you MUST use ONLY the safe Upper Body exercises provided in the catalog above (such as Banded Face Pulls, Banded Pull Aparts, Dumbbell Rows, Dumbbell Bicep Curls, Resistance Band Bicep Curls) plus safe Core. Do NOT inject leg exercises on an Upper Body day! When shoulders are HEALTHY and the athlete uses Resistance Bands, proactively prescribe 'Resistance Band Lateral Raises' and 'Resistance Band Shoulder Press' for complete 3D shoulder development.
 
       CRITICAL EQUIPMENT SELECTION CONSTRAINT (MANDATORY):
       The user's available equipment is: "${equipment}".
@@ -503,6 +554,7 @@ ${formattedCatalog}
       - If the user does NOT have Dumbbells, NEVER include any Dumbbell exercises.
       - If the user does NOT have Kettlebells, NEVER include any Kettlebell exercises.
       - If the user does NOT have Resistance Bands, NEVER include any Resistance Band exercises.
+      - If the user has Resistance Bands, actively prescribe and prioritize resistance band exercises from the catalog: for Upper Body and Shoulders, prescribe 'Resistance Band Lateral Raises', 'Resistance Band Shoulder Press', 'Resistance Band Bicep Curls', 'Banded Face Pulls', and 'Banded Pull Aparts'; for Lower Body, prescribe 'Banded Glute Bridges' and 'Banded Lateral Walks'.
       - Bodyweight exercises are always accessible and acceptable.
 
       ${injuries.toLowerCase().includes('knee') ? "CRITICAL INJURY RULE: The user has a Knee injury. You MUST strictly AVOID ALL Squats, Lunges, Deadlifts (including Romanian Deadlifts), and jumping cardio. For Lower Body days, stick strictly to Banded Glute Bridges, Banded Lateral Walks, and Bodyweight Calf Raises. Use safe Upper Body and Core exercises." : ""}

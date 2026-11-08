@@ -37,6 +37,8 @@ const EXERCISE_IMAGES: Record<string, string> = {
   'resistance band bicep curls': '1581009146145-b5ef050c2e1e',
   'banded face pulls': '1598971484544-577cfa90a1dc',
   'resistance band lateral raises': '1581009137042-c552e48ce397',
+  'resistance band shoulder press': '1541534741688-6078c6bfb5c5',
+  'shoulder press resistance band': '1541534741688-6078c6bfb5c5',
   'banded glute bridges': '1518611012118-696072aa579a',
   'banded lateral walks': '1534438327276-14e5300c3a48',
 
