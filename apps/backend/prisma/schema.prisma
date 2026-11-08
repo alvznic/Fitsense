@@ -62,6 +62,8 @@ model customers {
   subscriptionStartDate DateTime?
   subscriptionEndDate   DateTime?
   isSubscribed          Boolean       @default(false)
+  somatotype            String?
+  postureAssessment     String?
   workoutPlans    WorkoutPlan[]
   workoutSessions WorkoutSession[]
   User            User          @relation(fields: [userid], references: [id], onDelete: Cascade, map: "customers_userId_fkey")

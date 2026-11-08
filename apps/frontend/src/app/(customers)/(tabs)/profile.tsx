@@ -15,11 +15,14 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { api } from '../../../services/api';
 import { removeAuthToken, removeUser } from '../../../services/auth';
+import { getLatestScan, ScanResult } from '../../../services/bodyScanner';
 
 export default function ProfileScreen() {
   const router = useRouter();
   const [profile, setProfile] = useState<any>(null);
   const [subscription, setSubscription] = useState<any>(null);
+  const [latestScan, setLatestScan] = useState<ScanResult | null>(null);
+  const [isRecalibrating, setIsRecalibrating] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -52,15 +55,19 @@ export default function ProfileScreen() {
       } else {
         setIsLoading(true);
       }
-      const [profileRes, subRes] = await Promise.allSettled([
+      const [profileRes, subRes, localScan] = await Promise.allSettled([
         api.get('/auth/profile'),
         api.get('/subscription/status'),
+        getLatestScan(),
       ]);
       if (profileRes.status === 'fulfilled') {
         setProfile(profileRes.value.data);
       }
       if (subRes.status === 'fulfilled') {
         setSubscription(subRes.value.data);
+      }
+      if (localScan.status === 'fulfilled' && localScan.value) {
+        setLatestScan(localScan.value);
       }
     } catch (err: any) {
       console.error('Error fetching profile:', err);
@@ -83,6 +90,32 @@ export default function ProfileScreen() {
         }
       }
     ]);
+  };
+
+  const handleRecalibratePlan = async () => {
+    const soma = profile?.somatotype || (latestScan?.muscle_metrics?.somatotype ? latestScan.muscle_metrics.somatotype.split(' ')[0] : 'Biometric');
+    Alert.alert(
+      "Recalibrate Workout Plan",
+      `Would you like FitSense AI to generate a fresh weekly training routine calibrated to your ${soma} baseline? Your past workout history and records are 100% preserved.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Recalibrate Now",
+          style: "default",
+          onPress: async () => {
+            try {
+              setIsRecalibrating(true);
+              await api.post('/workouts/generate', { forceRegenerate: true });
+              Alert.alert("Plan Recalibrated!", `Your workout routines have been successfully updated for your ${soma} profile.`);
+            } catch (err: any) {
+              Alert.alert("Update Notice", err.response?.data?.message || "Could not re-generate workout plan right now.");
+            } finally {
+              setIsRecalibrating(false);
+            }
+          }
+        }
+      ]
+    );
   };
 
   // Determine user's active training days
@@ -403,7 +436,111 @@ export default function ProfileScreen() {
           </View>
         </View>
 
-        {/* 2. MEMBERSHIP & CURRENT PLAN CARD */}
+        {/* 2. BIOMETRIC & SOMATOTYPE SCAN CARD */}
+        <View className="bg-white rounded-[28px] p-5 mb-5 shadow-sm border border-slate-100">
+          <View className="flex-row items-center justify-between mb-3.5">
+            <View className="flex-row items-center">
+              <View className="w-10 h-10 rounded-2xl bg-rose-50 items-center justify-center mr-3 border border-rose-100">
+                <Ionicons name="scan-outline" size={19} color="#E61E4D" />
+              </View>
+              <View>
+                <Text className="text-slate-900 text-xs font-black tracking-wider uppercase">
+                  BIOMETRIC & SOMATOTYPE SCAN
+                </Text>
+                <Text className="text-slate-400 text-xs font-medium">
+                  Skeletal alignment & body build baseline
+                </Text>
+              </View>
+            </View>
+
+            <View className="bg-rose-50 px-2.5 py-1 rounded-full border border-rose-200/60">
+              <Text className="text-[#E61E4D] text-[10px] font-black uppercase tracking-wider">
+                AI Vision
+              </Text>
+            </View>
+          </View>
+
+          {/* Somatotype & Posture Diagnostics Overview */}
+          <View className="bg-slate-50 border border-slate-200/70 rounded-2xl p-4 mb-3.5">
+            <View className="flex-row justify-between items-start mb-2">
+              <View>
+                <Text className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">
+                  SOMATOTYPE PHENOTYPE
+                </Text>
+                <Text className="text-slate-900 font-black text-lg tracking-tight mt-0.5">
+                  {profile?.somatotype || (latestScan?.muscle_metrics?.somatotype ? latestScan.muscle_metrics.somatotype.split(' ')[0] : 'Mesomorph')}
+                </Text>
+              </View>
+
+              <View className="bg-white border border-slate-200 px-2.5 py-1 rounded-full">
+                <Text className="text-slate-700 text-[10px] font-extrabold uppercase">
+                  {latestScan ? `Score: ${latestScan.posture.score}/100` : 'Baseline Active'}
+                </Text>
+              </View>
+            </View>
+
+            <Text className="text-slate-500 text-xs leading-4">
+              {latestScan
+                ? `Alignment: ${latestScan.posture.shoulder_status} · V-Taper: ${latestScan.muscle_metrics.v_taper_ratio} · Symmetry: ${latestScan.muscle_metrics.arm_symmetry_score}%`
+                : 'Scanned somatotype automatically calibrates your volume, rep brackets, and rest periods in AI routines.'}
+            </Text>
+          </View>
+
+          {/* Action Row: Take Scan / View Results */}
+          <View className="flex-row items-center gap-2 mb-2.5">
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => router.push('/(customers)/scan/camera')}
+              className="flex-1 bg-[#11172E] py-3 px-3 rounded-2xl flex-row items-center justify-center border border-slate-700"
+            >
+              <Ionicons name="camera-outline" size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
+              <Text className="text-white font-extrabold text-xs uppercase tracking-wider">
+                {latestScan ? 'Retake Scan' : 'Take AI Scan'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => {
+                if (latestScan) {
+                  router.push({
+                    pathname: '/(customers)/scan/results',
+                    params: { scanId: latestScan.id },
+                  });
+                } else {
+                  router.push('/(customers)/(tabs)/scan');
+                }
+              }}
+              className="bg-slate-100 py-3 px-4 rounded-2xl flex-row items-center justify-center border border-slate-200"
+            >
+              <Ionicons name="analytics-outline" size={15} color="#0F172A" style={{ marginRight: 5 }} />
+              <Text className="text-slate-900 font-extrabold text-xs uppercase tracking-wider">
+                Diagnostics
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Recalibrate AI Routine Button */}
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={handleRecalibratePlan}
+            disabled={isRecalibrating}
+            className="w-full py-2.5 px-3 rounded-xl bg-rose-50 border border-rose-200/70 flex-row items-center justify-center"
+          >
+            {isRecalibrating ? (
+              <ActivityIndicator size="small" color="#E61E4D" />
+            ) : (
+              <>
+                <Ionicons name="refresh-outline" size={14} color="#E61E4D" style={{ marginRight: 5 }} />
+                <Text className="text-[#E61E4D] font-extrabold text-xs uppercase tracking-wider">
+                  Recalibrate Workout Plan to Scan
+                </Text>
+              </>
+            )}
+          </TouchableOpacity>
+        </View>
+
+        {/* 3. MEMBERSHIP & CURRENT PLAN CARD */}
         <View className="bg-white rounded-[28px] p-5 mb-5 shadow-sm border border-slate-100">
           <View className="flex-row items-center justify-between mb-4">
             <View className="flex-row items-center">

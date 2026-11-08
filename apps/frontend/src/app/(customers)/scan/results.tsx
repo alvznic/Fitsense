@@ -74,7 +74,11 @@ export default function BodyScanResultsScreen() {
           style: 'destructive',
           onPress: async () => {
             await deleteScan(scan.id);
-            router.replace('/(customers)/(tabs)/scan');
+            if (router.canGoBack()) {
+              router.back();
+            } else {
+              router.replace('/(customers)/(tabs)/profile');
+            }
           },
         },
       ]
@@ -142,7 +146,7 @@ export default function BodyScanResultsScreen() {
       <View className="px-6 py-3 flex-row items-center justify-between border-b border-slate-100 bg-[#F8FAFC]">
         <TouchableOpacity
           activeOpacity={0.85}
-          onPress={() => router.replace('/(customers)/(tabs)/scan')}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/(customers)/(tabs)/profile'))}
           className="w-10 h-10 rounded-full bg-white items-center justify-center border border-slate-200 shadow-xs"
         >
           <Ionicons name="arrow-back" size={18} color="#1E293B" />
@@ -652,11 +656,11 @@ export default function BodyScanResultsScreen() {
         {/* Bottom Return Button */}
         <TouchableOpacity
           activeOpacity={0.85}
-          onPress={() => router.replace('/(customers)/(tabs)/scan')}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/(customers)/(tabs)/profile'))}
           className="bg-[#8B0000] rounded-xl py-4 items-center shadow-sm mb-4"
         >
           <Text className="text-white font-black text-xs uppercase tracking-wider">
-            Return to Vision Hub
+            Done
           </Text>
         </TouchableOpacity>
       </ScrollView>

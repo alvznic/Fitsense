@@ -417,6 +417,8 @@ export class AiGeneratorService {
     const environment = customerProfile.environment || 'Commercial Gym';
     const dislikes = customerProfile.dislikes?.length > 0 ? customerProfile.dislikes.join(', ') : 'None';
     const pacing = customerProfile.pacing || 'Balanced';
+    const somatotype = customerProfile.somatotype || 'Mesomorph';
+    const postureAssessment = customerProfile.postureAssessment || 'Optimal Alignment';
 
     // Sports-science dynamic target weight calibration based on bodyweight, fitness level, and gender
     const userWeightKg = Math.round(weightUnit === 'lbs' ? rawWeight * 0.453592 : rawWeight);
@@ -524,6 +526,26 @@ export class AiGeneratorService {
       - Age: ${age}
       - Gender: ${gender}
       - Weight: ${weight}
+      - Somatotype / Body Build: ${somatotype}
+      - Posture Baseline Diagnostic: ${postureAssessment}
+      
+      SOMATOTYPE-SPECIFIC PROGRAMMING BIASES (MANDATORY):
+      - Ectomorph (Leaner skeletal frame, faster metabolism, hardgainer):
+        * Prioritize multi-joint compound builders with high mechanical tension.
+        * Rep range: 8-12 reps. Rest intervals: 75-100s for compounds, 60s for isolation.
+        * Avoid excessive high-intensity burnout sets.
+      - Mesomorph (Athletic bone structure, broad clavicles, efficient muscle accretion):
+        * Classic hypertrophy and progressive overload.
+        * Rep range: 8-12 reps for compounds, 10-15 reps for isolation.
+        * Rest intervals: 60-75s for compounds, 45-60s for isolation.
+      - Endomorph (Wider pelvic/waist structure, slower metabolic rate, natural raw strength):
+        * High workout density and elevated metabolic caloric expenditure.
+        * Rep range: 10-15 reps. Shorter rest intervals: 45-60s.
+        * Proactively incorporate explosive or full-body compounds (e.g. Kettlebell Swings, Dumbbell Goblet Squats, Lunges, Push-Ups) when available.
+
+      POSTURE-AWARE PREHAB INJECTION (MANDATORY):
+      - If the posture assessment indicates shoulder asymmetry, rounded shoulders, or forward head, include upper back prehab ('Banded Face Pulls', 'Banded Pull Aparts', or 'Dumbbell Rows').
+      - If the posture assessment indicates pelvic tilt or knee alignment compensations, include posterior-chain stabilizers ('Banded Glute Bridges', 'Banded Lateral Walks', or 'Bodyweight Squats').
       
       CRITICAL INSTRUCTION - STRICT DATABASE EXERCISE CATALOG:
       You are ONLY allowed to construct routines using exercises from the FitSense Database Catalog below.

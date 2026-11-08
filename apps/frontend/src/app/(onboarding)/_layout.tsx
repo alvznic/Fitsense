@@ -20,6 +20,7 @@ export default function OnboardingLayout() {
         <Stack.Screen name="dislikes" />
         <Stack.Screen name="pacing" />
         <Stack.Screen name="target-areas" />
+        <Stack.Screen name="somatotype" />
       </Stack>
     </OnboardingProvider>
   );

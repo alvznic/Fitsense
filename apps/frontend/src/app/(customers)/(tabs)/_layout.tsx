@@ -1,23 +1,7 @@
 import React from 'react';
-import { View, TouchableOpacity, StyleSheet, Text, Platform } from 'react-native';
+import { Platform } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-
-// Custom Floating Center Tab Button for AI SCAN
-const CustomAiScanButton = ({ onPress }: any) => (
-  <TouchableOpacity
-    style={styles.scanButtonContainer}
-    onPress={onPress}
-    activeOpacity={0.85}
-  >
-    <View style={styles.scanOuterGlow}>
-      <View style={styles.scanButtonInner}>
-        <Ionicons name="scan-outline" size={28} color="#FFFFFF" />
-      </View>
-    </View>
-    <Text style={styles.scanButtonLabel}>AI SCAN</Text>
-  </TouchableOpacity>
-);
 
 export default function TabsLayout() {
   return (
@@ -34,7 +18,7 @@ export default function TabsLayout() {
           backgroundColor: '#FFFFFF',
           borderTopWidth: 1,
           borderTopColor: '#F1F5F9',
-          height: Platform.OS === 'ios' ? 88 : 74,
+          height: Platform.OS === 'ios' ? 88 : 70,
           paddingBottom: Platform.OS === 'ios' ? 24 : 10,
           paddingTop: 8,
           borderTopLeftRadius: 24,
@@ -72,22 +56,6 @@ export default function TabsLayout() {
           ),
         }}
       />
-      
-      {/* AI SCAN Center Floating Button */}
-      <Tabs.Screen
-        name="scan"
-        listeners={{
-          tabPress: (e) => {
-            // Can open directly or let router handle it
-          },
-        }}
-        options={{
-          title: '',
-          tabBarLabel: () => null,
-          tabBarButton: (props) => <CustomAiScanButton {...props} />,
-        }}
-      />
-      
       <Tabs.Screen
         name="history"
         options={{
@@ -106,45 +74,14 @@ export default function TabsLayout() {
           ),
         }}
       />
+      
+      {/* Kept routable for profile diagnostics, hidden from bottom tab bar */}
+      <Tabs.Screen
+        name="scan"
+        options={{
+          href: null,
+        }}
+      />
     </Tabs>
   );
 }
-
-const styles = StyleSheet.create({
-  scanButtonContainer: {
-    top: -18,
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: 76,
-  },
-  scanOuterGlow: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: '#FFE4E9',
-    justifyContent: 'center',
-    alignItems: 'center',
-    shadowColor: '#E61E4D',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.35,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  scanButtonInner: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: '#E61E4D',
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-  },
-  scanButtonLabel: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: '#E61E4D',
-    marginTop: 4,
-    letterSpacing: 0.3,
-  },
-});

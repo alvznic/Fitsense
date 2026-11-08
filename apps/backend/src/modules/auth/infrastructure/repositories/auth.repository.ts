@@ -92,6 +92,8 @@ export class AuthRepository implements AuthRepositoryInterface {
         environment: data.environment,
         dislikes: data.dislikes,
         pacing: data.pacing,
+        somatotype: data.somatotype,
+        postureAssessment: data.postureAssessment,
       },
     });
   }

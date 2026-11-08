@@ -71,6 +71,14 @@ export class OnboardingDto {
   pacing?: string;
 
   @IsOptional()
+  @IsString()
+  somatotype?: string;
+
+  @IsOptional()
+  @IsString()
+  postureAssessment?: string;
+
+  @IsOptional()
   id?: any;
 
   @IsOptional()

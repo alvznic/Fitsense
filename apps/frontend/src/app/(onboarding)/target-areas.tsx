@@ -10,9 +10,8 @@ import { OnboardingProgressBar } from '../../components/OnboardingProgressBar';
 
 export default function TargetAreasScreen() {
   const router = useRouter();
-  const { data } = useOnboarding();
+  const { data, updateData } = useOnboarding();
   const [selected, setSelected] = useState<string[]>(['Full Body']);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const targetOptions = [
     'Full Body', 'Upper Body', 'Core', 'Lower Body', 'Glutes',
@@ -40,36 +39,10 @@ export default function TargetAreasScreen() {
     }
   };
 
-  const handleFinish = async () => {
-    try {
-      setIsSubmitting(true);
-      const finalSelection = selected.length === 0 ? ['Full Body'] : selected;
-      const payload = { ...data, targetAreas: finalSelection };
-      
-      await api.post('/auth/onboarding', payload);
-      
-      // Update local storage so the app knows onboarding is complete
-      const user = await getUser();
-      if (user) {
-        user.hasCompletedOnboarding = true;
-        await saveUser(user);
-      }
-
-      // Trigger AI workout generation!
-      try {
-        await api.post('/workouts/generate');
-      } catch (aiError) {
-        console.error('Error generating AI plan:', aiError);
-      }
-
-      // Navigate to the main app dashboard since onboarding is fully complete!
-      router.replace('/(customers)/(tabs)');
-    } catch (error) {
-      console.error('Error submitting onboarding:', error);
-      // You could add an alert here
-    } finally {
-      setIsSubmitting(false);
-    }
+  const handleNext = () => {
+    const finalSelection = selected.length === 0 ? ['Full Body'] : selected;
+    updateData({ targetAreas: finalSelection });
+    router.push('/(onboarding)/somatotype');
   };
 
   return (
@@ -131,27 +104,17 @@ export default function TargetAreasScreen() {
         <View className="pt-4 pb-8 flex-row items-center">
           <TouchableOpacity 
             onPress={() => router.back()}
-            disabled={isSubmitting}
             className="w-14 h-14 bg-[#A3A3A3] rounded-full items-center justify-center mr-auto"
-            style={{ opacity: isSubmitting ? 0.5 : 1 }}
           >
             <Ionicons name="arrow-back" size={28} color="white" />
           </TouchableOpacity>
 
           <TouchableOpacity 
-            onPress={handleFinish}
-            disabled={isSubmitting}
+            onPress={handleNext}
             className="bg-[#990F02] rounded-full h-14 px-8 flex-row items-center justify-center"
-            style={{ opacity: isSubmitting ? 0.5 : 1 }}
           >
-            {isSubmitting ? (
-              <ActivityIndicator color="white" />
-            ) : (
-              <>
-                <Text className="text-white font-bold text-xl mr-2">Finish</Text>
-                <Ionicons name="checkmark" size={24} color="white" />
-              </>
-            )}
+            <Text className="text-white font-bold text-xl mr-2">Next</Text>
+            <Ionicons name="arrow-forward" size={24} color="white" />
           </TouchableOpacity>
         </View>
 

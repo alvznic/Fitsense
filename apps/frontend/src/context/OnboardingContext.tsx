@@ -17,6 +17,8 @@ interface OnboardingData {
   dislikes?: string[];
   pacing?: string;
   weightUnit?: 'kg' | 'lbs';
+  somatotype?: string;
+  postureAssessment?: string;
 }
 
 interface OnboardingContextType {
