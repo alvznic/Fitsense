@@ -46,27 +46,36 @@ const EXERCISE_ALIASES: Record<string, string> = {
   resistancebandbicepcurls: 'Resistance Band Bicep Curls',
   bicepcurlresistanceband: 'Resistance Band Bicep Curls',
   bicepcurlsresistanceband: 'Resistance Band Bicep Curls',
-  hammercurl: 'Dumbbell Bicep Curls',
-  hammercurls: 'Dumbbell Bicep Curls',
+  hammercurl: 'Hammer Curls',
+  hammercurls: 'Hammer Curls',
   squat: 'Bodyweight Squats',
   squats: 'Bodyweight Squats',
   barbellbacksquat: 'Barbell Back Squat',
   bodyweightsquat: 'Bodyweight Squats',
   bodyweightsquats: 'Bodyweight Squats',
-  jumpsquat: 'Barbell Back Squat',
+  jumpsquat: 'Jump Squats',
+  jumpsquats: 'Jump Squats',
   benchpress: 'Barbell Bench Press',
   barbellbenchpress: 'Barbell Bench Press',
-  dumbbellbenchpress: 'Barbell Bench Press',
+  dumbbellbenchpress: 'Dumbbell Bench Press',
+  inclinebarbellbenchpress: 'Incline Barbell Bench Press',
+  declinebarbellbenchpress: 'Decline Barbell Bench Press',
+  inclinedumbbellpress: 'Incline Dumbbell Press',
+  declinedumbbellpress: 'Decline Dumbbell Press',
   pushup: 'Bodyweight Push-Ups',
   pushups: 'Bodyweight Push-Ups',
   bodyweightpushup: 'Bodyweight Push-Ups',
   bodyweightpushups: 'Bodyweight Push-Ups',
-  inclinepushup: 'Bodyweight Push-Ups',
-  diamondpushup: 'Bodyweight Push-Ups',
+  inclinepushup: 'Incline Push-ups',
+  inclinepushups: 'Incline Push-ups',
+  diamondpushup: 'Diamond Push-ups',
+  diamondpushups: 'Diamond Push-ups',
   pikepushup: 'Pike Push Ups',
+  pikepushups: 'Pike Push Ups',
   pullup: 'Pull-Up',
   pullups: 'Pull-Up',
-  chinup: 'Pull-Up',
+  chinup: 'Chin-ups',
+  chinups: 'Chin-ups',
   shoulderpress: 'Dumbbell Shoulder Press',
   shoulderpres: 'Dumbbell Shoulder Press',
   dumbbellshoulderpress: 'Dumbbell Shoulder Press',
@@ -77,8 +86,12 @@ const EXERCISE_ALIASES: Record<string, string> = {
   barbelloverheadpress: 'Barbell Overhead Press',
   deadlift: 'Barbell Deadlift',
   barbelldeadlift: 'Barbell Deadlift',
-  romaniandeadlift: 'Barbell Deadlift',
-  dumbbellromaniandeadlift: 'Barbell Deadlift',
+  romaniandeadlift: 'Barbell Romanian Deadlift',
+  barbellromaniandeadlift: 'Barbell Romanian Deadlift',
+  dumbbellromaniandeadlift: 'Dumbbell Romanian Deadlifts',
+  dumbbellromaniandeadlifts: 'Dumbbell Romanian Deadlifts',
+  kettlebellromaniandeadlift: 'Kettlebell Romanian Deadlift',
+  kettlebellromaniandeadlifts: 'Kettlebell Romanian Deadlift',
   bulgariansplitsquat: 'Bulgarian Split Squats',
   bulgariansplitsquats: 'Bulgarian Split Squats',
   russiantwist: 'Kettlebell Russian Twists',
@@ -124,21 +137,58 @@ function getCanonicalExerciseName(name: string): string {
   if (EXERCISE_ALIASES[key]) {
     return EXERCISE_ALIASES[key];
   }
+
+  // Banded Resistance Exercises
   if (key.includes('bandedpullapart') || key.includes('bandpullapart')) return 'Banded Pull Aparts';
   if (key.includes('bandedlateralwalk') || key.includes('bandlateralwalk')) return 'Banded Lateral Walks';
   if (key.includes('bandedfacepull') || key.includes('bandfacepull')) return 'Banded Face Pulls';
-  if (key.includes('resistancebandlateralraise') || (key.includes('lateralraise') && (key.includes('band') || key.includes('resistance')))) return 'Resistance Band Lateral Raises';
-  if (key.includes('lateralraise')) return 'Dumbbell Lateral Raises';
-  if (key.includes('barbellbicepcurl')) return 'Barbell Bicep Curls';
-  if (key.includes('resistancebandbicepcurl') || (key.includes('bicepcurl') && (key.includes('band') || key.includes('resistance')))) return 'Resistance Band Bicep Curls';
-  if (key.includes('bicepcurl')) return 'Dumbbell Bicep Curls';
+  if (key.includes('bandedpushdown') || key.includes('bandpushdown')) return 'Banded Push-downs';
   if (key.includes('resistancebandshoulderpress') || (key.includes('shoulderpress') && (key.includes('band') || key.includes('resistance')))) return 'Resistance Band Shoulder Press';
-  if (key.includes('barbelloverheadpress')) return 'Barbell Overhead Press';
-  if (key.includes('shoulderpress')) return 'Dumbbell Shoulder Press';
-  if (key.includes('deadlift')) return 'Barbell Deadlift';
+  if (key.includes('resistancebandlateralraise') || (key.includes('lateralraise') && (key.includes('band') || key.includes('resistance')))) return 'Resistance Band Lateral Raises';
+  if (key.includes('resistancebandbicepcurl') || (key.includes('bicepcurl') && (key.includes('band') || key.includes('resistance')))) return 'Resistance Band Bicep Curls';
+  if (key.includes('bandedglutebridge') || key.includes('bandglutebridge')) return 'Banded Glute Bridges';
+
+  // Specific Deadlifts
+  if (key.includes('barbellromaniandeadlift') || key.includes('romaniandeadlift')) return 'Barbell Romanian Deadlift';
+  if (key.includes('kettlebellromaniandeadlift')) return 'Kettlebell Romanian Deadlift';
+  if (key.includes('dumbbellromaniandeadlift')) return 'Dumbbell Romanian Deadlifts';
+  if (key.includes('barbelldeadlift') || key === 'deadlift' || key === 'deadlifts') return 'Barbell Deadlift';
+
+  // Specific Squats
+  if (key.includes('barbellbacksquat')) return 'Barbell Back Squat';
+  if (key.includes('gobletsquat')) return 'Goblet Squats Kettlebell';
+  if (key.includes('bulgariansplit')) return 'Bulgarian Split Squats';
+  if (key.includes('jumpsquat')) return 'Jump Squats';
   if (key === 'squat' || key === 'squats' || key.includes('bodyweightsquat')) return 'Bodyweight Squats';
-  if (key.includes('pushup')) return 'Bodyweight Push-Ups';
+
+  // Specific Presses & Bench Press
+  if (key.includes('inclinebarbellbenchpress')) return 'Incline Barbell Bench Press';
+  if (key.includes('declinebarbellbenchpress')) return 'Decline Barbell Bench Press';
+  if (key.includes('inclinedumbbellpress')) return 'Incline Dumbbell Press';
+  if (key.includes('declinedumbbellpress')) return 'Decline Dumbbell Press';
+  if (key.includes('dumbbellbenchpress')) return 'Dumbbell Bench Press';
+  if (key.includes('barbellbenchpress') || key === 'benchpress' || key === 'benchpresses') return 'Barbell Bench Press';
+
+  // Specific Push-Ups
+  if (key.includes('pikepushup')) return 'Pike Push Ups';
+  if (key.includes('inclinepushup')) return 'Incline Push-ups';
+  if (key.includes('diamondpushup')) return 'Diamond Push-ups';
+  if (key.includes('bodyweightpushup') || key === 'pushup' || key === 'pushups') return 'Bodyweight Push-Ups';
+
+  // Specific Biceps
+  if (key.includes('barbellbicepcurl')) return 'Barbell Bicep Curls';
+  if (key.includes('hammercurl')) return 'Hammer Curls';
+  if (key.includes('bicepcurl')) return 'Dumbbell Bicep Curls';
+
+  // Specific Shoulders
+  if (key.includes('barbelloverheadpress')) return 'Barbell Overhead Press';
+  if (key.includes('kettlebelloverheadpress')) return 'Kettlebell Overhead Press';
+  if (key.includes('dumbbellshoulderpress') || key === 'shoulderpress' || key === 'shoulderpres') return 'Dumbbell Shoulder Press';
+  if (key.includes('dumbbelllateralraise') || key === 'lateralraise' || key === 'lateralraises') return 'Dumbbell Lateral Raises';
+
+  // Other Movements
   if (key.includes('pullup')) return 'Pull-Up';
+  if (key.includes('chinup')) return 'Chin-ups';
   if (key.includes('russiantwist')) return 'Kettlebell Russian Twists';
   if (key.includes('mountainclimber')) return 'Mountain Climbers';
   if (key.includes('bulgariansplit')) return 'Bulgarian Split Squats';

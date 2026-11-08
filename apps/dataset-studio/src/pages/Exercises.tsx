@@ -80,9 +80,20 @@ export const getCanonicalExerciseAliases = (raw: string | number = ''): string[]
   if (slug) aliases.add(slug);
   if (rawStr) aliases.add(rawStr);
 
-  if (norm.includes('bandedlateralwalk') || slug.includes('banded_lateral_walk')) {
+  // Banded Resistance Exercises
+  if (norm.includes('bandedpullapart') || slug.includes('banded_pull_apart')) {
+    aliases.add('banded_pull_aparts');
+    aliases.add('bandedpullapart');
+    aliases.add('bandedpullaparts');
+  } else if (norm.includes('bandedlateralwalk') || slug.includes('banded_lateral_walk')) {
     aliases.add('banded_lateral_walks');
     aliases.add('bandedlateralwalks');
+  } else if (norm.includes('bandedfacepull') || slug.includes('banded_face_pull')) {
+    aliases.add('banded_face_pulls');
+    aliases.add('bandedfacepulls');
+  } else if (norm.includes('bandedpushdown') || slug.includes('banded_push_down')) {
+    aliases.add('banded_push_downs');
+    aliases.add('bandedpushdowns');
   } else if (
     norm.includes('resistancebandlateralraise') ||
     slug.includes('resistance_band_lateral_raise') ||
@@ -91,33 +102,86 @@ export const getCanonicalExerciseAliases = (raw: string | number = ''): string[]
     aliases.add('resistance_band_lateral_raises');
     aliases.add('resistancebandlateralraises');
   } else if (
-    norm.includes('lateralraise') ||
-    slug.includes('lateral_raise') ||
-    slug === 'lateral_raises' ||
-    slug === 'lateral_raise'
+    norm.includes('resistancebandshoulderpress') ||
+    slug.includes('resistance_band_shoulder_press') ||
+    ((norm.includes('shoulderpress') || norm.includes('overheadpress')) && (norm.includes('resistanceband') || norm.includes('band')))
   ) {
-    aliases.add('dumbbell_lateral_raises');
-    aliases.add('resistance_band_lateral_raises');
-    aliases.add('resistancebandlateralraises');
-    aliases.add('dumbbelllateralraises');
-    aliases.add('dumbbelllateralraise');
-    aliases.add('lateral_raise');
-    aliases.add('lateral_raises');
-    aliases.add('lateralraise');
-    aliases.add('lateralraises');
-    aliases.add('dumbbell_lateral_raise');
+    aliases.add('resistance_band_shoulder_press');
+    aliases.add('resistancebandshoulderpress');
+  } else if (
+    norm.includes('resistancebandbicepcurl') ||
+    slug.includes('resistance_band_bicep_curl') ||
+    (norm.includes('bicepcurl') && (norm.includes('resistanceband') || norm.includes('band')))
+  ) {
+    aliases.add('resistance_band_bicep_curls');
+    aliases.add('resistancebandbicepcurls');
+  } else if (norm.includes('bandedglutebridge') || slug.includes('banded_glute_bridge')) {
+    aliases.add('banded_glute_bridges');
+    aliases.add('bandedglutebridges');
+  } else if (norm.includes('barbellromaniandeadlift') || slug.includes('barbell_romanian_deadlift')) {
+    aliases.add('barbell_romanian_deadlift');
+    aliases.add('barbellromaniandeadlift');
+  } else if (norm.includes('kettlebellromaniandeadlift') || slug.includes('kettlebell_romanian_deadlift')) {
+    aliases.add('kettlebell_romanian_deadlift');
+    aliases.add('kettlebellromaniandeadlift');
+  } else if (norm.includes('dumbbellromaniandeadlift') || slug.includes('dumbbell_romanian_deadlift')) {
+    aliases.add('dumbbell_romanian_deadlifts');
+    aliases.add('dumbbellromaniandeadlifts');
+  } else if (norm.includes('barbelldeadlift') || slug === 'barbell_deadlift' || slug === 'deadlift' || norm === 'deadlift') {
+    aliases.add('barbell_deadlift');
+    aliases.add('barbelldeadlift');
+    aliases.add('deadlift');
+    aliases.add('deadlifts');
+  } else if (norm.includes('pikepushup') || slug.includes('pike_push_up')) {
+    aliases.add('pike_push_ups');
+    aliases.add('pikepushups');
+  } else if (norm.includes('inclinepushup') || slug.includes('incline_push_up')) {
+    aliases.add('incline_push_ups');
+    aliases.add('inclinepushups');
+  } else if (norm.includes('diamondpushup') || slug.includes('diamond_push_up')) {
+    aliases.add('diamond_push_ups');
+    aliases.add('diamondpushups');
+  } else if (norm.includes('bodyweightpushup') || slug === 'push_ups' || slug === 'pushup' || norm === 'pushup') {
+    aliases.add('bodyweight_push_ups');
+    aliases.add('bodyweightpushups');
+    aliases.add('push_ups');
+    aliases.add('pushup');
+    aliases.add('pushups');
+  } else if (norm.includes('barbellbacksquat') || slug.includes('barbell_back_squat')) {
+    aliases.add('barbell_back_squat');
+    aliases.add('barbellbacksquat');
+  } else if (norm.includes('gobletsquat') || slug.includes('goblet_squat')) {
+    aliases.add('goblet_squats_kettlebell');
+    aliases.add('gobletsquatskettlebell');
+  } else if (norm.includes('bulgariansplit') || slug.includes('bulgarian_split')) {
+    aliases.add('bulgarian_split_squats');
+    aliases.add('bulgariansplitsquats');
+  } else if (norm.includes('jumpsquat') || slug.includes('jump_squat')) {
+    aliases.add('jump_squats');
+    aliases.add('jumpsquats');
+  } else if (norm.includes('bodyweightsquat') || slug === 'squat' || slug === 'squats' || norm === 'squat') {
+    aliases.add('bodyweight_squats');
+    aliases.add('bodyweightsquats');
+    aliases.add('squat');
+    aliases.add('squats');
+  } else if (norm.includes('dumbbellbenchpress') || slug.includes('dumbbell_bench_press')) {
+    aliases.add('dumbbell_bench_press');
+    aliases.add('dumbbellbenchpress');
+  } else if (norm.includes('inclinebarbellbenchpress') || slug.includes('incline_barbell_bench_press')) {
+    aliases.add('incline_barbell_bench_press');
+    aliases.add('inclinebarbellbenchpress');
+  } else if (norm.includes('declinebarbellbenchpress') || slug.includes('decline_barbell_bench_press')) {
+    aliases.add('decline_barbell_bench_press');
+    aliases.add('declinebarbellbenchpress');
+  } else if (norm.includes('barbellbenchpress') || slug === 'bench_press' || norm === 'benchpress') {
+    aliases.add('barbell_bench_press');
+    aliases.add('barbellbenchpress');
   } else if (norm.includes('barbellbicepcurl') || slug.includes('barbell_bicep_curl')) {
     aliases.add('barbell_bicep_curls');
     aliases.add('barbellbicepcurls');
-    aliases.add('dumbbell_bicep_curls');
-    aliases.add('bicep_curl');
-    aliases.add('bicep_curls');
-  } else if (norm.includes('resistancebandbicepcurl') || slug.includes('resistance_band_bicep_curl')) {
-    aliases.add('resistance_band_bicep_curls');
-    aliases.add('resistancebandbicepcurls');
-    aliases.add('dumbbell_bicep_curls');
-    aliases.add('bicep_curl');
-    aliases.add('bicep_curls');
+  } else if (norm.includes('hammercurl') || slug.includes('hammer_curl')) {
+    aliases.add('hammer_curls');
+    aliases.add('hammercurls');
   } else if (norm.includes('bicepcurl') || slug.includes('bicep_curl') || slug === 'bicep_curl' || slug === 'bicep_curls') {
     aliases.add('dumbbell_bicep_curls');
     aliases.add('dumbbellbicepcurls');
@@ -127,36 +191,24 @@ export const getCanonicalExerciseAliases = (raw: string | number = ''): string[]
     aliases.add('bicepcurl');
     aliases.add('bicepcurls');
   } else if (
-    norm.includes('resistancebandshoulderpress') ||
-    slug.includes('resistance_band_shoulder_press') ||
-    ((norm.includes('shoulderpress') || norm.includes('overheadpress')) && (norm.includes('resistanceband') || norm.includes('band')))
+    norm.includes('lateralraise') ||
+    slug.includes('lateral_raise') ||
+    slug === 'lateral_raises' ||
+    slug === 'lateral_raise'
   ) {
-    aliases.add('resistance_band_shoulder_press');
-    aliases.add('resistancebandshoulderpress');
-    aliases.add('dumbbell_shoulder_press');
-    aliases.add('shoulder_press');
-    aliases.add('shoulderpress');
+    aliases.add('dumbbell_lateral_raises');
+    aliases.add('dumbbelllateralraises');
+    aliases.add('dumbbelllateralraise');
+    aliases.add('lateral_raise');
+    aliases.add('lateral_raises');
+    aliases.add('lateralraise');
+    aliases.add('lateralraises');
+    aliases.add('dumbbell_lateral_raise');
   } else if (norm.includes('shoulderpress') || slug.includes('shoulder_press')) {
     aliases.add('dumbbell_shoulder_press');
     aliases.add('dumbbellshoulderpress');
     aliases.add('shoulder_press');
     aliases.add('shoulderpress');
-  } else if (norm.includes('deadlift') || slug.includes('deadlift')) {
-    aliases.add('barbell_deadlift');
-    aliases.add('barbelldeadlift');
-    aliases.add('deadlift');
-    aliases.add('deadlifts');
-  } else if (norm.includes('squat') || slug.includes('squat')) {
-    aliases.add('bodyweight_squats');
-    aliases.add('bodyweightsquats');
-    aliases.add('squat');
-    aliases.add('squats');
-  } else if (norm.includes('pushup') || slug.includes('push_up') || norm.includes('pushups')) {
-    aliases.add('bodyweight_push_ups');
-    aliases.add('bodyweightpushups');
-    aliases.add('push_ups');
-    aliases.add('pushup');
-    aliases.add('pushups');
   } else if (norm.includes('calfraise') || slug.includes('calf_raise') || norm.includes('calfraises')) {
     aliases.add('bodyweight_calf_raises');
     aliases.add('bodyweightcalfraises');

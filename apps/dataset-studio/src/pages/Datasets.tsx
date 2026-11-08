@@ -158,6 +158,36 @@ export const getCanonicalExerciseName = (str: string = ''): string => {
   if (norm.includes('resistancebandlateralraise') || (norm.includes('lateralraise') && (norm.includes('resistanceband') || norm.includes('band')))) return 'Resistance Band Lateral Raises';
   if (norm.includes('resistancebandbicepcurl') || (norm.includes('bicepcurl') && (norm.includes('resistanceband') || norm.includes('band')))) return 'Resistance Band Bicep Curls';
   if (norm.includes('bandedglutebridge') || norm.includes('bandglutebridge') || norm === 'glutebridge' || norm === 'glutebridges') return 'Banded Glute Bridges';
+
+  // Specific Deadlifts
+  if (norm.includes('barbellromaniandeadlift') || norm.includes('romaniandeadlift')) return 'Barbell Romanian Deadlift';
+  if (norm.includes('kettlebellromaniandeadlift')) return 'Kettlebell Romanian Deadlift';
+  if (norm.includes('dumbbellromaniandeadlift')) return 'Dumbbell Romanian Deadlifts';
+
+  // Specific Squats
+  if (norm.includes('barbellbacksquat')) return 'Barbell Back Squat';
+  if (norm.includes('gobletsquat')) return 'Goblet Squats Kettlebell';
+  if (norm.includes('bulgariansplit')) return 'Bulgarian Split Squats';
+  if (norm.includes('jumpsquat')) return 'Jump Squats';
+
+  // Specific Presses & Bench Press
+  if (norm.includes('inclinebarbellbenchpress')) return 'Incline Barbell Bench Press';
+  if (norm.includes('declinebarbellbenchpress')) return 'Decline Barbell Bench Press';
+  if (norm.includes('inclinedumbbellpress')) return 'Incline Dumbbell Press';
+  if (norm.includes('declinedumbbellpress')) return 'Decline Dumbbell Press';
+  if (norm.includes('dumbbellbenchpress')) return 'Dumbbell Bench Press';
+  if (norm.includes('barbellbenchpress')) return 'Barbell Bench Press';
+
+  // Specific Push-Ups
+  if (norm.includes('pikepushup')) return 'Pike Push Ups';
+  if (norm.includes('inclinepushup')) return 'Incline Push-ups';
+  if (norm.includes('diamondpushup')) return 'Diamond Push-ups';
+
+  // Specific Biceps
+  if (norm.includes('barbellbicepcurl')) return 'Barbell Bicep Curls';
+  if (norm.includes('hammercurl')) return 'Hammer Curls';
+
+  // Generic Fallbacks
   if (norm === 'bicepcurl') return 'Dumbbell Bicep Curls';
   if (norm === 'lateralraise') return 'Dumbbell Lateral Raises';
   if (norm === 'shoulderpress' || norm === 'shoulderpres') return 'Dumbbell Shoulder Press';
@@ -186,6 +216,35 @@ export const getCanonicalExerciseId = (str: string = ''): string => {
   if (norm.includes('resistancebandbicepcurl') || (norm.includes('bicepcurl') && (norm.includes('resistanceband') || norm.includes('band')))) return 'resistance_band_bicep_curls';
   if (norm.includes('bandedglutebridge') || norm.includes('bandglutebridge') || norm === 'glutebridge' || norm === 'glutebridges') return 'banded_glute_bridges';
 
+  // Specific Deadlifts
+  if (norm.includes('barbellromaniandeadlift') || norm.includes('romaniandeadlift')) return 'barbell_romanian_deadlift';
+  if (norm.includes('kettlebellromaniandeadlift')) return 'kettlebell_romanian_deadlift';
+  if (norm.includes('dumbbellromaniandeadlift')) return 'dumbbell_romanian_deadlifts';
+
+  // Specific Squats
+  if (norm.includes('barbellbacksquat')) return 'barbell_back_squat';
+  if (norm.includes('gobletsquat')) return 'goblet_squats_kettlebell';
+  if (norm.includes('bulgariansplit')) return 'bulgarian_split_squats';
+  if (norm.includes('jumpsquat')) return 'jump_squats';
+
+  // Specific Presses & Bench Press
+  if (norm.includes('inclinebarbellbenchpress')) return 'incline_barbell_bench_press';
+  if (norm.includes('declinebarbellbenchpress')) return 'decline_barbell_bench_press';
+  if (norm.includes('inclinedumbbellpress')) return 'incline_dumbbell_press';
+  if (norm.includes('declinedumbbellpress')) return 'decline_dumbbell_press';
+  if (norm.includes('dumbbellbenchpress')) return 'dumbbell_bench_press';
+  if (norm.includes('barbellbenchpress')) return 'barbell_bench_press';
+
+  // Specific Push-Ups
+  if (norm.includes('pikepushup')) return 'pike_push_ups';
+  if (norm.includes('inclinepushup')) return 'incline_push_ups';
+  if (norm.includes('diamondpushup')) return 'diamond_push_ups';
+
+  // Specific Biceps
+  if (norm.includes('barbellbicepcurl')) return 'barbell_bicep_curls';
+  if (norm.includes('hammercurl')) return 'hammer_curls';
+
+  // Generic Fallbacks
   if (norm === 'bicepcurl' || trimmed === 'bicep_curl') return 'dumbbell_bicep_curls';
   if (norm === 'lateralraise' || trimmed === 'lateral_raise') return 'dumbbell_lateral_raises';
   if (norm === 'shoulderpress' || norm === 'shoulderpres' || trimmed === 'shoulder_press') return 'dumbbell_shoulder_press';
