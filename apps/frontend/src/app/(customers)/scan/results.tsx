@@ -154,7 +154,7 @@ export default function BodyScanResultsScreen() {
 
         <View className="items-center">
           <Text className="text-slate-900 font-black text-sm tracking-tight">
-            Biometric Scan Diagnostic
+            Body & Posture Scan Results
           </Text>
           <Text className="text-slate-400 text-[10px] font-medium font-mono mt-0.5">
             {new Date(scan.scannedAt).toLocaleDateString(undefined, {
@@ -248,7 +248,7 @@ export default function BodyScanResultsScreen() {
                 activeTab === 'joints' ? 'text-slate-900' : 'text-slate-500'
               }`}
             >
-              Joints
+              Posture
             </Text>
           </TouchableOpacity>
 
@@ -264,7 +264,7 @@ export default function BodyScanResultsScreen() {
                 activeTab === 'proportions' ? 'text-slate-900' : 'text-slate-500'
               }`}
             >
-              Proportions
+              Body Shape
             </Text>
           </TouchableOpacity>
 
@@ -280,12 +280,12 @@ export default function BodyScanResultsScreen() {
                 activeTab === 'prehab' ? 'text-slate-900' : 'text-slate-500'
               }`}
             >
-              Prehab ({prescriptions.length})
+              Warm-Up Fixes ({prescriptions.length})
             </Text>
           </TouchableOpacity>
         </View>
 
-        {/* ─── TAB 1: SKELETAL JOINT ALIGNMENT ─── */}
+        {/* ─── TAB 1: SKELETAL JOINT ALIGNMENT (POSTURE) ─── */}
         {activeTab === 'joints' && (
           <View className="gap-3 mb-6">
             {/* Shoulders */}
@@ -296,7 +296,7 @@ export default function BodyScanResultsScreen() {
                     <Ionicons name="body-outline" size={16} color="#8B0000" />
                   </View>
                   <Text className="text-slate-900 text-sm font-black">
-                    Shoulder Horizon
+                    Shoulder Balance
                   </Text>
                 </View>
 
@@ -312,17 +312,23 @@ export default function BodyScanResultsScreen() {
                       posture.shoulder_status === 'OPTIMAL' ? 'text-emerald-800' : 'text-amber-800'
                     }`}
                   >
-                    {posture.shoulder_status}
+                    {posture.shoulder_status === 'OPTIMAL' ? 'Level & Even' : 'Mild Shoulder Tilt'}
                   </Text>
                 </View>
               </View>
 
-              <View className="flex-row items-center justify-between mt-1 pt-1.5 border-t border-slate-50">
-                <Text className="text-slate-600 text-xs font-medium">
-                  Lateral tilt: {posture.shoulder_tilt_degrees.toFixed(1)}°
+              <Text className="text-slate-500 text-xs leading-4 mb-2">
+                {posture.shoulder_status === 'OPTIMAL'
+                  ? 'Both shoulders are evenly balanced. Excellent foundation for overhead pressing and chest exercises.'
+                  : `Left/right shoulder tilt is ${posture.shoulder_tilt_degrees.toFixed(1)}°. Focus on an even grip and symmetric bar path when lifting.`}
+              </Text>
+
+              <View className="flex-row items-center justify-between pt-2 border-t border-slate-50">
+                <Text className="text-slate-400 text-[11px] font-medium">
+                  Tilt angle: {posture.shoulder_tilt_degrees.toFixed(1)}°
                 </Text>
                 <Text className="text-slate-400 text-[11px]">
-                  Threshold: &lt; 2.5°
+                  Safe threshold: &lt; 2.5°
                 </Text>
               </View>
             </View>
@@ -335,7 +341,7 @@ export default function BodyScanResultsScreen() {
                     <Ionicons name="ellipse-outline" size={16} color="#8B0000" />
                   </View>
                   <Text className="text-slate-900 text-sm font-black">
-                    Pelvic Alignment
+                    Hip & Pelvis Level
                   </Text>
                 </View>
 
@@ -351,17 +357,23 @@ export default function BodyScanResultsScreen() {
                       posture.pelvis_status === 'OPTIMAL' ? 'text-emerald-800' : 'text-amber-800'
                     }`}
                   >
-                    {posture.pelvic_tilt_type || posture.pelvis_status}
+                    {posture.pelvis_status === 'OPTIMAL' ? 'Neutral Hips' : (posture.pelvic_tilt_type || 'Mild Hip Tilt')}
                   </Text>
                 </View>
               </View>
 
-              <View className="flex-row items-center justify-between mt-1 pt-1.5 border-t border-slate-50">
-                <Text className="text-slate-600 text-xs font-medium">
-                  Hip crest tilt: {posture.pelvis_tilt_degrees.toFixed(1)}°
+              <Text className="text-slate-500 text-xs leading-4 mb-2">
+                {posture.pelvis_status === 'OPTIMAL'
+                  ? 'Your hips are horizontally level, providing a stable foundation to transfer power during squats and deadlifts.'
+                  : `Mild tilt detected (${posture.pelvis_tilt_degrees.toFixed(1)}°). Common from prolonged sitting. Squeeze your glutes to lock your pelvis into place.`}
+              </Text>
+
+              <View className="flex-row items-center justify-between pt-2 border-t border-slate-50">
+                <Text className="text-slate-400 text-[11px] font-medium">
+                  Pelvic tilt: {posture.pelvis_tilt_degrees.toFixed(1)}°
                 </Text>
                 <Text className="text-slate-400 text-[11px]">
-                  Threshold: &lt; 2.5°
+                  Safe threshold: &lt; 2.5°
                 </Text>
               </View>
             </View>
@@ -374,7 +386,7 @@ export default function BodyScanResultsScreen() {
                     <Ionicons name="scan-outline" size={16} color="#8B0000" />
                   </View>
                   <Text className="text-slate-900 text-sm font-black">
-                    Head & Cervical Level
+                    Head & Neck Posture
                   </Text>
                 </View>
 
@@ -390,21 +402,27 @@ export default function BodyScanResultsScreen() {
                       posture.head_status === 'OPTIMAL' ? 'text-emerald-800' : 'text-amber-800'
                     }`}
                   >
-                    {posture.head_status}
+                    {posture.head_status === 'OPTIMAL' ? 'Centered Posture' : 'Mild Forward Lean'}
                   </Text>
                 </View>
               </View>
 
-              <View className="flex-row items-center justify-between mt-1 pt-1.5 border-t border-slate-50">
-                <Text className="text-slate-600 text-xs font-medium">
-                  Lateral ear tilt: {posture.head_tilt_degrees.toFixed(1)}°
+              <Text className="text-slate-500 text-xs leading-4 mb-2">
+                {posture.head_status === 'OPTIMAL'
+                  ? 'Head rests naturally aligned over your cervical spine, keeping spinal discs decompression-free.'
+                  : `Head sits slightly forward (${posture.head_tilt_degrees.toFixed(1)}°). Keep chin tucked and gaze forward during lifts to prevent upper trap tension.`}
+              </Text>
+
+              <View className="flex-row items-center justify-between pt-2 border-t border-slate-50">
+                <Text className="text-slate-400 text-[11px] font-medium">
+                  Head tilt: {posture.head_tilt_degrees.toFixed(1)}°
                 </Text>
                 {posture.forward_head_cm ? (
                   <Text className="text-[#8B0000] text-[11px] font-bold font-mono">
-                    Profile offset: {posture.forward_head_cm.toFixed(1)} cm
+                    Forward offset: {posture.forward_head_cm.toFixed(1)} cm
                   </Text>
                 ) : (
-                  <Text className="text-slate-400 text-[11px]">Threshold: &lt; 3.0°</Text>
+                  <Text className="text-slate-400 text-[11px]">Safe threshold: &lt; 3.0°</Text>
                 )}
               </View>
             </View>
@@ -417,7 +435,7 @@ export default function BodyScanResultsScreen() {
                     <Ionicons name="walk-outline" size={16} color="#8B0000" />
                   </View>
                   <Text className="text-slate-900 text-sm font-black">
-                    Knee Tracking
+                    Knee Alignment
                   </Text>
                 </View>
 
@@ -433,14 +451,20 @@ export default function BodyScanResultsScreen() {
                       posture.knee_alignment === 'OPTIMAL' ? 'text-emerald-800' : 'text-amber-800'
                     }`}
                   >
-                    {posture.knee_alignment.replace('_', ' ')}
+                    {posture.knee_alignment === 'OPTIMAL' ? 'Tracking Straight' : posture.knee_alignment.replace('_', ' ')}
                   </Text>
                 </View>
               </View>
 
-              <View className="flex-row items-center justify-between mt-1 pt-1.5 border-t border-slate-50">
-                <Text className="text-slate-600 text-xs font-medium">
-                  L: {posture.left_knee_angle.toFixed(0)}° · R: {posture.right_knee_angle.toFixed(0)}°
+              <Text className="text-slate-500 text-xs leading-4 mb-2">
+                {posture.knee_alignment === 'OPTIMAL'
+                  ? 'Knees track straight in line with your ankles and hips, protecting ligaments during lower body work.'
+                  : 'Slight inward/outward knee angle detected. Push knees outward over your toes when squatting.'}
+              </Text>
+
+              <View className="flex-row items-center justify-between pt-2 border-t border-slate-50">
+                <Text className="text-slate-400 text-[11px] font-medium">
+                  Left: {posture.left_knee_angle.toFixed(0)}° · Right: {posture.right_knee_angle.toFixed(0)}°
                 </Text>
                 <Text className="text-slate-400 text-[11px]">
                   Optimal: 170° to 180°
@@ -450,15 +474,15 @@ export default function BodyScanResultsScreen() {
           </View>
         )}
 
-        {/* ─── TAB 2: ANTHROPOMETRIC PROPORTIONS ─── */}
+        {/* ─── TAB 2: ANTHROPOMETRIC PROPORTIONS (BODY SHAPE) ─── */}
         {activeTab === 'proportions' && (
           <View className="gap-3.5 mb-6">
-            {/* Archetype & V-Taper */}
+            {/* Somatotype Phenotype */}
             <View className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
               <View className="flex-row items-center justify-between mb-2">
                 <View>
                   <Text className="text-slate-400 text-[10px] uppercase font-bold tracking-wider">
-                    Body Archetype
+                    Body Build (Somatotype)
                   </Text>
                   <Text className="text-slate-900 font-black text-base mt-0.5">
                     {muscle.somatotype}
@@ -466,28 +490,63 @@ export default function BodyScanResultsScreen() {
                 </View>
 
                 <View className="bg-rose-50 px-3 py-1.5 rounded-xl border border-rose-100">
-                  <Text className="text-[#8B0000] font-black text-sm font-mono">
-                    {muscle.v_taper_ratio} SWR
+                  <Text className="text-[#8B0000] font-black text-xs uppercase tracking-wider">
+                    {muscle.somatotype.toLowerCase().includes('ecto')
+                      ? 'Lean / Fast Metabolism'
+                      : muscle.somatotype.toLowerCase().includes('endo')
+                      ? 'Strength / Power'
+                      : 'Athletic / Hypertrophy'}
                   </Text>
                 </View>
               </View>
 
               <Text className="text-slate-500 text-xs leading-5 font-medium mt-1">
-                Adonis Index (Shoulder-to-Waist Ratio): {muscle.v_taper_ratio}. Values above 1.35 denote athletic shoulder breadth.
+                {muscle.somatotype.toLowerCase().includes('ecto')
+                  ? 'Naturally slender bone structure with a fast metabolism. Your AI workouts prioritize heavy compound lifts and longer rest intervals (75-100s) to build mass.'
+                  : muscle.somatotype.toLowerCase().includes('endo')
+                  ? 'Naturally robust bone structure with high raw strength. Your AI workouts utilize higher density and shorter rest periods (45-60s) to maximize caloric expenditure.'
+                  : 'Naturally athletic build with broad clavicles and high muscle responsiveness. Your AI workouts follow classic progressive overload and balanced volume.'}
+              </Text>
+            </View>
+
+            {/* V-Taper */}
+            <View className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
+              <View className="flex-row items-center justify-between mb-2">
+                <View>
+                  <Text className="text-slate-400 text-[10px] uppercase font-bold tracking-wider">
+                    V-Taper Score (Shoulders vs. Waist)
+                  </Text>
+                  <Text className="text-slate-900 font-black text-sm mt-0.5">
+                    Upper Body Taper
+                  </Text>
+                </View>
+
+                <View className="bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
+                  <Text className="text-slate-900 font-black text-sm font-mono">
+                    {muscle.v_taper_ratio} Taper Ratio
+                  </Text>
+                </View>
+              </View>
+
+              <Text className="text-slate-500 text-xs leading-5 font-medium mt-1">
+                Measures shoulder breadth relative to your waistline. Ratios above 1.30 indicate an athletic V-shaped physique. Track this score monthly as you build lateral deltoids and lats.
               </Text>
             </View>
 
             {/* Bilateral Muscle Symmetry */}
             <View className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
-              <Text className="text-slate-900 font-black text-sm mb-3">
-                Bilateral Muscle Symmetry
+              <Text className="text-slate-900 font-black text-sm mb-1">
+                Left vs. Right Muscle Balance
+              </Text>
+              <Text className="text-slate-400 text-xs font-medium mb-3">
+                Compares symmetry between your left and right sides so both sides develop equally.
               </Text>
 
               <View className="mb-3">
                 <View className="flex-row justify-between mb-1.5">
-                  <Text className="text-slate-600 text-xs font-bold">Arm Balance</Text>
+                  <Text className="text-slate-600 text-xs font-bold">Arm Pressing Balance</Text>
                   <Text className="text-slate-900 font-black text-xs font-mono">
-                    {muscle.arm_symmetry_score}%
+                    {muscle.arm_symmetry_score}% Even
                   </Text>
                 </View>
                 <View className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
@@ -500,9 +559,9 @@ export default function BodyScanResultsScreen() {
 
               <View>
                 <View className="flex-row justify-between mb-1.5">
-                  <Text className="text-slate-600 text-xs font-bold">Leg / Quad Balance</Text>
+                  <Text className="text-slate-600 text-xs font-bold">Leg & Squat Balance</Text>
                   <Text className="text-emerald-700 font-black text-xs font-mono">
-                    {muscle.leg_symmetry_score}%
+                    {muscle.leg_symmetry_score}% Even
                   </Text>
                 </View>
                 <View className="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
@@ -517,11 +576,11 @@ export default function BodyScanResultsScreen() {
             {/* Estimated Body Mass Composition */}
             <View className="flex-row gap-2.5">
               <View className="flex-1 bg-white rounded-2xl p-3.5 border border-slate-100 shadow-sm">
-                <Text className="text-slate-400 text-[10px] uppercase font-bold">Lean Mass</Text>
+                <Text className="text-slate-400 text-[10px] uppercase font-bold">Lean Muscle</Text>
                 <Text className="text-emerald-700 font-black text-lg font-mono mt-1">
                   {muscle.estimated_lean_mass_kg} kg
                 </Text>
-                <Text className="text-slate-400 text-[10px] mt-0.5">Skeletal & muscle</Text>
+                <Text className="text-slate-400 text-[10px] mt-0.5">Muscle & bone mass</Text>
               </View>
 
               <View className="flex-1 bg-white rounded-2xl p-3.5 border border-slate-100 shadow-sm">
@@ -529,28 +588,33 @@ export default function BodyScanResultsScreen() {
                 <Text className="text-amber-700 font-black text-lg font-mono mt-1">
                   {muscle.estimated_body_fat_pct}%
                 </Text>
-                <Text className="text-slate-400 text-[10px] mt-0.5">~{muscle.estimated_fat_mass_kg} kg</Text>
+                <Text className="text-slate-400 text-[10px] mt-0.5">~{muscle.estimated_fat_mass_kg} kg active stores</Text>
               </View>
 
               <View className="flex-1 bg-white rounded-2xl p-3.5 border border-slate-100 shadow-sm">
-                <Text className="text-slate-400 text-[10px] uppercase font-bold">Waist-to-Hip</Text>
+                <Text className="text-slate-400 text-[10px] uppercase font-bold">Waist Ratio</Text>
                 <Text className="text-slate-900 font-black text-lg font-mono mt-1">
                   {muscle.waist_to_hip_ratio}
                 </Text>
-                <Text className="text-slate-400 text-[10px] mt-0.5">Ratio index</Text>
+                <Text className="text-slate-400 text-[10px] mt-0.5">Waist-to-hip index</Text>
               </View>
             </View>
           </View>
         )}
 
-        {/* ─── TAB 3: TARGETED PREHAB PRESCRIPTION ─── */}
+        {/* ─── TAB 3: TARGETED WARM-UP & PREHAB FIXES ─── */}
         {activeTab === 'prehab' && (
           <View className="gap-3 mb-6">
             <View className="bg-amber-50 rounded-2xl p-3.5 border border-amber-200/80 mb-1 flex-row items-center">
               <Ionicons name="shield-checkmark-outline" size={20} color="#8B0000" style={{ marginRight: 10 }} />
-              <Text className="text-slate-700 text-xs font-semibold flex-1 leading-5">
-                Targeted corrective exercises tailored to your diagnosed joint angles and muscle symmetry.
-              </Text>
+              <View className="flex-1">
+                <Text className="text-amber-900 text-xs font-black uppercase tracking-wider mb-0.5">
+                  Warm-Up & Posture Fixes
+                </Text>
+                <Text className="text-slate-600 text-xs leading-4">
+                  Do these quick 2-minute drills before lifting to warm up stabilizing muscles and protect your joints.
+                </Text>
+              </View>
             </View>
 
             {prescriptions.map((rx, idx) => (
@@ -561,16 +625,14 @@ export default function BodyScanResultsScreen() {
                 <View className="flex-row items-start justify-between mb-2">
                   <View className="flex-1 pr-3">
                     <View className="flex-row items-center flex-wrap gap-1.5 mb-1.5">
-                      {rx.category && (
-                        <View className="bg-slate-100 px-2 py-0.5 rounded-md">
-                          <Text className="text-slate-700 text-[10px] font-black uppercase tracking-wider">
-                            {rx.category}
-                          </Text>
-                        </View>
-                      )}
+                      <View className="bg-rose-50 px-2 py-0.5 rounded-md border border-rose-100">
+                        <Text className="text-[#8B0000] text-[10px] font-black uppercase tracking-wider">
+                          Warm-Up Drill
+                        </Text>
+                      </View>
                       {rx.target && (
-                        <Text className="text-slate-400 text-[11px] font-medium" numberOfLines={1}>
-                          • {rx.target}
+                        <Text className="text-slate-500 text-[11px] font-semibold" numberOfLines={1}>
+                          • Targets: {rx.target}
                         </Text>
                       )}
                     </View>
@@ -579,8 +641,8 @@ export default function BodyScanResultsScreen() {
                     </Text>
                   </View>
 
-                  <View className="bg-rose-50 px-2.5 py-1 rounded-xl border border-rose-100 self-start">
-                    <Text className="text-[#8B0000] text-xs font-bold font-mono">
+                  <View className="bg-slate-100 px-2.5 py-1 rounded-xl border border-slate-200 self-start">
+                    <Text className="text-slate-900 text-xs font-black font-mono">
                       {rx.duration || (rx.reps ? `${rx.sets} × ${rx.reps}` : `${rx.sets} sets`)}
                     </Text>
                   </View>
@@ -588,18 +650,11 @@ export default function BodyScanResultsScreen() {
 
                 {rx.coaching_cue && (
                   <View className="bg-slate-50 rounded-xl p-2.5 mb-2.5 border border-slate-100">
-                    <View className="flex-row items-center justify-between mb-0.5">
-                      <View className="flex-row items-center">
-                        <Ionicons name="bulb-outline" size={12} color="#8B0000" style={{ marginRight: 4 }} />
-                        <Text className="text-slate-700 text-[10px] font-black uppercase tracking-wider">
-                          Form Cue
-                        </Text>
-                      </View>
-                      {rx.tempo && (
-                        <Text className="text-slate-400 text-[10px] font-mono">
-                          {rx.tempo}
-                        </Text>
-                      )}
+                    <View className="flex-row items-center mb-0.5">
+                      <Ionicons name="bulb-outline" size={13} color="#D97706" style={{ marginRight: 4 }} />
+                      <Text className="text-slate-700 text-[10px] font-black uppercase tracking-wider">
+                        How to do it:
+                      </Text>
                     </View>
                     <Text className="text-slate-600 text-xs leading-4 font-medium mt-0.5">
                       {rx.coaching_cue}
@@ -607,9 +662,13 @@ export default function BodyScanResultsScreen() {
                   </View>
                 )}
 
-                <Text className="text-slate-500 text-xs leading-5 font-medium">
-                  {rx.reason}
-                </Text>
+                <View className="pt-2 border-t border-slate-50 flex-row items-center">
+                  <Ionicons name="shield-outline" size={13} color="#059669" style={{ marginRight: 5 }} />
+                  <Text className="text-slate-600 text-xs leading-4 font-medium flex-1">
+                    <Text className="font-bold text-slate-700">Why it helps: </Text>
+                    {rx.reason}
+                  </Text>
+                </View>
               </View>
             ))}
           </View>
