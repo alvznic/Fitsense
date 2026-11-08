@@ -101,6 +101,14 @@ const EXERCISE_ALIASES: Record<string, string> = {
   glutebridges: 'Banded Glute Bridges',
   bandedglutebridge: 'Banded Glute Bridges',
   bandedglutebridges: 'Banded Glute Bridges',
+  bandedpullapart: 'Banded Pull Aparts',
+  bandedpullaparts: 'Banded Pull Aparts',
+  bandpullapart: 'Banded Pull Aparts',
+  bandpullaparts: 'Banded Pull Aparts',
+  bandedlateralwalk: 'Banded Lateral Walks',
+  bandedlateralwalks: 'Banded Lateral Walks',
+  bandedfacepull: 'Banded Face Pulls',
+  bandedfacepulls: 'Banded Face Pulls',
   legraise: 'Hanging Leg Raises',
   legraises: 'Hanging Leg Raises',
   bicyclecrunch: 'Bicycle Crunches',
@@ -116,6 +124,9 @@ function getCanonicalExerciseName(name: string): string {
   if (EXERCISE_ALIASES[key]) {
     return EXERCISE_ALIASES[key];
   }
+  if (key.includes('bandedpullapart') || key.includes('bandpullapart')) return 'Banded Pull Aparts';
+  if (key.includes('bandedlateralwalk') || key.includes('bandlateralwalk')) return 'Banded Lateral Walks';
+  if (key.includes('bandedfacepull') || key.includes('bandfacepull')) return 'Banded Face Pulls';
   if (key.includes('resistancebandlateralraise') || (key.includes('lateralraise') && (key.includes('band') || key.includes('resistance')))) return 'Resistance Band Lateral Raises';
   if (key.includes('lateralraise')) return 'Dumbbell Lateral Raises';
   if (key.includes('barbellbicepcurl')) return 'Barbell Bicep Curls';
@@ -1666,6 +1677,13 @@ export class AdminController {
     const catalogKeyMap = new Map<string, any>();
     const result: any[] = [];
 
+    // Build dbExercise lookup map so database IDs are respected and never overridden by hardcoded defaults
+    const dbExerciseMap = new Map<string, any>();
+    dbExercises.forEach((dbEx: any) => {
+      const k = normalizeExerciseKey(dbEx.name);
+      if (k) dbExerciseMap.set(k, dbEx);
+    });
+
     // 1. Process Default Catalog
     defaultCatalog.forEach((item) => {
       const key = normalizeExerciseKey(item.name);
@@ -1673,11 +1691,14 @@ export class AdminController {
         !AdminController.deletedExerciseKeys.has(key) &&
         !AdminController.deletedExerciseKeys.has(String(item.id))
       ) {
+        const dbMatch = dbExerciseMap.get(key);
+        const resolvedId = dbMatch ? dbMatch.id : item.id;
         catalogKeyMap.set(key, item);
-        const imageUrl = AdminController.exerciseImages[key] || AdminController.exerciseImages[String(item.id)] || (item as any).imageUrl;
-        const refVideo = AdminController.referenceVideos[key] || AdminController.referenceVideos[String(item.id)];
+        const imageUrl = AdminController.exerciseImages[key] || AdminController.exerciseImages[String(resolvedId)] || AdminController.exerciseImages[String(item.id)] || (item as any).imageUrl;
+        const refVideo = AdminController.referenceVideos[key] || AdminController.referenceVideos[String(resolvedId)] || AdminController.referenceVideos[String(item.id)];
         result.push({
           ...item,
+          id: resolvedId,
           imageUrl,
           videoUrl: refVideo?.url || (item as any).videoUrl,
           referenceVideo: refVideo,
