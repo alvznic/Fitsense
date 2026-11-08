@@ -8,3 +8,4 @@ from app.services.exercises.shoulder_press import *
 
 EXERCISE_NAME = "resistance_band_shoulder_press"
 DISPLAY_NAME = "Resistance Band Shoulder Press"
+
