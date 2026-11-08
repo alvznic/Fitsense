@@ -142,6 +142,12 @@ export class DatasetController {
     if (safeExercise === 'pike_push_ups' || safeExercise === 'pike_push_up') {
       exerciseAliases.push('pike_push_ups', 'pike_push_up');
     }
+    if (safeExercise === 'goblet_squats' || safeExercise === 'goblet_squat') {
+      exerciseAliases.push('goblet_squats', 'goblet_squat', 'goblet_squats_dumbbell');
+    }
+    if (safeExercise === 'goblet_squats_kettlebell') {
+      exerciseAliases.push('goblet_squats_kettlebell');
+    }
     if (
       safeExercise === 'bodyweight_push_ups' ||
       safeExercise === 'push_ups' ||

@@ -94,6 +94,14 @@ const EXERCISE_ALIASES: Record<string, string> = {
   kettlebellromaniandeadlifts: 'Kettlebell Romanian Deadlift',
   bulgariansplitsquat: 'Bulgarian Split Squats',
   bulgariansplitsquats: 'Bulgarian Split Squats',
+  gobletsquat: 'Goblet Squats',
+  gobletsquats: 'Goblet Squats',
+  gobletsquatskettlebell: 'Goblet Squats Kettlebell',
+  gobletsquatkettlebell: 'Goblet Squats Kettlebell',
+  kettlebellgobletsquat: 'Goblet Squats Kettlebell',
+  kettlebellgobletsquats: 'Goblet Squats Kettlebell',
+  dumbbellgobletsquat: 'Goblet Squats',
+  dumbbellgobletsquats: 'Goblet Squats',
   russiantwist: 'Kettlebell Russian Twists',
   russiantwists: 'Kettlebell Russian Twists',
   kettlebellrussiantwist: 'Kettlebell Russian Twists',
@@ -174,7 +182,9 @@ function getCanonicalExerciseName(name: string): string {
 
   // Specific Squats
   if (key.includes('barbellbacksquat')) return 'Barbell Back Squat';
-  if (key.includes('gobletsquat')) return 'Goblet Squats Kettlebell';
+  if (key.includes('gobletsquatkettlebell') || (key.includes('gobletsquat') && key.includes('kettlebell'))) return 'Goblet Squats Kettlebell';
+  if (key.includes('gobletsquatdumbbell') || (key.includes('gobletsquat') && key.includes('dumbbell'))) return 'Goblet Squats';
+  if (key.includes('gobletsquat')) return 'Goblet Squats';
   if (key.includes('bulgariansplit')) return 'Bulgarian Split Squats';
   if (key.includes('jumpsquat')) return 'Jump Squats';
   if (key === 'squat' || key === 'squats' || key.includes('bodyweightsquat')) return 'Bodyweight Squats';

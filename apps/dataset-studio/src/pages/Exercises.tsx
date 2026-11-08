@@ -176,9 +176,27 @@ export const getCanonicalExerciseAliases = (raw: string | number = ''): string[]
   } else if (norm.includes('barbellbacksquat') || slug.includes('barbell_back_squat')) {
     aliases.add('barbell_back_squat');
     aliases.add('barbellbacksquat');
-  } else if (norm.includes('gobletsquat') || slug.includes('goblet_squat')) {
+  } else if (
+    norm.includes('gobletsquatkettlebell') ||
+    slug.includes('goblet_squats_kettlebell') ||
+    (norm.includes('gobletsquat') && norm.includes('kettlebell'))
+  ) {
     aliases.add('goblet_squats_kettlebell');
     aliases.add('gobletsquatskettlebell');
+  } else if (
+    norm.includes('gobletsquatdumbbell') ||
+    slug.includes('goblet_squats_dumbbell') ||
+    (norm.includes('gobletsquat') && norm.includes('dumbbell'))
+  ) {
+    aliases.add('goblet_squats_dumbbell');
+    aliases.add('gobletsquatdumbbell');
+    aliases.add('goblet_squats');
+    aliases.add('gobletsquats');
+  } else if (norm.includes('gobletsquat') || slug.includes('goblet_squat')) {
+    aliases.add('goblet_squats');
+    aliases.add('gobletsquats');
+    aliases.add('gobletsquat');
+    aliases.add('goblet_squat');
   } else if (norm.includes('bulgariansplit') || slug.includes('bulgarian_split')) {
     aliases.add('bulgarian_split_squats');
     aliases.add('bulgariansplitsquats');
