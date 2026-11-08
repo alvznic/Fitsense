@@ -91,6 +91,8 @@ export const getCanonicalExerciseAliases = (raw: string | number = ''): string[]
     slug === 'lateral_raise'
   ) {
     aliases.add('dumbbell_lateral_raises');
+    aliases.add('resistance_band_lateral_raises');
+    aliases.add('resistancebandlateralraises');
     aliases.add('dumbbelllateralraises');
     aliases.add('dumbbelllateralraise');
     aliases.add('lateral_raise');

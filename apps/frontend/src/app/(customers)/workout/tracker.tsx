@@ -27,6 +27,10 @@ const getExerciseMeta = (id: string) => {
         'resistance_band_curl': { title: 'RESISTANCE BAND BICEP CURLS', shadowColor: '#0EA5E9' },
         'lateral_raise': { title: 'DUMBBELL LATERAL RAISES', shadowColor: '#FF0055' },
         'dumbbell_lateral_raises': { title: 'DUMBBELL LATERAL RAISES', shadowColor: '#FF0055' },
+        'resistance_band_lateral_raises': { title: 'RESISTANCE BAND LATERAL RAISES', shadowColor: '#FF0055' },
+        'resistance_band_lateral_raise': { title: 'RESISTANCE BAND LATERAL RAISES', shadowColor: '#FF0055' },
+        'band_lateral_raises': { title: 'RESISTANCE BAND LATERAL RAISES', shadowColor: '#FF0055' },
+        'band_lateral_raise': { title: 'RESISTANCE BAND LATERAL RAISES', shadowColor: '#FF0055' },
         'shoulder_press': { title: 'DUMBBELL SHOULDER PRESS', shadowColor: '#7000FF' },
         'dumbbell_shoulder_press': { title: 'DUMBBELL SHOULDER PRESS', shadowColor: '#7000FF' },
         'pushup': { title: 'BODYWEIGHT PUSH-UPS', shadowColor: '#FFB800' },
@@ -56,6 +60,10 @@ const defaultRepsMap: Record<string, number> = {
     'resistance_band_curl': 15,
     'lateral_raise': 15,
     'dumbbell_lateral_raises': 15,
+    'resistance_band_lateral_raises': 15,
+    'resistance_band_lateral_raise': 15,
+    'band_lateral_raises': 15,
+    'band_lateral_raise': 15,
     'shoulder_press': 10,
     'dumbbell_shoulder_press': 10,
     'pushup': 15,
@@ -256,6 +264,7 @@ export default function WorkoutTrackingScreen() {
         const combined = `${cleanId} ${cleanName}`;
         if (combined.includes('calf')) return 'bodyweight_calf_raises';
         if (combined.includes('shrug')) return 'dumbbell_shrugs';
+        if ((combined.includes('resistance') || combined.includes('band')) && (combined.includes('lateral') || combined.includes('raise'))) return 'resistance_band_lateral_raises';
         if (combined.includes('lateral')) return 'dumbbell_lateral_raises';
         if (combined.includes('shoulder') && combined.includes('press')) return 'dumbbell_shoulder_press';
         if (combined.includes('deadlift')) return 'barbell_deadlift';

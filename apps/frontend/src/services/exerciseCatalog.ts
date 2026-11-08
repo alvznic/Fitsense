@@ -816,7 +816,7 @@ export const getExerciseAliases = (nameOrId: string = ''): string[] => {
     ['1', 'dumbbell_bicep_curls', 'bicep_curl', 'bicep_curls', 'bicepcurl', 'bicepcurls', 'dumbbellbicepcurl', 'dumbbellbicepcurls', 'Dumbbell Bicep Curls', 'Bicep Curls'].forEach((a) => aliases.add(a));
   }
   if (norm === '5' || norm.includes('lateralraise')) {
-    ['5', 'dumbbell_lateral_raises', 'lateral_raise', 'lateral_raises', 'lateralraise', 'lateralraises', 'dumbbelllateralraise', 'dumbbelllateralraises', 'Dumbbell Lateral Raises', 'Lateral Raises'].forEach((a) => aliases.add(a));
+    ['5', 'dumbbell_lateral_raises', 'resistance_band_lateral_raises', 'lateral_raise', 'lateral_raises', 'lateralraise', 'lateralraises', 'dumbbelllateralraise', 'dumbbelllateralraises', 'Dumbbell Lateral Raises', 'Resistance Band Lateral Raises', 'Lateral Raises'].forEach((a) => aliases.add(a));
   }
   if (norm === '15' || norm.includes('shoulderpress') || norm.includes('overheadpress')) {
     ['15', 'dumbbell_shoulder_press', 'shoulder_press', 'shoulderpress', 'dumbbellshoulderpress', 'Dumbbell Shoulder Press', 'Shoulder Press'].forEach((a) => aliases.add(a));

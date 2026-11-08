@@ -45,7 +45,9 @@ def load_exercise_model(exercise_name: str):
        "barbell_bicep" in clean_exercise or "resistance_band_bicep" in clean_exercise or \
        "dumbbell_bicep" in clean_exercise or clean_exercise in ["barbell_curl", "barbell_curls", "band_bicep_curl", "band_bicep_curls", "band_curl"]:
         internal_name = "bicep_curl"
-    elif "lateral" in clean_exercise and "raise" in clean_exercise:
+    elif ("lateral" in clean_exercise and "raise" in clean_exercise) or \
+         "resistance_band_lateral" in clean_exercise or "dumbbell_lateral" in clean_exercise or \
+         clean_exercise in ["band_lateral_raise", "band_lateral_raises", "lateral_raise", "lateral_raises"]:
         internal_name = "lateral_raise"
     elif "shoulder" in clean_exercise and "press" in clean_exercise:
         internal_name = "shoulder_press"
