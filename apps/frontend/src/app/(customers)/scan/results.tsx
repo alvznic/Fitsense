@@ -239,12 +239,13 @@ export default function BodyScanResultsScreen() {
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => setActiveTab('joints')}
-            className={`flex-1 py-2.5 rounded-xl items-center ${
+            className={`flex-1 py-2 rounded-xl items-center justify-center ${
               activeTab === 'joints' ? 'bg-white shadow-xs' : 'bg-transparent'
             }`}
           >
             <Text
-              className={`text-xs font-black uppercase tracking-wider ${
+              numberOfLines={1}
+              className={`text-[11px] font-black uppercase tracking-wider ${
                 activeTab === 'joints' ? 'text-slate-900' : 'text-slate-500'
               }`}
             >
@@ -255,12 +256,13 @@ export default function BodyScanResultsScreen() {
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => setActiveTab('proportions')}
-            className={`flex-1 py-2.5 rounded-xl items-center ${
+            className={`flex-1 py-2 rounded-xl items-center justify-center ${
               activeTab === 'proportions' ? 'bg-white shadow-xs' : 'bg-transparent'
             }`}
           >
             <Text
-              className={`text-xs font-black uppercase tracking-wider ${
+              numberOfLines={1}
+              className={`text-[11px] font-black uppercase tracking-wider ${
                 activeTab === 'proportions' ? 'text-slate-900' : 'text-slate-500'
               }`}
             >
@@ -271,16 +273,17 @@ export default function BodyScanResultsScreen() {
           <TouchableOpacity
             activeOpacity={0.85}
             onPress={() => setActiveTab('prehab')}
-            className={`flex-1 py-2.5 rounded-xl items-center ${
+            className={`flex-1 py-2 rounded-xl items-center justify-center ${
               activeTab === 'prehab' ? 'bg-white shadow-xs' : 'bg-transparent'
             }`}
           >
             <Text
-              className={`text-xs font-black uppercase tracking-wider ${
+              numberOfLines={1}
+              className={`text-[11px] font-black uppercase tracking-wider ${
                 activeTab === 'prehab' ? 'text-slate-900' : 'text-slate-500'
               }`}
             >
-              Warm-Up Fixes ({prescriptions.length})
+              Fixes ({prescriptions.length})
             </Text>
           </TouchableOpacity>
         </View>
@@ -290,29 +293,29 @@ export default function BodyScanResultsScreen() {
           <View className="gap-3 mb-6">
             {/* Shoulders */}
             <View className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
-              <View className="flex-row items-center justify-between mb-2">
-                <View className="flex-row items-center">
-                  <View className="w-8 h-8 rounded-xl bg-slate-50 items-center justify-center border border-slate-100 mr-2.5">
-                    <Ionicons name="body-outline" size={16} color="#8B0000" />
+              <View className="flex-row items-center justify-between mb-2 flex-wrap gap-y-1.5">
+                <View className="flex-row items-center flex-1 min-w-[130px] mr-2">
+                  <View className="w-7 h-7 rounded-lg bg-slate-50 items-center justify-center border border-slate-100 mr-2 shrink-0">
+                    <Ionicons name="body-outline" size={15} color="#8B0000" />
                   </View>
-                  <Text className="text-slate-900 text-sm font-black">
+                  <Text className="text-slate-900 text-sm font-black flex-shrink" numberOfLines={1}>
                     Shoulder Balance
                   </Text>
                 </View>
 
                 <View
-                  className={`px-2.5 py-0.5 rounded-full border ${
+                  className={`px-2 py-0.5 rounded-full border self-start ${
                     posture.shoulder_status === 'OPTIMAL'
                       ? 'bg-emerald-50 border-emerald-200'
                       : 'bg-amber-50 border-amber-200'
                   }`}
                 >
                   <Text
-                    className={`text-[11px] font-bold uppercase ${
+                    className={`text-[10px] font-extrabold uppercase ${
                       posture.shoulder_status === 'OPTIMAL' ? 'text-emerald-800' : 'text-amber-800'
                     }`}
                   >
-                    {posture.shoulder_status === 'OPTIMAL' ? 'Level & Even' : 'Mild Shoulder Tilt'}
+                    {posture.shoulder_status === 'OPTIMAL' ? 'Level & Even' : 'Mild Tilt'}
                   </Text>
                 </View>
               </View>
@@ -335,29 +338,29 @@ export default function BodyScanResultsScreen() {
 
             {/* Pelvis / Hips */}
             <View className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
-              <View className="flex-row items-center justify-between mb-2">
-                <View className="flex-row items-center">
-                  <View className="w-8 h-8 rounded-xl bg-slate-50 items-center justify-center border border-slate-100 mr-2.5">
-                    <Ionicons name="ellipse-outline" size={16} color="#8B0000" />
+              <View className="flex-row items-center justify-between mb-2 flex-wrap gap-y-1.5">
+                <View className="flex-row items-center flex-1 min-w-[130px] mr-2">
+                  <View className="w-7 h-7 rounded-lg bg-slate-50 items-center justify-center border border-slate-100 mr-2 shrink-0">
+                    <Ionicons name="ellipse-outline" size={15} color="#8B0000" />
                   </View>
-                  <Text className="text-slate-900 text-sm font-black">
+                  <Text className="text-slate-900 text-sm font-black flex-shrink" numberOfLines={1}>
                     Hip & Pelvis Level
                   </Text>
                 </View>
 
                 <View
-                  className={`px-2.5 py-0.5 rounded-full border ${
+                  className={`px-2 py-0.5 rounded-full border self-start ${
                     posture.pelvis_status === 'OPTIMAL'
                       ? 'bg-emerald-50 border-emerald-200'
                       : 'bg-amber-50 border-amber-200'
                   }`}
                 >
                   <Text
-                    className={`text-[11px] font-bold uppercase ${
+                    className={`text-[10px] font-extrabold uppercase ${
                       posture.pelvis_status === 'OPTIMAL' ? 'text-emerald-800' : 'text-amber-800'
                     }`}
                   >
-                    {posture.pelvis_status === 'OPTIMAL' ? 'Neutral Hips' : (posture.pelvic_tilt_type || 'Mild Hip Tilt')}
+                    {posture.pelvis_status === 'OPTIMAL' ? 'Neutral Hips' : (posture.pelvic_tilt_type || 'Mild Tilt')}
                   </Text>
                 </View>
               </View>
@@ -380,29 +383,29 @@ export default function BodyScanResultsScreen() {
 
             {/* Head & Cervical */}
             <View className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
-              <View className="flex-row items-center justify-between mb-2">
-                <View className="flex-row items-center">
-                  <View className="w-8 h-8 rounded-xl bg-slate-50 items-center justify-center border border-slate-100 mr-2.5">
-                    <Ionicons name="scan-outline" size={16} color="#8B0000" />
+              <View className="flex-row items-center justify-between mb-2 flex-wrap gap-y-1.5">
+                <View className="flex-row items-center flex-1 min-w-[130px] mr-2">
+                  <View className="w-7 h-7 rounded-lg bg-slate-50 items-center justify-center border border-slate-100 mr-2 shrink-0">
+                    <Ionicons name="scan-outline" size={15} color="#8B0000" />
                   </View>
-                  <Text className="text-slate-900 text-sm font-black">
+                  <Text className="text-slate-900 text-sm font-black flex-shrink" numberOfLines={1}>
                     Head & Neck Posture
                   </Text>
                 </View>
 
                 <View
-                  className={`px-2.5 py-0.5 rounded-full border ${
+                  className={`px-2 py-0.5 rounded-full border self-start ${
                     posture.head_status === 'OPTIMAL'
                       ? 'bg-emerald-50 border-emerald-200'
                       : 'bg-amber-50 border-amber-200'
                   }`}
                 >
                   <Text
-                    className={`text-[11px] font-bold uppercase ${
+                    className={`text-[10px] font-extrabold uppercase ${
                       posture.head_status === 'OPTIMAL' ? 'text-emerald-800' : 'text-amber-800'
                     }`}
                   >
-                    {posture.head_status === 'OPTIMAL' ? 'Centered Posture' : 'Mild Forward Lean'}
+                    {posture.head_status === 'OPTIMAL' ? 'Centered' : 'Forward Lean'}
                   </Text>
                 </View>
               </View>
@@ -419,7 +422,7 @@ export default function BodyScanResultsScreen() {
                 </Text>
                 {posture.forward_head_cm ? (
                   <Text className="text-[#8B0000] text-[11px] font-bold font-mono">
-                    Forward offset: {posture.forward_head_cm.toFixed(1)} cm
+                    Offset: {posture.forward_head_cm.toFixed(1)} cm
                   </Text>
                 ) : (
                   <Text className="text-slate-400 text-[11px]">Safe threshold: &lt; 3.0°</Text>
@@ -429,29 +432,29 @@ export default function BodyScanResultsScreen() {
 
             {/* Knee Tracking */}
             <View className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
-              <View className="flex-row items-center justify-between mb-2">
-                <View className="flex-row items-center">
-                  <View className="w-8 h-8 rounded-xl bg-slate-50 items-center justify-center border border-slate-100 mr-2.5">
-                    <Ionicons name="walk-outline" size={16} color="#8B0000" />
+              <View className="flex-row items-center justify-between mb-2 flex-wrap gap-y-1.5">
+                <View className="flex-row items-center flex-1 min-w-[130px] mr-2">
+                  <View className="w-7 h-7 rounded-lg bg-slate-50 items-center justify-center border border-slate-100 mr-2 shrink-0">
+                    <Ionicons name="walk-outline" size={15} color="#8B0000" />
                   </View>
-                  <Text className="text-slate-900 text-sm font-black">
+                  <Text className="text-slate-900 text-sm font-black flex-shrink" numberOfLines={1}>
                     Knee Alignment
                   </Text>
                 </View>
 
                 <View
-                  className={`px-2.5 py-0.5 rounded-full border ${
+                  className={`px-2 py-0.5 rounded-full border self-start ${
                     posture.knee_alignment === 'OPTIMAL'
                       ? 'bg-emerald-50 border-emerald-200'
                       : 'bg-amber-50 border-amber-200'
                   }`}
                 >
                   <Text
-                    className={`text-[11px] font-bold uppercase ${
+                    className={`text-[10px] font-extrabold uppercase ${
                       posture.knee_alignment === 'OPTIMAL' ? 'text-emerald-800' : 'text-amber-800'
                     }`}
                   >
-                    {posture.knee_alignment === 'OPTIMAL' ? 'Tracking Straight' : posture.knee_alignment.replace('_', ' ')}
+                    {posture.knee_alignment === 'OPTIMAL' ? 'Straight' : 'Inward Tilt'}
                   </Text>
                 </View>
               </View>
@@ -479,8 +482,8 @@ export default function BodyScanResultsScreen() {
           <View className="gap-3.5 mb-6">
             {/* Somatotype Phenotype */}
             <View className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
-              <View className="flex-row items-center justify-between mb-2">
-                <View>
+              <View className="flex-row items-center justify-between mb-2 flex-wrap gap-2">
+                <View className="flex-1 min-w-[130px] mr-2">
                   <Text className="text-slate-400 text-[10px] uppercase font-bold tracking-wider">
                     Body Build (Somatotype)
                   </Text>
@@ -489,13 +492,13 @@ export default function BodyScanResultsScreen() {
                   </Text>
                 </View>
 
-                <View className="bg-rose-50 px-3 py-1.5 rounded-xl border border-rose-100">
-                  <Text className="text-[#8B0000] font-black text-xs uppercase tracking-wider">
+                <View className="bg-rose-50 px-2.5 py-1 rounded-xl border border-rose-100 self-start">
+                  <Text className="text-[#8B0000] font-black text-[10px] uppercase tracking-wider">
                     {muscle.somatotype.toLowerCase().includes('ecto')
-                      ? 'Lean / Fast Metabolism'
+                      ? 'Lean Build'
                       : muscle.somatotype.toLowerCase().includes('endo')
-                      ? 'Strength / Power'
-                      : 'Athletic / Hypertrophy'}
+                      ? 'Power Build'
+                      : 'Athletic Build'}
                   </Text>
                 </View>
               </View>
@@ -511,8 +514,8 @@ export default function BodyScanResultsScreen() {
 
             {/* V-Taper */}
             <View className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
-              <View className="flex-row items-center justify-between mb-2">
-                <View>
+              <View className="flex-row items-center justify-between mb-2 flex-wrap gap-2">
+                <View className="flex-1 min-w-[130px] mr-2">
                   <Text className="text-slate-400 text-[10px] uppercase font-bold tracking-wider">
                     V-Taper Score (Shoulders vs. Waist)
                   </Text>
@@ -521,9 +524,9 @@ export default function BodyScanResultsScreen() {
                   </Text>
                 </View>
 
-                <View className="bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200">
-                  <Text className="text-slate-900 font-black text-sm font-mono">
-                    {muscle.v_taper_ratio} Taper Ratio
+                <View className="bg-slate-50 px-2.5 py-1 rounded-xl border border-slate-200 self-start">
+                  <Text className="text-slate-900 font-black text-xs font-mono">
+                    {muscle.v_taper_ratio} Ratio
                   </Text>
                 </View>
               </View>
@@ -573,30 +576,30 @@ export default function BodyScanResultsScreen() {
               </View>
             </View>
 
-            {/* Estimated Body Mass Composition */}
-            <View className="flex-row gap-2.5">
-              <View className="flex-1 bg-white rounded-2xl p-3.5 border border-slate-100 shadow-sm">
-                <Text className="text-slate-400 text-[10px] uppercase font-bold">Lean Muscle</Text>
-                <Text className="text-emerald-700 font-black text-lg font-mono mt-1">
+            {/* Estimated Body Breakdown */}
+            <View className="flex-row gap-2">
+              <View className="flex-1 bg-white rounded-2xl p-2.5 border border-slate-100 shadow-sm items-center">
+                <Text className="text-slate-400 text-[9px] uppercase font-bold" numberOfLines={1}>Lean Muscle</Text>
+                <Text className="text-emerald-700 font-black text-base font-mono mt-0.5" numberOfLines={1}>
                   {muscle.estimated_lean_mass_kg} kg
                 </Text>
-                <Text className="text-slate-400 text-[10px] mt-0.5">Muscle & bone mass</Text>
+                <Text className="text-slate-400 text-[9px] mt-0.5" numberOfLines={1}>Muscle & bone</Text>
               </View>
 
-              <View className="flex-1 bg-white rounded-2xl p-3.5 border border-slate-100 shadow-sm">
-                <Text className="text-slate-400 text-[10px] uppercase font-bold">Est. Body Fat</Text>
-                <Text className="text-amber-700 font-black text-lg font-mono mt-1">
+              <View className="flex-1 bg-white rounded-2xl p-2.5 border border-slate-100 shadow-sm items-center">
+                <Text className="text-slate-400 text-[9px] uppercase font-bold" numberOfLines={1}>Est. Body Fat</Text>
+                <Text className="text-amber-700 font-black text-base font-mono mt-0.5" numberOfLines={1}>
                   {muscle.estimated_body_fat_pct}%
                 </Text>
-                <Text className="text-slate-400 text-[10px] mt-0.5">~{muscle.estimated_fat_mass_kg} kg active stores</Text>
+                <Text className="text-slate-400 text-[9px] mt-0.5" numberOfLines={1}>~{muscle.estimated_fat_mass_kg} kg fat</Text>
               </View>
 
-              <View className="flex-1 bg-white rounded-2xl p-3.5 border border-slate-100 shadow-sm">
-                <Text className="text-slate-400 text-[10px] uppercase font-bold">Waist Ratio</Text>
-                <Text className="text-slate-900 font-black text-lg font-mono mt-1">
+              <View className="flex-1 bg-white rounded-2xl p-2.5 border border-slate-100 shadow-sm items-center">
+                <Text className="text-slate-400 text-[9px] uppercase font-bold" numberOfLines={1}>Waist Ratio</Text>
+                <Text className="text-slate-900 font-black text-base font-mono mt-0.5" numberOfLines={1}>
                   {muscle.waist_to_hip_ratio}
                 </Text>
-                <Text className="text-slate-400 text-[10px] mt-0.5">Waist-to-hip index</Text>
+                <Text className="text-slate-400 text-[9px] mt-0.5" numberOfLines={1}>Waist index</Text>
               </View>
             </View>
           </View>
@@ -623,25 +626,25 @@ export default function BodyScanResultsScreen() {
                 className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm"
               >
                 <View className="flex-row items-start justify-between mb-2">
-                  <View className="flex-1 pr-3">
+                  <View className="flex-1 pr-2">
                     <View className="flex-row items-center flex-wrap gap-1.5 mb-1.5">
                       <View className="bg-rose-50 px-2 py-0.5 rounded-md border border-rose-100">
-                        <Text className="text-[#8B0000] text-[10px] font-black uppercase tracking-wider">
+                        <Text className="text-[#8B0000] text-[9px] font-black uppercase tracking-wider">
                           Warm-Up Drill
                         </Text>
                       </View>
                       {rx.target && (
-                        <Text className="text-slate-500 text-[11px] font-semibold" numberOfLines={1}>
-                          • Targets: {rx.target}
+                        <Text className="text-slate-500 text-[10px] font-semibold flex-shrink" numberOfLines={1}>
+                          • {rx.target}
                         </Text>
                       )}
                     </View>
-                    <Text className="text-slate-900 font-black text-sm tracking-tight">
+                    <Text className="text-slate-900 font-black text-sm tracking-tight" numberOfLines={2}>
                       {rx.exercise}
                     </Text>
                   </View>
 
-                  <View className="bg-slate-100 px-2.5 py-1 rounded-xl border border-slate-200 self-start">
+                  <View className="bg-slate-100 px-2 py-1 rounded-xl border border-slate-200 shrink-0 self-start">
                     <Text className="text-slate-900 text-xs font-black font-mono">
                       {rx.duration || (rx.reps ? `${rx.sets} × ${rx.reps}` : `${rx.sets} sets`)}
                     </Text>
