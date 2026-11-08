@@ -2167,45 +2167,54 @@ export const Performance: React.FC = () => {
                                               {d.exercisesDone.map((ex, exIdx) => (
                                                 <div
                                                   key={exIdx}
-                                                  className="flex items-center justify-between p-3 bg-white rounded-xl border border-zinc-200/70 text-xs shadow-2xs"
+                                                  className="p-3 bg-white rounded-xl border border-zinc-200/80 text-xs shadow-2xs space-y-2.5 transition-colors hover:border-zinc-300"
                                                 >
-                                                  <div className="min-w-0 flex-1 pr-2">
-                                                    <p className="font-bold text-zinc-900 truncate text-sm">{ex.name}</p>
-                                                    {ex.lastPerformedDate && (
-                                                      <p className="text-[11px] text-zinc-400 font-mono mt-0.5">
-                                                        Completed {ex.lastPerformedDate}
-                                                      </p>
-                                                    )}
+                                                  {/* Header: Exercise Name, Date & Form Accuracy */}
+                                                  <div className="flex items-start justify-between gap-3">
+                                                    <div className="min-w-0 flex-1">
+                                                      <h6 className="font-bold text-zinc-900 text-sm leading-snug break-words">
+                                                        {ex.name}
+                                                      </h6>
+                                                      {ex.lastPerformedDate && (
+                                                        <p className="text-[11px] text-zinc-400 font-mono mt-0.5 whitespace-nowrap">
+                                                          Completed {ex.lastPerformedDate}
+                                                        </p>
+                                                      )}
+                                                    </div>
+                                                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                                                      <span
+                                                        className={cn(
+                                                          'font-extrabold px-2.5 py-1 rounded-md border text-xs whitespace-nowrap',
+                                                          ex.avgAccuracy >= 90
+                                                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                            : ex.avgAccuracy >= 75
+                                                            ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                                            : 'bg-rose-50 text-rose-700 border-rose-200'
+                                                        )}
+                                                      >
+                                                        {ex.avgAccuracy}% Form
+                                                      </span>
+                                                      {ex.isTargetReached && (
+                                                        <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-bold text-[10px] border border-emerald-200 whitespace-nowrap">
+                                                          Target Reached
+                                                        </span>
+                                                      )}
+                                                    </div>
                                                   </div>
-                                                  <div className="flex items-center gap-1.5 flex-wrap font-mono text-xs flex-shrink-0">
-                                                    <span className="bg-zinc-100 px-2.5 py-1 rounded-md border border-zinc-200 font-bold text-zinc-800">
+
+                                                  {/* Metrics Strip */}
+                                                  <div className="flex items-center gap-1.5 flex-wrap font-mono text-xs pt-1 border-t border-zinc-100">
+                                                    <span className="bg-zinc-100 px-2.5 py-1 rounded-md border border-zinc-200 font-bold text-zinc-800 text-[11px]">
                                                       {ex.sets} sets · {ex.reps} reps
                                                     </span>
-                                                    <span className="inline-flex items-center gap-1 bg-rose-50 px-2.5 py-1 rounded-md border border-rose-200 text-rose-700 font-black text-xs">
+                                                    <span className="inline-flex items-center gap-1 bg-rose-50 px-2.5 py-1 rounded-md border border-rose-200 text-rose-700 font-black text-[11px]">
                                                       <Flame className="w-3.5 h-3.5 text-rose-500" />
                                                       <span>{ex.completedKcal ?? 0} kcal</span>
                                                     </span>
-                                                    <span className="inline-flex items-center gap-1 bg-blue-50 px-2.5 py-1 rounded-md border border-blue-200 text-blue-700 font-black text-xs">
+                                                    <span className="inline-flex items-center gap-1 bg-blue-50 px-2.5 py-1 rounded-md border border-blue-200 text-blue-700 font-black text-[11px]">
                                                       <Clock className="w-3.5 h-3.5 text-blue-600" />
                                                       <span>{ex.completedDurationMinutes ?? 0}m</span>
                                                     </span>
-                                                    <span
-                                                      className={cn(
-                                                        'font-extrabold px-2.5 py-1 rounded-md border',
-                                                        ex.avgAccuracy >= 90
-                                                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                                          : ex.avgAccuracy >= 75
-                                                          ? 'bg-amber-50 text-amber-700 border-amber-200'
-                                                          : 'bg-rose-50 text-rose-700 border-rose-200'
-                                                      )}
-                                                    >
-                                                      {ex.avgAccuracy}% Form
-                                                    </span>
-                                                    {ex.isTargetReached && (
-                                                      <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-bold text-[10px] border border-emerald-200">
-                                                        Target Reached
-                                                      </span>
-                                                    )}
                                                   </div>
                                                 </div>
                                               ))}
@@ -2237,76 +2246,78 @@ export const Performance: React.FC = () => {
                                           {d.prescribedExercises.length > 0 ? (
                                             <div className="space-y-1.5 max-h-[220px] overflow-y-auto pr-1">
                                               {d.prescribedExercises.map((pex, pIdx) => (
-                                                <div
-                                                  key={pIdx}
-                                                  className={cn(
-                                                    'p-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 transition-all',
-                                                    pex.isFullyCompleted
-                                                      ? 'bg-emerald-50/40 border-emerald-200 text-zinc-900 bg-white'
-                                                      : (pex.setsCompleted || 0) > 0
-                                                      ? 'bg-amber-50/30 border-amber-200 text-zinc-900 bg-white'
-                                                      : 'bg-white border-zinc-200/70 text-zinc-600'
-                                                  )}
-                                                >
-                                                  <div className="flex items-center gap-2.5 min-w-0">
-                                                    <span
-                                                      className={cn(
-                                                        'w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-bold flex-shrink-0',
-                                                        pex.isFullyCompleted
-                                                          ? 'bg-emerald-600 text-white'
-                                                          : (pex.setsCompleted || 0) > 0
-                                                          ? 'bg-amber-500 text-white'
-                                                          : 'bg-zinc-200 text-zinc-600'
-                                                      )}
-                                                    >
-                                                      {pex.isFullyCompleted ? '✓' : (pex.setsCompleted || 0) > 0 ? '◐' : pIdx + 1}
-                                                    </span>
-                                                    <span className="font-bold truncate text-xs">{pex.name}</span>
-                                                  </div>
-                                                  <div className="flex items-center gap-1.5 flex-wrap flex-shrink-0 font-mono text-[11px]">
-                                                    {pex.sets && (
-                                                      <span className="text-zinc-500">
-                                                        {pex.sets} sets {pex.reps ? `× ${pex.reps} reps` : ''}
-                                                      </span>
+                                                  <div
+                                                    key={pIdx}
+                                                    className={cn(
+                                                      'p-2.5 rounded-xl border text-xs transition-all space-y-1.5',
+                                                      pex.isFullyCompleted
+                                                        ? 'bg-emerald-50/40 border-emerald-200 text-zinc-900 bg-white'
+                                                        : (pex.setsCompleted || 0) > 0
+                                                        ? 'bg-amber-50/30 border-amber-200 text-zinc-900 bg-white'
+                                                        : 'bg-white border-zinc-200/70 text-zinc-600'
                                                     )}
-                                                    <span
-                                                      className={cn(
-                                                        'inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold',
-                                                        pex.executed
-                                                          ? 'bg-rose-50 border-rose-200 text-rose-700 font-black'
-                                                          : 'bg-zinc-50 border-zinc-200 text-zinc-500'
+                                                  >
+                                                    <div className="flex items-center justify-between gap-2">
+                                                      <div className="flex items-center gap-2 min-w-0">
+                                                        <span
+                                                          className={cn(
+                                                            'w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-bold flex-shrink-0',
+                                                            pex.isFullyCompleted
+                                                              ? 'bg-emerald-600 text-white'
+                                                              : (pex.setsCompleted || 0) > 0
+                                                              ? 'bg-amber-500 text-white'
+                                                              : 'bg-zinc-200 text-zinc-600'
+                                                          )}
+                                                        >
+                                                          {pex.isFullyCompleted ? '✓' : (pex.setsCompleted || 0) > 0 ? '◐' : pIdx + 1}
+                                                        </span>
+                                                        <span className="font-bold text-zinc-900 text-xs truncate">{pex.name}</span>
+                                                      </div>
+                                                      {pex.isFullyCompleted ? (
+                                                        <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px] whitespace-nowrap flex-shrink-0">
+                                                          Completed ({pex.setsCompleted}/{pex.sets} sets)
+                                                        </span>
+                                                      ) : (pex.setsCompleted || 0) > 0 ? (
+                                                        <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px] whitespace-nowrap flex-shrink-0">
+                                                          In Progress ({pex.setsCompleted}/{pex.sets} sets)
+                                                        </span>
+                                                      ) : (
+                                                        <span className="px-2 py-0.5 rounded bg-zinc-100 text-zinc-500 text-[10px] font-medium border border-zinc-200 whitespace-nowrap flex-shrink-0">
+                                                          Prescribed ({pex.sets} sets)
+                                                        </span>
                                                       )}
-                                                    >
-                                                      <Flame className="w-3 h-3 text-rose-500" />
-                                                      <span>{pex.executed ? `${pex.completedKcal || 0} kcal` : '0 kcal'}</span>
-                                                    </span>
-                                                    <span
-                                                      className={cn(
-                                                        'inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold',
-                                                        pex.executed
-                                                          ? 'bg-blue-50 border-blue-200 text-blue-700 font-black'
-                                                          : 'bg-zinc-50 border-zinc-200 text-zinc-500'
+                                                    </div>
+                                                    <div className="flex items-center gap-2 flex-wrap font-mono text-[11px] pl-7">
+                                                      {pex.sets && (
+                                                        <span className="text-zinc-500 font-semibold">
+                                                          {pex.sets} sets {pex.reps ? `× ${pex.reps} reps` : ''}
+                                                        </span>
                                                       )}
-                                                    >
-                                                      <Clock className="w-3 h-3 text-blue-600" />
-                                                      <span>{pex.executed ? `${pex.completedDurationMinutes || 0}m` : '0m'}</span>
-                                                    </span>
-                                                    {pex.isFullyCompleted ? (
-                                                      <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px]">
-                                                        Completed ({pex.setsCompleted}/{pex.sets} sets)
+                                                      <span
+                                                        className={cn(
+                                                          'inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-bold',
+                                                          pex.executed
+                                                            ? 'bg-rose-50 border-rose-200 text-rose-700 font-black'
+                                                            : 'bg-zinc-50 border-zinc-200 text-zinc-500'
+                                                        )}
+                                                      >
+                                                        <Flame className="w-3 h-3 text-rose-500" />
+                                                        <span>{pex.executed ? `${pex.completedKcal || 0} kcal` : '0 kcal'}</span>
                                                       </span>
-                                                    ) : (pex.setsCompleted || 0) > 0 ? (
-                                                      <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px]">
-                                                        In Progress ({pex.setsCompleted}/{pex.sets} sets)
+                                                      <span
+                                                        className={cn(
+                                                          'inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-bold',
+                                                          pex.executed
+                                                            ? 'bg-blue-50 border-blue-200 text-blue-700 font-black'
+                                                            : 'bg-zinc-50 border-zinc-200 text-zinc-500'
+                                                        )}
+                                                      >
+                                                        <Clock className="w-3 h-3 text-blue-600" />
+                                                        <span>{pex.executed ? `${pex.completedDurationMinutes || 0}m` : '0m'}</span>
                                                       </span>
-                                                    ) : (
-                                                      <span className="px-2 py-0.5 rounded bg-zinc-100 text-zinc-500 text-[10px] font-medium border border-zinc-200">
-                                                        Prescribed ({pex.sets} sets)
-                                                      </span>
-                                                    )}
+                                                    </div>
                                                   </div>
-                                                </div>
-                                              ))}
+                                                ))}
                                             </div>
                                           ) : (
                                             <p className="text-xs text-zinc-400 py-6 text-center italic bg-white rounded-xl border border-zinc-200">
