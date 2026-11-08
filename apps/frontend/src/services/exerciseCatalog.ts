@@ -239,6 +239,39 @@ export const EXERCISE_CATALOG: Record<string, ExerciseDetail> = {
     themeColor: '#E11D48',
   },
 
+  resistance_band_shoulder_press: {
+    id: 'resistance_band_shoulder_press',
+    name: 'Resistance Band Shoulder Press',
+    category: 'Strength',
+    equipment: 'Resistance Band',
+    difficulty: 'Beginner',
+    targetMuscle: 'Shoulders, Triceps',
+    primaryMuscles: 'Anterior Deltoid, Lateral Deltoid',
+    secondaryMuscles: 'Triceps Brachii, Upper Trapezius',
+    imageUrl: 'https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?w=800&auto=format&fit=crop&q=80',
+    description: 'Joint-friendly overhead press providing progressive accommodating tension to sculpt strong delts and triceps.',
+    instructions: [
+      'Stand on the center of the resistance band with feet shoulder-width apart.',
+      'Bring handles to shoulder height with palms facing forward and elbows directly below hands.',
+      'Press handles upward overhead smoothly until arms are fully extended without arching your spine.',
+      'Lower handles back to shoulder level under continuous control against the elastic tension.',
+    ],
+    formCues: [
+      'Brace core and squeeze glutes to keep your spine neutral and prevent back arching',
+      'Press straight overhead vertically in line with your ears',
+      'Control the eccentric descent against the band pull',
+      'Keep wrists straight and stable throughout the press',
+    ],
+    commonMistakes: [
+      { name: 'Arched Lower Back', description: 'Leaning back to push weights up using upper chest.', severity: 'High' },
+      { name: 'Elbows Dropping', description: 'Letting elbows collapse too low between repetitions.', severity: 'Medium' },
+      { name: 'Uneven Press', description: 'One arm pressing faster or higher than the other.', severity: 'Medium' },
+    ],
+    trackingPoints: 'Overhead lockout, bilateral symmetry, torso arch angle, elbow verticality',
+    modelId: 'dumbbell_shoulder_press',
+    themeColor: '#7000FF',
+  },
+
   bodyweight_push_ups: {
     id: 'bodyweight_push_ups',
     name: 'Bodyweight Push-Ups',
@@ -819,7 +852,7 @@ export const getExerciseAliases = (nameOrId: string = ''): string[] => {
     ['5', 'dumbbell_lateral_raises', 'resistance_band_lateral_raises', 'lateral_raise', 'lateral_raises', 'lateralraise', 'lateralraises', 'dumbbelllateralraise', 'dumbbelllateralraises', 'Dumbbell Lateral Raises', 'Resistance Band Lateral Raises', 'Lateral Raises'].forEach((a) => aliases.add(a));
   }
   if (norm === '15' || norm.includes('shoulderpress') || norm.includes('overheadpress')) {
-    ['15', 'dumbbell_shoulder_press', 'shoulder_press', 'shoulderpress', 'dumbbellshoulderpress', 'Dumbbell Shoulder Press', 'Shoulder Press'].forEach((a) => aliases.add(a));
+    ['15', 'dumbbell_shoulder_press', 'resistance_band_shoulder_press', 'shoulder_press', 'shoulderpress', 'dumbbellshoulderpress', 'Dumbbell Shoulder Press', 'Resistance Band Shoulder Press', 'Shoulder Press', 'Overhead Press'].forEach((a) => aliases.add(a));
   }
   if (norm === '4' || norm.includes('deadlift')) {
     ['4', 'barbell_deadlift', 'deadlift', 'deadlifts', 'barbelldeadlift', 'Barbell Deadlift', 'Deadlift'].forEach((a) => aliases.add(a));
@@ -1201,17 +1234,21 @@ function getBaseExerciseDetails(nameOrId: string = ''): ExerciseDetail {
   if (EXERCISE_CATALOG[norm]) return EXERCISE_CATALOG[norm];
 
   // 2. Specific equipment evaluation (equipment-aware matching)
-  if (norm.includes('barbellbicepcurl') || norm.includes('barbellcurl')) {
+  if (norm.includes('barbellbicepcurl') || norm.includes('barbellcurl') || (norm.includes('bicepcurl') && norm.includes('barbell'))) {
     return EXERCISE_CATALOG.barbell_bicep_curls;
   }
-  if (norm.includes('resistancebandbicepcurl') || norm.includes('bandbicepcurl')) {
+  if (norm.includes('resistancebandbicepcurl') || norm.includes('bandbicepcurl') || (norm.includes('bicepcurl') && (norm.includes('resistanceband') || norm.includes('band')))) {
     return EXERCISE_CATALOG.resistance_band_bicep_curls;
   }
   if (norm.includes('dumbbellbicepcurl') || norm.includes('bicepcurl') || norm.includes('hammercurl')) {
     return EXERCISE_CATALOG.dumbbell_bicep_curls;
   }
 
-  if (norm.includes('resistancebandlateralraise') || norm.includes('bandlateralraise')) {
+  if (
+    norm.includes('resistancebandlateralraise') ||
+    norm.includes('bandlateralraise') ||
+    (norm.includes('lateralraise') && (norm.includes('resistanceband') || norm.includes('band')))
+  ) {
     return EXERCISE_CATALOG.resistance_band_lateral_raises;
   }
   if (norm.includes('lateralraise')) {
@@ -1227,6 +1264,13 @@ function getBaseExerciseDetails(nameOrId: string = ''): ExerciseDetail {
 
   if (norm.includes('barbelloverheadpress')) {
     return EXERCISE_CATALOG.barbell_overhead_press;
+  }
+  if (
+    norm.includes('resistancebandshoulderpress') ||
+    norm.includes('bandshoulderpress') ||
+    ((norm.includes('shoulderpress') || norm.includes('overheadpress')) && (norm.includes('resistanceband') || norm.includes('band')))
+  ) {
+    return EXERCISE_CATALOG.resistance_band_shoulder_press;
   }
   if (norm.includes('shoulderpress') || norm.includes('overheadpress')) {
     return EXERCISE_CATALOG.dumbbell_shoulder_press;

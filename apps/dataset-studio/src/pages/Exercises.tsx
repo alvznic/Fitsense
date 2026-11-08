@@ -81,7 +81,11 @@ export const getCanonicalExerciseAliases = (raw: string | number = ''): string[]
   if (norm.includes('bandedlateralwalk') || slug.includes('banded_lateral_walk')) {
     aliases.add('banded_lateral_walks');
     aliases.add('bandedlateralwalks');
-  } else if (norm.includes('resistancebandlateralraise') || slug.includes('resistance_band_lateral_raise')) {
+  } else if (
+    norm.includes('resistancebandlateralraise') ||
+    slug.includes('resistance_band_lateral_raise') ||
+    (norm.includes('lateralraise') && (norm.includes('resistanceband') || norm.includes('band')))
+  ) {
     aliases.add('resistance_band_lateral_raises');
     aliases.add('resistancebandlateralraises');
   } else if (
@@ -120,6 +124,16 @@ export const getCanonicalExerciseAliases = (raw: string | number = ''): string[]
     aliases.add('bicep_curls');
     aliases.add('bicepcurl');
     aliases.add('bicepcurls');
+  } else if (
+    norm.includes('resistancebandshoulderpress') ||
+    slug.includes('resistance_band_shoulder_press') ||
+    ((norm.includes('shoulderpress') || norm.includes('overheadpress')) && (norm.includes('resistanceband') || norm.includes('band')))
+  ) {
+    aliases.add('resistance_band_shoulder_press');
+    aliases.add('resistancebandshoulderpress');
+    aliases.add('dumbbell_shoulder_press');
+    aliases.add('shoulder_press');
+    aliases.add('shoulderpress');
   } else if (norm.includes('shoulderpress') || slug.includes('shoulder_press')) {
     aliases.add('dumbbell_shoulder_press');
     aliases.add('dumbbellshoulderpress');

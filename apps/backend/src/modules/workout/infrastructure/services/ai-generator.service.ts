@@ -139,7 +139,8 @@ export class AiGeneratorService {
       {"id":"mountain_climbers","name":"Mountain Climbers"},
       {"id":"pike_push_ups","name":"Pike Push Ups"},
       {"id":"resistance_band_bicep_curls","name":"Resistance Band Bicep Curls"},
-      {"id":"resistance_band_lateral_raises","name":"Resistance Band Lateral Raises"}
+      {"id":"resistance_band_lateral_raises","name":"Resistance Band Lateral Raises"},
+      {"id":"resistance_band_shoulder_press","name":"Resistance Band Shoulder Press"}
     ].map((item) => this.inferExerciseMetadata(item.name));
   }
 

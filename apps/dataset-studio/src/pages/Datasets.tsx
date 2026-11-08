@@ -82,6 +82,7 @@ const FALLBACK_EXERCISES: ExerciseItem[] = [
   { id: 'dumbbell_lateral_raises', name: 'Dumbbell Lateral Raises', category: 'Strength', targetMuscle: 'Shoulders', equipment: 'Dumbbells', aiStatus: 'Active' },
   { id: 'resistance_band_lateral_raises', name: 'Resistance Band Lateral Raises', category: 'Strength', targetMuscle: 'Shoulders', equipment: 'Resistance Bands', aiStatus: 'Active' },
   { id: 'dumbbell_shoulder_press', name: 'Dumbbell Shoulder Press', category: 'Strength', targetMuscle: 'Shoulders', equipment: 'Dumbbells', aiStatus: 'Active' },
+  { id: 'resistance_band_shoulder_press', name: 'Resistance Band Shoulder Press', category: 'Strength', targetMuscle: 'Shoulders', equipment: 'Resistance Bands', aiStatus: 'Active' },
   { id: 'dumbbell_shrugs', name: 'Dumbbell Shrugs', category: 'Strength', targetMuscle: 'Back', equipment: 'Dumbbells', aiStatus: 'Active' },
   { id: 'kettlebell_russian_twists', name: 'Kettlebell Russian Twists', category: 'Core', targetMuscle: 'Core', equipment: 'Kettlebell', aiStatus: 'Active' },
   { id: 'goblet_squats_kettlebell', name: 'Goblet Squats Kettlebell', category: 'Strength', targetMuscle: 'Legs', equipment: 'Kettlebell', aiStatus: 'Active' },

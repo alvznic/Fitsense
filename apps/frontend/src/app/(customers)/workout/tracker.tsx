@@ -31,8 +31,15 @@ const getExerciseMeta = (id: string) => {
         'resistance_band_lateral_raise': { title: 'RESISTANCE BAND LATERAL RAISES', shadowColor: '#FF0055' },
         'band_lateral_raises': { title: 'RESISTANCE BAND LATERAL RAISES', shadowColor: '#FF0055' },
         'band_lateral_raise': { title: 'RESISTANCE BAND LATERAL RAISES', shadowColor: '#FF0055' },
+        'lateral_raise_resistance_band': { title: 'RESISTANCE BAND LATERAL RAISES', shadowColor: '#FF0055' },
+        'lateral_raises_resistance_band': { title: 'RESISTANCE BAND LATERAL RAISES', shadowColor: '#FF0055' },
         'shoulder_press': { title: 'DUMBBELL SHOULDER PRESS', shadowColor: '#7000FF' },
         'dumbbell_shoulder_press': { title: 'DUMBBELL SHOULDER PRESS', shadowColor: '#7000FF' },
+        'resistance_band_shoulder_press': { title: 'RESISTANCE BAND SHOULDER PRESS', shadowColor: '#7000FF' },
+        'resistance_band_shoulder_pres': { title: 'RESISTANCE BAND SHOULDER PRESS', shadowColor: '#7000FF' },
+        'band_shoulder_press': { title: 'RESISTANCE BAND SHOULDER PRESS', shadowColor: '#7000FF' },
+        'shoulder_press_resistance_band': { title: 'RESISTANCE BAND SHOULDER PRESS', shadowColor: '#7000FF' },
+        'shoulder_presses_resistance_band': { title: 'RESISTANCE BAND SHOULDER PRESS', shadowColor: '#7000FF' },
         'pushup': { title: 'BODYWEIGHT PUSH-UPS', shadowColor: '#FFB800' },
         'bodyweight_push_ups': { title: 'BODYWEIGHT PUSH-UPS', shadowColor: '#FFB800' },
         'bodyweight_squats': { title: 'BODYWEIGHT SQUATS', shadowColor: '#FF0055' },
@@ -64,8 +71,15 @@ const defaultRepsMap: Record<string, number> = {
     'resistance_band_lateral_raise': 15,
     'band_lateral_raises': 15,
     'band_lateral_raise': 15,
+    'lateral_raise_resistance_band': 15,
+    'lateral_raises_resistance_band': 15,
     'shoulder_press': 10,
     'dumbbell_shoulder_press': 10,
+    'resistance_band_shoulder_press': 12,
+    'resistance_band_shoulder_pres': 12,
+    'band_shoulder_press': 12,
+    'shoulder_press_resistance_band': 12,
+    'shoulder_presses_resistance_band': 12,
     'pushup': 15,
     'bodyweight_push_ups': 15,
     'bodyweight_squats': 15,
@@ -266,7 +280,8 @@ export default function WorkoutTrackingScreen() {
         if (combined.includes('shrug')) return 'dumbbell_shrugs';
         if ((combined.includes('resistance') || combined.includes('band')) && (combined.includes('lateral') || combined.includes('raise'))) return 'resistance_band_lateral_raises';
         if (combined.includes('lateral')) return 'dumbbell_lateral_raises';
-        if (combined.includes('shoulder') && combined.includes('press')) return 'dumbbell_shoulder_press';
+        if ((combined.includes('resistance') || combined.includes('band')) && (combined.includes('shoulder') || combined.includes('overhead')) && combined.includes('press')) return 'resistance_band_shoulder_press';
+        if ((combined.includes('shoulder') || combined.includes('overhead')) && combined.includes('press')) return 'dumbbell_shoulder_press';
         if (combined.includes('deadlift')) return 'barbell_deadlift';
         if (combined.includes('push') && combined.includes('up')) return 'bodyweight_push_ups';
         if (combined.includes('squat')) return 'bodyweight_squats';
