@@ -436,7 +436,7 @@ async def body_scan_websocket(websocket: WebSocket):
                     })
                     continue
 
-                if wrist_hip_gap_l < 0.036 and wrist_hip_gap_r < 0.036:
+                if wrist_hip_gap_l < 0.022 and wrist_hip_gap_r < 0.022:
                     steady_count = 0
                     await websocket.send_json({
                         "is_ready": False,
@@ -450,7 +450,7 @@ async def body_scan_websocket(websocket: WebSocket):
             else:
                 # Side View: User must turn ~90 degrees sideways
                 shoulder_span = abs(ls.x - rs.x)
-                if shoulder_span > 0.15:
+                if shoulder_span > 0.18:
                     steady_count = 0
                     await websocket.send_json({
                         "is_ready": False,
@@ -468,18 +468,18 @@ async def body_scan_websocket(websocket: WebSocket):
                 movement_hip = math.hypot(lh.x - prev_hip[0], lh.y - prev_hip[1])
                 avg_movement = (movement_nose + movement_hip) / 2.0
 
-                if avg_movement < 0.030:
+                if avg_movement < 0.045:
                     steady_count += 1
                 else:
-                    steady_count = max(0, steady_count - 2)
+                    steady_count = max(0, steady_count - 1)
             else:
                 steady_count = 1
 
             prev_nose = (nose.x, nose.y)
             prev_hip = (lh.x, lh.y)
 
-            # ~7 consecutive steady frames = ~2.0 seconds of calm stability
-            REQUIRED_STEADY_FRAMES = 7
+            # ~5 consecutive steady frames = ~1.1 seconds of calm stability
+            REQUIRED_STEADY_FRAMES = 5
             hold_progress = min(1.0, steady_count / REQUIRED_STEADY_FRAMES)
             is_ready = steady_count >= REQUIRED_STEADY_FRAMES
 

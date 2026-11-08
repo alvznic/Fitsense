@@ -23,15 +23,15 @@ export default function TargetAreasScreen() {
       setSelected(['Full Body']);
       return;
     }
-    
+
     let newSelected = selected.includes('Full Body') ? [] : [...selected];
-    
+
     if (newSelected.includes(area)) {
       newSelected = newSelected.filter((i) => i !== area);
     } else {
       newSelected.push(area);
     }
-    
+
     if (newSelected.length === 0) {
       setSelected(['Full Body']);
     } else {
@@ -48,7 +48,7 @@ export default function TargetAreasScreen() {
   return (
     <SafeAreaView className="flex-1 bg-[#F5F5F5]">
       <View className="px-6 pt-16 flex-1">
-        
+
         {/* Progress Bar */}
         <View className="flex-row items-center mb-10">
           <OnboardingProgressBar step={15} />
@@ -88,7 +88,7 @@ export default function TargetAreasScreen() {
                   }}
                   className="items-center justify-center p-4 py-6"
                 >
-                  <Text 
+                  <Text
                     className="text-center text-base font-semibold"
                     style={{ color: isSelected ? '#990F02' : '#4B5563' }}
                   >
@@ -102,14 +102,14 @@ export default function TargetAreasScreen() {
 
         {/* Bottom Navigation Buttons */}
         <View className="pt-4 pb-8 flex-row items-center">
-          <TouchableOpacity 
+          <TouchableOpacity
             onPress={() => router.back()}
             className="w-14 h-14 bg-[#A3A3A3] rounded-full items-center justify-center mr-auto"
           >
             <Ionicons name="arrow-back" size={28} color="white" />
           </TouchableOpacity>
 
-          <TouchableOpacity 
+          <TouchableOpacity
             onPress={handleNext}
             className="bg-[#990F02] rounded-full h-14 px-8 flex-row items-center justify-center"
           >

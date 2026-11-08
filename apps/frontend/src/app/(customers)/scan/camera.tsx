@@ -67,6 +67,9 @@ export default function BodyScanCameraScreen() {
   // WebSocket and streaming references
   const currentStepRef = useRef(currentStep);
   currentStepRef.current = currentStep;
+  const frontPhotoPathRef = useRef<string | null>(null);
+  const handleAutoCaptureTriggerRef = useRef<() => Promise<void>>(() => Promise.resolve());
+  const captureWatchdogRef = useRef<any>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const isSendingFrame = useRef(false);
   const isCapturingFinal = useRef(false);
@@ -159,6 +162,22 @@ export default function BodyScanCameraScreen() {
         }
         if (typeof data.hold_progress === 'number') {
           setHoldProgress(data.hold_progress);
+
+          // Watchdog: If user reaches >= 95% hold progress, auto-trigger within 700ms to prevent stalling
+          if (data.hold_progress >= 0.95 && !isCapturingFinal.current) {
+            if (!captureWatchdogRef.current) {
+              captureWatchdogRef.current = setTimeout(() => {
+                const step = currentStepRef.current;
+                if (!isCapturingFinal.current && (step === 'front' || step === 'side')) {
+                  isCapturingFinal.current = true;
+                  handleAutoCaptureTriggerRef.current();
+                }
+              }, 700);
+            }
+          } else if (data.hold_progress < 0.80 && captureWatchdogRef.current) {
+            clearTimeout(captureWatchdogRef.current);
+            captureWatchdogRef.current = null;
+          }
         }
         if (Array.isArray(data.skeleton) && data.skeleton.length > 0) {
           setLiveSkeleton(data.skeleton);
@@ -167,8 +186,12 @@ export default function BodyScanCameraScreen() {
         }
         // When AI confirms user is in position and holding steady: AUTO CAPTURE!
         if (data.is_ready && !isCapturingFinal.current) {
+          if (captureWatchdogRef.current) {
+            clearTimeout(captureWatchdogRef.current);
+            captureWatchdogRef.current = null;
+          }
           isCapturingFinal.current = true;
-          handleAutoCaptureTrigger();
+          handleAutoCaptureTriggerRef.current();
         }
       } catch (err) {
         console.error('[ScanCamera] WS parse error:', err);
@@ -181,6 +204,10 @@ export default function BodyScanCameraScreen() {
     return () => {
       isMounted = false;
       Speech.stop();
+      if (captureWatchdogRef.current) {
+        clearTimeout(captureWatchdogRef.current);
+        captureWatchdogRef.current = null;
+      }
       try {
         ws.close();
       } catch {}
@@ -263,13 +290,21 @@ export default function BodyScanCameraScreen() {
   };
 
   const handleAutoCaptureTrigger = async () => {
+    if (captureWatchdogRef.current) {
+      clearTimeout(captureWatchdogRef.current);
+      captureWatchdogRef.current = null;
+    }
+
     await triggerFlashAndHaptic();
 
     try {
       const photo = await photoOutput.capturePhotoToFile({ flashMode: 'off' } as any, {});
       if (!photo?.filePath) throw new Error('Capture failed');
 
-      if (currentStep === 'front') {
+      const step = currentStepRef.current;
+
+      if (step === 'front') {
+        frontPhotoPathRef.current = photo.filePath;
         setFrontPhotoPath(photo.filePath);
         setHoldProgress(0);
         Speech.stop();
@@ -282,26 +317,34 @@ export default function BodyScanCameraScreen() {
 
         setTimeout(() => {
           isCapturingFinal.current = false;
-        }, 2200);
-      } else if (currentStep === 'side') {
+        }, 1800);
+      } else if (step === 'side') {
+        const frontPath = frontPhotoPathRef.current || frontPhotoPath || photo.filePath;
         setSidePhotoPath(photo.filePath);
+        setHoldProgress(0);
         Speech.stop();
         Speech.speak('Biometrics locked! Generating your posture diagnostic report.', { language: 'en-US', rate: 1.05 });
-        submitPhotosForAnalysis(frontPhotoPath!, photo.filePath);
+        submitPhotosForAnalysis(frontPath, photo.filePath);
+      } else {
+        isCapturingFinal.current = false;
+        setHoldProgress(0);
       }
     } catch (e) {
       console.error('[ScanCamera] Auto capture trigger error:', e);
       isCapturingFinal.current = false;
+      setHoldProgress(0);
     }
   };
 
+  handleAutoCaptureTriggerRef.current = handleAutoCaptureTrigger;
+
   const handleManualCapture = () => {
-    if (isCapturingFinal.current) return;
     isCapturingFinal.current = true;
     handleAutoCaptureTrigger();
   };
 
   const retakeFront = () => {
+    frontPhotoPathRef.current = null;
     setFrontPhotoPath(null);
     setLiveSkeleton([]);
     setCurrentStep('front');
@@ -313,9 +356,10 @@ export default function BodyScanCameraScreen() {
   };
 
   const handleFinishFrontOnly = () => {
-    if (!frontPhotoPath) return;
+    const frontPath = frontPhotoPathRef.current || frontPhotoPath;
+    if (!frontPath) return;
     Speech.speak('Analyzing front biometrics.', { language: 'en-US', rate: 1.05 });
-    submitPhotosForAnalysis(frontPhotoPath, undefined);
+    submitPhotosForAnalysis(frontPath, undefined);
   };
 
   const submitPhotosForAnalysis = async (frontPath: string, sidePath?: string) => {
