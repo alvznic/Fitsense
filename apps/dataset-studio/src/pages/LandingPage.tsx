@@ -707,7 +707,43 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       return;
     }
 
-    // Authenticated customer -> Proceed to PayMongo checkout
+    // Authenticated customer -> If they already have an active current plan, redirect to their dashboard!
+    if (isAlreadySubscribed || customerIsPaid) {
+      try {
+        sessionStorage.setItem(
+          'fitsense_active_plan_notice',
+          `Welcome back! You already have an active FitSense Pro ${
+            customerSub?.tier === 'YEARLY' ? 'Yearly' : 'Monthly'
+          } plan (${customerSub?.daysRemaining || 30} days remaining). Redirected to your dashboard.`
+        );
+      } catch {}
+      if (onNavigateToCustomer) {
+        onNavigateToCustomer();
+      } else {
+        window.location.hash = 'customer';
+      }
+      return;
+    }
+
+    const existingSub = await checkUserSubscriptionStatus(storedUser, storedToken);
+    if (existingSub && existingSub.isSubscribed) {
+      try {
+        sessionStorage.setItem(
+          'fitsense_active_plan_notice',
+          `Welcome back! You already have an active FitSense Pro ${
+            existingSub.tier === 'YEARLY' ? 'Yearly' : 'Monthly'
+          } plan (${existingSub.daysRemaining} days remaining). Redirected to your dashboard.`
+        );
+      } catch {}
+      if (onNavigateToCustomer) {
+        onNavigateToCustomer();
+      } else {
+        window.location.hash = 'customer';
+      }
+      return;
+    }
+
+    // Authenticated customer without active subscription -> Proceed to PayMongo checkout
     await redirectToPaymongoCheckout(plan, storedToken, storedUser);
   };
 
@@ -2580,23 +2616,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   </div>
 
                   <div className="mt-8">
-                    {isAlreadySubscribed && customerSub?.tier === 'MONTHLY' ? (
+                    {isAlreadySubscribed ? (
                       <button
                         type="button"
-                        onClick={() => handlePlanSelection('MONTHLY')}
-                        className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 transition-colors shadow-sm text-center block"
+                        onClick={onNavigateToCustomer || (() => { window.location.hash = 'customer'; })}
+                        className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 transition-colors shadow-sm text-center block cursor-pointer"
                       >
-                        Current Plan ✓ (Renew via PayMongo)
+                        {customerSub?.tier === 'MONTHLY' ? 'Current Plan ✓ (Go to Dashboard)' : 'Subscribed ✓ (Go to Dashboard)'}
                       </button>
                     ) : (
                       <button
                         type="button"
                         onClick={() => handlePlanSelection('MONTHLY')}
-                        className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-zinc-800 hover:bg-zinc-700 text-white border border-white/10 transition-colors shadow-sm text-center block"
+                        className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-zinc-800 hover:bg-zinc-700 text-white border border-white/10 transition-colors shadow-sm text-center block cursor-pointer"
                       >
-                        {isAlreadySubscribed && customerSub?.tier === 'YEARLY'
-                          ? 'Switch to Monthly'
-                          : 'Subscribe Monthly'}
+                        Subscribe Monthly
                       </button>
                     )}
                     <p className="text-[11px] text-center text-zinc-500 mt-2">
@@ -2672,23 +2706,21 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   </div>
 
                   <div className="mt-8">
-                    {isAlreadySubscribed && customerSub?.tier === 'YEARLY' ? (
+                    {isAlreadySubscribed ? (
                       <button
                         type="button"
-                        onClick={() => handlePlanSelection('YEARLY')}
-                        className="w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/50 transition-all shadow-md text-center block"
+                        onClick={onNavigateToCustomer || (() => { window.location.hash = 'customer'; })}
+                        className="w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/50 transition-all shadow-md text-center block cursor-pointer"
                       >
-                        Current Plan ✓ (Renew via PayMongo)
+                        {customerSub?.tier === 'YEARLY' ? 'Current Plan ✓ (Go to Dashboard)' : 'Subscribed ✓ (Go to Dashboard)'}
                       </button>
                     ) : (
                       <button
                         type="button"
                         onClick={() => handlePlanSelection('YEARLY')}
-                        className="w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-zinc-950 transition-all shadow-lg shadow-emerald-500/20 text-center block"
+                        className="w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-zinc-950 transition-all shadow-lg shadow-emerald-500/20 text-center block cursor-pointer"
                       >
-                        {isAlreadySubscribed && customerSub?.tier === 'MONTHLY'
-                          ? 'Upgrade to Yearly - Save 33%'
-                          : 'Subscribe Yearly - Save 33%'}
+                        Subscribe Yearly - Save 33%
                       </button>
                     )}
                     <p className="text-[11px] text-center text-zinc-500 mt-2">

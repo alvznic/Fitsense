@@ -65,7 +65,10 @@ export class LocalRegisterUseCase {
         email: user.email,
         firstName: user.customers[0]?.firstName,
         lastName: user.customers[0]?.lastName,
-        hasCompletedOnboarding: false // Brand new users need onboarding
+        hasCompletedOnboarding: false, // Brand new users need onboarding
+        subscriptionTier: 'FREE_TRIAL',
+        subscriptionStatus: 'TRIALING',
+        isSubscribed: false,
       }
     };
   }

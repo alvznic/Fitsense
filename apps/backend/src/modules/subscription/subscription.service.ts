@@ -331,15 +331,24 @@ export class SubscriptionService {
         if (customer) {
           const currentSub = await this.getCustomerSubscription(userId);
 
-          // Downgrade protection: Prevent creating a PayMongo checkout for Monthly if user is on active Yearly
+          // Active Plan Protection: Prevent duplicate active subscription checkouts
           if (
-            currentSub.subscriptionTier === SubscriptionPlanType.YEARLY &&
             currentSub.subscriptionStatus === 'ACTIVE' &&
-            dto.plan === SubscriptionPlanType.MONTHLY
+            currentSub.daysRemaining > 0
           ) {
-            throw new BadRequestException(
-              `You already have an active FitSense Pro Yearly subscription (${currentSub.daysRemaining || 0} days remaining). You do not need to purchase Monthly until your annual plan expires.`
-            );
+            if (
+              currentSub.subscriptionTier === SubscriptionPlanType.YEARLY &&
+              dto.plan === SubscriptionPlanType.MONTHLY
+            ) {
+              throw new BadRequestException(
+                `You already have an active FitSense Pro Yearly subscription (${currentSub.daysRemaining || 0} days remaining). You do not need to purchase Monthly until your annual plan expires.`
+              );
+            }
+            if (currentSub.subscriptionTier === dto.plan) {
+              throw new BadRequestException(
+                `You already have an active FitSense Pro ${currentSub.subscriptionTier === SubscriptionPlanType.YEARLY ? 'Yearly' : 'Monthly'} subscription (${currentSub.daysRemaining || 0} days remaining). Redirecting to your dashboard.`
+              );
+            }
           }
 
           this.logger.log(

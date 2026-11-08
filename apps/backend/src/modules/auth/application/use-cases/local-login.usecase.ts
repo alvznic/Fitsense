@@ -54,7 +54,8 @@ export class LocalLoginUseCase {
       }
     });
 
-    const hasCompletedOnboarding = user.customers && user.customers.length > 0 ? user.customers[0].gender !== null : false;
+    const cust = user.customers && user.customers.length > 0 ? user.customers[0] : null;
+    const hasCompletedOnboarding = cust ? cust.gender !== null : false;
 
     return {
       access_token: accessToken,
@@ -62,11 +63,14 @@ export class LocalLoginUseCase {
       user: {
         id: user.id,
         email: user.email,
-        firstName: user.customers?.[0]?.firstName || user.admin?.[0]?.firstName || 'User',
-        lastName: user.customers?.[0]?.lastName || user.admin?.[0]?.lastName || '',
+        firstName: cust?.firstName || user.admin?.[0]?.firstName || 'User',
+        lastName: cust?.lastName || user.admin?.[0]?.lastName || '',
         role: isAdmin ? 'ADMIN' : 'CUSTOMER',
         isAdmin,
-        hasCompletedOnboarding
+        hasCompletedOnboarding,
+        subscriptionTier: (cust as any)?.subscriptionTier || 'FREE_TRIAL',
+        subscriptionStatus: (cust as any)?.subscriptionStatus || 'TRIALING',
+        isSubscribed: Boolean((cust as any)?.isSubscribed),
       }
     };
   }
