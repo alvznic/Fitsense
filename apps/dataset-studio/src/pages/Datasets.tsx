@@ -29,6 +29,8 @@ import {
   Target,
   Smartphone,
   Star,
+  Download,
+  Loader2,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import { StatCard } from '../components/StatCard';
@@ -249,6 +251,47 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
     return {};
   });
   const [isSettingReference, setIsSettingReference] = useState<string | null>(null);
+  const [downloadingUrl, setDownloadingUrl] = useState<string | null>(null);
+
+  const handleDownloadVideo = async (url?: string, suggestedFilename?: string) => {
+    if (!url) return;
+    setDownloadingUrl(url);
+    try {
+      const cleanUrl = url.split('?')[0].split('#')[0];
+      const urlExt = cleanUrl.includes('.') ? cleanUrl.substring(cleanUrl.lastIndexOf('.')) : '.mp4';
+      const hasExt = ['.mp4', '.mov', '.webm', '.avi', '.mkv'].some((ext) =>
+        suggestedFilename?.toLowerCase().endsWith(ext)
+      );
+      const ext = hasExt ? '' : urlExt;
+      const baseName = suggestedFilename || cleanUrl.substring(cleanUrl.lastIndexOf('/') + 1) || 'training_video';
+      const finalName = `${baseName}${ext}`.replace(/[^a-zA-Z0-9._-]/g, '_');
+
+      // Attempt native blob download to force browser Save dialog with proper filename
+      const response = await fetch(url);
+      if (!response.ok) throw new Error('Fetch failed');
+      const blob = await response.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = finalName;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(blobUrl);
+    } catch (err) {
+      console.warn('Blob download fallback to direct anchor click:', err);
+      const link = document.createElement('a');
+      link.href = url;
+      link.target = '_blank';
+      link.download = suggestedFilename || 'training_video.mp4';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } finally {
+      setDownloadingUrl(null);
+    }
+  };
 
   const cleanVideoUrl = (u?: string): string => {
     if (!u) return '';
@@ -1953,6 +1996,30 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                     <div className="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors flex items-center justify-center pointer-events-none">
                       <PlayCircle className="w-10 h-10 text-white/70 group-hover:opacity-0 transition-opacity" />
                     </div>
+
+                    {/* Quick Download Button on Hover */}
+                    {hasSamples && ds.samples![0]?.url && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDownloadVideo(
+                            ds.samples![0].url,
+                            `${ds.exerciseName || 'video'}_${ds.name || ds.id}`
+                          );
+                        }}
+                        disabled={downloadingUrl === ds.samples![0].url}
+                        className="absolute bottom-2.5 right-2.5 z-10 flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/75 hover:bg-black text-white border border-white/25 text-xs font-semibold opacity-0 group-hover:opacity-100 transition-all cursor-pointer shadow-sm hover:scale-105 disabled:opacity-50"
+                        title="Download training video"
+                      >
+                        {downloadingUrl === ds.samples![0].url ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-400" />
+                        ) : (
+                          <Download className="w-3.5 h-3.5" />
+                        )}
+                        <span>Download</span>
+                      </button>
+                    )}
                   </div>
 
                   {/* Content Info */}
@@ -2023,6 +2090,28 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                     className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg bg-white border border-zinc-200 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 hover:border-zinc-300 transition-all cursor-pointer shadow-2xs"
                   >
                     <Settings className="w-3.5 h-3.5 text-zinc-500" /> Manage
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const sampleUrl = ds.samples?.[0]?.url;
+                      if (sampleUrl) {
+                        handleDownloadVideo(
+                          sampleUrl,
+                          `${ds.exerciseName || 'video'}_${ds.name || ds.id}`
+                        );
+                      }
+                    }}
+                    disabled={!ds.samples?.[0]?.url || downloadingUrl === ds.samples?.[0]?.url}
+                    className="p-1.5 rounded-lg bg-white border border-zinc-200 text-zinc-600 hover:text-zinc-900 hover:border-zinc-300 hover:bg-zinc-100 transition-all cursor-pointer shadow-2xs disabled:opacity-40"
+                    title="Download training video"
+                  >
+                    {downloadingUrl === ds.samples?.[0]?.url ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin text-[#8B0000]" />
+                    ) : (
+                      <Download className="w-3.5 h-3.5" />
+                    )}
                   </button>
                   <button
                     onClick={() => setDeletingDataset(ds)}
@@ -2665,6 +2754,26 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                   </span>
                   <div className="flex items-center gap-3">
                     <span className="text-zinc-400">Captured on {activeSample.createdAt}</span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDownloadVideo(
+                          activeSample.url,
+                          `${viewingDataset.exerciseName}_${activeSample.label || 'sample'}`
+                        );
+                      }}
+                      disabled={downloadingUrl === activeSample.url}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 bg-zinc-800 hover:bg-zinc-700 text-white rounded-lg text-xs font-semibold transition-all cursor-pointer border border-zinc-700 hover:border-zinc-500 shadow-2xs disabled:opacity-50"
+                      title="Download this video"
+                    >
+                      {downloadingUrl === activeSample.url ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-400" />
+                      ) : (
+                        <Download className="w-3.5 h-3.5 text-zinc-300" />
+                      )}
+                      <span>Download Video</span>
+                    </button>
                     <a
                       href={activeSample.url}
                       target="_blank"
@@ -2672,7 +2781,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                       className="text-xs text-rose-300 hover:text-white underline transition-colors"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      Direct Video Link ↗
+                      Direct Link ↗
                     </a>
                   </div>
                 </div>
@@ -2759,6 +2868,27 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                   {isSettingReference === viewingDataset.id ? 'Saving...' : 'Set as Mobile Reference Video'}
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => {
+                  if (activeSample?.url) {
+                    handleDownloadVideo(
+                      activeSample.url,
+                      `${viewingDataset.exerciseName}_${activeSample.label || 'sample'}`
+                    );
+                  }
+                }}
+                disabled={!activeSample?.url || downloadingUrl === activeSample?.url}
+                className="flex items-center gap-1.5 px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-bold rounded-xl transition-all cursor-pointer disabled:opacity-50"
+                title="Download this video file"
+              >
+                {downloadingUrl === activeSample?.url ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-[#8B0000]" />
+                ) : (
+                  <Download className="w-3.5 h-3.5 text-zinc-600" />
+                )}
+                <span>Download Video</span>
+              </button>
               <button
                 onClick={() => {
                   const dsToManage = viewingDataset;

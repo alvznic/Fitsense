@@ -156,7 +156,7 @@ export class AdminController {
     if (!fs.existsSync(dir)) {
       try {
         fs.mkdirSync(dir, { recursive: true });
-      } catch {}
+      } catch { }
     }
     return path.join(dir, 'admin_persistence.json');
   }
@@ -218,7 +218,7 @@ export class AdminController {
     return false;
   }
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   // ── Guard helper ─────────────────────────────────────────────────────────────
   private async assertAdmin(req: any) {

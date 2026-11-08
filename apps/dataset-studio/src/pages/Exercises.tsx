@@ -29,6 +29,8 @@ import {
   Star,
   Smartphone,
   Video,
+  Download,
+  Loader2,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import axios from 'axios';
@@ -374,6 +376,7 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
   const [availableRefVideos, setAvailableRefVideos] = useState<Array<{ id: string; url: string; label: string; createdAt?: string }>>([]);
   const [loadingRefVideos, setLoadingRefVideos] = useState<boolean>(false);
   const [previewingRefVideo, setPreviewingRefVideo] = useState<{ url: string; title: string; label: string } | null>(null);
+  const [isDownloadingRef, setIsDownloadingRef] = useState(false);
 
   const cleanVideoUrl = (u?: string): string => {
     if (!u) return '';
@@ -3078,16 +3081,57 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                 />
               </div>
             </div>
-            <div className="p-4 bg-zinc-50 border-t border-zinc-100 flex items-center justify-between">
+            <div className="p-4 bg-zinc-50 border-t border-zinc-100 flex items-center justify-between gap-3">
               <p className="text-xs text-zinc-500">
                 This video is actively shown to mobile users in the workout movement guide.
               </p>
-              <button
-                onClick={() => setPreviewingRefVideo(null)}
-                className="px-4 py-1.5 bg-zinc-800 text-white rounded-xl text-xs font-semibold hover:bg-zinc-900 transition-colors cursor-pointer"
-              >
-                Close
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!previewingRefVideo?.url) return;
+                    setIsDownloadingRef(true);
+                    try {
+                      const res = await fetch(previewingRefVideo.url);
+                      const blob = await res.blob();
+                      const blobUrl = window.URL.createObjectURL(blob);
+                      const a = document.createElement('a');
+                      a.href = blobUrl;
+                      a.download = `${previewingRefVideo.title.replace(/[^a-zA-Z0-9_-]/g, '_')}_reference.mp4`;
+                      document.body.appendChild(a);
+                      a.click();
+                      document.body.removeChild(a);
+                      window.URL.revokeObjectURL(blobUrl);
+                    } catch {
+                      const a = document.createElement('a');
+                      a.href = previewingRefVideo.url;
+                      a.target = '_blank';
+                      a.download = `${previewingRefVideo.title}_reference.mp4`;
+                      document.body.appendChild(a);
+                      a.click();
+                      document.body.removeChild(a);
+                    } finally {
+                      setIsDownloadingRef(false);
+                    }
+                  }}
+                  disabled={isDownloadingRef}
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 rounded-xl text-xs font-semibold transition-colors cursor-pointer border border-zinc-200 disabled:opacity-50"
+                  title="Download reference video"
+                >
+                  {isDownloadingRef ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#8B0000]" />
+                  ) : (
+                    <Download className="w-3.5 h-3.5 text-zinc-600" />
+                  )}
+                  <span>Download</span>
+                </button>
+                <button
+                  onClick={() => setPreviewingRefVideo(null)}
+                  className="px-4 py-1.5 bg-zinc-800 text-white rounded-xl text-xs font-semibold hover:bg-zinc-900 transition-colors cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
             </div>
           </div>
         </div>
