@@ -1108,23 +1108,6 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                 <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-[#EF4444]" />
                 <span className="leading-relaxed">{errorMessage}</span>
               </div>
-              {loginRole === 'customer' &&
-                (errorMessage.includes('Google') ||
-                  errorMessage.includes('origin') ||
-                  errorMessage.includes('timed out') ||
-                  errorMessage.includes('blocked')) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEmail('tintin@gmail.com');
-                      setPassword('tintin123');
-                      setErrorMessage(null);
-                    }}
-                    className="self-start text-[11px] font-bold text-[#F87171] hover:text-[#EF4444] underline cursor-pointer"
-                  >
-                    Use Demo Customer (tintin@gmail.com)
-                  </button>
-                )}
             </div>
           )}
 
@@ -1207,20 +1190,6 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                   : 'or sign in with email'}
               </span>
             </div>
-          </div>
-
-          <div className="flex items-center justify-between text-xs mb-3">
-            <button
-              type="button"
-              onClick={() => {
-                setLoginRole('customer');
-                setEmail('tintin@gmail.com');
-                setPassword('tintin123');
-              }}
-              className="text-[11px] text-[#EF4444] hover:underline font-semibold cursor-pointer"
-            >
-              Fill Demo Customer (tintin@gmail.com)
-            </button>
           </div>
 
           <form onSubmit={handleSubmit} noValidate className="space-y-4">
@@ -1473,44 +1442,6 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                 </>
               )}
             </button>
-
-            {loginRole === 'customer' && (
-              <div className="pt-2 text-center">
-                {authMode === 'login' ? (
-                  <p className={`text-xs ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
-                    Don't have an account?{' '}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthMode('register');
-                        setEmail('');
-                        setPassword('');
-                        setErrorMessage(null);
-                      }}
-                      className="font-bold text-[#F87171] hover:text-[#EF4444] underline cursor-pointer"
-                    >
-                      Create one here
-                    </button>
-                  </p>
-                ) : (
-                  <p className={`text-xs ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
-                    Already have an account?{' '}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthMode('login');
-                        setEmail('tintin@gmail.com');
-                        setPassword('tintin123');
-                        setErrorMessage(null);
-                      }}
-                      className="font-bold text-[#F87171] hover:text-[#EF4444] underline cursor-pointer"
-                    >
-                      Sign in here
-                    </button>
-                  </p>
-                )}
-              </div>
-            )}
           </form>
         </div>
       </div>
@@ -1739,24 +1670,6 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack, initialAut
                 <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-red-600" />
                 <span className="leading-relaxed">{errorMessage}</span>
               </div>
-              {loginRole === 'customer' &&
-                (errorMessage.includes('Google') ||
-                  errorMessage.includes('origin') ||
-                  errorMessage.includes('timed out') ||
-                  errorMessage.includes('blocked')) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAuthMode('login');
-                      setEmail('tintin@gmail.com');
-                      setPassword('tintin123');
-                      setErrorMessage(null);
-                    }}
-                    className="self-start text-xs font-bold text-[#C8102E] hover:underline cursor-pointer"
-                  >
-                    Use Demo Customer (tintin@gmail.com)
-                  </button>
-                )}
             </div>
           )}
 
@@ -1804,31 +1717,6 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack, initialAut
                   : 'or sign in with email'}
               </span>
             </div>
-          </div>
-
-          <div className="flex items-center justify-between text-xs mb-3">
-            <button
-              type="button"
-              onClick={() => {
-                setLoginRole('customer');
-                setEmail('tintin@gmail.com');
-                setPassword('tintin123');
-              }}
-              className="text-[11px] text-[#C8102E] hover:underline font-semibold cursor-pointer"
-            >
-              Fill Demo Customer (tintin@gmail.com)
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setLoginRole('admin');
-                setEmail('admin@fitsense.com');
-                setPassword('admin123');
-              }}
-              className="text-[11px] text-zinc-500 hover:underline font-semibold cursor-pointer"
-            >
-              Fill Admin (admin@fitsense.com)
-            </button>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -1946,44 +1834,6 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack, initialAut
                 <span>{loginRole === 'admin' ? 'Sign In as Administrator' : 'Sign In as Customer'}</span>
               )}
             </button>
-
-            {loginRole === 'customer' && (
-              <div className="pt-2 text-center">
-                {authMode === 'login' ? (
-                  <p className="text-xs text-zinc-500">
-                    Don't have an account?{' '}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthMode('register');
-                        setEmail('');
-                        setPassword('');
-                        setErrorMessage(null);
-                      }}
-                      className="font-bold text-[#C8102E] hover:underline cursor-pointer"
-                    >
-                      Create one here
-                    </button>
-                  </p>
-                ) : (
-                  <p className="text-xs text-zinc-500">
-                    Already have an account?{' '}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthMode('login');
-                        setEmail('tintin@gmail.com');
-                        setPassword('tintin123');
-                        setErrorMessage(null);
-                      }}
-                      className="font-bold text-[#C8102E] hover:underline cursor-pointer"
-                    >
-                      Sign in here
-                    </button>
-                  </p>
-                )}
-              </div>
-            )}
           </form>
         </div>
       </div>
