@@ -116,19 +116,12 @@ export class GeneratePlanUseCase {
         return idx >= todayIndex;
       });
 
-      if (targetDaysToGenerate.length === 0 && lockedPlans.length === 0) {
+      // If no remaining days left this week (e.g. today is Sunday rest day or all scheduled days have passed),
+      // recalibrate prepares the complete upcoming weekly cycle for all available days!
+      if (targetDaysToGenerate.length === 0) {
         targetDaysToGenerate = availableDays;
-      }
-
-      if (targetDaysToGenerate.length === 0 && lockedPlans.length > 0) {
-        return lockedPlans.map((p) => ({
-          ...p,
-          programName: p.programName || customer.currentProgramName || 'Personalized AI Routine',
-        })).sort((a, b) => {
-          const idxA = DAY_ORDER[(a.day || '').toLowerCase()] ?? 8;
-          const idxB = DAY_ORDER[(b.day || '').toLowerCase()] ?? 8;
-          return idxA - idxB;
-        });
+        lockedPlans.length = 0;
+        lockedPlanIds.clear();
       }
 
       const { programName, routines } = await this.aiService.generateWorkoutPlan({
