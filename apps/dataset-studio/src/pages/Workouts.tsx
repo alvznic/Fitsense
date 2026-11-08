@@ -113,6 +113,7 @@ const COMMON_EXERCISE_SUGGESTIONS = [
   'Dumbbell Shoulder Press',
   'Kettlebell Russian Twists',
   'Bulgarian Split Squats',
+  'Dumbbell Goblet Squats',
   'Goblet Squats Kettlebell',
   'Barbell Bent-Over Row',
   'Bicycle Crunches',

@@ -94,14 +94,16 @@ const EXERCISE_ALIASES: Record<string, string> = {
   kettlebellromaniandeadlifts: 'Kettlebell Romanian Deadlift',
   bulgariansplitsquat: 'Bulgarian Split Squats',
   bulgariansplitsquats: 'Bulgarian Split Squats',
-  gobletsquat: 'Goblet Squats',
-  gobletsquats: 'Goblet Squats',
+  gobletsquat: 'Dumbbell Goblet Squats',
+  gobletsquats: 'Dumbbell Goblet Squats',
+  dumbbellgobletsquat: 'Dumbbell Goblet Squats',
+  dumbbellgobletsquats: 'Dumbbell Goblet Squats',
+  gobletsquatdumbbell: 'Dumbbell Goblet Squats',
+  gobletsquatsdumbbell: 'Dumbbell Goblet Squats',
   gobletsquatskettlebell: 'Goblet Squats Kettlebell',
   gobletsquatkettlebell: 'Goblet Squats Kettlebell',
   kettlebellgobletsquat: 'Goblet Squats Kettlebell',
   kettlebellgobletsquats: 'Goblet Squats Kettlebell',
-  dumbbellgobletsquat: 'Goblet Squats',
-  dumbbellgobletsquats: 'Goblet Squats',
   russiantwist: 'Kettlebell Russian Twists',
   russiantwists: 'Kettlebell Russian Twists',
   kettlebellrussiantwist: 'Kettlebell Russian Twists',
@@ -183,8 +185,8 @@ function getCanonicalExerciseName(name: string): string {
   // Specific Squats
   if (key.includes('barbellbacksquat')) return 'Barbell Back Squat';
   if (key.includes('gobletsquatkettlebell') || (key.includes('gobletsquat') && key.includes('kettlebell'))) return 'Goblet Squats Kettlebell';
-  if (key.includes('gobletsquatdumbbell') || (key.includes('gobletsquat') && key.includes('dumbbell'))) return 'Goblet Squats';
-  if (key.includes('gobletsquat')) return 'Goblet Squats';
+  if (key.includes('dumbbellgobletsquat') || key.includes('gobletsquatdumbbell') || (key.includes('gobletsquat') && key.includes('dumbbell'))) return 'Dumbbell Goblet Squats';
+  if (key.includes('gobletsquat')) return 'Dumbbell Goblet Squats';
   if (key.includes('bulgariansplit')) return 'Bulgarian Split Squats';
   if (key.includes('jumpsquat')) return 'Jump Squats';
   if (key === 'squat' || key === 'squats' || key.includes('bodyweightsquat')) return 'Bodyweight Squats';
@@ -1736,6 +1738,30 @@ export class AdminController {
         commonMistakes: [
           { name: 'Hip Thrust / Body Swing', description: 'Using hip and back momentum to swing the barbell up', severity: 'High' as const, detectionStatus: 'Active' as const },
           { name: 'Elbows Traveling Forward', description: 'Drifting elbows forward taking tension off biceps', severity: 'Medium' as const, detectionStatus: 'Active' as const }
+        ],
+      },
+      {
+        id: 20,
+        name: 'Dumbbell Goblet Squats',
+        category: 'Strength',
+        targetMuscle: 'Quads, Glutes, Hamstrings',
+        primaryMuscles: 'Quadriceps, Gluteus Maximus',
+        secondaryMuscles: 'Core, Upper Back, Calves',
+        equipment: 'Dumbbells',
+        difficulty: 'Beginner' as const,
+        aiStatus: 'Active' as const,
+        description: 'Front-loaded squat variation holding a vertical dumbbell against chest to teach upright torso posture and deep knee flexion.',
+        instructions: '1. Stand with feet shoulder-width apart, holding a dumbbell vertically against chest with palms cupping top weight.\n2. Inhale and brace core.\n3. Hinge hips back and bend knees, tracking knees in line with toes.\n4. Descend until hip crease is parallel with knees.\n5. Drive through midfoot to stand upright.',
+        formCues: [
+          'Keep dumbbell firmly anchored against sternum',
+          'Maintain tall chest with elbows tracking inside knees',
+          'Drive through midfoot and keep heels flat on the floor',
+          'Achieve full parallel depth with braced core'
+        ],
+        commonMistakes: [
+          { name: 'Dumbbell Drifting Forward', description: 'Allowing the weight to pull away from chest increasing spinal shear', severity: 'High' as const, detectionStatus: 'Active' as const },
+          { name: 'Knees Caving Inward', description: 'Knees collapsing inward during ascent', severity: 'High' as const, detectionStatus: 'Active' as const },
+          { name: 'Heels Rising Off Floor', description: 'Weight shifting forward onto toes', severity: 'Medium' as const, detectionStatus: 'Active' as const }
         ],
       },
     ];

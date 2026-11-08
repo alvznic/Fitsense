@@ -86,6 +86,10 @@ export const DEFAULT_EXERCISE_IMAGES: Record<string, string> = {
     'https://images.unsplash.com/photo-1566241142559-40e1dab266c6?w=600&auto=format&fit=crop&q=80',
   barbell_back_squat:
     'https://images.unsplash.com/photo-1574680096145-d05b474e2155?w=600&auto=format&fit=crop&q=80',
+  dumbbell_goblet_squats:
+    'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=600&auto=format&fit=crop&q=80',
+  goblet_squats_dumbbell:
+    'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=600&auto=format&fit=crop&q=80',
   goblet_squats:
     'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=600&auto=format&fit=crop&q=80',
   goblet_squats_kettlebell:
@@ -170,8 +174,7 @@ export const getCanonicalExerciseSlug = (nameOrId: string | number = ''): string
   // Squats
   if (norm.includes('barbellbacksquat') || norm.includes('barbellsquat')) return 'barbell_back_squat';
   if (norm.includes('gobletsquatkettlebell') || (norm.includes('gobletsquat') && norm.includes('kettlebell'))) return 'goblet_squats_kettlebell';
-  if (norm.includes('gobletsquatdumbbell') || (norm.includes('gobletsquat') && norm.includes('dumbbell'))) return 'goblet_squats';
-  if (norm.includes('gobletsquat')) return 'goblet_squats';
+  if (norm.includes('dumbbellgobletsquat') || norm.includes('gobletsquatdumbbell') || norm.includes('gobletsquat')) return 'dumbbell_goblet_squats';
   if (norm.includes('bulgariansplitsquat') || norm.includes('splitsquat')) return 'bulgarian_split_squats';
   if (norm.includes('bodyweightsquat') || norm === 'squat' || norm === 'squats') return 'bodyweight_squats';
 

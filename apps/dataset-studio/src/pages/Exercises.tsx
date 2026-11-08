@@ -64,6 +64,8 @@ export const getExerciseSlug = (name: string | number = ''): string => {
   if (norm === 'legraise' || norm === 'legraises') return 'hanging_leg_raises';
   if (norm === 'russiantwist' || norm === 'russiantwists') return 'kettlebell_russian_twists';
   if (norm === 'glutebridge' || norm === 'glutebridges') return 'banded_glute_bridges';
+  if (norm.includes('gobletsquatkettlebell') || (norm.includes('gobletsquat') && norm.includes('kettlebell'))) return 'goblet_squats_kettlebell';
+  if (norm.includes('dumbbellgobletsquat') || norm.includes('gobletsquatdumbbell') || norm.includes('gobletsquat')) return 'dumbbell_goblet_squats';
   // triceps_dips slug mapping
   if (
     norm === 'dip' ||
@@ -184,19 +186,23 @@ export const getCanonicalExerciseAliases = (raw: string | number = ''): string[]
     aliases.add('goblet_squats_kettlebell');
     aliases.add('gobletsquatskettlebell');
   } else if (
+    norm.includes('dumbbellgobletsquat') ||
     norm.includes('gobletsquatdumbbell') ||
+    norm.includes('gobletsquat') ||
+    slug.includes('dumbbell_goblet_squat') ||
     slug.includes('goblet_squats_dumbbell') ||
-    (norm.includes('gobletsquat') && norm.includes('dumbbell'))
+    slug.includes('goblet_squats')
   ) {
+    aliases.add('dumbbell_goblet_squats');
+    aliases.add('dumbbell_goblet_squat');
+    aliases.add('dumbbellgobletsquats');
+    aliases.add('dumbbellgobletsquat');
     aliases.add('goblet_squats_dumbbell');
     aliases.add('gobletsquatdumbbell');
     aliases.add('goblet_squats');
     aliases.add('gobletsquats');
-  } else if (norm.includes('gobletsquat') || slug.includes('goblet_squat')) {
-    aliases.add('goblet_squats');
-    aliases.add('gobletsquats');
-    aliases.add('gobletsquat');
     aliases.add('goblet_squat');
+    aliases.add('gobletsquat');
   } else if (norm.includes('bulgariansplit') || slug.includes('bulgarian_split')) {
     aliases.add('bulgarian_split_squats');
     aliases.add('bulgariansplitsquats');
@@ -997,8 +1003,21 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
           name = 'Kettlebell Russian Twists';
         } else if (norm === 'glutebridge' || norm === 'glutebridges') {
           name = 'Banded Glute Bridges';
+        } else if (
+          norm === 'gobletsquat' ||
+          norm === 'gobletsquats' ||
+          norm === 'dumbbellgobletsquat' ||
+          norm === 'dumbbellgobletsquats' ||
+          norm.includes('gobletsquatdumbbell') ||
+          (norm.includes('gobletsquat') && norm.includes('dumbbell'))
+        ) {
+          name = 'Dumbbell Goblet Squats';
         }
-        const updated = { ...e, name };
+        let equipment = e.equipment;
+        if (name === 'Dumbbell Goblet Squats' && (!equipment || equipment === 'General')) {
+          equipment = 'Dumbbells';
+        }
+        const updated = { ...e, name, equipment };
         const imageUrl = (e as any).imageUrl || getExerciseImageUrl(updated);
         const updatedWithImage = { ...updated, imageUrl };
         const key = normalizeExerciseKey(updatedWithImage.name);

@@ -88,7 +88,7 @@ const FALLBACK_EXERCISES: ExerciseItem[] = [
   { id: 'dumbbell_shrugs', name: 'Dumbbell Shrugs', category: 'Strength', targetMuscle: 'Back', equipment: 'Dumbbells', aiStatus: 'Active' },
   { id: 'kettlebell_russian_twists', name: 'Kettlebell Russian Twists', category: 'Core', targetMuscle: 'Core', equipment: 'Kettlebell', aiStatus: 'Active' },
   { id: 'goblet_squats_kettlebell', name: 'Goblet Squats Kettlebell', category: 'Strength', targetMuscle: 'Legs', equipment: 'Kettlebell', aiStatus: 'Active' },
-  { id: 'goblet_squats', name: 'Goblet Squats', category: 'Strength', targetMuscle: 'Legs', equipment: 'Dumbbells', aiStatus: 'Active' },
+  { id: 'dumbbell_goblet_squats', name: 'Dumbbell Goblet Squats', category: 'Strength', targetMuscle: 'Legs', equipment: 'Dumbbells', aiStatus: 'Active' },
   { id: 'barbell_bent_over_row', name: 'Barbell Bent Over Row', category: 'Strength', targetMuscle: 'Back', equipment: 'Barbell', aiStatus: 'Training' },
   { id: 'bicycle_crunches', name: 'Bicycle Crunches', category: 'Core', targetMuscle: 'Core', equipment: 'Bodyweight', aiStatus: 'Active' },
   { id: 'burpees', name: 'Burpees', category: 'Cardio', targetMuscle: 'Full Body', equipment: 'Bodyweight', aiStatus: 'Training' },
@@ -190,8 +190,8 @@ export const getCanonicalExerciseName = (str: string = ''): string => {
   // Specific Squats
   if (norm.includes('barbellbacksquat')) return 'Barbell Back Squat';
   if (norm.includes('gobletsquatkettlebell') || (norm.includes('gobletsquat') && norm.includes('kettlebell'))) return 'Goblet Squats Kettlebell';
-  if (norm.includes('gobletsquatdumbbell') || (norm.includes('gobletsquat') && norm.includes('dumbbell'))) return 'Goblet Squats';
-  if (norm.includes('gobletsquat')) return 'Goblet Squats';
+  if (norm.includes('dumbbellgobletsquat') || norm.includes('gobletsquatdumbbell') || (norm.includes('gobletsquat') && norm.includes('dumbbell'))) return 'Dumbbell Goblet Squats';
+  if (norm.includes('gobletsquat')) return 'Dumbbell Goblet Squats';
   if (norm.includes('bulgariansplit')) return 'Bulgarian Split Squats';
   if (norm.includes('jumpsquat')) return 'Jump Squats';
 
@@ -249,8 +249,8 @@ export const getCanonicalExerciseId = (str: string = ''): string => {
   // Specific Squats
   if (norm.includes('barbellbacksquat')) return 'barbell_back_squat';
   if (norm.includes('gobletsquatkettlebell') || (norm.includes('gobletsquat') && norm.includes('kettlebell'))) return 'goblet_squats_kettlebell';
-  if (norm.includes('gobletsquatdumbbell') || (norm.includes('gobletsquat') && norm.includes('dumbbell'))) return 'goblet_squats';
-  if (norm.includes('gobletsquat')) return 'goblet_squats';
+  if (norm.includes('dumbbellgobletsquat') || norm.includes('gobletsquatdumbbell') || (norm.includes('gobletsquat') && norm.includes('dumbbell'))) return 'dumbbell_goblet_squats';
+  if (norm.includes('gobletsquat')) return 'dumbbell_goblet_squats';
   if (norm.includes('bulgariansplit')) return 'bulgarian_split_squats';
   if (norm.includes('jumpsquat')) return 'jump_squats';
 

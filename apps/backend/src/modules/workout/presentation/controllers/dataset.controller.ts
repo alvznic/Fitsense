@@ -142,11 +142,25 @@ export class DatasetController {
     if (safeExercise === 'pike_push_ups' || safeExercise === 'pike_push_up') {
       exerciseAliases.push('pike_push_ups', 'pike_push_up');
     }
-    if (safeExercise === 'goblet_squats' || safeExercise === 'goblet_squat') {
-      exerciseAliases.push('goblet_squats', 'goblet_squat', 'goblet_squats_dumbbell');
+    if (
+      safeExercise === 'dumbbell_goblet_squats' ||
+      safeExercise === 'dumbbell_goblet_squat' ||
+      safeExercise === 'goblet_squats_dumbbell' ||
+      safeExercise === 'goblet_squat_dumbbell' ||
+      safeExercise === 'goblet_squats' ||
+      safeExercise === 'goblet_squat'
+    ) {
+      exerciseAliases.push(
+        'dumbbell_goblet_squats',
+        'dumbbell_goblet_squat',
+        'goblet_squats_dumbbell',
+        'goblet_squat_dumbbell',
+        'goblet_squats',
+        'goblet_squat'
+      );
     }
-    if (safeExercise === 'goblet_squats_kettlebell') {
-      exerciseAliases.push('goblet_squats_kettlebell');
+    if (safeExercise === 'goblet_squats_kettlebell' || safeExercise === 'kettlebell_goblet_squats') {
+      exerciseAliases.push('goblet_squats_kettlebell', 'kettlebell_goblet_squats');
     }
     if (
       safeExercise === 'bodyweight_push_ups' ||
