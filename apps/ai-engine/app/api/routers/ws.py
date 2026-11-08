@@ -55,6 +55,10 @@ def load_exercise_model(exercise_name: str):
          "resistance_band_shoulder" in clean_exercise or "dumbbell_shoulder" in clean_exercise or \
          clean_exercise in ["band_shoulder_press", "band_shoulder_presses", "shoulder_press", "shoulder_presses", "shoulder_press_resistance_band", "shoulder_presses_resistance_band"]:
         internal_name = "shoulder_press"
+    elif ("goblet" in clean_exercise and "kettlebell" in clean_exercise) or clean_exercise == "goblet_squats_kettlebell":
+        internal_name = "goblet_squats_kettlebell"
+    elif "goblet" in clean_exercise or clean_exercise in ["dumbbell_goblet_squats", "goblet_squats_dumbbell"]:
+        internal_name = "dumbbell_goblet_squats"
     elif "squat" in clean_exercise:
         internal_name = "bodyweight_squats"
     elif "push" in clean_exercise and "up" in clean_exercise:

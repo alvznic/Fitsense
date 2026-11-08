@@ -26,6 +26,7 @@
   {"id":"dumbbell_rows","name":"Dumbbell Rows"},
   {"id":"dumbbell_shoulder_press","name":"Dumbbell Shoulder Press"},
   {"id":"dumbbell_shrugs","name":"Dumbbell Shrugs"},
+  {"id":"dumbbell_goblet_squats","name":"Dumbbell Goblet Squats"},
   {"id":"goblet_squats_kettlebell","name":"Goblet Squats Kettlebell"},
   {"id":"hanging_leg_raises","name":"Hanging Leg Raises"},
   {"id":"high_knees","name":"High Knees"},

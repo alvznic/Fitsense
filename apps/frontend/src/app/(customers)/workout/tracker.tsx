@@ -44,6 +44,12 @@ const getExerciseMeta = (id: string) => {
         'bodyweight_push_ups': { title: 'BODYWEIGHT PUSH-UPS', shadowColor: '#FFB800' },
         'bodyweight_squats': { title: 'BODYWEIGHT SQUATS', shadowColor: '#FF0055' },
         'squat': { title: 'BODYWEIGHT SQUATS', shadowColor: '#FF0055' },
+        'dumbbell_goblet_squats': { title: 'DUMBBELL GOBLET SQUATS', shadowColor: '#FF0055' },
+        'dumbbell_goblet_squat': { title: 'DUMBBELL GOBLET SQUATS', shadowColor: '#FF0055' },
+        'goblet_squats_dumbbell': { title: 'DUMBBELL GOBLET SQUATS', shadowColor: '#FF0055' },
+        'goblet_squats': { title: 'DUMBBELL GOBLET SQUATS', shadowColor: '#FF0055' },
+        'goblet_squats_kettlebell': { title: 'GOBLET SQUATS KETTLEBELL', shadowColor: '#F43F5E' },
+        'kettlebell_goblet_squats': { title: 'GOBLET SQUATS KETTLEBELL', shadowColor: '#F43F5E' },
         'deadlift': { title: 'BARBELL DEADLIFT', shadowColor: '#10B981' },
         'barbell_deadlift': { title: 'BARBELL DEADLIFT', shadowColor: '#10B981' },
         'dumbbell_shrugs': { title: 'DUMBBELL SHRUGS', shadowColor: '#10B981' },
@@ -84,6 +90,12 @@ const defaultRepsMap: Record<string, number> = {
     'bodyweight_push_ups': 15,
     'bodyweight_squats': 15,
     'squat': 15,
+    'dumbbell_goblet_squats': 12,
+    'dumbbell_goblet_squat': 12,
+    'goblet_squats_dumbbell': 12,
+    'goblet_squats': 12,
+    'goblet_squats_kettlebell': 12,
+    'kettlebell_goblet_squats': 12,
     'deadlift': 8,
     'barbell_deadlift': 8,
     'dumbbell_shrugs': 12,
@@ -284,6 +296,8 @@ export default function WorkoutTrackingScreen() {
         if ((combined.includes('shoulder') || combined.includes('overhead')) && combined.includes('press')) return 'dumbbell_shoulder_press';
         if (combined.includes('deadlift')) return 'barbell_deadlift';
         if (combined.includes('push') && combined.includes('up')) return 'bodyweight_push_ups';
+        if (combined.includes('goblet') && combined.includes('kettlebell')) return 'goblet_squats_kettlebell';
+        if (combined.includes('goblet')) return 'dumbbell_goblet_squats';
         if (combined.includes('squat')) return 'bodyweight_squats';
         if (combined.includes('barbell') && (combined.includes('bicep') || combined.includes('curl'))) return 'barbell_bicep_curls';
         if ((combined.includes('resistance') || combined.includes('band')) && (combined.includes('bicep') || combined.includes('curl'))) return 'resistance_band_bicep_curls';

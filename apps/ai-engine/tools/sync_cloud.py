@@ -88,7 +88,14 @@ def sync_cloud_datasets():
 
             rel_folder = os.path.relpath(root, base_dir).replace('\\', '/').split('/')[0]
             # Protect core master datasets from being wiped
-            if rel_folder in ['bicep_curl', 'bodyweight_squats']:
+            if rel_folder in [
+                'bicep_curl',
+                'bodyweight_squats',
+                'dumbbell_goblet_squats',
+                'goblet_squats',
+                'goblet_squats_dumbbell',
+                'goblet_squats_kettlebell'
+            ]:
                 continue
 
             for file in files:
