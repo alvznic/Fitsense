@@ -1735,6 +1735,7 @@ export class AdminController {
     });
 
     // 1. Process Default Catalog
+    const assignedIds = new Set<string>();
     defaultCatalog.forEach((item) => {
       const key = normalizeExerciseKey(item.name);
       if (
@@ -1742,7 +1743,12 @@ export class AdminController {
         !AdminController.deletedExerciseKeys.has(String(item.id))
       ) {
         const dbMatch = dbExerciseMap.get(key);
-        const resolvedId = dbMatch ? dbMatch.id : item.id;
+        let resolvedId = dbMatch ? dbMatch.id : item.id;
+        if (assignedIds.has(String(resolvedId))) {
+          resolvedId = `cat-${resolvedId}`;
+        }
+        assignedIds.add(String(resolvedId));
+
         catalogKeyMap.set(key, item);
         const imageUrl = AdminController.exerciseImages[key] || AdminController.exerciseImages[String(resolvedId)] || AdminController.exerciseImages[String(item.id)] || (item as any).imageUrl;
         const refVideo = AdminController.referenceVideos[key] || AdminController.referenceVideos[String(resolvedId)] || AdminController.referenceVideos[String(item.id)];
@@ -1767,10 +1773,17 @@ export class AdminController {
         !AdminController.deletedExerciseKeys.has(String(custom.id))
       ) {
         catalogKeyMap.set(key, custom);
+        let resolvedId = custom.id;
+        if (assignedIds.has(String(resolvedId))) {
+          resolvedId = `custom-${resolvedId}`;
+        }
+        assignedIds.add(String(resolvedId));
+
         const imageUrl = AdminController.exerciseImages[key] || AdminController.exerciseImages[String(custom.id)] || custom.imageUrl;
         const refVideo = AdminController.referenceVideos[key] || AdminController.referenceVideos[String(custom.id)];
         result.push({
           ...custom,
+          id: resolvedId,
           imageUrl,
           videoUrl: refVideo?.url || custom.videoUrl,
           referenceVideo: refVideo,
@@ -1791,10 +1804,16 @@ export class AdminController {
         canonicalName.trim().length > 0
       ) {
         catalogKeyMap.set(key, dbEx);
+        let resolvedId = dbEx.id;
+        if (assignedIds.has(String(resolvedId))) {
+          resolvedId = `db-${resolvedId}`;
+        }
+        assignedIds.add(String(resolvedId));
+
         const imageUrl = AdminController.exerciseImages[key] || AdminController.exerciseImages[String(dbEx.id)] || dbEx.imageUrl;
         const refVideo = AdminController.referenceVideos[key] || AdminController.referenceVideos[String(dbEx.id)];
         result.push({
-          id: dbEx.id,
+          id: resolvedId,
           name: canonicalName,
           category: dbEx.category || 'Strength',
           targetMuscle: `${dbEx.primaryMuscles || ''}, ${dbEx.secondaryMuscles || ''}`.replace(/^, |, $/g, '') || 'Full Body',
@@ -1831,8 +1850,13 @@ export class AdminController {
         catalogKeyMap.set(key, true);
         const imageUrl = AdminController.exerciseImages[key] || undefined;
         const refVideo = AdminController.referenceVideos[key];
+        while (assignedIds.has(String(nextId))) {
+          nextId++;
+        }
+        const nonCatId = nextId++;
+        assignedIds.add(String(nonCatId));
         result.push({
-          id: nextId++,
+          id: nonCatId,
           name: canonicalName,
           category: 'Strength' as const,
           targetMuscle: 'Various Muscles',

@@ -570,9 +570,17 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
             }
           } catch {}
 
+          const usedIds = new Set<string>();
           res.data.forEach((e: any) => {
             const name = getCanonicalExerciseName(e.name);
-            const id = e.id ? String(e.id) : getCanonicalExerciseId(name);
+            const slug = getExerciseSlug(name);
+            let id = e.id !== undefined && e.id !== null ? String(e.id) : slug;
+            // Anti-collision safeguard: if a different exercise already used this ID, fallback to unique slug
+            if (usedIds.has(id)) {
+              id = slug;
+            }
+            usedIds.add(id);
+
             const key = normalizeExerciseKey(name);
             if (!deletedKeys.has(key) && !deletedKeys.has(String(e.id)) && !deletedKeys.has(id) && !exMap.has(key)) {
               exMap.set(key, {
@@ -907,12 +915,13 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
               ? getCanonicalExerciseName(matchedEx.name)
               : getCanonicalExerciseName(vidExId.replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase()));
 
-            const exId = matchedEx ? String(matchedEx.id) : vidExId;
+            const exSlug = getExerciseSlug(exName || vidExId);
+            const exId = matchedEx ? String(matchedEx.id) : exSlug;
             const formLabel = v.label === 'form_violation' ? 'Form Violation' : 'Good Form';
 
             return {
               id: `cloud-${v.id || idx}`,
-              exerciseId: exId,
+              exerciseId: exSlug || exId,
               exerciseName: exName,
               name: `${exName} (${formLabel}) #${idx + 1}`,
               category: matchedEx?.category || 'Strength',
@@ -1148,20 +1157,28 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
 
   // Currently selected exercise object (if any)
   const activeSelectedExercise = useMemo(() => {
-    if (selectedExerciseId === 'all') return null;
+    if (!selectedExerciseId || selectedExerciseId === 'all') return null;
     const targetId = getCanonicalExerciseId(selectedExerciseId);
+    const targetSlug = getExerciseSlug(selectedExerciseId);
+    const targetNorm = normalizeExerciseKey(selectedExerciseId);
 
-    const found = (
-      exercises.find((e) => String(e.id) === String(targetId)) ||
-      exercises.find((e) => normalizeExerciseKey(e.id) === normalizeExerciseKey(targetId)) ||
-      exercises.find((e) => normalizeExerciseKey(e.name) === normalizeExerciseKey(targetId)) ||
-      null
-    );
-
-    if (found) {
-      return { ...found, name: getCanonicalExerciseName(found.name) };
+    // 1. Match by name or canonical slug first (immune to numeric ID collisions)
+    const nameMatch = exercises.find((e) => {
+      const eNorm = normalizeExerciseKey(e.name);
+      const eSlug = getExerciseSlug(e.name);
+      return eNorm === targetNorm || eSlug === targetSlug || eNorm === normalizeExerciseKey(targetId);
+    });
+    if (nameMatch) {
+      return { ...nameMatch, name: getCanonicalExerciseName(nameMatch.name) };
     }
 
+    // 2. Match by exact ID
+    const idMatch = exercises.find((e) => String(e.id) === String(selectedExerciseId) || String(e.id) === String(targetId));
+    if (idMatch) {
+      return { ...idMatch, name: getCanonicalExerciseName(idMatch.name) };
+    }
+
+    // 3. Fallback synthesization
     const cleanName = getCanonicalExerciseName(
       targetId.split('_').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
     );
@@ -1197,23 +1214,53 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
           (queryNorm && normalizeExerciseKey(d.exerciseName).includes(queryNorm));
 
         const matchExercise = (() => {
-          if (selectedExerciseId === 'all') return true;
-          if (String(d.exerciseId).toLowerCase() === String(selectedExerciseId).toLowerCase()) return true;
+          if (!selectedExerciseId || selectedExerciseId === 'all') return true;
 
-          const normSelId = normalizeExerciseKey(selectedExerciseId);
-          const normDsExId = normalizeExerciseKey(d.exerciseId);
-          if (normSelId && normSelId === normDsExId) return true;
+          // 1. Resolve selected exercise identity
+          const selExercise = activeSelectedExercise;
+          const selCanonical = getCanonicalExerciseName(selExercise?.name || String(selectedExerciseId || ''));
+          const selKey = normalizeExerciseKey(selCanonical);
+          const selSlug = getExerciseSlug(selCanonical);
+          const selRawId = String(selectedExerciseId).trim().toLowerCase();
 
-          if (activeSelectedExercise) {
-            const normSelName = normalizeExerciseKey(activeSelectedExercise.name);
-            const normDsName = normalizeExerciseKey(d.exerciseName);
-            if (normSelName === normDsName || normSelName === normDsExId || normDsName === normSelId) {
-              return true;
-            }
-            if (normDsName.includes(normSelName) || normSelName.includes(normDsName)) {
-              return true;
-            }
+          // 2. Resolve dataset item identity
+          const dsCanonical = getCanonicalExerciseName(d.exerciseName || String(d.exerciseId || ''));
+          const dsKey = normalizeExerciseKey(dsCanonical);
+          const dsSlug = getExerciseSlug(dsCanonical);
+          const dsRawExId = String(d.exerciseId || '').trim().toLowerCase();
+
+          // 3. Strict match on canonical names/keys (Gold Standard)
+          if (selKey && dsKey && selKey === dsKey) return true;
+          if (selSlug && dsSlug && selSlug === dsSlug) return true;
+
+          // 4. Strict text slug matching (e.g. 'dumbbell_bicep_curls')
+          const isSelNumeric = /^\d+$/.test(selRawId);
+          const isDsNumeric = /^\d+$/.test(dsRawExId);
+
+          if (!isSelNumeric && selRawId.length > 1) {
+            if (selRawId === dsSlug || selRawId === dsRawExId || selRawId === dsKey) return true;
           }
+          if (!isDsNumeric && dsRawExId.length > 1) {
+            if (dsRawExId === selSlug || dsRawExId === selRawId || dsRawExId === selKey) return true;
+          }
+
+          // 5. Numeric ID match with STRICT anti-collision safeguard:
+          // NEVER match numeric IDs if both items have resolved names and the names do not match!
+          if (selRawId && dsRawExId && selRawId === dsRawExId) {
+            if (selKey && dsKey && selKey !== dsKey) {
+              return false; // Cross-exercise collision (e.g. DB id 1 vs catalog id 1)
+            }
+            return true;
+          }
+
+          // 6. Selected exercise item ID matching with anti-collision safeguard
+          if (selExercise && String(selExercise.id).toLowerCase() === dsRawExId) {
+            if (selKey && dsKey && selKey !== dsKey) {
+              return false;
+            }
+            return true;
+          }
+
           return false;
         })();
 
@@ -1722,12 +1769,16 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                   </button>
 
                   {filteredExercisesList.map((ex) => {
-                    const isSelected = String(selectedExerciseId) === String(ex.id);
+                    const exSlug = getExerciseSlug(ex.name);
+                    const isSelected =
+                      String(selectedExerciseId) === String(ex.id) ||
+                      selectedExerciseId === exSlug ||
+                      (activeSelectedExercise && normalizeExerciseKey(activeSelectedExercise.name) === normalizeExerciseKey(ex.name));
                     return (
                       <button
-                        key={ex.id}
+                        key={`${ex.id}-${ex.name}`}
                         onClick={() => {
-                          setSelectedExerciseId(String(ex.id));
+                          setSelectedExerciseId(exSlug || String(ex.id));
                           setIsComboboxOpen(false);
                           setComboboxSearch('');
                         }}
@@ -2532,13 +2583,14 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                         {filteredUploadExercises.length > 0 ? (
                           <div className="max-h-60 overflow-y-auto space-y-1 pr-1 custom-scrollbar">
                             {filteredUploadExercises.map((ex) => {
-                              const isSelected = String(ex.id) === String(uploadExerciseId);
+                              const exSlug = getExerciseSlug(ex.name);
+                              const isSelected = String(ex.id) === String(uploadExerciseId) || uploadExerciseId === exSlug;
                               return (
                                 <button
-                                  key={ex.id}
+                                  key={`${ex.id}-${ex.name}`}
                                   type="button"
                                   onClick={() => {
-                                    setUploadExerciseId(String(ex.id));
+                                    setUploadExerciseId(exSlug || String(ex.id));
                                     setUploadExerciseSearch(ex.name);
                                     setIsUploadExDropdownOpen(false);
                                   }}
