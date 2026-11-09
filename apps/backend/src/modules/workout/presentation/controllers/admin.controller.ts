@@ -177,9 +177,9 @@ function getCanonicalExerciseName(name: string): string {
   if (key.includes('bandedglutebridge') || key.includes('bandglutebridge')) return 'Banded Glute Bridges';
 
   // Specific Deadlifts
-  if (key.includes('barbellromaniandeadlift') || key.includes('romaniandeadlift')) return 'Barbell Romanian Deadlift';
-  if (key.includes('kettlebellromaniandeadlift')) return 'Kettlebell Romanian Deadlift';
   if (key.includes('dumbbellromaniandeadlift')) return 'Dumbbell Romanian Deadlifts';
+  if (key.includes('kettlebellromaniandeadlift')) return 'Kettlebell Romanian Deadlift';
+  if (key.includes('barbellromaniandeadlift') || key === 'romaniandeadlift' || key === 'romaniandeadlifts') return 'Barbell Romanian Deadlift';
   if (key.includes('barbelldeadlift') || key === 'deadlift' || key === 'deadlifts') return 'Barbell Deadlift';
 
   // Specific Squats

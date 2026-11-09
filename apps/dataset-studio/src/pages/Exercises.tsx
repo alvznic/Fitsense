@@ -146,15 +146,17 @@ export const getCanonicalExerciseAliases = (raw: string | number = ''): string[]
   } else if (norm.includes('bandedglutebridge') || slug.includes('banded_glute_bridge')) {
     aliases.add('banded_glute_bridges');
     aliases.add('bandedglutebridges');
-  } else if (norm.includes('barbellromaniandeadlift') || slug.includes('barbell_romanian_deadlift')) {
-    aliases.add('barbell_romanian_deadlift');
-    aliases.add('barbellromaniandeadlift');
-  } else if (norm.includes('kettlebellromaniandeadlift') || slug.includes('kettlebell_romanian_deadlift')) {
-    aliases.add('kettlebell_romanian_deadlift');
-    aliases.add('kettlebellromaniandeadlift');
   } else if (norm.includes('dumbbellromaniandeadlift') || slug.includes('dumbbell_romanian_deadlift')) {
     aliases.add('dumbbell_romanian_deadlifts');
     aliases.add('dumbbellromaniandeadlifts');
+    aliases.add('dumbbell_romanian_deadlift');
+    aliases.add('dumbbellromaniandeadlift');
+  } else if (norm.includes('kettlebellromaniandeadlift') || slug.includes('kettlebell_romanian_deadlift')) {
+    aliases.add('kettlebell_romanian_deadlift');
+    aliases.add('kettlebellromaniandeadlift');
+  } else if (norm.includes('barbellromaniandeadlift') || slug.includes('barbell_romanian_deadlift')) {
+    aliases.add('barbell_romanian_deadlift');
+    aliases.add('barbellromaniandeadlift');
   } else if (norm.includes('barbelldeadlift') || slug === 'barbell_deadlift' || slug === 'deadlift' || norm === 'deadlift') {
     aliases.add('barbell_deadlift');
     aliases.add('barbelldeadlift');

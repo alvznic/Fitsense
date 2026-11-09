@@ -106,6 +106,9 @@ const FALLBACK_EXERCISES: ExerciseItem[] = [
   { id: 'hanging_leg_raises', name: 'Hanging Leg Raises', category: 'Core', targetMuscle: 'Core', equipment: 'Pull-Up Bar', aiStatus: 'Active' },
   { id: 'pike_push_ups', name: 'Pike Push Ups', category: 'Bodyweight', targetMuscle: 'Shoulders', equipment: 'Bodyweight', aiStatus: 'Untrained' },
   { id: 'triceps_dips', name: 'Triceps Dips', category: 'Upper Body', targetMuscle: 'Triceps Brachii', equipment: 'Bodyweight', aiStatus: 'Active' },
+  { id: 'barbell_romanian_deadlift', name: 'Barbell Romanian Deadlift', category: 'Strength', targetMuscle: 'Hamstrings & Glutes', equipment: 'Barbell', aiStatus: 'Active' },
+  { id: 'dumbbell_romanian_deadlifts', name: 'Dumbbell Romanian Deadlifts', category: 'Strength', targetMuscle: 'Hamstrings & Glutes', equipment: 'Dumbbells', aiStatus: 'Active' },
+  { id: 'kettlebell_romanian_deadlift', name: 'Kettlebell Romanian Deadlift', category: 'Strength', targetMuscle: 'Hamstrings & Glutes', equipment: 'Kettlebell', aiStatus: 'Active' },
 ];
 
 const INITIAL_DATASETS: DatasetItem[] = [];
@@ -184,9 +187,9 @@ export const getCanonicalExerciseName = (str: string = ''): string => {
   if (norm.includes('bandedglutebridge') || norm.includes('bandglutebridge') || norm === 'glutebridge' || norm === 'glutebridges') return 'Banded Glute Bridges';
 
   // Specific Deadlifts
-  if (norm.includes('barbellromaniandeadlift') || norm.includes('romaniandeadlift')) return 'Barbell Romanian Deadlift';
-  if (norm.includes('kettlebellromaniandeadlift')) return 'Kettlebell Romanian Deadlift';
   if (norm.includes('dumbbellromaniandeadlift')) return 'Dumbbell Romanian Deadlifts';
+  if (norm.includes('kettlebellromaniandeadlift')) return 'Kettlebell Romanian Deadlift';
+  if (norm.includes('barbellromaniandeadlift') || norm === 'romaniandeadlift' || norm === 'romaniandeadlifts') return 'Barbell Romanian Deadlift';
 
   // Specific Squats
   if (norm.includes('barbellbacksquat')) return 'Barbell Back Squat';
@@ -243,9 +246,9 @@ export const getCanonicalExerciseId = (str: string = ''): string => {
   if (norm.includes('bandedglutebridge') || norm.includes('bandglutebridge') || norm === 'glutebridge' || norm === 'glutebridges') return 'banded_glute_bridges';
 
   // Specific Deadlifts
-  if (norm.includes('barbellromaniandeadlift') || norm.includes('romaniandeadlift')) return 'barbell_romanian_deadlift';
-  if (norm.includes('kettlebellromaniandeadlift')) return 'kettlebell_romanian_deadlift';
   if (norm.includes('dumbbellromaniandeadlift')) return 'dumbbell_romanian_deadlifts';
+  if (norm.includes('kettlebellromaniandeadlift')) return 'kettlebell_romanian_deadlift';
+  if (norm.includes('barbellromaniandeadlift') || norm === 'romaniandeadlift' || norm === 'romaniandeadlifts') return 'barbell_romanian_deadlift';
 
   // Specific Squats
   if (norm.includes('barbellbacksquat')) return 'barbell_back_squat';

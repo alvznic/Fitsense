@@ -66,6 +66,10 @@ export const DEFAULT_EXERCISE_IMAGES: Record<string, string> = {
     'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=600&auto=format&fit=crop&q=80',
   barbell_romanian_deadlift:
     'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=600&auto=format&fit=crop&q=80',
+  dumbbell_romanian_deadlifts:
+    'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=600&auto=format&fit=crop&q=80',
+  dumbbell_romanian_deadlift:
+    'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=600&auto=format&fit=crop&q=80',
   kettlebell_romanian_deadlift:
     'https://images.unsplash.com/photo-1518611012118-696072aa579a?w=600&auto=format&fit=crop&q=80',
   barbell_bent_over_row:
@@ -179,8 +183,9 @@ export const getCanonicalExerciseSlug = (nameOrId: string | number = ''): string
   if (norm.includes('bodyweightsquat') || norm === 'squat' || norm === 'squats') return 'bodyweight_squats';
 
   // Deadlifts
-  if (norm.includes('barbellromaniandeadlift') || norm.includes('barbellrdl')) return 'barbell_romanian_deadlift';
+  if (norm.includes('dumbbellromaniandeadlift') || norm.includes('dumbbellrdl')) return 'dumbbell_romanian_deadlifts';
   if (norm.includes('kettlebellromaniandeadlift') || norm.includes('kettlebellrdl')) return 'kettlebell_romanian_deadlift';
+  if (norm.includes('barbellromaniandeadlift') || norm.includes('barbellrdl') || norm === 'romaniandeadlift' || norm === 'romaniandeadlifts') return 'barbell_romanian_deadlift';
   if (norm.includes('barbelldeadlift') || norm === 'deadlift' || norm === 'deadlifts') return 'barbell_deadlift';
 
   // Bench Press & Horizontal Press

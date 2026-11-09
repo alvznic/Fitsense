@@ -34,7 +34,13 @@ def canonicalize_exercise_id(exercise_id: str, exercise_name: str = "") -> str:
         return "dumbbell_shoulder_press"
     if cleaned in ["3", "squat", "squats"] or "squat" in name_cleaned:
         return "bodyweight_squats"
-    if cleaned in ["4", "deadlift", "deadlifts"] or "deadlift" in name_cleaned:
+    if "romanian" in cleaned or "romanian" in name_cleaned:
+        if "dumbbell" in cleaned or "dumbbell" in name_cleaned:
+            return "dumbbell_romanian_deadlifts"
+        if "kettlebell" in cleaned or "kettlebell" in name_cleaned:
+            return "kettlebell_romanian_deadlift"
+        return "barbell_romanian_deadlift"
+    if cleaned in ["4", "deadlift", "deadlifts"] or ("deadlift" in name_cleaned and "romanian" not in name_cleaned):
         return "barbell_deadlift"
     if cleaned in ["6", "push_ups", "pushup", "pushups", "push_up", "bodyweight_push_ups", "bodyweightpushup"] or "push" in name_cleaned:
         return "bodyweight_push_ups"
