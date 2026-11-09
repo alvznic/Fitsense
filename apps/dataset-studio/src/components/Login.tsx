@@ -603,7 +603,11 @@ export function initiateGoogleSignIn(
         },
         error_callback: (err: any) => {
           onLoadingChange(false);
-          if (err?.type !== 'popup_closed') {
+          if (err?.type === 'popup_failed_to_open' || err?.message?.toLowerCase().includes('popup')) {
+            onError(
+              'Pop-up window was blocked by your browser. Please click the pop-up icon at the right of your address bar and select "Always allow pop-ups for fitsenseweb.vercel.app", then try again.'
+            );
+          } else if (err?.type !== 'popup_closed') {
             onError(err?.message || 'Google Sign-In popup closed.');
           }
         },
@@ -702,6 +706,87 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
   const modalRef = useRef<HTMLDivElement>(null);
   const emailInputRef = useRef<HTMLInputElement>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const googleBtnContainerRef = useRef<HTMLDivElement>(null);
+  const [hasGoogleRendered, setHasGoogleRendered] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    let isMounted = true;
+    let timer: any;
+
+    const mountGsiButton = () => {
+      const google = (window as any).google;
+      if (google?.accounts?.id && googleBtnContainerRef.current) {
+        try {
+          google.accounts.id.initialize({
+            client_id: GOOGLE_CLIENT_ID,
+            callback: async (response: { credential?: string }) => {
+              if (!response?.credential) return;
+              setIsGoogleLoading(true);
+              const authRes = await authenticateGoogleRequest(response.credential, authMode === 'register' ? 'signup' : 'login');
+              setIsGoogleLoading(false);
+              if (authRes.success && authRes.token) {
+                if (
+                  loginRole === 'customer' &&
+                  (pendingCheckoutPlan === 'MONTHLY' || pendingCheckoutPlan === 'YEARLY')
+                ) {
+                  const existingSub = await checkUserSubscriptionStatus(authRes.user, authRes.token);
+                  if (existingSub.isSubscribed) {
+                    try {
+                      sessionStorage.setItem(
+                        'fitsense_active_plan_notice',
+                        `Welcome back! You already have an active FitSense Pro ${
+                          existingSub.tier === 'YEARLY' ? 'Yearly' : 'Monthly'
+                        } plan (${existingSub.daysRemaining} days remaining). You have not been charged again.`
+                      );
+                    } catch {}
+                    setIsVisible(false);
+                    onLoginSuccess(authRes.user, authRes.token);
+                    return;
+                  }
+                  setIsVisible(false);
+                  await redirectToPaymongoCheckout(pendingCheckoutPlan, authRes.token, authRes.user);
+                  return;
+                }
+                setIsVisible(false);
+                onLoginSuccess(authRes.user, authRes.token);
+              } else {
+                setErrorMessage(authRes.errorMessage || 'Could not verify Google credentials.');
+              }
+            },
+          });
+
+          googleBtnContainerRef.current.innerHTML = '';
+          google.accounts.id.renderButton(googleBtnContainerRef.current, {
+            type: 'standard',
+            theme: isDark ? 'filled_black' : 'outline',
+            size: 'large',
+            text: authMode === 'register' ? 'signup_with' : 'continue_with',
+            shape: 'rectangular',
+            width: Math.max(googleBtnContainerRef.current.offsetWidth || 300, 280),
+            logo_alignment: 'left',
+          });
+
+          if (isMounted) {
+            setHasGoogleRendered(true);
+          }
+        } catch (e) {
+          console.warn('[GSI] renderButton failed:', e);
+        }
+      }
+    };
+
+    mountGsiButton();
+    timer = setInterval(mountGsiButton, 400);
+    const stopTimer = setTimeout(() => clearInterval(timer), 2500);
+
+    return () => {
+      isMounted = false;
+      clearInterval(timer);
+      clearTimeout(stopTimer);
+    };
+  }, [isOpen, isDark, authMode, loginRole, pendingCheckoutPlan]);
 
   const handleGoogleSignIn = () => {
     setErrorMessage(null);
@@ -1246,42 +1331,48 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
 
           {/* Continue with Google Button */}
           <div className="space-y-3.5 mb-5">
-            <button
-              type="button"
-              onClick={handleGoogleSignIn}
-              disabled={isLoading || isGoogleLoading}
-              className={`w-full min-h-[46px] py-2.5 px-4 rounded-xl border font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
-                isDark
-                  ? 'bg-white/10 hover:bg-white/15 border-white/15 text-white shadow-xs'
-                  : 'bg-white hover:bg-slate-50 border-slate-300 text-slate-800 shadow-xs'
-              }`}
-            >
-              {isGoogleLoading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin text-[#EF4444]" />
-                  <span>Connecting to Google...</span>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setIsGoogleLoading(false);
-                    }}
-                    className="ml-2 text-[11px] underline opacity-80 hover:opacity-100"
-                  >
-                    Cancel
-                  </button>
-                </>
-              ) : (
-                <>
-                  <GoogleIcon className="w-4 h-4 shrink-0" />
-                  <span>
-                    {authMode === 'register' && loginRole === 'customer'
-                      ? 'Continue with Google to Register'
-                      : 'Continue with Google'}
-                  </span>
-                </>
-              )}
-            </button>
+            <div
+              ref={googleBtnContainerRef}
+              className={`w-full flex justify-center ${hasGoogleRendered ? 'min-h-[44px]' : 'hidden'}`}
+            />
+            {!hasGoogleRendered && (
+              <button
+                type="button"
+                onClick={handleGoogleSignIn}
+                disabled={isLoading || isGoogleLoading}
+                className={`w-full min-h-[46px] py-2.5 px-4 rounded-xl border font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                  isDark
+                    ? 'bg-white/10 hover:bg-white/15 border-white/15 text-white shadow-xs'
+                    : 'bg-white hover:bg-slate-50 border-slate-300 text-slate-800 shadow-xs'
+                }`}
+              >
+                {isGoogleLoading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin text-[#EF4444]" />
+                    <span>Connecting to Google...</span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsGoogleLoading(false);
+                      }}
+                      className="ml-2 text-[11px] underline opacity-80 hover:opacity-100"
+                    >
+                      Cancel
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <GoogleIcon className="w-4 h-4 shrink-0" />
+                    <span>
+                      {authMode === 'register' && loginRole === 'customer'
+                        ? 'Continue with Google to Register'
+                        : 'Continue with Google'}
+                    </span>
+                  </>
+                )}
+              </button>
+            )}
 
             {/* Divider */}
             <div className="relative flex items-center justify-center py-0.5">
@@ -1565,8 +1656,64 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack, initialAut
   const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
-    const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [loginRole, setLoginRole] = useState<'customer' | 'admin'>('admin');
+  const inlineGoogleBtnRef = useRef<HTMLDivElement>(null);
+  const [hasInlineGoogleRendered, setHasInlineGoogleRendered] = useState(false);
+
+  useEffect(() => {
+    let isMounted = true;
+    let timer: any;
+
+    const mountGsiButton = () => {
+      const google = (window as any).google;
+      if (google?.accounts?.id && inlineGoogleBtnRef.current) {
+        try {
+          google.accounts.id.initialize({
+            client_id: GOOGLE_CLIENT_ID,
+            callback: async (response: { credential?: string }) => {
+              if (!response?.credential) return;
+              setIsGoogleLoading(true);
+              const authRes = await authenticateGoogleRequest(response.credential, authMode === 'register' ? 'signup' : 'login');
+              setIsGoogleLoading(false);
+              if (authRes.success && authRes.token) {
+                onLoginSuccess(authRes.user, authRes.token);
+              } else {
+                setErrorMessage(authRes.errorMessage || 'Could not verify Google credentials.');
+              }
+            },
+          });
+
+          inlineGoogleBtnRef.current.innerHTML = '';
+          google.accounts.id.renderButton(inlineGoogleBtnRef.current, {
+            type: 'standard',
+            theme: 'outline',
+            size: 'large',
+            text: authMode === 'register' ? 'signup_with' : 'continue_with',
+            shape: 'rectangular',
+            width: Math.max(inlineGoogleBtnRef.current.offsetWidth || 300, 280),
+            logo_alignment: 'left',
+          });
+
+          if (isMounted) {
+            setHasInlineGoogleRendered(true);
+          }
+        } catch (e) {
+          console.warn('[GSI] inline renderButton failed:', e);
+        }
+      }
+    };
+
+    mountGsiButton();
+    timer = setInterval(mountGsiButton, 400);
+    const stopTimer = setTimeout(() => clearInterval(timer), 2500);
+
+    return () => {
+      isMounted = false;
+      clearInterval(timer);
+      clearTimeout(stopTimer);
+    };
+  }, [authMode]);
 
   
   const handleGoogleSignIn = () => {
@@ -1781,38 +1928,44 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack, initialAut
 
           {/* Continue with Google Button */}
           <div className="space-y-3.5 mb-5">
-            <button
-              type="button"
-              onClick={handleGoogleSignIn}
-              disabled={isLoading || isGoogleLoading}
-              className="w-full min-h-[46px] py-2.5 px-4 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-xs"
-            >
-              {isGoogleLoading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin text-[#EF4444]" />
-                  <span>Connecting to Google...</span>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setIsGoogleLoading(false);
-                    }}
-                    className="ml-2 text-xs underline text-zinc-500 hover:text-zinc-700"
-                  >
-                    Cancel
-                  </button>
-                </>
-              ) : (
-                <>
-                  <GoogleIcon className="w-4 h-4 shrink-0" />
-                  <span>
-                    {authMode === 'register' && loginRole === 'customer'
-                      ? 'Continue with Google to Register'
-                      : 'Continue with Google'}
-                  </span>
-                </>
-              )}
-            </button>
+            <div
+              ref={inlineGoogleBtnRef}
+              className={`w-full flex justify-center ${hasInlineGoogleRendered ? 'min-h-[44px]' : 'hidden'}`}
+            />
+            {!hasInlineGoogleRendered && (
+              <button
+                type="button"
+                onClick={handleGoogleSignIn}
+                disabled={isLoading || isGoogleLoading}
+                className="w-full min-h-[46px] py-2.5 px-4 rounded-xl border border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-800 font-semibold text-xs sm:text-sm transition-all flex items-center justify-center gap-2.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-xs"
+              >
+                {isGoogleLoading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin text-[#EF4444]" />
+                    <span>Connecting to Google...</span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsGoogleLoading(false);
+                      }}
+                      className="ml-2 text-xs underline text-zinc-500 hover:text-zinc-700"
+                    >
+                      Cancel
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <GoogleIcon className="w-4 h-4 shrink-0" />
+                    <span>
+                      {authMode === 'register' && loginRole === 'customer'
+                        ? 'Continue with Google to Register'
+                        : 'Continue with Google'}
+                    </span>
+                  </>
+                )}
+              </button>
+            )}
 
             {/* Divider */}
             <div className="relative flex items-center justify-center py-0.5">
