@@ -1,9 +1,13 @@
-import { IsString, IsNotEmpty, IsOptional, IsEnum } from 'class-validator';
+import { IsString, IsOptional, IsEnum } from 'class-validator';
 
 export class GoogleAuthDto {
+  @IsOptional()
   @IsString()
-  @IsNotEmpty()
-  idToken: string;
+  idToken?: string;
+
+  @IsOptional()
+  @IsString()
+  accessToken?: string;
 
   @IsOptional()
   @IsEnum(['login', 'signup'])

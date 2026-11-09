@@ -76,6 +76,7 @@ export async function checkUserSubscriptionStatus(
   const baseUrls = Array.from(
     new Set([
       import.meta.env.VITE_API_URL,
+      'https://api.178.128.124.121.sslip.io',
       'https://fit-sense-mobile-app-vsvn.onrender.com',
       'http://localhost:3000',
     ])
@@ -271,6 +272,7 @@ export async function authenticateUserRequest(
   const baseUrls = Array.from(
     new Set([
       import.meta.env.VITE_API_URL,
+      'https://api.178.128.124.121.sslip.io',
       'https://fit-sense-mobile-app-vsvn.onrender.com',
       'http://localhost:3000',
     ])
@@ -401,6 +403,7 @@ export async function registerUserRequest(
   const baseUrls = Array.from(
     new Set([
       import.meta.env.VITE_API_URL,
+      'https://api.178.128.124.121.sslip.io',
       'https://fit-sense-mobile-app-vsvn.onrender.com',
       'http://localhost:3000',
     ])
@@ -484,12 +487,22 @@ export function GoogleIcon({ className = 'w-4 h-4' }: { className?: string }) {
 }
 
 export async function authenticateGoogleRequest(
-  idToken: string,
-  intent: 'login' | 'signup' = 'login'
+  tokenOrPayload: string | { idToken?: string; accessToken?: string; intent?: 'login' | 'signup' },
+  intentParam: 'login' | 'signup' = 'login'
 ): Promise<AuthResult> {
+  const payload =
+    typeof tokenOrPayload === 'string'
+      ? { idToken: tokenOrPayload, intent: intentParam }
+      : {
+          idToken: tokenOrPayload.idToken,
+          accessToken: tokenOrPayload.accessToken,
+          intent: tokenOrPayload.intent || intentParam,
+        };
+
   const baseUrls = Array.from(
     new Set([
       import.meta.env.VITE_API_URL,
+      'https://api.178.128.124.121.sslip.io',
       'https://fit-sense-mobile-app-vsvn.onrender.com',
       'http://localhost:3000',
     ])
@@ -501,7 +514,7 @@ export async function authenticateGoogleRequest(
     try {
       const response = await axios.post(
         `${baseUrl}/auth/google`,
-        { idToken, intent },
+        payload,
         {
           timeout: 45000,
           headers: {
@@ -549,73 +562,116 @@ export function initiateGoogleSignIn(
   onLoadingChange(true);
 
   const google = (window as any).google;
-  if (!google?.accounts?.id) {
+  if (!google) {
     onLoadingChange(false);
-    onError('Google Identity Services is loading. If you use an ad-blocker, please allow accounts.google.com or use email login.');
+    onError('Google Identity Services is loading. Please check your internet connection or sign in with your email.');
     return;
   }
 
-  let isSettled = false;
-  // Safety timeout: reset loading if Google OAuth popup is blocked by origin check or closed without response
-  const safetyTimeout = window.setTimeout(() => {
-    if (isSettled) return;
-    isSettled = true;
-    onLoadingChange(false);
-    onError(
-      `Google Sign-In popup closed or timed out (no registered origin for ${window.location.origin}). Please register ${window.location.origin} in Google Cloud Console under Authorized JavaScript origins, or sign in using customer credentials.`
-    );
-  }, 10000);
+  // 1. Preferred Modern Flow: Explicit OAuth2 Popup using Google Identity Services Token Client
+  if (google.accounts?.oauth2?.initTokenClient) {
+    try {
+      const tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: 'email profile openid',
+        prompt: 'select_account',
+        callback: async (tokenResponse: any) => {
+          if (tokenResponse?.error) {
+            onLoadingChange(false);
+            if (tokenResponse.error !== 'access_denied') {
+              onError(tokenResponse.error_description || tokenResponse.error || 'Google Sign-In failed.');
+            }
+            return;
+          }
 
-  const finish = () => {
-    if (isSettled) return;
-    isSettled = true;
-    window.clearTimeout(safetyTimeout);
-    onLoadingChange(false);
-  };
+          if (!tokenResponse?.access_token) {
+            onLoadingChange(false);
+            onError('Did not receive an access token from Google.');
+            return;
+          }
 
-  try {
-    google.accounts.id.initialize({
-      client_id: GOOGLE_CLIENT_ID,
-      auto_select: false,
-      cancel_on_tap_outside: true,
-      callback: async (response: { credential?: string }) => {
-        if (isSettled) return;
-        if (!response.credential) {
-          finish();
-          onError('Google Sign-In was cancelled.');
-          return;
-        }
-
-        const authRes = await authenticateGoogleRequest(response.credential, intent);
-        finish();
-        if (authRes.success && authRes.token) {
-          onSuccess(authRes.user, authRes.token);
-        } else {
-          onError(authRes.errorMessage || 'Could not verify Google credentials.');
-        }
-      },
-    });
-
-    google.accounts.id.prompt((notification: any) => {
-      if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
-        finish();
-        const reason = notification.getNotDisplayedReason ? notification.getNotDisplayedReason() : 'unauthorized';
-        console.warn('[Google Identity Services] One Tap skipped or not displayed:', reason);
-        if (reason === 'suppressed_by_user') {
-          onError('Google prompt was closed. Please try again or sign in with your email.');
-        } else {
-          onError(
-            'Google Sign-In: If not authorized yet, add ' +
-              (typeof window !== 'undefined' ? window.location.origin : 'https://fitsenseweb.vercel.app') +
-              ' to Authorized JavaScript origins in Google Cloud Console. In the meantime, you can sign in with email.'
+          const authRes = await authenticateGoogleRequest(
+            { accessToken: tokenResponse.access_token, intent },
+            intent
           );
-        }
-      }
-    });
-  } catch (err: any) {
-    finish();
-    onError(err?.message || 'Google Sign-In initialization failed.');
+          onLoadingChange(false);
+          if (authRes.success && authRes.token) {
+            onSuccess(authRes.user, authRes.token);
+          } else {
+            onError(authRes.errorMessage || 'Could not verify Google credentials with backend.');
+          }
+        },
+        error_callback: (err: any) => {
+          onLoadingChange(false);
+          if (err?.type !== 'popup_closed') {
+            onError(err?.message || 'Google Sign-In popup closed.');
+          }
+        },
+      });
+
+      tokenClient.requestAccessToken({ prompt: 'select_account' });
+      return;
+    } catch (err: any) {
+      console.warn('[Google Identity Services] oauth2.initTokenClient error, falling back to One Tap:', err);
+    }
   }
+
+  // 2. Fallback Flow: Google ID initialize + prompt
+  if (google.accounts?.id) {
+    let isSettled = false;
+    const finish = () => {
+      if (isSettled) return;
+      isSettled = true;
+      onLoadingChange(false);
+    };
+
+    try {
+      google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        auto_select: false,
+        cancel_on_tap_outside: true,
+        callback: async (response: { credential?: string }) => {
+          if (isSettled) return;
+          if (!response.credential) {
+            finish();
+            onError('Google Sign-In was cancelled.');
+            return;
+          }
+
+          const authRes = await authenticateGoogleRequest(response.credential, intent);
+          finish();
+          if (authRes.success && authRes.token) {
+            onSuccess(authRes.user, authRes.token);
+          } else {
+            onError(authRes.errorMessage || 'Could not verify Google credentials.');
+          }
+        },
+      });
+
+      google.accounts.id.prompt((notification: any) => {
+        if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
+          finish();
+          const reason = notification.getNotDisplayedReason ? notification.getNotDisplayedReason() : 'unauthorized';
+          console.warn('[Google Identity Services] One Tap skipped or not displayed:', reason);
+          if (reason === 'suppressed_by_user') {
+            onError('Google prompt was closed. Please try again or sign in with your email.');
+          } else {
+            onError(
+              'Google Sign-In prompt could not be displayed by your browser. Please try again or sign in with your email.'
+            );
+          }
+        }
+      });
+      return;
+    } catch (err: any) {
+      finish();
+      onError(err?.message || 'Google Sign-In initialization failed.');
+      return;
+    }
+  }
+
+  onLoadingChange(false);
+  onError('Google Identity Services is unavailable. Please sign in with your email.');
 }
 
 
