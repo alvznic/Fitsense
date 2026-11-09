@@ -52,6 +52,7 @@ LOWER BODY
 - Goblet Squats
 - Dumbbell Lunges
 - Bulgarian Split Squats
+- Dumbbell Romanian Deadlifts
 
 [Barbell]
 - Barbell Back Squat

@@ -66,6 +66,9 @@ export const getExerciseSlug = (name: string | number = ''): string => {
   if (norm === 'glutebridge' || norm === 'glutebridges') return 'banded_glute_bridges';
   if (norm.includes('gobletsquatkettlebell') || (norm.includes('gobletsquat') && norm.includes('kettlebell'))) return 'goblet_squats_kettlebell';
   if (norm.includes('dumbbellgobletsquat') || norm.includes('gobletsquatdumbbell') || norm.includes('gobletsquat')) return 'dumbbell_goblet_squats';
+  if (norm.includes('dumbbellromaniandeadlift')) return 'dumbbell_romanian_deadlifts';
+  if (norm.includes('kettlebellromaniandeadlift')) return 'kettlebell_romanian_deadlift';
+  if (norm.includes('barbellromaniandeadlift') || norm === 'romaniandeadlift' || norm === 'romaniandeadlifts') return 'barbell_romanian_deadlift';
   // triceps_dips slug mapping
   if (
     norm === 'dip' ||
@@ -1014,6 +1017,12 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
           (norm.includes('gobletsquat') && norm.includes('dumbbell'))
         ) {
           name = 'Dumbbell Goblet Squats';
+        } else if (norm.includes('dumbbellromaniandeadlift')) {
+          name = 'Dumbbell Romanian Deadlifts';
+        } else if (norm.includes('kettlebellromaniandeadlift')) {
+          name = 'Kettlebell Romanian Deadlift';
+        } else if (norm.includes('barbellromaniandeadlift') || norm === 'romaniandeadlift' || norm === 'romaniandeadlifts') {
+          name = 'Barbell Romanian Deadlift';
         }
         let equipment = e.equipment;
         if (name === 'Dumbbell Goblet Squats' && (!equipment || equipment === 'General')) {

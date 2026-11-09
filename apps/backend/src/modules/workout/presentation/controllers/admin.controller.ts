@@ -1768,6 +1768,57 @@ export class AdminController {
           { name: 'Heels Rising Off Floor', description: 'Weight shifting forward onto toes', severity: 'Medium' as const, detectionStatus: 'Active' as const }
         ],
       },
+      {
+        id: 13,
+        name: 'Barbell Romanian Deadlift',
+        category: 'Strength',
+        targetMuscle: 'Hamstrings, Glutes, Lower Back',
+        primaryMuscles: 'Hamstrings, Gluteus Maximus',
+        secondaryMuscles: 'Erector Spinae, Core, Forearms',
+        equipment: 'Barbell',
+        difficulty: 'Intermediate' as const,
+        aiStatus: 'Active' as const,
+        description: 'Hip-hinge posterior chain compound exercise prioritizing hamstring stretch, glute hypertrophy, and lower back stability.',
+        instructions: '1. Hold barbell with an overhand grip at hip height, standing tall with feet hip-width apart.\n2. Unlock knees slightly (15-20 degrees) and keep them fixed at that angle.\n3. Hinge backward at hips, pushing hips back towards the wall behind you.\n4. Lower barbell along thighs and shins until feeling a deep hamstring stretch (just below knees).\n5. Squeeze glutes and drive hips forward to return to standing.',
+        formCues: [
+          'Push hips straight back in a pure hip hinge motion',
+          'Maintain rigid neutral spine without rounding upper or lower back',
+          'Keep barbell skimming close to thighs and shins throughout path',
+          'Keep shins nearly vertical with soft knee bend',
+          'Drive hips forward and lock out with glute squeeze at top'
+        ],
+        commonMistakes: [
+          { name: 'Lower Back Rounding (Lumbar Flexion)', description: 'Rounding lower spine under stretch increasing disc pressure', severity: 'High' as const, detectionStatus: 'Active' as const },
+          { name: 'Turning Movement Into a Squat', description: 'Bending knees excessively forward instead of pushing hips back', severity: 'High' as const, detectionStatus: 'Active' as const },
+          { name: 'Bar Drifting Away From Legs', description: 'Allowing the bar to pull forward away from shins straining lumbar spine', severity: 'High' as const, detectionStatus: 'Active' as const },
+          { name: 'Hyperextending at Lockout', description: 'Leaning backward past neutral spine at the top of the rep', severity: 'Medium' as const, detectionStatus: 'Active' as const }
+        ],
+      },
+      {
+        id: 27,
+        name: 'Dumbbell Romanian Deadlifts',
+        category: 'Strength',
+        targetMuscle: 'Hamstrings, Glutes, Lower Back',
+        primaryMuscles: 'Hamstrings, Gluteus Maximus',
+        secondaryMuscles: 'Erector Spinae, Core, Forearms',
+        equipment: 'Dumbbells',
+        difficulty: 'Beginner' as const,
+        aiStatus: 'Active' as const,
+        description: 'Dumbbell hip-hinge exercise for deep hamstring stretch and glute hypertrophy with free wrist rotation and neutral grip comfort.',
+        instructions: '1. Hold dumbbells at sides or front of thighs with feet hip-width apart.\n2. Keep knees softly bent (15-20 degrees) and maintain this angle.\n3. Push hips straight back, lowering dumbbells closely along thighs and shins.\n4. Descend until feeling a strong hamstring stretch just below knee level.\n5. Drive through heels and extend hips forward to return upright.',
+        formCues: [
+          'Push hips back as if trying to touch the wall behind you',
+          'Keep neutral spine with proud chest and braced core',
+          'Slide dumbbells closely along the front of thighs and shins',
+          'Keep shins perpendicular to the floor with fixed soft knees',
+          'Squeeze glutes hard at the top lockout'
+        ],
+        commonMistakes: [
+          { name: 'Lower Back Rounding', description: 'Spinal flexion when reaching down rather than hinging from hips', severity: 'High' as const, detectionStatus: 'Active' as const },
+          { name: 'Excessive Knee Bending (Squatting)', description: 'Dropping hips downward instead of backward reducing hamstring load', severity: 'High' as const, detectionStatus: 'Active' as const },
+          { name: 'Weights Drifting Forward', description: 'Reaching dumbbells forward away from shins', severity: 'Medium' as const, detectionStatus: 'Active' as const }
+        ],
+      },
     ];
 
     // Compute dataset counts across synced disk datasets and in-memory uploaded datasets

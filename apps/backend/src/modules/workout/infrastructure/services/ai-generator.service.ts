@@ -158,6 +158,7 @@ export class AiGeneratorService {
       {"id":"dumbbell_lateral_raises","name":"Dumbbell Lateral Raises"},
       {"id":"dumbbell_lunges","name":"Dumbbell Lunges"},
       {"id":"dumbbell_pullover","name":"Dumbbell Pullover"},
+      {"id":"dumbbell_romanian_deadlifts","name":"Dumbbell Romanian Deadlifts"},
       {"id":"dumbbell_rows","name":"Dumbbell Rows"},
       {"id":"dumbbell_shoulder_press","name":"Dumbbell Shoulder Press"},
       {"id":"dumbbell_shrugs","name":"Dumbbell Shrugs"},
