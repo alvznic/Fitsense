@@ -275,6 +275,9 @@ export class AdminController {
         if (data.referenceVideos && typeof data.referenceVideos === 'object') {
           AdminController.referenceVideos = data.referenceVideos;
         }
+        if (Array.isArray(data.uploadedDatasets)) {
+          AdminController.inMemoryDatasets = data.uploadedDatasets;
+        }
       }
     } catch (e) {
       console.warn('Could not load admin persistence:', e);
@@ -290,6 +293,7 @@ export class AdminController {
         customExercises: AdminController.customExercises,
         exerciseImages: AdminController.exerciseImages,
         referenceVideos: AdminController.referenceVideos,
+        uploadedDatasets: AdminController.inMemoryDatasets,
       };
       fs.writeFileSync(p, JSON.stringify(data, null, 2), 'utf-8');
     } catch (e) {
@@ -2457,6 +2461,7 @@ export class AdminController {
     };
 
     AdminController.inMemoryDatasets.unshift(newDataset);
+    AdminController.savePersistence();
     return newDataset;
   }
 
@@ -2489,11 +2494,11 @@ export class AdminController {
       AdminController.deletedDatasetIds.add(cleanSlug);
       AdminController.deletedDatasetIds.add(normalizeExerciseKey(cleanSlug));
     }
-    AdminController.savePersistence();
 
     AdminController.inMemoryDatasets = AdminController.inMemoryDatasets.filter(
       (d) => d.id !== idStr
     );
+    AdminController.savePersistence();
     return { success: true, message: `Dataset ${idStr} removed.` };
   }
 

@@ -231,16 +231,33 @@ async def delete_training_video(public_id: str = Query(...)):
 @router.get("/list")
 async def list_training_videos():
     try:
-        # Fetch all videos in the fitsense_datasets folder from Cloudinary
-        result = cloudinary.api.resources(
-            type="upload", 
-            resource_type="video", 
-            prefix="fitsense_datasets/", 
-            max_results=100
-        )
-        
+        # Fetch all videos in the fitsense_datasets folder from Cloudinary with full pagination
+        all_resources = []
+        next_cursor = None
+
+        while True:
+            params = {
+                "type": "upload",
+                "resource_type": "video",
+                "prefix": "fitsense_datasets/",
+                "max_results": 500,
+            }
+            if next_cursor:
+                params["next_cursor"] = next_cursor
+
+            result = cloudinary.api.resources(**params)
+            resources = result.get("resources", [])
+            all_resources.extend(resources)
+
+            next_cursor = result.get("next_cursor")
+            if not next_cursor:
+                break
+
+        # Sort newest uploads first
+        all_resources.sort(key=lambda r: r.get("created_at", ""), reverse=True)
+
         videos = []
-        for resource in result.get("resources", []):
+        for resource in all_resources:
             public_id = resource.get("public_id", "")
             parts = public_id.split("/")
             

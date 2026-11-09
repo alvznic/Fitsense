@@ -118,10 +118,11 @@ export const getVideoFingerprint = (item: any): string => {
     const file = clean.split('/').pop() || '';
     const base = file.replace(/\.[^/.]+$/, '').trim().toLowerCase();
     if (base && !base.startsWith('blob:') && base !== 'undefined' && base !== 'null') {
-      return `${String(item.exerciseId || '').toLowerCase()}_${base}`;
+      return base;
     }
   }
-  return `${String(item.exerciseId || '').toLowerCase()}_${String(item.id || '').toLowerCase()}`;
+  const exSlug = getExerciseSlug(item.exerciseName || item.exerciseId || '');
+  return `${exSlug}_${String(item.id || '').toLowerCase()}`;
 };
 
 export const extractCloudinaryPublicId = (item: any): string | null => {
@@ -830,7 +831,10 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
           const serverFps = new Set(backendDatasets.map((d) => getVideoFingerprint(d)));
           const pruned = storedDatasets.filter((d) => {
             const sId = String(d.id || '');
-            if (sId.startsWith('ds-')) {
+            if (sId.startsWith('ds-new-')) {
+              return true;
+            }
+            if (sId.startsWith('ds-') && backendDatasets.length > 0) {
               return serverIds.has(sId) || serverFps.has(getVideoFingerprint(d));
             }
             return true;
@@ -1499,7 +1503,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
 
         return {
           id: `ds-new-${Date.now()}-${idx}`,
-          exerciseId: targetEx ? String(targetEx.id) : exerciseSlug,
+          exerciseId: exerciseSlug,
           exerciseName: exerciseName,
           name: singleName,
           category: targetEx?.category || 'Strength',
@@ -1516,10 +1520,13 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
       const token = localStorage.getItem('fitsense_admin_token');
       for (const ds of newDatasets) {
         try {
-          await axios.post(`${BACKEND_URL}/admin/datasets`, ds, {
+          const bRes = await axios.post(`${BACKEND_URL}/admin/datasets`, ds, {
             headers: { Authorization: `Bearer ${token}` },
             timeout: 45000,
           });
+          if (bRes.data?.id) {
+            ds.id = bRes.data.id;
+          }
         } catch { /* backend warning */ }
       }
 
