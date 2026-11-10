@@ -307,17 +307,19 @@ export default function BodyScanCameraScreen() {
         frontPhotoPathRef.current = photo.filePath;
         setFrontPhotoPath(photo.filePath);
         setHoldProgress(0);
+        currentStepRef.current = 'side';
+        setCurrentStep('side');
+        setLiveFeedback('Turn 90° sideways • Stand tall and hold still');
         Speech.stop();
         Speech.speak('Front biometrics locked! Now turn ninety degrees sideways.', {
           language: 'en-US',
           rate: 1.05,
         });
-        setCurrentStep('side');
-        setLiveFeedback('Turn 90° sideways • Stand tall and still');
 
+        // Generous 3.5s grace period: gives user ample time to hear the prompt and turn 90°
         setTimeout(() => {
           isCapturingFinal.current = false;
-        }, 1800);
+        }, 3500);
       } else if (step === 'side') {
         const frontPath = frontPhotoPathRef.current || frontPhotoPath || photo.filePath;
         setSidePhotoPath(photo.filePath);

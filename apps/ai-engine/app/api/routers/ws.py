@@ -448,14 +448,24 @@ async def body_scan_websocket(websocket: WebSocket):
                     continue
 
             else:
-                # Side View: User must turn ~90 degrees sideways
+                # Side View: User must turn ~90 degrees sideways into profile
                 shoulder_span = abs(ls.x - rs.x)
-                if shoulder_span > 0.18:
+                torso_height = max(0.01, abs(((ls.y + rs.y) / 2.0) - ((lh.y + rh.y) / 2.0)))
+                norm_shoulder = shoulder_span / torso_height
+                hip_span = abs(lh.x - rh.x)
+                norm_hip = hip_span / torso_height
+
+                # In a true 90° profile, apparent shoulder and hip widths collapse significantly.
+                # Facing front: norm_shoulder is 0.50 - 0.85, shoulder_span is 0.14 - 0.22.
+                # True 90° side profile: norm_shoulder <= 0.28 or shoulder_span <= 0.095.
+                is_sideways = (shoulder_span <= 0.095 or norm_shoulder <= 0.28) and (hip_span <= 0.12 or norm_hip <= 0.35)
+
+                if not is_sideways:
                     steady_count = 0
                     await websocket.send_json({
                         "is_ready": False,
                         "status": "turn_sideways",
-                        "feedback": "Turn 90 degrees to face sideways",
+                        "feedback": "Turn 90 degrees sideways to camera",
                         "hold_progress": 0.0,
                         "skeleton": skeleton
                     })
