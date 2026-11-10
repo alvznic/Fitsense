@@ -247,6 +247,15 @@ export interface ViolationSummaryItem {
     feedback: string;
 }
 
+export interface SetResultRecord {
+    setNumber: number;
+    repsCompleted: number;
+    targetReps: number;
+    durationSecs: number;
+    performedAt: string;
+    accuracyScore: number;
+}
+
 export interface PostTrackingSummary {
     exerciseName: string;
     totalReps: number;
@@ -256,6 +265,7 @@ export interface PostTrackingSummary {
     energyKcal: number;
     averageAccuracy: number;
     violations: ViolationSummaryItem[];
+    setRecords: SetResultRecord[];
 }
 
 export default function WorkoutTrackingScreen() {
@@ -349,6 +359,14 @@ export default function WorkoutTrackingScreen() {
     const [isSetCompleted, setIsSetCompleted] = useState(false);
     const [totalSessionReps, setTotalSessionReps] = useState(0);
 
+    // Per-Set Historical Telemetry Records
+    const [setRecords, setSetRecords] = useState<SetResultRecord[]>([]);
+    const workoutStartTimeRef = useRef<number | null>(null);
+    const currentSetStartTimeRef = useRef<number | null>(null);
+    const restEndTimeRef = useRef<number | null>(null);
+    const currentSetConfidenceRef = useRef<number[]>([]);
+    const [currentSetElapsedSecs, setCurrentSetElapsedSecs] = useState<number>(0);
+
     // Post-Tracking Live Analysis Modal State
     const [showSummaryModal, setShowSummaryModal] = useState(false);
     const [summaryData, setSummaryData] = useState<PostTrackingSummary | null>(null);
@@ -368,6 +386,21 @@ export default function WorkoutTrackingScreen() {
     const [feedbackData, setFeedbackData] = useState<FeedbackData | null>(null);
     const [isConnected, setIsConnected] = useState(false);
 
+    // Live Clock Interval for active set execution
+    useEffect(() => {
+        let interval: any;
+        if (isTracking && currentSetStartTimeRef.current) {
+            interval = setInterval(() => {
+                const now = Date.now();
+                const start = currentSetStartTimeRef.current || now;
+                setCurrentSetElapsedSecs(Math.max(0, Math.floor((now - start) / 1000)));
+            }, 500);
+        } else if (!isTracking) {
+            // Keep the final set elapsed time intact when paused/completed
+        }
+        return () => clearInterval(interval);
+    }, [isTracking]);
+
     const [countdown, setCountdown] = useState<number | null>(null);
     const [sessionStartTime, setSessionStartTime] = useState<number | null>(null);
 
@@ -384,16 +417,23 @@ export default function WorkoutTrackingScreen() {
     }, [feedbackData, repsInCurrentSet]);
 
     // Build Post-Tracking Summary strictly based on what was detected during this workout
-    const buildPostTrackingSummary = (): PostTrackingSummary => {
-        const durationSecs = sessionStartTime ? Math.max(1, Math.floor((Date.now() - sessionStartTime) / 1000)) : 0;
-        const reps = Math.max(feedbackData?.reps || 0, repsInCurrentSet);
+    const buildPostTrackingSummary = (overrideRecords?: SetResultRecord[]): PostTrackingSummary => {
+        const records = overrideRecords || setRecords;
+        const totalDurationSecs = workoutStartTimeRef.current
+            ? Math.max(1, Math.floor((Date.now() - workoutStartTimeRef.current) / 1000))
+            : records.reduce((acc, r) => acc + r.durationSecs, 0);
 
-        // Calculate average accuracy from live confidence samples streamed by AI engine
-        const samples = confidenceSamplesRef.current;
-        let avgAcc = 85;
-        if (samples.length > 0) {
-            const sum = samples.reduce((acc, val) => acc + val, 0);
-            avgAcc = Math.round((sum / samples.length) * 100);
+        const totalReps = records.length > 0
+            ? records.reduce((acc, r) => acc + r.repsCompleted, 0)
+            : Math.max(feedbackData?.reps || 0, repsInCurrentSet);
+
+        // Calculate average accuracy from set records or streamed confidence samples
+        let avgAcc = 88;
+        if (records.length > 0) {
+            avgAcc = Math.round(records.reduce((acc, r) => acc + r.accuracyScore, 0) / records.length);
+        } else if (confidenceSamplesRef.current.length > 0) {
+            const sum = confidenceSamplesRef.current.reduce((acc, val) => acc + val, 0);
+            avgAcc = Math.round((sum / confidenceSamplesRef.current.length) * 100);
         } else if (feedbackData?.confidence) {
             avgAcc = Math.round(feedbackData.confidence * 100);
         }
@@ -412,9 +452,9 @@ export default function WorkoutTrackingScreen() {
         });
         detectedList.sort((a, b) => b.count - a.count);
 
-        const setsCompleted = Math.min(totalSets, currentSetIndex + 1);
+        const setsCompleted = records.length > 0 ? records.length : Math.min(totalSets, currentSetIndex + 1);
         const maxAllowedReps = (targetReps && setsCompleted) ? setsCompleted * targetReps : ((totalSets && targetReps) ? totalSets * targetReps : null);
-        const cappedReps = maxAllowedReps ? Math.min(reps, maxAllowedReps) : reps;
+        const cappedReps = maxAllowedReps ? Math.min(totalReps, maxAllowedReps) : totalReps;
         const burnEstimate = estimateCompletedBurn(displayName, setsCompleted, totalSets, targetReps);
         const energyKcal = burnEstimate.completedKcal;
 
@@ -423,23 +463,25 @@ export default function WorkoutTrackingScreen() {
             totalReps: cappedReps,
             setsCompleted,
             targetSets: totalSets,
-            durationSecs,
+            durationSecs: totalDurationSecs,
             energyKcal,
             averageAccuracy: avgAcc,
             violations: detectedList,
+            setRecords: records,
         };
     };
 
     // Show Post-Tracking Live Form Analysis Result Modal & save to backend
-    const handleShowTrackingResult = () => {
+    const handleShowTrackingResult = (overrideRecords?: SetResultRecord[]) => {
         setIsTracking(false);
         isTrackingRef.current = false;
         setCountdown(null);
         setIsResting(false);
         setRestRemaining(null);
+        restEndTimeRef.current = null;
         Speech.stop();
 
-        const summary = buildPostTrackingSummary();
+        const summary = buildPostTrackingSummary(overrideRecords);
         setSummaryData(summary);
         setShowSummaryModal(true);
 
@@ -467,36 +509,83 @@ export default function WorkoutTrackingScreen() {
         }
     };
 
-    // Auto-checklist trigger when dedicated target reps are reached
+    // Complete Current Set with accurate performance logging and rest countdown
+    const handleCompleteCurrentSet = (overrideReps?: number) => {
+        if (isSetCompleted) return;
+        setIsSetCompleted(true);
+        setIsTracking(false);
+        isTrackingRef.current = false;
+
+        const activeKey = exerciseId ? `${exerciseId}-${currentSetIndex}` : `${id}-${currentSetIndex}`;
+        markSetCompleted(activeKey);
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => { });
+
+        // Calculate accurate duration of this specific set
+        const now = Date.now();
+        const setDuration = currentSetStartTimeRef.current
+            ? Math.max(1, Math.round((now - currentSetStartTimeRef.current) / 1000))
+            : Math.max(1, currentSetElapsedSecs);
+
+        // Calculate set accuracy
+        const samples = currentSetConfidenceRef.current;
+        let setAccuracy = 88;
+        if (samples.length > 0) {
+            setAccuracy = Math.round((samples.reduce((a, b) => a + b, 0) / samples.length) * 100);
+        } else if (feedbackData?.confidence) {
+            setAccuracy = Math.round(feedbackData.confidence * 100);
+        }
+        setAccuracy = Math.min(100, Math.max(0, setAccuracy));
+
+        const completedReps = overrideReps !== undefined ? overrideReps : repsInCurrentSet;
+        const performedTimeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+        const newRecord: SetResultRecord = {
+            setNumber: currentSetIndex + 1,
+            repsCompleted: completedReps,
+            targetReps: targetReps,
+            durationSecs: setDuration,
+            performedAt: performedTimeStr,
+            accuracyScore: setAccuracy,
+        };
+
+        const updatedRecords = [...setRecords.filter(r => r.setNumber !== newRecord.setNumber), newRecord];
+        setSetRecords(updatedRecords);
+
+        const isLastSet = currentSetIndex + 1 >= totalSets;
+
+        if (!isLastSet) {
+            // Immediately start rest countdown so it counts down reliably
+            const restDuration = activeRestDuration;
+            restEndTimeRef.current = now + restDuration * 1000;
+            setRestRemaining(restDuration);
+            setIsResting(true);
+
+            Speech.stop();
+            Speech.speak(
+                `Target reached! Set ${currentSetIndex + 1} completed in ${setDuration} seconds. Rest for ${restDuration} seconds.`,
+                { language: 'en-US', rate: 1.05 }
+            );
+        } else {
+            setIsResting(false);
+            setRestRemaining(null);
+            restEndTimeRef.current = null;
+
+            Speech.stop();
+            Speech.speak(`Target reached! All ${totalSets} sets completed! Fantastic job!`, {
+                language: 'en-US',
+                rate: 1.05,
+            });
+
+            handleShowTrackingResult(updatedRecords);
+        }
+    };
+
+    // Auto-complete trigger when target reps are reached
     useEffect(() => {
         if (isTracking && repsInCurrentSet >= targetReps && !isSetCompleted) {
-            setIsSetCompleted(true);
-            setIsTracking(false);
-            isTrackingRef.current = false;
-
-            // Mark set in persistent auto-checklist
-            const activeKey = exerciseId ? `${exerciseId}-${currentSetIndex}` : `${id}-${currentSetIndex}`;
-            markSetCompleted(activeKey);
-
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => { });
-
-            // Allow the final rep number to be heard first before announcing set completion
-            const timer = setTimeout(() => {
-                const isLastSet = currentSetIndex + 1 >= totalSets;
-                if (!isLastSet) {
-                    Speech.speak(`Target reached! Set ${currentSetIndex + 1} completed! Rest for ${activeRestDuration} seconds.`, { language: 'en-US', rate: 1.05 });
-                    setRestRemaining(activeRestDuration);
-                    setIsResting(true);
-                } else {
-                    Speech.speak(`Target reached! All ${totalSets} sets completed! Fantastic job!`, { language: 'en-US', rate: 1.05 });
-                    setIsResting(false);
-                    setRestRemaining(null);
-                    handleShowTrackingResult();
-                }
-            }, 850);
-            return () => clearTimeout(timer);
+            handleCompleteCurrentSet();
         }
-    }, [repsInCurrentSet, targetReps, isSetCompleted, currentSetIndex, exerciseId, id, isTracking, totalSets, activeRestDuration]);
+    }, [repsInCurrentSet, targetReps, isSetCompleted, isTracking]);
 
     // Proceed to next set
     const handleNextSet = () => {
@@ -507,7 +596,10 @@ export default function WorkoutTrackingScreen() {
         setIsSetCompleted(false);
         setIsResting(false);
         setRestRemaining(null);
+        restEndTimeRef.current = null;
         setActiveRestDuration(defaultRestSecs);
+        currentSetStartTimeRef.current = null;
+        setCurrentSetElapsedSecs(0);
         Speech.speak(`Starting Set ${currentSetIndex + 2}. Target is ${targetReps} reps.`, { rate: 1.1 });
         setCountdown(3);
     };
@@ -516,6 +608,7 @@ export default function WorkoutTrackingScreen() {
     const handleSkipRest = () => {
         setIsResting(false);
         setRestRemaining(null);
+        restEndTimeRef.current = null;
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy).catch(() => { });
         Speech.stop();
         Speech.speak(`Rest skipped! Starting Set ${currentSetIndex + 2}.`, { rate: 1.1 });
@@ -524,31 +617,41 @@ export default function WorkoutTrackingScreen() {
 
     // Add +15 Seconds to Rest Action
     const handleAddRest = (seconds: number = 15) => {
-        setRestRemaining(prev => (prev !== null ? prev + seconds : seconds));
+        if (restEndTimeRef.current) {
+            restEndTimeRef.current += seconds * 1000;
+        } else {
+            restEndTimeRef.current = Date.now() + ((restRemaining || activeRestDuration) + seconds) * 1000;
+        }
+        setRestRemaining(prev => (prev !== null ? prev + seconds : activeRestDuration + seconds));
         setActiveRestDuration(prev => prev + seconds);
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
     };
 
-    // Rest Countdown Timer Effect
+    // Rest Countdown Timer Effect using accurate timestamps
     useEffect(() => {
-        if (!isResting || restRemaining === null) return;
+        if (!isResting) return;
 
-        if (restRemaining <= 0) {
-            setIsResting(false);
-            setRestRemaining(null);
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => { });
-            Speech.stop();
-            Speech.speak(`Rest complete! Starting Set ${currentSetIndex + 2}.`, { rate: 1.1 });
-            handleNextSet();
-            return;
-        }
+        const tick = () => {
+            if (!restEndTimeRef.current) return;
+            const diffMs = restEndTimeRef.current - Date.now();
+            const remaining = Math.max(0, Math.ceil(diffMs / 1000));
+            setRestRemaining(remaining);
 
-        const timer = setTimeout(() => {
-            setRestRemaining(prev => (prev !== null ? prev - 1 : null));
-        }, 1000);
+            if (remaining <= 0) {
+                setIsResting(false);
+                setRestRemaining(null);
+                restEndTimeRef.current = null;
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => { });
+                Speech.stop();
+                Speech.speak(`Rest complete! Starting Set ${currentSetIndex + 2}.`, { rate: 1.1 });
+                handleNextSet();
+            }
+        };
 
-        return () => clearTimeout(timer);
-    }, [isResting, restRemaining, currentSetIndex]);
+        tick();
+        const interval = setInterval(tick, 500);
+        return () => clearInterval(interval);
+    }, [isResting, currentSetIndex]);
 
     // Stop tracking helper
     const handleStopTracking = () => {
@@ -579,11 +682,17 @@ export default function WorkoutTrackingScreen() {
         setShowSummaryModal(false);
         sessionViolationsRef.current.clear();
         confidenceSamplesRef.current = [];
+        currentSetConfidenceRef.current = [];
+        setSetRecords([]);
+        workoutStartTimeRef.current = null;
+        currentSetStartTimeRef.current = null;
+        setCurrentSetElapsedSecs(0);
         setCurrentSetIndex(0);
         setSetBaseReps(feedbackData?.reps || 0);
         setIsSetCompleted(false);
         setIsResting(false);
         setRestRemaining(null);
+        restEndTimeRef.current = null;
         setActiveRestDuration(defaultRestSecs);
         setCountdown(3);
     };
@@ -597,7 +706,13 @@ export default function WorkoutTrackingScreen() {
         } else {
             setIsTracking(true);
             isTrackingRef.current = true;
-            setSessionStartTime(Date.now());
+            const now = Date.now();
+            if (!workoutStartTimeRef.current) {
+                workoutStartTimeRef.current = now;
+            }
+            currentSetStartTimeRef.current = now;
+            currentSetConfidenceRef.current = [];
+            setSessionStartTime(now);
             setCountdown(null);
         }
     }, [countdown]);
@@ -617,6 +732,7 @@ export default function WorkoutTrackingScreen() {
             if (isTrackingRef.current && data) {
                 if (typeof data.confidence === 'number' && data.confidence > 0) {
                     confidenceSamplesRef.current.push(data.confidence);
+                    currentSetConfidenceRef.current.push(data.confidence);
                 }
 
                 // Check for detected form violations from AI Engine
@@ -839,7 +955,7 @@ export default function WorkoutTrackingScreen() {
                             {displayName}
                         </Text>
                         <Text className="text-slate-300 text-xs font-semibold text-center mt-0.5">
-                            Set {currentSetIndex + 1} of {totalSets} · {targetReps} reps
+                            Set {currentSetIndex + 1} of {totalSets} · {targetReps} reps · ⏱️ {Math.floor(currentSetElapsedSecs / 60).toString().padStart(2, '0')}:{(currentSetElapsedSecs % 60).toString().padStart(2, '0')}
                         </Text>
                     </View>
 
@@ -900,11 +1016,11 @@ export default function WorkoutTrackingScreen() {
 
             {/* Set Completion & Rest Countdown Overlay */}
             {isSetCompleted && (
-                <View className="absolute top-[128px] left-5 right-5 bg-white p-6 rounded-[28px] border border-slate-200 shadow-2xl items-center z-30">
-                    <View className="w-14 h-14 rounded-2xl bg-emerald-50 border border-emerald-200 items-center justify-center mb-2.5">
+                <View className="absolute top-[105px] left-4 right-4 bg-white p-5 rounded-[28px] border border-slate-200 shadow-2xl items-center z-30">
+                    <View className="w-13 h-13 rounded-2xl bg-emerald-50 border border-emerald-200 items-center justify-center mb-2">
                         <Ionicons
                             name={currentSetIndex + 1 >= totalSets ? "trophy" : isResting ? "hourglass-outline" : "checkmark-done"}
-                            size={26}
+                            size={24}
                             color="#059669"
                         />
                     </View>
@@ -915,27 +1031,65 @@ export default function WorkoutTrackingScreen() {
                             : `Set ${currentSetIndex + 1} of ${totalSets} Complete`}
                     </Text>
 
-                    <View className="mt-1.5 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full flex-row items-center">
-                        <Ionicons name="checkmark-circle" size={13} color="#059669" style={{ marginRight: 4 }} />
-                        <Text className="text-emerald-800 text-xs font-bold">
-                            {repsInCurrentSet} / {targetReps} reps completed · Saved to routine
-                        </Text>
-                    </View>
+                    {/* Per-Set Performance Result Card */}
+                    {(() => {
+                        const latest = setRecords.find(r => r.setNumber === currentSetIndex + 1) || (setRecords.length > 0 ? setRecords[setRecords.length - 1] : null);
+                        const displayDuration = latest ? latest.durationSecs : Math.max(1, currentSetElapsedSecs);
+                        const displayReps = latest ? latest.repsCompleted : repsInCurrentSet;
+                        const displayAccuracy = latest ? latest.accuracyScore : 90;
+                        const displayTime = latest ? latest.performedAt : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+                        return (
+                            <View className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-3 my-3">
+                                <View className="flex-row items-center justify-between mb-2 pb-1.5 border-b border-slate-200/60">
+                                    <Text className="text-slate-700 text-[10px] font-black uppercase tracking-wider">
+                                        SET {currentSetIndex + 1} TELEMETRY
+                                    </Text>
+                                    <Text className="text-slate-400 text-[10px] font-medium font-mono">
+                                        {displayTime}
+                                    </Text>
+                                </View>
+
+                                <View className="flex-row items-center justify-between gap-2">
+                                    <View className="flex-1 bg-white p-2 rounded-xl border border-slate-200/70 items-center">
+                                        <Text className="text-slate-400 text-[9px] font-bold uppercase">Reps</Text>
+                                        <Text className="text-slate-900 text-sm font-black mt-0.5">
+                                            {displayReps}/{targetReps}
+                                        </Text>
+                                    </View>
+
+                                    <View className="flex-1 bg-white p-2 rounded-xl border border-slate-200/70 items-center">
+                                        <Text className="text-slate-400 text-[9px] font-bold uppercase">Set Time</Text>
+                                        <Text className="text-blue-600 text-sm font-mono font-black mt-0.5">
+                                            {Math.floor(displayDuration / 60).toString().padStart(2, '0')}:{(displayDuration % 60).toString().padStart(2, '0')}
+                                        </Text>
+                                    </View>
+
+                                    <View className="flex-1 bg-white p-2 rounded-xl border border-slate-200/70 items-center">
+                                        <Text className="text-slate-400 text-[9px] font-bold uppercase">Form</Text>
+                                        <Text className="text-emerald-600 text-sm font-black mt-0.5">
+                                            {displayAccuracy}%
+                                        </Text>
+                                    </View>
+                                </View>
+                            </View>
+                        );
+                    })()}
 
                     {/* Next Set & Rest Timer Section when more sets remain */}
                     {currentSetIndex + 1 < totalSets ? (
-                        <View className="w-full mt-4 items-center">
+                        <View className="w-full items-center">
                             {/* Recovery Countdown Card */}
-                            <View className="bg-slate-50 w-full py-4 px-4 rounded-2xl border border-slate-200 items-center justify-center">
+                            <View className="bg-slate-900 w-full py-4 px-4 rounded-2xl items-center justify-center">
                                 <Text className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">
                                     RECOVERY TIME REMAINING
                                 </Text>
-                                <Text className="font-mono text-4xl font-black tracking-tight text-slate-900">
+                                <Text className="font-mono text-4xl font-black tracking-tight text-white">
                                     {Math.floor((restRemaining ?? activeRestDuration) / 60).toString().padStart(2, '0')}:{((restRemaining ?? activeRestDuration) % 60).toString().padStart(2, '0')}
                                 </Text>
 
                                 {/* Progress Bar */}
-                                <View className="w-full h-2 bg-slate-200 rounded-full mt-3 overflow-hidden">
+                                <View className="w-full h-2 bg-slate-800 rounded-full mt-3 overflow-hidden">
                                     <View
                                         className="h-full bg-[#10B981] rounded-full"
                                         style={{
@@ -945,20 +1099,20 @@ export default function WorkoutTrackingScreen() {
                                 </View>
 
                                 {/* Next Set Preview */}
-                                <View className="mt-3 flex-row items-center bg-white px-3 py-1.5 rounded-full border border-slate-200">
+                                <View className="mt-3 flex-row items-center bg-slate-800/80 px-3 py-1.5 rounded-full border border-slate-700">
                                     <Ionicons name="barbell-outline" size={13} color="#E61E4D" />
-                                    <Text className="text-slate-700 text-[11px] font-extrabold ml-1.5">
+                                    <Text className="text-slate-200 text-[11px] font-extrabold ml-1.5">
                                         Up Next: Set {currentSetIndex + 2} of {totalSets} · {targetReps} Reps
                                     </Text>
                                 </View>
                             </View>
 
                             {/* Primary Action Row: +15s and Proceed to Next Set */}
-                            <View className="flex-row items-center justify-between mt-4 w-full gap-2.5">
+                            <View className="flex-row items-center justify-between mt-3.5 w-full gap-2.5">
                                 <TouchableOpacity
                                     activeOpacity={0.8}
                                     onPress={() => handleAddRest(15)}
-                                    className="bg-slate-100 border border-slate-200 px-4 py-3.5 rounded-xl flex-row items-center justify-center"
+                                    className="bg-slate-100 border border-slate-200 px-4 py-3 rounded-xl flex-row items-center justify-center"
                                 >
                                     <Ionicons name="add" size={16} color="#0F172A" />
                                     <Text className="text-slate-800 font-extrabold text-xs ml-1 uppercase tracking-wider">
@@ -969,7 +1123,7 @@ export default function WorkoutTrackingScreen() {
                                 <TouchableOpacity
                                     activeOpacity={0.85}
                                     onPress={handleSkipRest}
-                                    className="flex-1 bg-[#E61E4D] py-3.5 rounded-xl flex-row items-center justify-center shadow-sm"
+                                    className="flex-1 bg-[#E61E4D] py-3 rounded-xl flex-row items-center justify-center shadow-sm"
                                 >
                                     <Ionicons name="play-forward" size={16} color="#FFFFFF" />
                                     <Text className="text-white font-black text-xs uppercase tracking-wider ml-1.5">
@@ -984,15 +1138,16 @@ export default function WorkoutTrackingScreen() {
                                 onPress={() => {
                                     setIsResting(false);
                                     setRestRemaining(null);
+                                    restEndTimeRef.current = null;
                                     const summary = buildPostTrackingSummary();
                                     setSummaryData(summary);
                                     setShowSummaryModal(true);
                                 }}
-                                className="mt-2.5 py-3 px-4 rounded-xl border border-slate-200 bg-slate-50 items-center justify-center flex-row w-full"
+                                className="mt-2.5 py-2.5 px-4 rounded-xl border border-slate-200 bg-slate-50 items-center justify-center flex-row w-full"
                             >
                                 <Ionicons name="analytics-outline" size={15} color="#0F172A" style={{ marginRight: 6 }} />
                                 <Text className="text-slate-800 text-xs font-extrabold uppercase tracking-wider">
-                                    View Tracking Result & Form Analysis
+                                    View Full Workout Summary
                                 </Text>
                             </TouchableOpacity>
 
@@ -1000,7 +1155,7 @@ export default function WorkoutTrackingScreen() {
                             <TouchableOpacity
                                 activeOpacity={0.7}
                                 onPress={handleEndWorkoutEarly}
-                                className="mt-2.5 py-2.5 px-5 rounded-xl border border-rose-200 bg-rose-50 items-center justify-center flex-row w-full"
+                                className="mt-2 py-2 px-5 rounded-xl border border-rose-200 bg-rose-50 items-center justify-center flex-row w-full"
                                 hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }}
                             >
                                 <Ionicons name="stop-circle-outline" size={15} color="#E11D48" style={{ marginRight: 5 }} />
@@ -1014,12 +1169,12 @@ export default function WorkoutTrackingScreen() {
                         <View className="mt-5 w-full gap-2.5">
                             <TouchableOpacity
                                 activeOpacity={0.85}
-                                onPress={handleShowTrackingResult}
+                                onPress={() => handleShowTrackingResult()}
                                 className="w-full bg-[#E61E4D] py-3.5 rounded-xl items-center justify-center flex-row shadow-sm"
                             >
-                                <Ionicons name="analytics" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
+                                <Ionicons name="trophy" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
                                 <Text className="text-white font-black text-xs uppercase tracking-wider">
-                                    VIEW TRACKING RESULT
+                                    VIEW OVERALL WORKOUT RESULTS
                                 </Text>
                             </TouchableOpacity>
 
@@ -1370,7 +1525,67 @@ export default function WorkoutTrackingScreen() {
                             </View>
                         </View>
 
-                        {/* 3. Detected Form Violations & Coaching Cues */}
+                        {/* 3. Per-Set Performance Breakdown Card */}
+                        {summaryData && summaryData.setRecords && summaryData.setRecords.length > 0 && (
+                            <View className="mb-5 bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs">
+                                <View className="flex-row items-center justify-between mb-3 border-b border-slate-100 pb-2.5">
+                                    <View>
+                                        <Text className="text-slate-900 text-xs font-black uppercase tracking-wider">
+                                            PER-SET PERFORMANCE BREAKDOWN
+                                        </Text>
+                                        <Text className="text-slate-500 text-[11px] font-medium mt-0.5">
+                                            Accurate duration, reps, and timestamp logged per set
+                                        </Text>
+                                    </View>
+                                    <View className="bg-slate-100 px-2.5 py-1 rounded-full border border-slate-200">
+                                        <Text className="text-slate-700 text-[10px] font-black uppercase">
+                                            {summaryData.setRecords.length} {summaryData.setRecords.length === 1 ? 'Set' : 'Sets'} Logged
+                                        </Text>
+                                    </View>
+                                </View>
+
+                                <View className="gap-2">
+                                    {summaryData.setRecords.map((rec) => (
+                                        <View
+                                            key={rec.setNumber}
+                                            className="bg-slate-50 rounded-xl p-3 border border-slate-200/80 flex-row items-center justify-between"
+                                        >
+                                            <View className="flex-row items-center flex-1 mr-2">
+                                                <View className="w-8 h-8 rounded-lg bg-slate-900 items-center justify-center mr-2.5">
+                                                    <Text className="text-white font-black text-xs">
+                                                        S{rec.setNumber}
+                                                    </Text>
+                                                </View>
+                                                <View className="flex-1">
+                                                    <Text className="text-slate-900 text-xs font-black">
+                                                        {rec.repsCompleted} / {rec.targetReps} Reps
+                                                    </Text>
+                                                    <Text className="text-slate-500 text-[10px] font-medium font-mono mt-0.5">
+                                                        Logged at {rec.performedAt}
+                                                    </Text>
+                                                </View>
+                                            </View>
+
+                                            <View className="items-end">
+                                                <View className="flex-row items-center bg-blue-50 px-2 py-0.5 rounded border border-blue-200/60 mb-1">
+                                                    <Ionicons name="time-outline" size={11} color="#2563EB" style={{ marginRight: 3 }} />
+                                                    <Text className="text-blue-700 text-[11px] font-mono font-bold">
+                                                        {Math.floor(rec.durationSecs / 60).toString().padStart(2, '0')}:{(rec.durationSecs % 60).toString().padStart(2, '0')}
+                                                    </Text>
+                                                </View>
+                                                <View className="bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200/60">
+                                                    <Text className="text-emerald-700 text-[10px] font-black">
+                                                        {rec.accuracyScore}% Accuracy
+                                                    </Text>
+                                                </View>
+                                            </View>
+                                        </View>
+                                    ))}
+                                </View>
+                            </View>
+                        )}
+
+                        {/* 4. Detected Form Violations & Coaching Cues */}
                         <View className="mb-6">
                             <View className="flex-row items-center justify-between mb-3">
                                 <View className="flex-1 mr-2">
