@@ -317,9 +317,15 @@ export default function WorkoutTrackingScreen() {
     const exercise = getExerciseMeta(resolvedModelId);
     const displayName = exerciseName || exercise.title;
 
-    const handleSafeBack = () => {
+    const handleSafeBack = async () => {
         Speech.stop();
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
+
+        // Ensure any completed or in-progress sets are saved before leaving
+        if (!hasSavedSessionRef.current && (setRecordsRef.current.length > 0 || repsInCurrentSet > 0)) {
+            await persistWorkoutSession();
+        }
+
         if (router.canGoBack()) {
             router.back();
         } else {
@@ -343,6 +349,15 @@ export default function WorkoutTrackingScreen() {
             setActiveRestDuration(defaultRestSecs);
         }
     }, [defaultRestSecs]);
+
+    // Safety unmount persistence: ensure completed sets are never lost if screen unmounts
+    useEffect(() => {
+        return () => {
+            if (!hasSavedSessionRef.current && (setRecordsRef.current.length > 0 || repsInCurrentSet > 0)) {
+                persistWorkoutSession();
+            }
+        };
+    }, []);
 
     const [currentSetIndex, setCurrentSetIndex] = useState(initialSetIndex);
 
@@ -500,6 +515,63 @@ export default function WorkoutTrackingScreen() {
         };
     };
 
+    const hasSavedSessionRef = useRef(false);
+
+    // Guaranteed session persistence helper: saves all sets to backend database
+    const persistWorkoutSession = async (overrideRecords?: SetResultRecord[]) => {
+        const recordsToSave = (overrideRecords && overrideRecords.length > 0)
+            ? overrideRecords
+            : (setRecordsRef.current.length > 0 ? setRecordsRef.current : setRecords);
+
+        let finalRecords = [...recordsToSave];
+        if (repsInCurrentSet > 0 && !finalRecords.some(r => r.setNumber === currentSetIndex + 1)) {
+            const now = Date.now();
+            const setDuration = currentSetStartTimeRef.current
+                ? Math.max(1, Math.round((now - currentSetStartTimeRef.current) / 1000))
+                : Math.max(1, currentSetElapsedSecs);
+            finalRecords.push({
+                setNumber: currentSetIndex + 1,
+                repsCompleted: repsInCurrentSet,
+                targetReps: targetReps,
+                durationSecs: setDuration,
+                performedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+                accuracyScore: 88,
+            });
+            finalRecords.sort((a, b) => a.setNumber - b.setNumber);
+            setRecordsRef.current = finalRecords;
+            setSetRecords(finalRecords);
+        }
+
+        if (finalRecords.length === 0) return;
+        if (hasSavedSessionRef.current) return;
+        hasSavedSessionRef.current = true;
+
+        const summary = buildPostTrackingSummary(finalRecords);
+        const exercisesPayload = finalRecords.map((rec) => ({
+            workoutExerciseId: exerciseId ? parseInt(exerciseId) : undefined,
+            exerciseName: displayName,
+            repsCompleted: rec.repsCompleted,
+            accuracyScore: rec.accuracyScore,
+            durationSecs: rec.durationSecs,
+        }));
+
+        try {
+            await api.post('/workouts/sessions', {
+                name: planName ? planName : `Quick Start: ${displayName}`,
+                workoutPlanId: planId ? parseInt(planId) : undefined,
+                durationSecs: summary.durationSecs,
+                energyKcal: summary.energyKcal,
+                averageAccuracy: summary.averageAccuracy,
+                exercises: exercisesPayload,
+            });
+            console.log("Workout session saved to history with", exercisesPayload.length, "sets!");
+            DeviceEventEmitter.emit('WORKOUTS_UPDATED');
+        } catch (e) {
+            console.error("Failed to save session:", e);
+            hasSavedSessionRef.current = false;
+        }
+    };
+
     // Show Post-Tracking Live Form Analysis Result Modal & save to backend
     const handleShowTrackingResult = (overrideRecords?: SetResultRecord[]) => {
         setIsTracking(false);
@@ -517,40 +589,7 @@ export default function WorkoutTrackingScreen() {
         setSummaryData(summary);
         setShowSummaryModal(true);
 
-        // Save completed session to database history with per-set breakdown
-        if (summary.durationSecs >= 3 && summary.totalReps > 0) {
-            const exercisesPayload = summary.setRecords && summary.setRecords.length > 0
-                ? summary.setRecords.map((rec) => ({
-                    workoutExerciseId: exerciseId ? parseInt(exerciseId) : undefined,
-                    exerciseName: displayName,
-                    repsCompleted: rec.repsCompleted,
-                    accuracyScore: rec.accuracyScore,
-                    durationSecs: rec.durationSecs,
-                }))
-                : [
-                    {
-                        workoutExerciseId: exerciseId ? parseInt(exerciseId) : undefined,
-                        exerciseName: displayName,
-                        repsCompleted: summary.totalReps,
-                        accuracyScore: summary.averageAccuracy,
-                        durationSecs: summary.durationSecs,
-                    }
-                ];
-
-            api.post('/workouts/sessions', {
-                name: planName ? planName : `Quick Start: ${displayName}`,
-                workoutPlanId: planId ? parseInt(planId) : undefined,
-                durationSecs: summary.durationSecs,
-                energyKcal: summary.energyKcal,
-                averageAccuracy: summary.averageAccuracy,
-                exercises: exercisesPayload,
-            }).then(() => {
-                console.log("Workout session saved to history with", exercisesPayload.length, "sets!");
-                DeviceEventEmitter.emit('WORKOUTS_UPDATED');
-            }).catch(e => {
-                console.error("Failed to save session:", e);
-            });
-        }
+        persistWorkoutSession(activeRecords);
     };
 
     // Complete Current Set with accurate performance logging and rest countdown
@@ -1220,9 +1259,7 @@ export default function WorkoutTrackingScreen() {
                                     setIsResting(false);
                                     setRestRemaining(null);
                                     restEndTimeRef.current = null;
-                                    const summary = buildPostTrackingSummary();
-                                    setSummaryData(summary);
-                                    setShowSummaryModal(true);
+                                    handleShowTrackingResult();
                                 }}
                                 className="mt-2.5 py-2.5 px-4 rounded-xl border border-slate-200 bg-slate-50 items-center justify-center flex-row w-full"
                             >

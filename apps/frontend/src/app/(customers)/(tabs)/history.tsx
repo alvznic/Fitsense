@@ -492,36 +492,37 @@ export default function HistoryScreen() {
 
         let targetDayKey = '';
 
-        // 1. If session was performed on a specific day, prioritize matching that day's scheduled plan
-        if (actualDay && workoutPlans && workoutPlans.length > 0) {
-          const planForActualDay = workoutPlans.find(
-            (p) => (p.day || '').trim().toLowerCase() === actualDay
-          );
-          if (planForActualDay) {
-            targetDayKey = actualDay;
-          }
-        }
-
-        // 2. Otherwise match by workoutPlanId or scheduledDay
-        if (!targetDayKey && workoutPlans && workoutPlans.length > 0) {
-          const matchedPlan = workoutPlans.find(
-            (p) =>
-              (s.workoutPlanId && s.workoutPlanId === p.id) ||
-              (s.scheduledDay && p.day.toLowerCase() === s.scheduledDay.toLowerCase()) ||
-              (p.name && (s.name || '').toLowerCase().includes(p.name.toLowerCase()))
-          );
+        // 1. If session has an explicit workoutPlanId, map to that plan's scheduled day
+        if (s.workoutPlanId && workoutPlans && workoutPlans.length > 0) {
+          const matchedPlan = workoutPlans.find((p) => p.id === s.workoutPlanId);
           if (matchedPlan && matchedPlan.day) {
             targetDayKey = matchedPlan.day.toLowerCase().trim();
           }
         }
 
-        // 3. Fallback to actual completed day
+        // 2. If no target day yet, check if any plan prescribes the exercise in this session
+        if (!targetDayKey && workoutPlans && workoutPlans.length > 0 && s.exercises && s.exercises.length > 0) {
+          const exNames = s.exercises.map((e: any) => (e.exerciseName || '').trim().toLowerCase());
+          const planWithEx = workoutPlans.find((p) =>
+            (p.exercises || []).some((e: any) => exNames.includes((e.name || '').trim().toLowerCase()))
+          );
+          if (planWithEx && planWithEx.day) {
+            targetDayKey = planWithEx.day.toLowerCase().trim();
+          }
+        }
+
+        // 3. If session has scheduledDay, use it
+        if (!targetDayKey && s.scheduledDay) {
+          targetDayKey = s.scheduledDay.toLowerCase().trim();
+        }
+
+        // 4. Fall back to the actual day of completion
         if (!targetDayKey && actualDay) {
           targetDayKey = actualDay;
         }
 
         if (!targetDayKey) {
-          targetDayKey = 'tuesday';
+          targetDayKey = 'wednesday';
         }
 
         const formattedDayName = targetDayKey.charAt(0).toUpperCase() + targetDayKey.slice(1).toLowerCase();
