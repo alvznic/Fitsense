@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { getUser } from './auth';
+import { api } from './api';
 
 const BASE_STORAGE_KEY = '@fitsense_body_scans_v1';
 
@@ -232,28 +233,91 @@ export const saveScanResult = async (result: ScanResult, userId?: string | numbe
   try {
     const key = await getScopedStorageKey(userId);
     const existing = await getScanHistory(userId);
-    const updated = [result, ...existing];
+    const updated = [result, ...existing.filter((s) => s.id !== result.id)];
     await AsyncStorage.setItem(key, JSON.stringify(updated));
   } catch (err) {
     console.error('[BodyScanner] Failed to save scan to storage:', err);
   }
+
+  // Cloud database sync in background
+  try {
+    await api.post('/scans', {
+      scanId: result.id,
+      postureScore: result.posture.score,
+      postureData: result.posture,
+      muscleMetrics: result.muscle_metrics,
+      prescriptions: result.prescriptions || [],
+      scannedAt: result.scannedAt,
+    });
+  } catch (dbErr) {
+    // Offline or server temporarily unreachable; local storage keeps scan safe
+    console.log('[BodyScanner] Cloud DB sync notice:', dbErr);
+  }
 };
 
 export const getScanHistory = async (userId?: string | number): Promise<ScanResult[]> => {
+  const key = await getScopedStorageKey(userId);
+  let localHistory: ScanResult[] = [];
   try {
-    const key = await getScopedStorageKey(userId);
     const data = await AsyncStorage.getItem(key);
-    if (!data) return [];
-    return JSON.parse(data) as ScanResult[];
+    if (data) {
+      localHistory = JSON.parse(data) as ScanResult[];
+    }
   } catch (err) {
     console.error('[BodyScanner] Failed to load scan history:', err);
-    return [];
   }
+
+  if (localHistory.length > 0) {
+    return localHistory;
+  }
+
+  // If local storage is empty, restore history from cloud database
+  try {
+    const res = await api.get('/scans');
+    if (res.data?.data && Array.isArray(res.data.data) && res.data.data.length > 0) {
+      const restored: ScanResult[] = res.data.data.map((dbScan: any) => ({
+        id: dbScan.scanId || `scan_${dbScan.id}`,
+        scannedAt: dbScan.scannedAt || dbScan.createdAt,
+        posture: dbScan.postureData,
+        muscle_metrics: dbScan.muscleMetrics,
+        prescriptions: dbScan.prescriptions || [],
+        silhouette_outline: [],
+        key_joints: {},
+      }));
+      await AsyncStorage.setItem(key, JSON.stringify(restored)).catch(() => {});
+      return restored;
+    }
+  } catch {
+    // Offline or unauthenticated
+  }
+
+  return [];
 };
 
 export const getLatestScan = async (userId?: string | number): Promise<ScanResult | null> => {
   const history = await getScanHistory(userId);
-  return history.length > 0 ? history[0] : null;
+  if (history.length > 0) return history[0];
+
+  try {
+    const res = await api.get('/scans/latest');
+    if (res.data?.data) {
+      const dbScan = res.data.data;
+      const restored: ScanResult = {
+        id: dbScan.scanId || `scan_${dbScan.id}`,
+        scannedAt: dbScan.scannedAt || dbScan.createdAt,
+        posture: dbScan.postureData,
+        muscle_metrics: dbScan.muscleMetrics,
+        prescriptions: dbScan.prescriptions || [],
+        silhouette_outline: [],
+        key_joints: {},
+      };
+      const key = await getScopedStorageKey(userId);
+      await AsyncStorage.setItem(key, JSON.stringify([restored])).catch(() => {});
+      return restored;
+    }
+  } catch {}
+
+  return null;
 };
 
 export const deleteScan = async (scanId: string, userId?: string | number): Promise<void> => {
@@ -265,6 +329,10 @@ export const deleteScan = async (scanId: string, userId?: string | number): Prom
   } catch (err) {
     console.error('[BodyScanner] Failed to delete scan:', err);
   }
+
+  try {
+    await api.delete(`/scans/${scanId}`);
+  } catch {}
 };
 
 export const clearScanHistory = async (userId?: string | number): Promise<void> => {
