@@ -94,6 +94,7 @@ export class WorkoutController {
           exerciseName: ex.exerciseName || 'Unknown Exercise',
           repsCompleted: cappedReps,
           accuracyScore: ex.accuracyScore || 0,
+          durationSecs: ex.durationSecs !== undefined && ex.durationSecs !== null ? Number(ex.durationSecs) : null,
         };
       })
     );

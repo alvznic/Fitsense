@@ -991,7 +991,14 @@ export default function HistoryScreen() {
       const prescribedCount = prescribedExercises.length;
 
       // Consolidate exercises executed
-      const exerciseMap = new Map<string, { reps: number; sets: number; totalAccuracy: number; count: number; workoutExerciseId?: number }>();
+      const exerciseMap = new Map<string, {
+        reps: number;
+        sets: number;
+        totalAccuracy: number;
+        count: number;
+        workoutExerciseId?: number;
+        setDetails: Array<{ setNumber: number; reps: number; durationSecs?: number; accuracy: number; performedAt?: string }>;
+      }>();
       let totalAccuracySum = 0;
 
       daySessions.forEach((s) => {
@@ -999,7 +1006,14 @@ export default function HistoryScreen() {
 
         (s.exercises || []).forEach((ex: any) => {
           const exName = (ex.exerciseName || 'Exercise').trim();
-          const existing = exerciseMap.get(exName) || { reps: 0, sets: 0, totalAccuracy: 0, count: 0, workoutExerciseId: ex.workoutExerciseId };
+          const existing = exerciseMap.get(exName) || {
+            reps: 0,
+            sets: 0,
+            totalAccuracy: 0,
+            count: 0,
+            workoutExerciseId: ex.workoutExerciseId,
+            setDetails: [] as Array<{ setNumber: number; reps: number; durationSecs?: number; accuracy: number; performedAt?: string }>,
+          };
           existing.reps += ex.repsCompleted || 0;
           existing.sets += 1;
           existing.totalAccuracy += ex.accuracyScore || 85;
@@ -1007,6 +1021,16 @@ export default function HistoryScreen() {
           if (ex.workoutExerciseId && !existing.workoutExerciseId) {
             existing.workoutExerciseId = ex.workoutExerciseId;
           }
+
+          const setNum = existing.setDetails.length + 1;
+          existing.setDetails.push({
+            setNumber: setNum,
+            reps: ex.repsCompleted || 0,
+            durationSecs: ex.durationSecs || undefined,
+            accuracy: ex.accuracyScore || 85,
+            performedAt: ex.createdAt ? new Date(ex.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : undefined,
+          });
+
           exerciseMap.set(exName, existing);
         });
       });
@@ -1072,6 +1096,7 @@ export default function HistoryScreen() {
           completedDurationMinutes: duration.completedMinutes,
           completedDurationSeconds: duration.completedSeconds,
           totalPrescribedDurationMinutes: duration.totalPrescribedMinutes,
+          setDetails: stats.setDetails,
         };
       });
 
@@ -2676,6 +2701,50 @@ export default function HistoryScreen() {
                                 </View>
                               )}
                             </View>
+
+                            {/* Per-Set Performance & Recorded Execution Time */}
+                            {ex.setDetails && ex.setDetails.length > 0 && (
+                              <View className="mt-2 pt-2 border-t border-slate-100">
+                                <View className="flex-row items-center justify-between mb-1.5">
+                                  <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
+                                    SET BREAKDOWN & TIME
+                                  </Text>
+                                  <Text className="text-slate-500 text-[10px] font-bold font-mono">
+                                    {ex.setDetails.length} {ex.setDetails.length === 1 ? 'Set' : 'Sets'} Logged
+                                  </Text>
+                                </View>
+
+                                <View className="flex-row flex-wrap gap-1.5">
+                                  {ex.setDetails.map((set: any, sIdx: number) => {
+                                    const dur = set.durationSecs || 30;
+                                    const mins = Math.floor(dur / 60);
+                                    const secs = dur % 60;
+                                    const formattedTime = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+
+                                    return (
+                                      <View
+                                        key={sIdx}
+                                        className="bg-slate-50 border border-slate-200/90 rounded-xl px-2.5 py-1.5 flex-row items-center"
+                                      >
+                                        <View className="w-5 h-5 rounded-md bg-slate-900 items-center justify-center mr-2">
+                                          <Text className="text-white text-[9px] font-black">
+                                            S{set.setNumber}
+                                          </Text>
+                                        </View>
+                                        <View>
+                                          <Text className="text-slate-800 text-[10px] font-bold">
+                                            {set.reps} reps · {set.accuracy}%
+                                          </Text>
+                                          <Text className="text-blue-600 text-[10px] font-mono font-black mt-0.5">
+                                            ⏱️ {formattedTime}
+                                          </Text>
+                                        </View>
+                                      </View>
+                                    );
+                                  })}
+                                </View>
+                              </View>
+                            )}
 
                             {/* Biomechanical Camera Diagnostic Pill */}
                             <View className="mt-1 flex-row items-center">

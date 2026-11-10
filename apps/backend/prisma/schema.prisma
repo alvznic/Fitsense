@@ -142,6 +142,7 @@ model ExerciseSession {
   exerciseName      String
   repsCompleted     Int
   accuracyScore     Int
+  durationSecs      Int?
   createdAt         DateTime          @default(now())
 
   workoutSession    WorkoutSession    @relation(fields: [workoutSessionId], references: [id], onDelete: Cascade)

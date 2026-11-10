@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, Modal, ScrollView, StatusBar } from 'react-native';
+import { StyleSheet, Text, View, TouchableOpacity, Modal, ScrollView, StatusBar, DeviceEventEmitter } from 'react-native';
 import { Camera, useCameraDevice, useCameraPermission, usePhotoOutput } from 'react-native-vision-camera';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as ImageManipulator from 'expo-image-manipulator';
@@ -361,6 +361,7 @@ export default function WorkoutTrackingScreen() {
 
     // Per-Set Historical Telemetry Records
     const [setRecords, setSetRecords] = useState<SetResultRecord[]>([]);
+    const setRecordsRef = useRef<SetResultRecord[]>([]);
     const workoutStartTimeRef = useRef<number | null>(null);
     const currentSetStartTimeRef = useRef<number | null>(null);
     const restEndTimeRef = useRef<number | null>(null);
@@ -418,7 +419,9 @@ export default function WorkoutTrackingScreen() {
 
     // Build Post-Tracking Summary strictly based on what was detected during this workout
     const buildPostTrackingSummary = (overrideRecords?: SetResultRecord[]): PostTrackingSummary => {
-        const records = overrideRecords || setRecords;
+        const records = (overrideRecords && overrideRecords.length > 0)
+            ? overrideRecords
+            : (setRecordsRef.current.length > 0 ? setRecordsRef.current : setRecords);
         const totalDurationSecs = workoutStartTimeRef.current
             ? Math.max(1, Math.floor((Date.now() - workoutStartTimeRef.current) / 1000))
             : records.reduce((acc, r) => acc + r.durationSecs, 0);
@@ -481,28 +484,43 @@ export default function WorkoutTrackingScreen() {
         restEndTimeRef.current = null;
         Speech.stop();
 
-        const summary = buildPostTrackingSummary(overrideRecords);
+        const activeRecords = (overrideRecords && overrideRecords.length > 0)
+            ? overrideRecords
+            : (setRecordsRef.current.length > 0 ? setRecordsRef.current : setRecords);
+        const summary = buildPostTrackingSummary(activeRecords);
         setSummaryData(summary);
         setShowSummaryModal(true);
 
-        // Save completed session to database history
+        // Save completed session to database history with per-set breakdown
         if (summary.durationSecs >= 3 && summary.totalReps > 0) {
+            const exercisesPayload = summary.setRecords && summary.setRecords.length > 0
+                ? summary.setRecords.map((rec) => ({
+                    workoutExerciseId: exerciseId ? parseInt(exerciseId) : undefined,
+                    exerciseName: displayName,
+                    repsCompleted: rec.repsCompleted,
+                    accuracyScore: rec.accuracyScore,
+                    durationSecs: rec.durationSecs,
+                }))
+                : [
+                    {
+                        workoutExerciseId: exerciseId ? parseInt(exerciseId) : undefined,
+                        exerciseName: displayName,
+                        repsCompleted: summary.totalReps,
+                        accuracyScore: summary.averageAccuracy,
+                        durationSecs: summary.durationSecs,
+                    }
+                ];
+
             api.post('/workouts/sessions', {
                 name: planName ? planName : `Quick Start: ${displayName}`,
                 workoutPlanId: planId ? parseInt(planId) : undefined,
                 durationSecs: summary.durationSecs,
                 energyKcal: summary.energyKcal,
                 averageAccuracy: summary.averageAccuracy,
-                exercises: [
-                    {
-                        workoutExerciseId: exerciseId ? parseInt(exerciseId) : undefined,
-                        exerciseName: displayName,
-                        repsCompleted: summary.totalReps,
-                        accuracyScore: summary.averageAccuracy,
-                    }
-                ]
+                exercises: exercisesPayload,
             }).then(() => {
-                console.log("Workout session saved to history!");
+                console.log("Workout session saved to history with", exercisesPayload.length, "sets!");
+                DeviceEventEmitter.emit('WORKOUTS_UPDATED');
             }).catch(e => {
                 console.error("Failed to save session:", e);
             });
@@ -548,7 +566,12 @@ export default function WorkoutTrackingScreen() {
             accuracyScore: setAccuracy,
         };
 
-        const updatedRecords = [...setRecords.filter(r => r.setNumber !== newRecord.setNumber), newRecord];
+        const updatedRecords = [
+            ...setRecordsRef.current.filter(r => r.setNumber !== newRecord.setNumber),
+            newRecord
+        ].sort((a, b) => a.setNumber - b.setNumber);
+
+        setRecordsRef.current = updatedRecords;
         setSetRecords(updatedRecords);
 
         const isLastSet = currentSetIndex + 1 >= totalSets;
@@ -667,10 +690,32 @@ export default function WorkoutTrackingScreen() {
     // Safely end workout and show live tracking results if any exercise was tracked
     const handleEndWorkoutEarly = () => {
         const reps = Math.max(feedbackData?.reps || 0, repsInCurrentSet);
-        const hasSessionData = reps > 0 || confidenceSamplesRef.current.length > 5;
+        const hasSessionData = reps > 0 || confidenceSamplesRef.current.length > 5 || setRecordsRef.current.length > 0;
 
         if (hasSessionData) {
-            handleShowTrackingResult();
+            if (repsInCurrentSet > 0 && !isSetCompleted) {
+                const now = Date.now();
+                const setDuration = currentSetStartTimeRef.current
+                    ? Math.max(1, Math.round((now - currentSetStartTimeRef.current) / 1000))
+                    : Math.max(1, currentSetElapsedSecs);
+                const currentRecord: SetResultRecord = {
+                    setNumber: currentSetIndex + 1,
+                    repsCompleted: repsInCurrentSet,
+                    targetReps: targetReps,
+                    durationSecs: setDuration,
+                    performedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+                    accuracyScore: 88,
+                };
+                const updated = [
+                    ...setRecordsRef.current.filter(r => r.setNumber !== currentRecord.setNumber),
+                    currentRecord
+                ].sort((a, b) => a.setNumber - b.setNumber);
+                setRecordsRef.current = updated;
+                setSetRecords(updated);
+                handleShowTrackingResult(updated);
+            } else {
+                handleShowTrackingResult(setRecordsRef.current);
+            }
         } else {
             handleStopTracking();
             handleSafeBack();
@@ -683,6 +728,7 @@ export default function WorkoutTrackingScreen() {
         sessionViolationsRef.current.clear();
         confidenceSamplesRef.current = [];
         currentSetConfidenceRef.current = [];
+        setRecordsRef.current = [];
         setSetRecords([]);
         workoutStartTimeRef.current = null;
         currentSetStartTimeRef.current = null;
@@ -1223,8 +1269,8 @@ export default function WorkoutTrackingScreen() {
                                     <View
                                         key={idx}
                                         className={`h-1.5 rounded-full ${idx <= currentSetIndex
-                                                ? 'w-4 bg-[#10B981]'
-                                                : 'w-2.5 bg-white/20'
+                                            ? 'w-4 bg-[#10B981]'
+                                            : 'w-2.5 bg-white/20'
                                             }`}
                                     />
                                 ))}
@@ -1412,10 +1458,10 @@ export default function WorkoutTrackingScreen() {
 
                                     <View
                                         className={`self-start px-2.5 py-1 rounded-full border flex-row items-center mt-2 ${(summaryData?.averageAccuracy || 0) >= 85
-                                                ? 'bg-emerald-50 border-emerald-200'
-                                                : (summaryData?.averageAccuracy || 0) >= 70
-                                                    ? 'bg-amber-50 border-amber-200'
-                                                    : 'bg-rose-50 border-rose-200'
+                                            ? 'bg-emerald-50 border-emerald-200'
+                                            : (summaryData?.averageAccuracy || 0) >= 70
+                                                ? 'bg-amber-50 border-amber-200'
+                                                : 'bg-rose-50 border-rose-200'
                                             }`}
                                     >
                                         <Ionicons
@@ -1426,10 +1472,10 @@ export default function WorkoutTrackingScreen() {
                                         />
                                         <Text
                                             className={`text-[10px] font-black uppercase tracking-wider ${(summaryData?.averageAccuracy || 0) >= 85
-                                                    ? 'text-emerald-800'
-                                                    : (summaryData?.averageAccuracy || 0) >= 70
-                                                        ? 'text-amber-800'
-                                                        : 'text-rose-800'
+                                                ? 'text-emerald-800'
+                                                : (summaryData?.averageAccuracy || 0) >= 70
+                                                    ? 'text-amber-800'
+                                                    : 'text-rose-800'
                                                 }`}
                                         >
                                             {(summaryData?.averageAccuracy || 0) >= 85 ? 'Optimal Form' : (summaryData?.averageAccuracy || 0) >= 70 ? 'Good Execution' : 'Form Revision Needed'}
@@ -1440,10 +1486,10 @@ export default function WorkoutTrackingScreen() {
                                 {/* Score Status Shield */}
                                 <View
                                     className={`w-14 h-14 rounded-2xl border items-center justify-center ${(summaryData?.averageAccuracy || 0) >= 85
-                                            ? 'bg-emerald-50 border-emerald-100'
-                                            : (summaryData?.averageAccuracy || 0) >= 70
-                                                ? 'bg-amber-50 border-amber-100'
-                                                : 'bg-rose-50 border-rose-100'
+                                        ? 'bg-emerald-50 border-emerald-100'
+                                        : (summaryData?.averageAccuracy || 0) >= 70
+                                            ? 'bg-amber-50 border-amber-100'
+                                            : 'bg-rose-50 border-rose-100'
                                         }`}
                                 >
                                     <Ionicons
@@ -1598,14 +1644,14 @@ export default function WorkoutTrackingScreen() {
                                 </View>
                                 <View
                                     className={`px-2.5 py-1 rounded-full border ${summaryData && summaryData.violations.length > 0
-                                            ? 'bg-rose-50 border-rose-200'
-                                            : 'bg-emerald-50 border-emerald-200'
+                                        ? 'bg-rose-50 border-rose-200'
+                                        : 'bg-emerald-50 border-emerald-200'
                                         }`}
                                 >
                                     <Text
                                         className={`text-[10px] font-black uppercase ${summaryData && summaryData.violations.length > 0
-                                                ? 'text-rose-800'
-                                                : 'text-emerald-800'
+                                            ? 'text-rose-800'
+                                            : 'text-emerald-800'
                                             }`}
                                     >
                                         {summaryData?.violations.length || 0} Detected
@@ -1694,8 +1740,8 @@ export default function WorkoutTrackingScreen() {
                                     handleSafeBack();
                                 }}
                                 className={`w-full py-4 rounded-2xl items-center justify-center flex-row ${currentSetIndex + 1 < totalSets
-                                        ? 'bg-slate-900'
-                                        : 'bg-[#E61E4D] shadow-sm'
+                                    ? 'bg-slate-900'
+                                    : 'bg-[#E61E4D] shadow-sm'
                                     }`}
                             >
                                 <Ionicons
