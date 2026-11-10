@@ -189,6 +189,15 @@ function formatShortMonthDay(d: Date): string {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
+function formatDuration(seconds?: number | null): string {
+  if (!seconds || seconds <= 0) return '0m';
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  if (mins === 0) return `${secs}s`;
+  if (secs === 0) return `${mins}m`;
+  return `${mins}m ${secs}s`;
+}
+
 function getWeekBounds(d: Date): { startMonday: Date; endSunday: Date; weekKey: string; weekLabel: string } {
   const date = new Date(d);
   if (isNaN(date.getTime())) {
@@ -228,6 +237,7 @@ export interface MobileDayPerformance {
   complianceRate: number;
   weekRange: string;
   totalDurationMins: number;
+  totalDurationSecs?: number;
   totalEnergyKcal: number;
   exercisesDone: Array<{
     name: string;
@@ -567,7 +577,6 @@ export default function HistoryScreen() {
         }
 
         let sessionCalculatedKcal = 0;
-        let sessionCalculatedMins = 0;
         let sessionCalculatedSecs = 0;
         if (Array.isArray(s.exercises) && s.exercises.length > 0) {
           for (const ex of s.exercises) {
@@ -579,20 +588,26 @@ export default function HistoryScreen() {
             );
             sessionCalculatedKcal += burnEst.completedKcal;
 
-            const durEst = estimateCompletedDuration(
-              ex.exerciseName || '',
-              ex.sets || 1,
-              ex.targetSets || null,
-              ex.repsCompleted || 12
-            );
-            sessionCalculatedMins += durEst.completedMinutes;
-            sessionCalculatedSecs += durEst.completedSeconds;
+            if (ex.durationSecs && ex.durationSecs > 0) {
+              sessionCalculatedSecs += ex.durationSecs;
+            } else {
+              const durEst = estimateCompletedDuration(
+                ex.exerciseName || '',
+                ex.sets || 1,
+                ex.targetSets || null,
+                ex.repsCompleted || 12
+              );
+              sessionCalculatedSecs += durEst.completedSeconds;
+            }
           }
         }
 
-        const durationMins = sessionCalculatedMins > 0
-          ? sessionCalculatedMins
-          : (s.durationSecs && s.durationSecs > 0 ? Math.max(1, Math.round(s.durationSecs / 60)) : 0);
+        const durationSecs = sessionCalculatedSecs > 0
+          ? sessionCalculatedSecs
+          : (s.durationSecs && s.durationSecs > 0 ? s.durationSecs : 0);
+        const durationMins = durationSecs > 0
+          ? Math.max(1, Math.round(durationSecs / 60))
+          : 0;
         const energyKcal = sessionCalculatedKcal > 0 ? sessionCalculatedKcal : (s.energyKcal || 0);
         const sessionDate = s.completedAt ? s.completedAt.split('T')[0] : '';
 
@@ -601,6 +616,7 @@ export default function HistoryScreen() {
           date: sessionDate,
           accuracy: s.averageAccuracy || 85,
           durationMins,
+          durationSecs,
           energyKcal,
           workoutTitle: s.name || dayObj.planName,
           exercises: performedEx,
@@ -622,16 +638,17 @@ export default function HistoryScreen() {
             d.lastCompletedDate = dates[0];
           }
 
-          const exAgg = new Map<string, { sets: number; reps: number; accuracies: number[]; lastDate?: string; workoutExerciseId?: number }>();
+          const exAgg = new Map<string, { sets: number; reps: number; accuracies: number[]; totalDurationSecs: number; lastDate?: string; workoutExerciseId?: number }>();
           for (const sess of sList) {
             for (const ex of sess.exercises) {
               if (!exAgg.has(ex.exerciseName)) {
-                exAgg.set(ex.exerciseName, { sets: 0, reps: 0, accuracies: [], lastDate: sess.date, workoutExerciseId: ex.workoutExerciseId });
+                exAgg.set(ex.exerciseName, { sets: 0, reps: 0, accuracies: [], totalDurationSecs: 0, lastDate: sess.date, workoutExerciseId: ex.workoutExerciseId });
               }
               const val = exAgg.get(ex.exerciseName)!;
               val.sets += 1;
               val.reps += ex.repsCompleted || 0;
               val.accuracies.push(ex.accuracyScore || 85);
+              val.totalDurationSecs += (ex.durationSecs || sess.durationSecs || 0);
               if (sess.date) val.lastDate = sess.date;
               if (ex.workoutExerciseId && !val.workoutExerciseId) {
                 val.workoutExerciseId = ex.workoutExerciseId;
@@ -683,6 +700,9 @@ export default function HistoryScreen() {
             const burn = estimateCompletedBurn(name, cappedSets, targetSets, targetReps);
             const duration = estimateCompletedDuration(name, cappedSets, targetSets, targetReps);
 
+            const actualDurationSecs = val.totalDurationSecs > 0 ? val.totalDurationSecs : duration.completedSeconds;
+            const actualDurationMins = Math.max(actualDurationSecs > 0 ? 1 : 0, Math.round(actualDurationSecs / 60));
+
             return {
               name,
               sets: cappedSets,
@@ -692,8 +712,8 @@ export default function HistoryScreen() {
               lastPerformedDate: val.lastDate,
               completedKcal: burn.completedKcal,
               totalPrescribedKcal: burn.totalPrescribedKcal,
-              completedDurationMinutes: duration.completedMinutes,
-              completedDurationSeconds: duration.completedSeconds,
+              completedDurationMinutes: actualDurationMins,
+              completedDurationSeconds: actualDurationSecs,
               totalPrescribedDurationMinutes: duration.totalPrescribedMinutes,
             };
           });
@@ -720,8 +740,12 @@ export default function HistoryScreen() {
             );
             pex.completedKcal = burn.completedKcal;
             pex.totalPrescribedKcal = burn.totalPrescribedKcal;
-            pex.completedDurationMinutes = duration.completedMinutes;
-            pex.completedDurationSeconds = duration.completedSeconds;
+            pex.completedDurationMinutes = matchedDone
+              ? (matchedDone.completedDurationMinutes ?? duration.completedMinutes)
+              : duration.completedMinutes;
+            pex.completedDurationSeconds = matchedDone
+              ? (matchedDone.completedDurationSeconds ?? duration.completedSeconds)
+              : duration.completedSeconds;
             pex.totalPrescribedDurationMinutes = duration.totalPrescribedMinutes;
           }
 
@@ -732,12 +756,22 @@ export default function HistoryScreen() {
           }
 
           // Exact completed duration sum across exercises executed today
-          const dayCalculatedDurationMins = d.exercisesDone.reduce(
-            (acc, ex) => acc + (ex.completedDurationMinutes || 0),
+          const dayCalculatedDurationSecs = d.exercisesDone.reduce(
+            (acc, ex) => acc + (ex.completedDurationSeconds || (ex.completedDurationMinutes ? ex.completedDurationMinutes * 60 : 0)),
             0
           );
-          if (dayCalculatedDurationMins > 0) {
-            d.totalDurationMins = dayCalculatedDurationMins;
+          if (dayCalculatedDurationSecs > 0) {
+            d.totalDurationSecs = dayCalculatedDurationSecs;
+            d.totalDurationMins = Math.max(1, Math.round(dayCalculatedDurationSecs / 60));
+          } else {
+            const dayCalculatedDurationMins = d.exercisesDone.reduce(
+              (acc, ex) => acc + (ex.completedDurationMinutes || 0),
+              0
+            );
+            if (dayCalculatedDurationMins > 0) {
+              d.totalDurationMins = dayCalculatedDurationMins;
+              d.totalDurationSecs = dayCalculatedDurationMins * 60;
+            }
           }
 
           const executedCount = d.prescribedExercises.filter((p) => p.executed).length;
@@ -1013,6 +1047,7 @@ export default function HistoryScreen() {
         reps: number;
         sets: number;
         totalAccuracy: number;
+        totalDurationSecs: number;
         count: number;
         workoutExerciseId?: number;
         setDetails: Array<{ setNumber: number; reps: number; durationSecs?: number; accuracy: number; performedAt?: string }>;
@@ -1028,6 +1063,7 @@ export default function HistoryScreen() {
             reps: 0,
             sets: 0,
             totalAccuracy: 0,
+            totalDurationSecs: 0,
             count: 0,
             workoutExerciseId: ex.workoutExerciseId,
             setDetails: [] as Array<{ setNumber: number; reps: number; durationSecs?: number; accuracy: number; performedAt?: string }>,
@@ -1035,6 +1071,7 @@ export default function HistoryScreen() {
           existing.reps += ex.repsCompleted || 0;
           existing.sets += 1;
           existing.totalAccuracy += ex.accuracyScore || 85;
+          existing.totalDurationSecs += (ex.durationSecs || 0);
           existing.count += 1;
           if (ex.workoutExerciseId && !existing.workoutExerciseId) {
             existing.workoutExerciseId = ex.workoutExerciseId;
@@ -1094,6 +1131,9 @@ export default function HistoryScreen() {
         const burn = estimateCompletedBurn(exerciseName, sets, targetSets, targetReps);
         const duration = estimateCompletedDuration(exerciseName, sets, targetSets, targetReps);
 
+        const actualDurationSecs = stats.totalDurationSecs > 0 ? stats.totalDurationSecs : duration.completedSeconds;
+        const actualDurationMins = Math.max(actualDurationSecs > 0 ? 1 : 0, Math.round(actualDurationSecs / 60));
+
         const formDiagnostic =
           accuracyScore >= 90
             ? 'Flawless Form · 0 Violations'
@@ -1111,8 +1151,8 @@ export default function HistoryScreen() {
           feedbackCue,
           completedKcal: burn.completedKcal,
           totalPrescribedKcal: burn.totalPrescribedKcal,
-          completedDurationMinutes: duration.completedMinutes,
-          completedDurationSeconds: duration.completedSeconds,
+          completedDurationMinutes: actualDurationMins,
+          completedDurationSeconds: actualDurationSecs,
           totalPrescribedDurationMinutes: duration.totalPrescribedMinutes,
           setDetails: stats.setDetails,
         };
@@ -1123,10 +1163,6 @@ export default function HistoryScreen() {
         ? dayCalculatedKcal
         : daySessions.reduce((acc, s) => acc + (s.energyKcal || 0), 0);
 
-      const dayCalculatedDurationMins = exercises.reduce(
-        (sum, ex) => sum + (ex.completedDurationMinutes || 0),
-        0
-      );
       const dayCalculatedDurationSecs = exercises.reduce(
         (sum, ex) => sum + (ex.completedDurationSeconds || 0),
         0
@@ -1134,9 +1170,10 @@ export default function HistoryScreen() {
       const totalDurationSecs = dayCalculatedDurationSecs > 0
         ? dayCalculatedDurationSecs
         : daySessions.reduce((acc, s) => acc + (s.durationSecs || 0), 0);
-      const totalDurationMins = dayCalculatedDurationMins > 0
-        ? dayCalculatedDurationMins
-        : Math.round(totalDurationSecs / 60);
+      const totalDurationMins = Math.max(
+        totalDurationSecs > 0 ? 1 : 0,
+        Math.round(totalDurationSecs / 60)
+      );
 
       const completedCount = prescribedExercises.filter((pex: any) =>
         exercises.some((e) => !!findMatchingPrescribedExercise([pex], e.exerciseName))
@@ -1980,7 +2017,7 @@ export default function HistoryScreen() {
                                 {/* Row 4: Telemetry Subtitle */}
                                 <Text className="text-[11px] text-slate-400 font-medium">
                                   {hasSessionsInWeek
-                                    ? `Completed on ${d.lastCompletedDate} · ${d.totalDurationMins}m · ${d.totalEnergyKcal} kcal`
+                                    ? `Completed on ${d.lastCompletedDate} · ${formatDuration(d.totalDurationSecs || d.totalDurationMins * 60)} · ${d.totalEnergyKcal} kcal`
                                     : 'Scheduled weekly split routine · Awaiting session'}
                                 </Text>
                               </View>
@@ -2062,7 +2099,7 @@ export default function HistoryScreen() {
                                             <View className="bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200 flex-row items-center">
                                               <Ionicons name="time-outline" size={11} color="#2563EB" style={{ marginRight: 3 }} />
                                               <Text className="text-blue-700 font-mono text-[11px] font-black">
-                                                {ex.completedDurationMinutes ?? 0}m
+                                                {formatDuration(ex.completedDurationSeconds || (ex.completedDurationMinutes ? ex.completedDurationMinutes * 60 : 0))}
                                               </Text>
                                             </View>
                                           </View>
@@ -2222,7 +2259,7 @@ export default function HistoryScreen() {
                                                   pex.executed ? 'text-blue-700 font-black' : 'text-slate-500 font-bold'
                                                 }`}
                                               >
-                                                {pex.executed ? `${pex.completedDurationMinutes || 0}m` : '0m'}
+                                                {pex.executed ? formatDuration(pex.completedDurationSeconds || (pex.completedDurationMinutes ? pex.completedDurationMinutes * 60 : 0)) : '0m'}
                                               </Text>
                                             </View>
                                           </View>
@@ -2565,7 +2602,7 @@ export default function HistoryScreen() {
                           <View className="flex-row items-center">
                             <Ionicons name="time-outline" size={12} color="#64748B" style={{ marginRight: 4 }} />
                             <Text className="text-slate-600 text-[11px] font-bold font-mono">
-                              {workout.totalDurationMins ?? Math.round(workout.totalDurationSecs / 60)}m
+                              {formatDuration(workout.totalDurationSecs || (workout.totalDurationMins ? workout.totalDurationMins * 60 : 0))}
                             </Text>
                           </View>
 
@@ -2698,7 +2735,7 @@ export default function HistoryScreen() {
                                 <View className="bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200 flex-row items-center">
                                   <Ionicons name="time-outline" size={11} color="#2563EB" style={{ marginRight: 3 }} />
                                   <Text className="text-blue-700 font-mono text-[11px] font-black">
-                                    {ex.completedDurationMinutes ?? 0}m
+                                    {formatDuration(ex.completedDurationSeconds || (ex.completedDurationMinutes ? ex.completedDurationMinutes * 60 : 0))}
                                   </Text>
                                 </View>
                               </View>
