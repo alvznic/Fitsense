@@ -976,39 +976,76 @@ export default function HistoryScreen() {
   }, [sessions, currentWeekBounds]);
 
   const groupedWorkouts = useMemo(() => {
-    if (!currentWeekSessions || currentWeekSessions.length === 0) return [];
-
-    const dateMap = new Map<string, any[]>();
-    currentWeekSessions.forEach((s) => {
-      const rawDate = s.completedAt || s.date || s.createdAt;
-      if (!rawDate) return;
-      const d = new Date(rawDate);
-      if (isNaN(d.getTime())) return;
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      const dateKey = `${y}-${m}-${day}`;
-      if (!dateMap.has(dateKey)) {
-        dateMap.set(dateKey, []);
-      }
-      dateMap.get(dateKey)!.push(s);
-    });
-
+    const monday = new Date(currentWeekBounds.startMonday);
+    const dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
     const now = new Date();
     const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const yesterday = new Date(now);
     yesterday.setDate(now.getDate() - 1);
     const yesterdayStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`;
 
-    const sortedDates = Array.from(dateMap.keys()).sort((a, b) => b.localeCompare(a));
+    // Map sessions of current week by target day key
+    const sessionsByDayKey = new Map<string, any[]>();
+    dayNames.forEach((dName) => sessionsByDayKey.set(dName.toLowerCase(), []));
 
-    return sortedDates.map((dateStr) => {
-      const daySessions = dateMap.get(dateStr) || [];
-      const firstSession = daySessions[0];
-      const rawFirstDate = firstSession.completedAt || firstSession.date || firstSession.createdAt;
-      const sDate = rawFirstDate ? new Date(rawFirstDate) : new Date();
-      const weekdayName = sDate.toLocaleDateString('en-US', { weekday: 'long' });
-      const monthDay = sDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    const dayNameList = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+
+    (currentWeekSessions || []).forEach((s) => {
+      let targetDayKey = '';
+
+      // 1. Explicit workoutPlanId
+      if (s.workoutPlanId && workoutPlans && workoutPlans.length > 0) {
+        const matchedPlan = workoutPlans.find((p) => p.id === s.workoutPlanId);
+        if (matchedPlan?.day) {
+          targetDayKey = matchedPlan.day.toLowerCase().trim();
+        }
+      }
+
+      // 2. Exercise name match to plan
+      if (!targetDayKey && workoutPlans && workoutPlans.length > 0 && s.exercises && s.exercises.length > 0) {
+        const exNames = s.exercises.map((e: any) => (e.exerciseName || '').trim().toLowerCase());
+        const planWithEx = workoutPlans.find((p) =>
+          (p.exercises || []).some((e: any) => exNames.includes((e.name || '').trim().toLowerCase()))
+        );
+        if (planWithEx?.day) {
+          targetDayKey = planWithEx.day.toLowerCase().trim();
+        }
+      }
+
+      // 3. scheduledDay property
+      if (!targetDayKey && s.scheduledDay) {
+        targetDayKey = s.scheduledDay.toLowerCase().trim();
+      }
+
+      // 4. Completed day of the week
+      if (!targetDayKey && s.completedAt) {
+        const dayIdx = new Date(s.completedAt).getDay();
+        targetDayKey = dayNameList[dayIdx];
+      }
+
+      if (!targetDayKey) {
+        targetDayKey = 'wednesday';
+      }
+
+      if (!sessionsByDayKey.has(targetDayKey)) {
+        sessionsByDayKey.set(targetDayKey, []);
+      }
+      sessionsByDayKey.get(targetDayKey)!.push(s);
+    });
+
+    const items: any[] = [];
+
+    // Iterate through the 7 days of the active week
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(monday);
+      d.setDate(monday.getDate() + i);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const dayNum = String(d.getDate()).padStart(2, '0');
+      const dateStr = `${y}-${m}-${dayNum}`;
+      const weekdayName = dayNames[i];
+      const dayKey = weekdayName.toLowerCase();
+      const monthDay = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
       let displayDate = `${weekdayName} · ${monthDay}`;
       if (dateStr === todayStr) {
@@ -1017,32 +1054,42 @@ export default function HistoryScreen() {
         displayDate = `Yesterday · ${monthDay}`;
       }
 
-      // Find matching workout plan
-      const plan =
-        workoutPlans.find((p) => p.id === firstSession.workoutPlanId) ||
-        workoutPlans.find((p) => (p.day || '').trim().toLowerCase() === weekdayName.toLowerCase());
+      const plan = workoutPlans?.find((p) => (p.day || '').trim().toLowerCase() === dayKey);
+      const daySessions = sessionsByDayKey.get(dayKey) || [];
 
-      const planName = plan?.name || firstSession.name || `${weekdayName} Routine`;
+      const isScheduled = !!plan;
+      const hasCompletedWorkouts = daySessions.length > 0;
 
-      const prescribedMap = new Map<string, any>();
-      if (plan?.exercises) {
-        plan.exercises.forEach((e: any) => prescribedMap.set((e.name || '').trim().toLowerCase(), e));
+      // Only show days that are either prescribed in plans OR have completed workouts
+      if (!isScheduled && !hasCompletedWorkouts) {
+        continue;
       }
-      daySessions.forEach((s) => {
-        if (s.workoutPlan?.exercises) {
-          s.workoutPlan.exercises.forEach((e: any) => prescribedMap.set((e.name || '').trim().toLowerCase(), e));
-        }
-        if (s.workoutPlanId) {
-          const wp = workoutPlans.find((p) => p.id === s.workoutPlanId);
-          if (wp?.exercises) {
-            wp.exercises.forEach((e: any) => prescribedMap.set((e.name || '').trim().toLowerCase(), e));
-          }
-        }
-      });
-      const prescribedExercises = Array.from(prescribedMap.values());
-      const prescribedCount = prescribedExercises.length;
 
-      // Consolidate exercises executed
+      const planName = plan?.name || (daySessions[0]?.name) || `${weekdayName} Routine`;
+
+      // Build Prescribed Exercises list
+      let prescribedExercises: any[] = [];
+      if (plan?.exercises && plan.exercises.length > 0) {
+        prescribedExercises = plan.exercises.map((e: any) => ({
+          id: e.id,
+          name: e.name,
+          sets: e.sets || 3,
+          reps: e.reps || 10,
+          targetWeight: e.targetWeight,
+          executed: false,
+        }));
+      } else if (daySessions[0]?.workoutPlan?.exercises) {
+        prescribedExercises = daySessions[0].workoutPlan.exercises.map((e: any) => ({
+          id: e.id,
+          name: e.name,
+          sets: e.sets || 3,
+          reps: e.reps || 10,
+          targetWeight: e.targetWeight,
+          executed: false,
+        }));
+      }
+
+      // Consolidate executed exercises
       const exerciseMap = new Map<string, {
         reps: number;
         sets: number;
@@ -1090,7 +1137,7 @@ export default function HistoryScreen() {
         });
       });
 
-      const averageAccuracy = daySessions.length > 0 ? Math.round(totalAccuracySum / daySessions.length) : 85;
+      const averageAccuracy = daySessions.length > 0 ? Math.round(totalAccuracySum / daySessions.length) : 0;
 
       const exercises = Array.from(exerciseMap.entries()).map(([exerciseName, stats]) => {
         const accuracyScore = Math.round(stats.totalAccuracy / stats.count);
@@ -1106,7 +1153,6 @@ export default function HistoryScreen() {
         const targetReps = matchedPex?.reps || 10;
         const targetTotalReps = targetSets * targetReps;
 
-        // Inferred sets from volume (in case multiple sets were reported in one session)
         const inferredSets = targetReps > 0 ? Math.floor(stats.reps / targetReps) : 0;
         const effectiveSets = Math.max(stats.sets, inferredSets);
 
@@ -1118,11 +1164,9 @@ export default function HistoryScreen() {
         let repsCompleted: number;
 
         if (isTargetReached) {
-          // Rule: target being reached is only that matters -> show strictly the required sets and reps
           sets = targetSets;
           repsCompleted = targetReps;
         } else {
-          // Rule: if short, still record according to what is achieved below target, labeled executed
           sets = Math.min(Math.max(1, effectiveSets), targetSets);
           const achievedRepsPerSet = Math.round(stats.reps / Math.max(1, sets));
           repsCompleted = Math.min(Math.max(1, achievedRepsPerSet), targetReps);
@@ -1158,10 +1202,43 @@ export default function HistoryScreen() {
         };
       });
 
+      // Update prescribed exercises with executed telemetry
+      for (const pex of prescribedExercises) {
+        const matchedDone = exercises.find((e) =>
+          !!findMatchingPrescribedExercise([pex], e.exerciseName)
+        );
+        pex.executed = !!matchedDone;
+        const targetSets = pex.sets || 3;
+        const targetReps = pex.reps || 10;
+        const burn = estimateCompletedBurn(
+          pex.name,
+          matchedDone ? matchedDone.sets : 0,
+          targetSets,
+          targetReps
+        );
+        const duration = estimateCompletedDuration(
+          pex.name,
+          matchedDone ? matchedDone.sets : 0,
+          targetSets,
+          targetReps
+        );
+        pex.completedKcal = burn.completedKcal;
+        pex.totalPrescribedKcal = burn.totalPrescribedKcal;
+        pex.completedDurationMinutes = matchedDone
+          ? matchedDone.completedDurationMinutes
+          : duration.completedMinutes;
+        pex.completedDurationSeconds = matchedDone
+          ? matchedDone.completedDurationSeconds
+          : duration.completedSeconds;
+        pex.totalPrescribedDurationMinutes = duration.totalPrescribedMinutes;
+      }
+
       const dayCalculatedKcal = exercises.reduce((sum, ex) => sum + ex.completedKcal, 0);
       const totalEnergyKcal = dayCalculatedKcal > 0
         ? dayCalculatedKcal
-        : daySessions.reduce((acc, s) => acc + (s.energyKcal || 0), 0);
+        : hasCompletedWorkouts
+        ? daySessions.reduce((acc, s) => acc + (s.energyKcal || 0), 0)
+        : prescribedExercises.reduce((sum, p) => sum + (p.totalPrescribedKcal || 0), 0);
 
       const dayCalculatedDurationSecs = exercises.reduce(
         (sum, ex) => sum + (ex.completedDurationSeconds || 0),
@@ -1170,33 +1247,37 @@ export default function HistoryScreen() {
       const totalDurationSecs = dayCalculatedDurationSecs > 0
         ? dayCalculatedDurationSecs
         : daySessions.reduce((acc, s) => acc + (s.durationSecs || 0), 0);
-      const totalDurationMins = Math.max(
-        totalDurationSecs > 0 ? 1 : 0,
-        Math.round(totalDurationSecs / 60)
-      );
+      const totalDurationMins = totalDurationSecs > 0
+        ? Math.max(1, Math.round(totalDurationSecs / 60))
+        : prescribedExercises.reduce((sum, p) => sum + (p.totalPrescribedDurationMinutes || 0), 0);
 
-      const completedCount = prescribedExercises.filter((pex: any) =>
-        exercises.some((e) => !!findMatchingPrescribedExercise([pex], e.exerciseName))
-      ).length;
+      const prescribedCount = prescribedExercises.length;
+      const completedCount = prescribedExercises.filter((pex: any) => pex.executed).length;
 
       const isFullyCompleted = prescribedCount > 0 ? completedCount >= prescribedCount : exercises.length > 0;
 
-      return {
+      items.push({
         dateStr,
         displayDate,
         weekdayName,
+        dayIndex: i + 1,
         planName,
+        isScheduled,
+        hasCompletedWorkouts,
         totalDurationSecs,
         totalDurationMins,
         totalEnergyKcal,
         averageAccuracy,
         exercises,
+        prescribedExercises,
         prescribedCount,
         completedCount,
         isFullyCompleted,
-      };
-    });
-  }, [currentWeekSessions, workoutPlans]);
+      });
+    }
+
+    return items;
+  }, [currentWeekSessions, workoutPlans, currentWeekBounds]);
 
   // Weekly strip for current week (Mon-Sun)
   const currentWeekDays = useMemo(() => {
@@ -1225,7 +1306,8 @@ export default function HistoryScreen() {
         dayNumber: d.getDate(),
         dateStr,
         isToday: dateStr === todayStr,
-        hasWorkout: !!workout,
+        isScheduled: workout ? workout.isScheduled : false,
+        hasWorkout: workout ? workout.hasCompletedWorkouts : false,
         isFullyCompleted: workout ? workout.isFullyCompleted : false,
       };
     });
@@ -1233,8 +1315,9 @@ export default function HistoryScreen() {
 
   // Current week athlete activity metrics strictly based on completed workouts
   const activitySummary = useMemo(() => {
-    const totalWorkouts = groupedWorkouts.length;
-    const totalMins = groupedWorkouts.reduce(
+    const workoutsWithSessions = groupedWorkouts.filter((gw) => gw.hasCompletedWorkouts);
+    const totalWorkouts = workoutsWithSessions.length;
+    const totalMins = workoutsWithSessions.reduce(
       (acc, gw) => acc + (gw.totalDurationMins || Math.round((gw.totalDurationSecs || 0) / 60)),
       0
     );
@@ -2431,6 +2514,8 @@ export default function HistoryScreen() {
                               : 'bg-amber-500'
                             : isSelected
                             ? 'bg-slate-800'
+                            : day.isScheduled
+                            ? 'bg-rose-100 border border-rose-300'
                             : 'bg-slate-200'
                         }`}
                       >
@@ -2441,7 +2526,11 @@ export default function HistoryScreen() {
                         ) : (
                           <Text
                             className={`text-[10px] font-bold ${
-                              isSelected ? 'text-slate-300' : 'text-slate-600'
+                              isSelected
+                                ? 'text-slate-300'
+                                : day.isScheduled
+                                ? 'text-[#8B0000] font-black'
+                                : 'text-slate-600'
                             }`}
                           >
                             {day.dayNumber}
@@ -2574,21 +2663,29 @@ export default function HistoryScreen() {
                           </Text>
                           <View
                             className={`px-2 py-0.5 rounded-full ${
-                              workout.isFullyCompleted
-                                ? 'bg-emerald-50 border border-emerald-200'
-                                : 'bg-amber-50 border border-amber-200'
+                              workout.hasCompletedWorkouts
+                                ? workout.isFullyCompleted
+                                  ? 'bg-emerald-50 border border-emerald-200'
+                                  : 'bg-amber-50 border border-amber-200'
+                                : 'bg-slate-100 border border-slate-200'
                             }`}
                           >
                             <Text
                               className={`text-[9px] font-black uppercase ${
-                                workout.isFullyCompleted ? 'text-emerald-800' : 'text-amber-800'
+                                workout.hasCompletedWorkouts
+                                  ? workout.isFullyCompleted
+                                    ? 'text-emerald-800'
+                                    : 'text-amber-800'
+                                  : 'text-slate-600'
                               }`}
                             >
-                              {workout.prescribedCount > 0
-                                ? workout.isFullyCompleted
-                                  ? `✓ Done (${workout.completedCount}/${workout.prescribedCount})`
-                                  : `In Progress (${workout.completedCount}/${workout.prescribedCount})`
-                                : '✓ Completed'}
+                              {workout.hasCompletedWorkouts
+                                ? workout.prescribedCount > 0
+                                  ? workout.isFullyCompleted
+                                    ? `✓ Done (${workout.completedCount}/${workout.prescribedCount})`
+                                    : `In Progress (${workout.completedCount}/${workout.prescribedCount})`
+                                  : '✓ Completed'
+                                : 'Prescribed · Awaiting Session'}
                             </Text>
                           </View>
                         </View>
@@ -2602,30 +2699,45 @@ export default function HistoryScreen() {
                           <View className="flex-row items-center">
                             <Ionicons name="time-outline" size={12} color="#64748B" style={{ marginRight: 4 }} />
                             <Text className="text-slate-600 text-[11px] font-bold font-mono">
-                              {formatDuration(workout.totalDurationSecs || (workout.totalDurationMins ? workout.totalDurationMins * 60 : 0))}
+                              {workout.hasCompletedWorkouts
+                                ? formatDuration(workout.totalDurationSecs || (workout.totalDurationMins ? workout.totalDurationMins * 60 : 0))
+                                : `~${workout.totalDurationMins || 15}m (est.)`}
                             </Text>
                           </View>
 
                           <View className="flex-row items-center">
                             <Ionicons name="flame-outline" size={12} color="#E61E4D" style={{ marginRight: 4 }} />
                             <Text className="text-slate-600 text-[11px] font-bold font-mono">
-                              {workout.totalEnergyKcal} kcal
+                              {workout.hasCompletedWorkouts
+                                ? `${workout.totalEnergyKcal} kcal`
+                                : `~${workout.totalEnergyKcal || 150} kcal (est.)`}
                             </Text>
                           </View>
 
                           <View className="flex-row items-center">
                             <Ionicons name="fitness-outline" size={12} color="#64748B" style={{ marginRight: 4 }} />
                             <Text className="text-slate-600 text-[11px] font-bold font-mono">
-                              {workout.exercises.length} {workout.exercises.length === 1 ? 'exercise' : 'exercises'}
+                              {workout.hasCompletedWorkouts
+                                ? `${workout.completedCount}/${workout.prescribedCount || workout.exercises.length} Done`
+                                : `${workout.prescribedCount} Prescribed`}
                             </Text>
                           </View>
 
-                          <View className="flex-row items-center">
-                            <Ionicons name="sparkles" size={11} color="#059669" style={{ marginRight: 4 }} />
-                            <Text className="text-emerald-700 text-[11px] font-black font-mono">
-                              {workout.averageAccuracy}% Form
-                            </Text>
-                          </View>
+                          {workout.hasCompletedWorkouts ? (
+                            <View className="flex-row items-center">
+                              <Ionicons name="sparkles" size={11} color="#059669" style={{ marginRight: 4 }} />
+                              <Text className="text-emerald-700 text-[11px] font-black font-mono">
+                                {workout.averageAccuracy}% Form
+                              </Text>
+                            </View>
+                          ) : (
+                            <View className="flex-row items-center">
+                              <Ionicons name="calendar-outline" size={11} color="#64748B" style={{ marginRight: 4 }} />
+                              <Text className="text-slate-500 text-[11px] font-medium font-mono">
+                                Scheduled
+                              </Text>
+                            </View>
+                          )}
                         </View>
                       </View>
 
@@ -2656,24 +2768,30 @@ export default function HistoryScreen() {
                         />
                         <Text className="text-xs font-bold text-[#8B0000]">
                           {isExpanded
-                            ? 'Tap to Collapse Exercises'
-                            : 'Tap to View Executed Exercises'}
+                            ? 'Tap to Collapse'
+                            : workout.hasCompletedWorkouts
+                            ? 'Tap to View Completed & Prescribed Workouts'
+                            : 'Tap to View Prescribed Blueprint'}
                         </Text>
                       </View>
 
                       <Text className="text-[10px] font-bold text-slate-400">
-                        {workout.exercises.length} Exercise{workout.exercises.length === 1 ? '' : 's'}
+                        {workout.hasCompletedWorkouts
+                          ? `${workout.exercises.length} Done · ${workout.prescribedCount} Prescribed`
+                          : `${workout.prescribedCount} Prescribed`}
                       </Text>
                     </TouchableOpacity>
 
                     {/* Expanded Exercises Telemetry */}
                     {isExpanded && (
-                      <View className="px-5 pb-5 pt-3 border-t border-slate-100 gap-2 bg-slate-50/30">
-                        <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider mb-0.5">
-                          EXERCISES EXECUTED ({workout.exercises.length})
-                        </Text>
+                      <View className="px-5 pb-5 pt-3 border-t border-slate-100 gap-3 bg-slate-50/30">
+                        {workout.exercises.length > 0 ? (
+                          <View className="gap-2">
+                            <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider mb-0.5">
+                              WORKOUTS COMPLETED ({workout.exercises.length})
+                            </Text>
 
-                        {workout.exercises.map((ex, exIdx) => (
+                            {workout.exercises.map((ex: any, exIdx: number) => (
                           <View
                             key={exIdx}
                             className="p-3 bg-white rounded-2xl border border-slate-200/80 mb-2 shadow-xs"
@@ -2854,7 +2972,117 @@ export default function HistoryScreen() {
                           </View>
                         ))}
                       </View>
+                    ) : (
+                      <View className="p-4 bg-white rounded-2xl border border-slate-200/80 items-center justify-center my-1 shadow-xs">
+                        <View className="w-10 h-10 rounded-full bg-rose-50 items-center justify-center mb-2 border border-rose-100">
+                          <Ionicons name="barbell-outline" size={20} color="#8B0000" />
+                        </View>
+                        <Text className="text-slate-800 font-extrabold text-xs mb-0.5 text-center">
+                          Awaiting Session for {workout.weekdayName}
+                        </Text>
+                        <Text className="text-slate-400 text-[10px] text-center font-medium mb-3">
+                          Launch this scheduled split routine from the Workouts tab to record your sets.
+                        </Text>
+                        <TouchableOpacity
+                          activeOpacity={0.8}
+                          onPress={() => router.push('/(customers)/(tabs)/workouts')}
+                          className="px-4 py-2 bg-[#8B0000] rounded-full"
+                        >
+                          <Text className="text-white font-black text-[10px] uppercase tracking-wider">
+                            Start Workout Routine
+                          </Text>
+                        </TouchableOpacity>
+                      </View>
                     )}
+
+                    {/* Prescribed Blueprint Section */}
+                    {workout.prescribedExercises && workout.prescribedExercises.length > 0 && (
+                      <View className="mt-2 pt-3 border-t border-slate-200/60">
+                        <View className="flex-row items-center justify-between mb-2">
+                          <View className="flex-row items-center flex-1 mr-2">
+                            <Ionicons name="barbell-outline" size={13} color="#8B0000" style={{ marginRight: 5 }} />
+                            <Text numberOfLines={1} className="text-slate-400 text-[10px] font-black uppercase tracking-wider flex-1">
+                              PRESCRIBED BLUEPRINT ({workout.prescribedExercises.length})
+                            </Text>
+                          </View>
+                          <View className="bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 shrink-0">
+                            <Text className="text-[10px] font-mono font-black text-emerald-800">
+                              {workout.completedCount}/{workout.prescribedCount} Done
+                            </Text>
+                          </View>
+                        </View>
+
+                        <View className="gap-2">
+                          {workout.prescribedExercises.map((pex: any, pIdx: number) => (
+                            <View
+                              key={pIdx}
+                              className={`p-2.5 rounded-xl border flex-row items-center justify-between ${
+                                pex.executed ? 'bg-white border-emerald-200' : 'bg-slate-50/80 border-slate-200'
+                              }`}
+                            >
+                              <View className="flex-row items-center flex-1 mr-2">
+                                <View
+                                  className={`w-5 h-5 rounded-md items-center justify-center mr-2 ${
+                                    pex.executed ? 'bg-emerald-500' : 'bg-slate-200'
+                                  }`}
+                                >
+                                  <Text className={`text-[10px] font-black ${pex.executed ? 'text-white' : 'text-slate-600'}`}>
+                                    {pex.executed ? '✓' : pIdx + 1}
+                                  </Text>
+                                </View>
+                                <View className="flex-1">
+                                  <Text
+                                    numberOfLines={1}
+                                    className={`text-xs font-bold ${
+                                      pex.executed ? 'text-slate-900' : 'text-slate-700'
+                                    }`}
+                                  >
+                                    {pex.name}
+                                  </Text>
+                                  <Text className="text-[10px] font-mono text-slate-400">
+                                    {pex.sets} sets · {pex.reps} reps
+                                  </Text>
+                                </View>
+                              </View>
+
+                              <View className="flex-row items-center gap-1.5 shrink-0">
+                                <View
+                                  className={`px-2 py-0.5 rounded-md border ${
+                                    pex.executed ? 'bg-blue-50 border-blue-200' : 'bg-slate-100 border-slate-200'
+                                  }`}
+                                >
+                                  <Text
+                                    className={`font-mono text-[10px] ${
+                                      pex.executed ? 'text-blue-700 font-black' : 'text-slate-500 font-bold'
+                                    }`}
+                                  >
+                                    {pex.executed
+                                      ? formatDuration(pex.completedDurationSeconds || (pex.completedDurationMinutes ? pex.completedDurationMinutes * 60 : 0))
+                                      : '0m'}
+                                  </Text>
+                                </View>
+
+                                <View
+                                  className={`px-2 py-0.5 rounded-md border ${
+                                    pex.executed ? 'bg-emerald-50 border-emerald-200' : 'bg-slate-100 border-slate-200'
+                                  }`}
+                                >
+                                  <Text
+                                    className={`text-[9px] font-black uppercase ${
+                                      pex.executed ? 'text-emerald-800' : 'text-slate-400'
+                                    }`}
+                                  >
+                                    {pex.executed ? '✓ Done' : 'Prescribed'}
+                                  </Text>
+                                </View>
+                              </View>
+                            </View>
+                          ))}
+                        </View>
+                      </View>
+                    )}
+                  </View>
+                )}
                   </View>
                 );
               })
