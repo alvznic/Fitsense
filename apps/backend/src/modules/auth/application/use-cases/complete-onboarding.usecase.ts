@@ -10,7 +10,7 @@ export class CompleteOnboardingUseCase {
   ) {}
 
   async execute(userId: number, dto: OnboardingDto): Promise<{ success: boolean }> {
-    await this.authRepository.updateCustomerProfile(userId, dto);
+    await this.authRepository.updateCustomerProfile(Number(userId), dto);
     return { success: true };
   }
 }

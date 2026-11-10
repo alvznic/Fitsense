@@ -6,19 +6,23 @@ import {
   ScrollView,
   ActivityIndicator,
   Alert,
+  DeviceEventEmitter,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useOnboarding } from '../../context/OnboardingContext';
 import { api } from '../../services/api';
 import { getUser, saveUser } from '../../services/auth';
 import { OnboardingProgressBar } from '../../components/OnboardingProgressBar';
 import { getLatestScan, ScanResult } from '../../services/bodyScanner';
 
+const ONBOARDING_STORAGE_KEY = '@fitsense_onboarding_draft_v1';
+
 export default function SomatotypeScreen() {
   const router = useRouter();
-  const { data, updateData } = useOnboarding();
+  const { data, updateData, clearData } = useOnboarding();
   const [detectedScan, setDetectedScan] = useState<ScanResult | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -55,10 +59,30 @@ export default function SomatotypeScreen() {
         ? 'Uncalibrated (Scan pending from profile)'
         : 'Optimal Alignment';
 
-      const payload = {
+      // Re-read directly from persistent draft to guarantee complete data assembly
+      let storedDraft: Record<string, any> = {};
+      try {
+        const raw = await AsyncStorage.getItem(ONBOARDING_STORAGE_KEY);
+        if (raw) storedDraft = JSON.parse(raw);
+      } catch (e) {
+        console.warn('Could not read draft cache:', e);
+      }
+
+      const merged = {
+        ...storedDraft,
         ...data,
         somatotype: resolvedSomatotype,
         postureAssessment: postureSummary,
+      };
+
+      // Sanitize numeric inputs so class-validator accepts them cleanly
+      const payload: Record<string, any> = {
+        ...merged,
+        age: merged.age !== undefined && merged.age !== null ? Number(merged.age) : undefined,
+        weight: merged.weight !== undefined && merged.weight !== null ? Number(merged.weight) : undefined,
+        height: merged.height !== undefined && merged.height !== null ? Number(merged.height) : undefined,
+        fitnessLevel: merged.fitnessLevel !== undefined && merged.fitnessLevel !== null ? Number(merged.fitnessLevel) : undefined,
+        commitmentDays: merged.commitmentDays !== undefined && merged.commitmentDays !== null ? Number(merged.commitmentDays) : undefined,
       };
 
       updateData({
@@ -69,21 +93,28 @@ export default function SomatotypeScreen() {
       // 1. Submit final customer profile to backend
       await api.post('/auth/onboarding', payload);
 
-      // 2. Mark onboarding complete in client auth storage
+      // 2. Clear onboarding draft from device storage
+      await clearData();
+
+      // 3. Mark onboarding complete in client auth storage
       const user = await getUser();
       if (user) {
         user.hasCompletedOnboarding = true;
         await saveUser(user);
       }
 
-      // 3. Synthesize first AI personalized workout routine
+      // 4. Force synthesize first AI personalized workout routine with fresh onboarding parameters
       try {
-        await api.post('/workouts/generate');
+        await api.post('/workouts/generate', { forceRegenerate: true });
       } catch (aiErr) {
         console.warn('AI routine synthesis notice:', aiErr);
       }
 
-      // 4. Enter main app dashboard
+      // 5. Notify app tabs to immediately reload profile and workouts
+      DeviceEventEmitter.emit('profile_updated');
+      DeviceEventEmitter.emit('WORKOUTS_UPDATED');
+
+      // 6. Enter main app dashboard
       router.replace('/(customers)/(tabs)');
     } catch (err: any) {
       console.error('Failed to complete onboarding:', err);

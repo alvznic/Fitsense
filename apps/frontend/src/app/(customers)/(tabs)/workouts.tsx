@@ -260,8 +260,14 @@ export default function WorkoutsTabScreen() {
     try {
       setIsLoading(true);
       const [plansRes, profileRes, sessionsRes] = await Promise.all([
-        api.get('/workouts'),
-        api.get('/auth/profile'),
+        api.get('/workouts').catch((e) => {
+          console.warn('Fetch workouts warning:', e);
+          return { data: [] };
+        }),
+        api.get('/auth/profile').catch((e) => {
+          console.warn('Fetch profile in workouts warning:', e);
+          return { data: null };
+        }),
         api.get('/workouts/sessions').catch(() => ({ data: [] })),
       ]);
 

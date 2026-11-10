@@ -8,8 +8,12 @@ export class AuthMapper {
     if (prismaUser.customers && prismaUser.customers.length > 0) {
       const customer = prismaUser.customers[0];
       firstName = customer.firstName;
-      // If equipment is an array with at least one item, onboarding is complete
-      hasCompleted = Array.isArray(customer.equipment) && customer.equipment.length > 0;
+      // If user has recorded somatotype, gender, or equipment, onboarding is complete
+      hasCompleted = Boolean(
+        customer.somatotype ||
+        customer.gender ||
+        (Array.isArray(customer.equipment) && customer.equipment.length > 0)
+      );
     }
     return new AuthUserEntity(
       prismaUser.id,

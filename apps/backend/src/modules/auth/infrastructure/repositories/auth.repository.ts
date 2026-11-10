@@ -73,34 +73,62 @@ export class AuthRepository implements AuthRepositoryInterface {
   }
 
   async updateCustomerProfile(userId: number, data: any): Promise<void> {
-    await this.prisma.customers.updateMany({
-      where: { userid: userId },
-      data: {
-        gender: data.gender,
-        age: data.age,
-        weight: data.weight,
-        weightUnit: data.weightUnit,
-        height: data.height,
-        goal: data.goal,
-        fitnessLevel: data.fitnessLevel,
-        commitmentDays: data.commitmentDays,
-        equipment: data.equipment,
-        availableDays: data.availableDays,
-        injuries: data.injuries,
-        workoutDuration: data.workoutDuration,
-        targetAreas: data.targetAreas,
-        environment: data.environment,
-        dislikes: data.dislikes,
-        pacing: data.pacing,
-        somatotype: data.somatotype,
-        postureAssessment: data.postureAssessment,
-      },
+    const uid = Number(userId);
+    const existing = await this.prisma.customers.findFirst({
+      where: { userid: uid },
     });
+
+    const updatePayload: any = {};
+    if (data.gender !== undefined && data.gender !== null) updatePayload.gender = data.gender;
+    if (data.age !== undefined && data.age !== null) updatePayload.age = Number(data.age);
+    if (data.weight !== undefined && data.weight !== null) updatePayload.weight = Number(data.weight);
+    if (data.weightUnit !== undefined && data.weightUnit !== null) updatePayload.weightUnit = data.weightUnit;
+    if (data.height !== undefined && data.height !== null) updatePayload.height = Number(data.height);
+    if (data.goal !== undefined && data.goal !== null) updatePayload.goal = data.goal;
+    if (data.fitnessLevel !== undefined && data.fitnessLevel !== null) updatePayload.fitnessLevel = Number(data.fitnessLevel);
+    if (data.commitmentDays !== undefined && data.commitmentDays !== null) updatePayload.commitmentDays = Number(data.commitmentDays);
+    if (data.equipment !== undefined && data.equipment !== null) {
+      updatePayload.equipment = Array.isArray(data.equipment) ? data.equipment : [data.equipment];
+    }
+    if (data.availableDays !== undefined && data.availableDays !== null) {
+      updatePayload.availableDays = Array.isArray(data.availableDays) ? data.availableDays : [data.availableDays];
+    }
+    if (data.injuries !== undefined && data.injuries !== null) {
+      updatePayload.injuries = Array.isArray(data.injuries) ? data.injuries : [data.injuries];
+    }
+    if (data.workoutDuration !== undefined && data.workoutDuration !== null) updatePayload.workoutDuration = data.workoutDuration;
+    if (data.targetAreas !== undefined && data.targetAreas !== null) {
+      updatePayload.targetAreas = Array.isArray(data.targetAreas) ? data.targetAreas : [data.targetAreas];
+    }
+    if (data.environment !== undefined && data.environment !== null) updatePayload.environment = data.environment;
+    if (data.dislikes !== undefined && data.dislikes !== null) {
+      updatePayload.dislikes = Array.isArray(data.dislikes) ? data.dislikes : [data.dislikes];
+    }
+    if (data.pacing !== undefined && data.pacing !== null) updatePayload.pacing = data.pacing;
+    if (data.somatotype !== undefined && data.somatotype !== null) updatePayload.somatotype = data.somatotype;
+    if (data.postureAssessment !== undefined && data.postureAssessment !== null) updatePayload.postureAssessment = data.postureAssessment;
+
+    if (existing) {
+      await this.prisma.customers.update({
+        where: { id: existing.id },
+        data: updatePayload,
+      });
+    } else {
+      const user = await this.prisma.user.findUnique({ where: { id: uid } });
+      await this.prisma.customers.create({
+        data: {
+          userid: uid,
+          firstName: user?.email ? user.email.split('@')[0] : 'Fitness',
+          lastName: 'Athlete',
+          ...updatePayload,
+        },
+      });
+    }
   }
 
   async getCustomerProfile(userId: number): Promise<any> {
     const customer = await this.prisma.customers.findFirst({
-      where: { userid: userId },
+      where: { userid: Number(userId) },
     });
     return customer;
   }
