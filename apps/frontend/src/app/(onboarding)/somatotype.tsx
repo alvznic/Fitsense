@@ -153,62 +153,146 @@ export default function SomatotypeScreen() {
         </View>
 
         <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
-          {/* Quick AI Camera Scan Action Card */}
-          <View className="bg-white rounded-2xl p-4 mb-4 border border-rose-100 shadow-sm">
-            <View className="flex-row items-center justify-between mb-2">
-              <View className="flex-row items-center">
-                <View className="w-8 h-8 rounded-xl bg-rose-50 items-center justify-center border border-rose-200/60 mr-2.5">
-                  <Ionicons name="camera-outline" size={17} color="#990F02" />
-                </View>
-                <Text className="text-slate-900 font-black text-sm">
-                  Quick AI Camera Scan
-                </Text>
-              </View>
-              <View className="bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200/50">
-                <Text className="text-[#990F02] text-[10px] font-black uppercase">
-                  Automated
-                </Text>
-              </View>
-            </View>
-
-            <Text className="text-slate-500 text-xs mb-3 leading-4">
-              Uses MediaPipe 3D landmark vision to calculate distance-invariant skeletal ratios and detect posture compensations.
-            </Text>
-
-            {detectedScan ? (
-              <View className="bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 mb-3 flex-row items-center justify-between">
+          {/* AI Camera Scan Action Card */}
+          {detectedScan ? (
+            /* Calibrated Scan Card */
+            <View className="bg-white rounded-2xl p-4 mb-4 border border-emerald-200/80 shadow-xs">
+              {/* Header Status */}
+              <View className="flex-row items-center justify-between mb-3">
                 <View className="flex-row items-center">
-                  <Ionicons name="checkmark-circle" size={18} color="#059669" style={{ marginRight: 6 }} />
+                  <View className="w-8 h-8 rounded-xl bg-emerald-50 items-center justify-center border border-emerald-200 mr-2.5">
+                    <Ionicons name="checkmark-circle" size={18} color="#059669" />
+                  </View>
                   <View>
-                    <Text className="text-emerald-900 font-extrabold text-xs">
-                      Scan Detected: {detectedScan.muscle_metrics.somatotype.split(' ')[0]}
+                    <Text className="text-slate-900 font-extrabold text-sm">
+                      Physique Analyzed
                     </Text>
-                    <Text className="text-emerald-700 text-[10px]">
-                      Posture Score: {detectedScan.posture.score}/100 ({detectedScan.posture.shoulder_status})
+                    <Text className="text-slate-400 text-[10px]">
+                      Calibrated with AI Camera Vision
                     </Text>
                   </View>
                 </View>
+
+                <View className="bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200/70">
+                  <Text className="text-emerald-700 text-[10px] font-black uppercase tracking-wider">
+                    Calibrated
+                  </Text>
+                </View>
+              </View>
+
+              {/* Metrics Grid */}
+              <View className="flex-row gap-2.5 mb-3.5">
+                {/* Detected Somatotype Box */}
+                <View className="flex-1 bg-slate-50 p-3 rounded-xl border border-slate-100">
+                  <Text className="text-slate-400 text-[10px] font-bold uppercase tracking-wider mb-0.5">
+                    Detected Build
+                  </Text>
+                  <Text className="text-slate-900 font-black text-sm">
+                    {detectedScan.muscle_metrics?.somatotype?.split(' ')[0] || selectedSomatotype}
+                  </Text>
+                  <Text className="text-[#990F02] text-[10px] font-semibold mt-0.5" numberOfLines={1}>
+                    Auto-Matched
+                  </Text>
+                </View>
+
+                {/* Posture Score Box */}
+                <View className="flex-1 bg-slate-50 p-3 rounded-xl border border-slate-100">
+                  <Text className="text-slate-400 text-[10px] font-bold uppercase tracking-wider mb-0.5">
+                    Posture Score
+                  </Text>
+                  <Text className="text-slate-900 font-black text-sm">
+                    {detectedScan.posture?.score ?? 85}/100
+                  </Text>
+                  <Text className="text-emerald-600 text-[10px] font-semibold mt-0.5" numberOfLines={1}>
+                    {detectedScan.posture?.shoulder_status || 'Balanced'}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Explanatory Note */}
+              <Text className="text-slate-500 text-[11px] leading-4 mb-3.5">
+                We've calibrated your training split, rest times, and rep targets based on this scan. You can still manually pick another build below.
+              </Text>
+
+              {/* Action Buttons: View Full Report & Retake */}
+              <View className="flex-row items-center gap-2">
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() => router.push({
+                    pathname: '/(customers)/scan/results',
+                    params: { scanId: detectedScan.id },
+                  })}
+                  className="flex-1 bg-slate-900 py-2.5 px-3 rounded-xl flex-row items-center justify-center border border-slate-800"
+                >
+                  <Ionicons name="bar-chart-outline" size={14} color="#FFFFFF" style={{ marginRight: 5 }} />
+                  <Text className="text-white text-xs font-bold">
+                    View Report
+                  </Text>
+                </TouchableOpacity>
+
                 <TouchableOpacity
                   activeOpacity={0.8}
                   onPress={() => router.push('/(customers)/scan/camera')}
-                  className="bg-white px-2 py-1 rounded-lg border border-emerald-300"
+                  className="bg-slate-100 py-2.5 px-3.5 rounded-xl flex-row items-center justify-center border border-slate-200"
                 >
-                  <Text className="text-emerald-800 text-[10px] font-black uppercase">Retake</Text>
+                  <Ionicons name="refresh-outline" size={14} color="#475569" style={{ marginRight: 4 }} />
+                  <Text className="text-slate-700 text-xs font-bold">
+                    Retake Scan
+                  </Text>
                 </TouchableOpacity>
               </View>
-            ) : (
+            </View>
+          ) : (
+            /* Uncalibrated New User Scan Invitation Card */
+            <View className="bg-white rounded-2xl p-4 mb-4 border border-rose-100 shadow-xs">
+              <View className="flex-row items-center justify-between mb-2.5">
+                <View className="flex-row items-center">
+                  <View className="w-9 h-9 rounded-xl bg-rose-50 items-center justify-center border border-rose-200/70 mr-2.5">
+                    <Ionicons name="camera-outline" size={18} color="#990F02" />
+                  </View>
+                  <View>
+                    <Text className="text-slate-900 font-extrabold text-sm">
+                      AI Body Scan
+                    </Text>
+                    <Text className="text-slate-400 text-[10px]">
+                      Camera Biometric Calibration
+                    </Text>
+                  </View>
+                </View>
+                <View className="bg-rose-50 px-2.5 py-0.5 rounded-full border border-rose-200/50">
+                  <Text className="text-[#990F02] text-[10px] font-black uppercase tracking-wider">
+                    Recommended
+                  </Text>
+                </View>
+              </View>
+
+              <Text className="text-slate-600 text-xs mb-3 leading-relaxed">
+                Take a 10-second photo scan to detect your body frame, posture alignment, and shoulder-to-waist ratio. FitSense will tailor your routine automatically.
+              </Text>
+
+              {/* Benefit Badges */}
+              <View className="flex-row flex-wrap gap-1.5 mb-3.5">
+                <View className="bg-slate-50 px-2 py-1 rounded-md border border-slate-100 flex-row items-center">
+                  <Text className="text-slate-600 text-[10px] font-semibold">⚡ Auto-selects build</Text>
+                </View>
+                <View className="bg-slate-50 px-2 py-1 rounded-md border border-slate-100 flex-row items-center">
+                  <Text className="text-slate-600 text-[10px] font-semibold">🛡️ 100% Private & on-device</Text>
+                </View>
+              </View>
+
+              {/* Primary Scan Button */}
               <TouchableOpacity
                 activeOpacity={0.85}
                 onPress={() => router.push('/(customers)/scan/camera')}
-                className="bg-[#11172E] py-2.5 px-4 rounded-xl flex-row items-center justify-center border border-slate-700"
+                className="bg-[#990F02] py-3 px-4 rounded-xl flex-row items-center justify-center shadow-xs"
               >
-                <Ionicons name="scan" size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
+                <Ionicons name="camera" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
                 <Text className="text-white font-extrabold text-xs uppercase tracking-wider">
-                  Open Camera Scanner
+                  Scan My Body with AI
                 </Text>
               </TouchableOpacity>
-            )}
-          </View>
+            </View>
+          )}
 
           {/* Section Divider */}
           <View className="flex-row items-center my-2">
@@ -222,6 +306,10 @@ export default function SomatotypeScreen() {
           {/* Somatotype Cards */}
           {SOMATOTYPE_OPTIONS.map((item) => {
             const isSelected = selectedSomatotype === item.id;
+            const isAiMatch =
+              detectedScan &&
+              detectedScan.muscle_metrics?.somatotype?.toLowerCase().includes(item.id.toLowerCase().slice(0, 4));
+
             return (
               <TouchableOpacity
                 key={item.id}
@@ -249,7 +337,16 @@ export default function SomatotypeScreen() {
                         color={isSelected ? '#990F02' : '#64748B'}
                       />
                     </View>
-                    <Text className="text-slate-900 font-black text-sm">{item.title}</Text>
+                    <View className="flex-row items-center">
+                      <Text className="text-slate-900 font-black text-sm">{item.title}</Text>
+                      {isAiMatch && (
+                        <View className="ml-2 bg-emerald-50 px-1.5 py-0.5 rounded border border-emerald-200">
+                          <Text className="text-emerald-700 text-[9px] font-black uppercase">
+                            AI Match
+                          </Text>
+                        </View>
+                      )}
+                    </View>
                   </View>
 
                   <View

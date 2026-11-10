@@ -1,7 +1,22 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
+import { getUser } from './auth';
 
-const STORAGE_KEY = '@fitsense_body_scans_v1';
+const BASE_STORAGE_KEY = '@fitsense_body_scans_v1';
+
+export const getScopedStorageKey = async (userId?: string | number): Promise<string> => {
+  if (userId) {
+    return `${BASE_STORAGE_KEY}_${userId}`;
+  }
+  try {
+    const user = await getUser();
+    const identifier = user?.id || user?.email;
+    if (identifier) {
+      return `${BASE_STORAGE_KEY}_${identifier}`;
+    }
+  } catch {}
+  return `${BASE_STORAGE_KEY}_guest`;
+};
 
 export interface PostureData {
   score: number;
@@ -213,19 +228,21 @@ export const generateSampleScanResult = async (): Promise<ScanResult> => {
   return sample;
 };
 
-export const saveScanResult = async (result: ScanResult): Promise<void> => {
+export const saveScanResult = async (result: ScanResult, userId?: string | number): Promise<void> => {
   try {
-    const existing = await getScanHistory();
+    const key = await getScopedStorageKey(userId);
+    const existing = await getScanHistory(userId);
     const updated = [result, ...existing];
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    await AsyncStorage.setItem(key, JSON.stringify(updated));
   } catch (err) {
     console.error('[BodyScanner] Failed to save scan to storage:', err);
   }
 };
 
-export const getScanHistory = async (): Promise<ScanResult[]> => {
+export const getScanHistory = async (userId?: string | number): Promise<ScanResult[]> => {
   try {
-    const data = await AsyncStorage.getItem(STORAGE_KEY);
+    const key = await getScopedStorageKey(userId);
+    const data = await AsyncStorage.getItem(key);
     if (!data) return [];
     return JSON.parse(data) as ScanResult[];
   } catch (err) {
@@ -234,24 +251,26 @@ export const getScanHistory = async (): Promise<ScanResult[]> => {
   }
 };
 
-export const getLatestScan = async (): Promise<ScanResult | null> => {
-  const history = await getScanHistory();
+export const getLatestScan = async (userId?: string | number): Promise<ScanResult | null> => {
+  const history = await getScanHistory(userId);
   return history.length > 0 ? history[0] : null;
 };
 
-export const deleteScan = async (scanId: string): Promise<void> => {
+export const deleteScan = async (scanId: string, userId?: string | number): Promise<void> => {
   try {
-    const history = await getScanHistory();
+    const key = await getScopedStorageKey(userId);
+    const history = await getScanHistory(userId);
     const filtered = history.filter((s) => s.id !== scanId);
-    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(filtered));
+    await AsyncStorage.setItem(key, JSON.stringify(filtered));
   } catch (err) {
     console.error('[BodyScanner] Failed to delete scan:', err);
   }
 };
 
-export const clearScanHistory = async (): Promise<void> => {
+export const clearScanHistory = async (userId?: string | number): Promise<void> => {
   try {
-    await AsyncStorage.removeItem(STORAGE_KEY);
+    const key = await getScopedStorageKey(userId);
+    await AsyncStorage.removeItem(key);
   } catch (err) {
     console.error('[BodyScanner] Failed to clear scan history:', err);
   }

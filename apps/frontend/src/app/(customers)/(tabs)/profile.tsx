@@ -15,6 +15,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { api } from '../../../services/api';
 import { removeAuthToken, removeUser } from '../../../services/auth';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getLatestScan, ScanResult } from '../../../services/bodyScanner';
 
 export default function ProfileScreen() {
@@ -86,6 +87,8 @@ export default function ProfileScreen() {
         onPress: async () => {
           await removeAuthToken();
           await removeUser();
+          AsyncStorage.removeItem('@fitsense_body_scans_v1_guest').catch(() => {});
+          AsyncStorage.removeItem('@fitsense_body_scans_v1').catch(() => {});
           router.replace('/(auth)/login');
         }
       }
