@@ -17,7 +17,7 @@ import * as Speech from 'expo-speech';
 import * as Haptics from 'expo-haptics';
 import Svg, { Rect, Ellipse, Line, Circle } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { api } from '../../../services/api';
 import { performBodyScan, generateSampleScanResult } from '../../../services/bodyScanner';
 
@@ -46,6 +46,7 @@ type ScanStep = 'ready' | 'front' | 'side' | 'analyzing';
 
 export default function BodyScanCameraScreen() {
   const router = useRouter();
+  const { fromOnboarding } = useLocalSearchParams<{ fromOnboarding?: string }>();
   const { hasPermission, requestPermission } = useCameraPermission();
 
   const [cameraPosition, setCameraPosition] = useState<'front' | 'back'>('front');
@@ -402,10 +403,14 @@ export default function BodyScanCameraScreen() {
       setAnalysisStep('Generating corrective prehab routines...');
       Speech.speak('Biometric scan complete.', { rate: 1.05 });
 
-      router.replace({
-        pathname: '/(customers)/scan/results',
-        params: { scanId: result.id },
-      });
+      if (fromOnboarding === 'true') {
+        router.replace('/(onboarding)/somatotype');
+      } else {
+        router.replace({
+          pathname: '/(customers)/scan/results',
+          params: { scanId: result.id },
+        });
+      }
     } catch (err: any) {
       console.error('[ScanCamera] Analysis error:', err);
       const detail =
@@ -435,10 +440,14 @@ export default function BodyScanCameraScreen() {
   const handleUseDemoPreview = async () => {
     try {
       const sample = await generateSampleScanResult();
-      router.replace({
-        pathname: '/(customers)/scan/results',
-        params: { scanId: sample.id },
-      });
+      if (fromOnboarding === 'true') {
+        router.replace('/(onboarding)/somatotype');
+      } else {
+        router.replace({
+          pathname: '/(customers)/scan/results',
+          params: { scanId: sample.id },
+        });
+      }
     } catch (e) {
       console.error('[ScanCamera] Demo fallback error:', e);
     }

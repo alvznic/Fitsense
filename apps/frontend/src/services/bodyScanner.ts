@@ -232,32 +232,42 @@ export const generateSampleScanResult = async (): Promise<ScanResult> => {
 export const saveScanResult = async (result: ScanResult, userId?: string | number): Promise<void> => {
   try {
     const key = await getScopedStorageKey(userId);
-    const existing = await getScanHistory(userId);
+    let existing: ScanResult[] = [];
+    try {
+      const raw = await AsyncStorage.getItem(key);
+      if (raw) existing = JSON.parse(raw);
+    } catch {}
+
     const updated = [result, ...existing.filter((s) => s.id !== result.id)];
+    
+    // Save to user-scoped key, legacy key, and global latest key to ensure 100% retrieval reliability
     await AsyncStorage.setItem(key, JSON.stringify(updated));
+    await AsyncStorage.setItem('@fitsense_body_scans_v1_latest', JSON.stringify(result)).catch(() => {});
+    await AsyncStorage.setItem(BASE_STORAGE_KEY, JSON.stringify(updated)).catch(() => {});
   } catch (err) {
     console.error('[BodyScanner] Failed to save scan to storage:', err);
   }
 
-  // Cloud database sync in background
+  // Cloud database sync in background (non-blocking)
   try {
-    await api.post('/scans', {
+    api.post('/scans', {
       scanId: result.id,
       postureScore: result.posture.score,
       postureData: result.posture,
       muscleMetrics: result.muscle_metrics,
       prescriptions: result.prescriptions || [],
       scannedAt: result.scannedAt,
+    }).catch((dbErr) => {
+      console.log('[BodyScanner] Cloud DB sync notice:', dbErr?.message || dbErr);
     });
-  } catch (dbErr) {
-    // Offline or server temporarily unreachable; local storage keeps scan safe
-    console.log('[BodyScanner] Cloud DB sync notice:', dbErr);
-  }
+  } catch {}
 };
 
 export const getScanHistory = async (userId?: string | number): Promise<ScanResult[]> => {
   const key = await getScopedStorageKey(userId);
   let localHistory: ScanResult[] = [];
+
+  // 1. Try user-scoped storage key
   try {
     const data = await AsyncStorage.getItem(key);
     if (data) {
@@ -271,9 +281,36 @@ export const getScanHistory = async (userId?: string | number): Promise<ScanResu
     return localHistory;
   }
 
-  // If local storage is empty, restore history from cloud database
+  // 2. Fallback to guest storage key
   try {
-    const res = await api.get('/scans');
+    const guestData = await AsyncStorage.getItem(`${BASE_STORAGE_KEY}_guest`);
+    if (guestData) {
+      const parsed = JSON.parse(guestData) as ScanResult[];
+      if (parsed.length > 0) return parsed;
+    }
+  } catch {}
+
+  // 3. Fallback to legacy base storage key
+  try {
+    const legacyData = await AsyncStorage.getItem(BASE_STORAGE_KEY);
+    if (legacyData) {
+      const parsed = JSON.parse(legacyData) as ScanResult[];
+      if (parsed.length > 0) return parsed;
+    }
+  } catch {}
+
+  // 4. Fallback to latest scan cache
+  try {
+    const latestData = await AsyncStorage.getItem('@fitsense_body_scans_v1_latest');
+    if (latestData) {
+      const parsed = JSON.parse(latestData) as ScanResult;
+      if (parsed?.id) return [parsed];
+    }
+  } catch {}
+
+  // 5. If local storage is empty, restore history from cloud database
+  try {
+    const res = await api.get('/scans', { timeout: 4000 });
     if (res.data?.data && Array.isArray(res.data.data) && res.data.data.length > 0) {
       const restored: ScanResult[] = res.data.data.map((dbScan: any) => ({
         id: dbScan.scanId || `scan_${dbScan.id}`,
@@ -295,11 +332,22 @@ export const getScanHistory = async (userId?: string | number): Promise<ScanResu
 };
 
 export const getLatestScan = async (userId?: string | number): Promise<ScanResult | null> => {
+  // 1. Check global latest scan cache directly
+  try {
+    const latestData = await AsyncStorage.getItem('@fitsense_body_scans_v1_latest');
+    if (latestData) {
+      const parsed = JSON.parse(latestData) as ScanResult;
+      if (parsed?.id && parsed.posture) return parsed;
+    }
+  } catch {}
+
+  // 2. Check scan history fallbacks
   const history = await getScanHistory(userId);
   if (history.length > 0) return history[0];
 
+  // 3. Cloud database fallback
   try {
-    const res = await api.get('/scans/latest');
+    const res = await api.get('/scans/latest', { timeout: 4000 });
     if (res.data?.data) {
       const dbScan = res.data.data;
       const restored: ScanResult = {

@@ -101,7 +101,7 @@ export default function SomatotypeScreen() {
       'Skip AI Body Scan?',
       'FitSense uses your body scan to automatically calculate posture corrections, rep ranges, and rest intervals. You can still scan anytime from your Profile.',
       [
-        { text: 'Scan Now', style: 'cancel', onPress: () => router.push('/(customers)/scan/camera') },
+        { text: 'Scan Now', style: 'cancel', onPress: () => router.push({ pathname: '/(customers)/scan/camera', params: { fromOnboarding: 'true' } }) },
         {
           text: 'Continue Anyway',
           onPress: () => handleFinishOnboarding('Mesomorph', true),
@@ -201,7 +201,7 @@ export default function SomatotypeScreen() {
                   activeOpacity={0.8}
                   onPress={() => router.push({
                     pathname: '/(customers)/scan/results',
-                    params: { scanId: detectedScan.id },
+                    params: { scanId: detectedScan.id, fromOnboarding: 'true' },
                   })}
                   className="flex-1 bg-slate-900 py-3 px-3 rounded-xl flex-row items-center justify-center border border-slate-800"
                 >
@@ -213,7 +213,7 @@ export default function SomatotypeScreen() {
 
                 <TouchableOpacity
                   activeOpacity={0.8}
-                  onPress={() => router.push('/(customers)/scan/camera')}
+                  onPress={() => router.push({ pathname: '/(customers)/scan/camera', params: { fromOnboarding: 'true' } })}
                   className="bg-slate-100 py-3 px-3.5 rounded-xl flex-row items-center justify-center border border-slate-200"
                 >
                   <Ionicons name="refresh-outline" size={15} color="#475569" style={{ marginRight: 5 }} />
@@ -281,7 +281,7 @@ export default function SomatotypeScreen() {
               {/* Primary Launch Scan CTA */}
               <TouchableOpacity
                 activeOpacity={0.85}
-                onPress={() => router.push('/(customers)/scan/camera')}
+                onPress={() => router.push({ pathname: '/(customers)/scan/camera', params: { fromOnboarding: 'true' } })}
                 className="bg-[#990F02] py-4 px-4 rounded-2xl flex-row items-center justify-center shadow-xs"
               >
                 <Ionicons name="camera" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
@@ -323,7 +323,7 @@ export default function SomatotypeScreen() {
               </TouchableOpacity>
             ) : (
               <TouchableOpacity
-                onPress={() => router.push('/(customers)/scan/camera')}
+                onPress={() => router.push({ pathname: '/(customers)/scan/camera', params: { fromOnboarding: 'true' } })}
                 disabled={isSubmitting}
                 className="bg-[#990F02] rounded-full h-14 px-8 flex-row items-center justify-center shadow-sm flex-1 ml-4"
               >

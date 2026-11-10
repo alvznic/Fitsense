@@ -26,7 +26,7 @@ type ResultsTab = 'joints' | 'proportions' | 'prehab';
 
 export default function BodyScanResultsScreen() {
   const router = useRouter();
-  const { scanId } = useLocalSearchParams<{ scanId?: string }>();
+  const { scanId, fromOnboarding } = useLocalSearchParams<{ scanId?: string; fromOnboarding?: string }>();
 
   const [scan, setScan] = useState<ScanResult | null>(null);
   const [previousScan, setPreviousScan] = useState<ScanResult | null>(null);
@@ -110,13 +110,25 @@ export default function BodyScanResultsScreen() {
         </Text>
         <TouchableOpacity
           activeOpacity={0.85}
-          onPress={() => router.push('/(customers)/scan/camera')}
+          onPress={() => router.push(fromOnboarding === 'true' ? { pathname: '/(customers)/scan/camera', params: { fromOnboarding: 'true' } } : '/(customers)/scan/camera')}
           className="bg-[#8B0000] px-6 py-3.5 rounded-xl mt-6 shadow-sm"
         >
           <Text className="text-white font-black text-xs uppercase tracking-wider">
             Start Body Scan
           </Text>
         </TouchableOpacity>
+
+        {fromOnboarding === 'true' && (
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => router.replace('/(onboarding)/somatotype')}
+            className="bg-slate-200 px-6 py-3 rounded-xl mt-3"
+          >
+            <Text className="text-slate-700 font-bold text-xs uppercase tracking-wider">
+              Return to Onboarding
+            </Text>
+          </TouchableOpacity>
+        )}
       </SafeAreaView>
     );
   }
@@ -146,7 +158,7 @@ export default function BodyScanResultsScreen() {
       <View className="px-6 py-3 flex-row items-center justify-between border-b border-slate-100 bg-[#F8FAFC]">
         <TouchableOpacity
           activeOpacity={0.85}
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/(customers)/(tabs)/profile'))}
+          onPress={() => (fromOnboarding === 'true' ? router.replace('/(onboarding)/somatotype') : router.canGoBack() ? router.back() : router.replace('/(customers)/(tabs)/profile'))}
           className="w-10 h-10 rounded-full bg-white items-center justify-center border border-slate-200 shadow-xs"
         >
           <Ionicons name="arrow-back" size={18} color="#1E293B" />
@@ -718,12 +730,15 @@ export default function BodyScanResultsScreen() {
         {/* Bottom Return Button */}
         <TouchableOpacity
           activeOpacity={0.85}
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/(customers)/(tabs)/profile'))}
-          className="bg-[#8B0000] rounded-xl py-4 items-center shadow-sm mb-4"
+          onPress={() => (fromOnboarding === 'true' ? router.replace('/(onboarding)/somatotype') : router.canGoBack() ? router.back() : router.replace('/(customers)/(tabs)/profile'))}
+          className="bg-[#8B0000] rounded-xl py-4 items-center shadow-sm mb-4 flex-row justify-center"
         >
           <Text className="text-white font-black text-xs uppercase tracking-wider">
-            Done
+            {fromOnboarding === 'true' ? 'Accept Calibration & Complete Onboarding' : 'Done'}
           </Text>
+          {fromOnboarding === 'true' && (
+            <Ionicons name="arrow-forward" size={16} color="white" style={{ marginLeft: 6 }} />
+          )}
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>
