@@ -483,9 +483,27 @@ export default function HistoryScreen() {
 
       // Populate sessions performed during THIS specific week
       for (const s of wGroup.sessions) {
+        const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+        let actualDay = '';
+        if (s.completedAt) {
+          const dayIdx = new Date(s.completedAt).getDay();
+          actualDay = dayNames[dayIdx].toLowerCase();
+        }
+
         let targetDayKey = '';
 
-        if (workoutPlans && workoutPlans.length > 0) {
+        // 1. If session was performed on a specific day, prioritize matching that day's scheduled plan
+        if (actualDay && workoutPlans && workoutPlans.length > 0) {
+          const planForActualDay = workoutPlans.find(
+            (p) => (p.day || '').trim().toLowerCase() === actualDay
+          );
+          if (planForActualDay) {
+            targetDayKey = actualDay;
+          }
+        }
+
+        // 2. Otherwise match by workoutPlanId or scheduledDay
+        if (!targetDayKey && workoutPlans && workoutPlans.length > 0) {
           const matchedPlan = workoutPlans.find(
             (p) =>
               (s.workoutPlanId && s.workoutPlanId === p.id) ||
@@ -497,14 +515,13 @@ export default function HistoryScreen() {
           }
         }
 
-        if (!targetDayKey && s.completedAt) {
-          const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-          const dayIdx = new Date(s.completedAt).getDay();
-          targetDayKey = dayNames[dayIdx].toLowerCase();
+        // 3. Fallback to actual completed day
+        if (!targetDayKey && actualDay) {
+          targetDayKey = actualDay;
         }
 
         if (!targetDayKey) {
-          targetDayKey = 'wednesday';
+          targetDayKey = 'tuesday';
         }
 
         const formattedDayName = targetDayKey.charAt(0).toUpperCase() + targetDayKey.slice(1).toLowerCase();
