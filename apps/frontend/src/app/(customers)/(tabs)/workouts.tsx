@@ -714,6 +714,25 @@ export default function WorkoutsTabScreen() {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     } catch {}
     const newStatus = isCurrentlyDone !== undefined ? !isCurrentlyDone : !completedSets[key];
+
+    if (newStatus && sIdx !== undefined && sIdx > 0 && exercise?.setList) {
+      const firstUnfinishedIdx = exercise.setList.findIndex((_: any, idx: number) => {
+        if (idx >= sIdx) return false;
+        const pKey = `${exercise.id}-${idx}`;
+        const pKeyName = exercise.name ? `${exercise.name}-${idx}` : '';
+        const pKeyModel = exercise.modelId ? `${exercise.modelId}-${idx}` : '';
+        return !completedSets[pKey] && !completedSets[pKeyName] && !completedSets[pKeyModel];
+      });
+      if (firstUnfinishedIdx !== -1) {
+        Alert.alert(
+          'Incomplete Preceding Set',
+          `Please complete Set ${firstUnfinishedIdx + 1} before marking Set ${sIdx + 1} as completed.`,
+          [{ text: 'OK' }]
+        );
+        return;
+      }
+    }
+
     setCompletedSets(prev => ({
       ...prev,
       [key]: newStatus,
@@ -2110,20 +2129,31 @@ export default function WorkoutsTabScreen() {
                               <TouchableOpacity
                                 activeOpacity={0.7}
                                 className="flex-row items-center flex-1"
-                                onPress={() => router.push({
-                                  pathname: '/(customers)/workout/tracker',
-                                  params: { 
-                                    id: exercise.modelId || 'bicep_curl',
-                                    exerciseId: String(exercise.id),
-                                    exerciseName: exercise.name,
-                                    targetReps: String(exercise.reps || 15),
-                                    targetSets: String(exercise.sets || 4),
-                                    setIndex: String(sIdx),
-                                    planId: currentPlan?.id ? String(currentPlan.id) : undefined,
-                                    planName: currentPlan?.name || 'Workout Routine',
-                                    restSecs: String(exercise.restSecs || exercise.restTime || 60),
+                                onPress={() => {
+                                  const firstUnfinishedIdx = exercise.setList.findIndex((_: any, idx: number) => !checkIsSetDone(idx));
+                                  if (firstUnfinishedIdx !== -1 && firstUnfinishedIdx < sIdx) {
+                                    Alert.alert(
+                                      'Incomplete Preceding Set',
+                                      `Please complete Set ${firstUnfinishedIdx + 1} before starting Set ${sIdx + 1}.`,
+                                      [{ text: 'OK' }]
+                                    );
+                                    return;
                                   }
-                                })}
+                                  router.push({
+                                    pathname: '/(customers)/workout/tracker',
+                                    params: { 
+                                      id: exercise.modelId || 'bicep_curl',
+                                      exerciseId: String(exercise.id),
+                                      exerciseName: exercise.name,
+                                      targetReps: String(exercise.reps || 15),
+                                      targetSets: String(exercise.sets || 4),
+                                      setIndex: String(sIdx),
+                                      planId: currentPlan?.id ? String(currentPlan.id) : undefined,
+                                      planName: currentPlan?.name || 'Workout Routine',
+                                      restSecs: String(exercise.restSecs || exercise.restTime || 60),
+                                    }
+                                  });
+                                }}
                               >
                                 <Text className="text-slate-700 font-bold text-sm w-12">
                                   {set.setNumber}

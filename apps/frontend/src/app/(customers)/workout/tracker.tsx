@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { StyleSheet, Text, View, TouchableOpacity, Modal, ScrollView, StatusBar, DeviceEventEmitter } from 'react-native';
+import { StyleSheet, Text, View, TouchableOpacity, Modal, ScrollView, StatusBar, DeviceEventEmitter, Alert } from 'react-native';
 import { Camera, useCameraDevice, useCameraPermission, usePhotoOutput } from 'react-native-vision-camera';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as ImageManipulator from 'expo-image-manipulator';
@@ -11,7 +11,7 @@ import { wsService, FeedbackData } from '../../../services/websocket';
 import { HUD } from '../../../components/HUD';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { markSetCompleted } from '../../../services/workoutChecklist';
+import { markSetCompleted, getCompletedSets } from '../../../services/workoutChecklist';
 import { estimateCompletedBurn } from '../../../services/exerciseCalorie';
 
 // Helper to get exercise details from ID
@@ -349,12 +349,37 @@ export default function WorkoutTrackingScreen() {
     useEffect(() => {
         if (paramSetIndex !== undefined) {
             const parsed = parseInt(paramSetIndex, 10);
-            if (!isNaN(parsed) && parsed !== currentSetIndex) {
-                setCurrentSetIndex(parsed);
-                setIsSetCompleted(false);
+            if (!isNaN(parsed)) {
+                if (parsed > 0) {
+                    getCompletedSets().then(checklist => {
+                        let allowedIndex = parsed;
+                        for (let i = 0; i < parsed; i++) {
+                            const key1 = exerciseId ? `${exerciseId}-${i}` : '';
+                            const key2 = id ? `${id}-${i}` : '';
+                            if ((key1 && !checklist[key1]) || (!key1 && key2 && !checklist[key2])) {
+                                allowedIndex = i;
+                                break;
+                            }
+                        }
+                        if (allowedIndex !== parsed) {
+                            Alert.alert(
+                                'Incomplete Preceding Set',
+                                `Set ${allowedIndex + 1} has not been completed yet. Redirecting to Set ${allowedIndex + 1}.`
+                            );
+                        }
+                        setCurrentSetIndex(allowedIndex);
+                        setIsSetCompleted(false);
+                    }).catch(() => {
+                        setCurrentSetIndex(parsed);
+                        setIsSetCompleted(false);
+                    });
+                } else if (parsed !== currentSetIndex) {
+                    setCurrentSetIndex(parsed);
+                    setIsSetCompleted(false);
+                }
             }
         }
-    }, [paramSetIndex]);
+    }, [paramSetIndex, exerciseId, id]);
     const [setBaseReps, setSetBaseReps] = useState(0);
     const [isSetCompleted, setIsSetCompleted] = useState(false);
     const [totalSessionReps, setTotalSessionReps] = useState(0);
@@ -407,6 +432,7 @@ export default function WorkoutTrackingScreen() {
 
     // Current reps in the active set
     const repsInCurrentSet = Math.max(0, (feedbackData?.reps || 0) - setBaseReps);
+    const isCurrentSetFinished = isSetCompleted || repsInCurrentSet >= targetReps;
 
     // Effective data for HUD (shows reps within this specific set)
     const effectiveFeedbackData = useMemo(() => {
@@ -612,6 +638,15 @@ export default function WorkoutTrackingScreen() {
 
     // Proceed to next set
     const handleNextSet = () => {
+        if (!isSetCompleted && repsInCurrentSet < targetReps) {
+            Alert.alert(
+                'Set Incomplete',
+                `Please finish all ${targetReps} reps of Set ${currentSetIndex + 1} before proceeding to the next set. (Current: ${repsInCurrentSet}/${targetReps} reps)`,
+                [{ text: 'OK' }]
+            );
+            return;
+        }
+
         const activeKey = exerciseId ? `${exerciseId}-${currentSetIndex}` : `${id}-${currentSetIndex}`;
         markSetCompleted(activeKey);
         setSetBaseReps(feedbackData?.reps || 0);
@@ -1714,10 +1749,25 @@ export default function WorkoutTrackingScreen() {
                             )}
                         </View>
 
+                        {/* Incomplete Set Notice */}
+                        {!isCurrentSetFinished && (
+                            <View className="bg-amber-50 rounded-2xl p-4 mb-4 border border-amber-200 flex-row items-center shadow-xs">
+                                <View className="w-9 h-9 rounded-xl bg-amber-100 items-center justify-center mr-3">
+                                    <Ionicons name="alert-circle" size={20} color="#D97706" />
+                                </View>
+                                <View className="flex-1">
+                                    <Text className="text-amber-900 font-extrabold text-xs">Set {currentSetIndex + 1} Incomplete</Text>
+                                    <Text className="text-amber-700 text-[11px] font-medium mt-0.5">
+                                        Completed {repsInCurrentSet} of {targetReps} reps. You must complete all reps before advancing to Set {currentSetIndex + 2}.
+                                    </Text>
+                                </View>
+                            </View>
+                        )}
+
                         {/* 4. Action Buttons */}
                         <View className="mt-1 gap-3">
-                            {/* Proceed to Next Set when more sets remain */}
-                            {currentSetIndex + 1 < totalSets && (
+                            {/* Proceed to Next Set only when more sets remain AND current set is finished */}
+                            {isCurrentSetFinished && currentSetIndex + 1 < totalSets && (
                                 <TouchableOpacity
                                     activeOpacity={0.85}
                                     onPress={() => {
@@ -1733,13 +1783,34 @@ export default function WorkoutTrackingScreen() {
                                 </TouchableOpacity>
                             )}
 
+                            {/* Resume Set button when current set is unfinished */}
+                            {!isCurrentSetFinished && (
+                                <TouchableOpacity
+                                    activeOpacity={0.85}
+                                    onPress={() => {
+                                        setShowSummaryModal(false);
+                                        setIsTracking(true);
+                                        isTrackingRef.current = true;
+                                        if (!currentSetStartTimeRef.current) {
+                                            currentSetStartTimeRef.current = Date.now();
+                                        }
+                                    }}
+                                    className="w-full bg-[#E61E4D] py-4 rounded-2xl items-center justify-center flex-row shadow-sm"
+                                >
+                                    <Ionicons name="play" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
+                                    <Text className="text-white font-black text-xs uppercase tracking-wider">
+                                        RESUME SET {currentSetIndex + 1} ({repsInCurrentSet}/{targetReps} REPS)
+                                    </Text>
+                                </TouchableOpacity>
+                            )}
+
                             <TouchableOpacity
                                 activeOpacity={0.85}
                                 onPress={() => {
                                     setShowSummaryModal(false);
                                     handleSafeBack();
                                 }}
-                                className={`w-full py-4 rounded-2xl items-center justify-center flex-row ${currentSetIndex + 1 < totalSets
+                                className={`w-full py-4 rounded-2xl items-center justify-center flex-row ${isCurrentSetFinished && currentSetIndex + 1 < totalSets
                                     ? 'bg-slate-900'
                                     : 'bg-[#E61E4D] shadow-sm'
                                     }`}
