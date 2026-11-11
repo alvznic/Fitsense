@@ -15,6 +15,13 @@ import * as Haptics from 'expo-haptics';
 import { api } from '../../../services/api';
 import { resolveExerciseWeight } from '../../../services/exerciseWeight';
 import { estimateCompletedBurn, estimateCompletedDuration } from '../../../services/exerciseCalorie';
+import {
+  ViolationSummaryItem,
+  aggregateViolationList,
+  buildViolationDiagnostic,
+  getViolationTotalCount,
+  normalizeViolationList,
+} from '../../../constants/formViolations';
 
 export interface MuscleGroupVolume {
   group: 'Chest' | 'Back' | 'Shoulders' | 'Arms' | 'Legs' | 'Core';
@@ -309,6 +316,7 @@ export default function HistoryScreen() {
   // Activity Feed states
   const [selectedActivityDate, setSelectedActivityDate] = useState<string | null>(null);
   const [expandedWorkoutDate, setExpandedWorkoutDate] = useState<string | null>(null);
+  const [selectedActivitySet, setSelectedActivitySet] = useState<{ cardKey: string; setNumber: number } | null>(null);
 
   // Dedicated scroll refs for smooth, un-conflicted tab switching
   const activityScrollRef = useRef<ScrollView>(null);
@@ -402,7 +410,10 @@ export default function HistoryScreen() {
       sessions: [],
     });
 
-    const exerciseMap = new Map<string, { totalSets: number; totalReps: number; accuracies: number[] }>();
+    const exerciseMap = new Map<
+      string,
+      { totalSets: number; totalReps: number; accuracies: number[]; violationLists: (ViolationSummaryItem[] | null)[]; hasTelemetry: boolean }
+    >();
 
     for (const s of sessions) {
       const sDate = s.completedAt ? new Date(s.completedAt) : (s.date ? new Date(s.date) : new Date());
@@ -426,12 +437,23 @@ export default function HistoryScreen() {
         for (const ex of exList) {
           const exName = ex.exerciseName;
           if (!exerciseMap.has(exName)) {
-            exerciseMap.set(exName, { totalSets: 0, totalReps: 0, accuracies: [] });
+            exerciseMap.set(exName, {
+              totalSets: 0,
+              totalReps: 0,
+              accuracies: [],
+              violationLists: [],
+              hasTelemetry: false,
+            });
           }
           const gEx = exerciseMap.get(exName)!;
           gEx.totalSets += 1;
           gEx.totalReps += ex.repsCompleted || 10;
           gEx.accuracies.push(ex.accuracyScore || s.averageAccuracy || 85);
+          const normalizedSetViolations = normalizeViolationList(ex.violations, exName);
+          if (normalizedSetViolations !== null) {
+            gEx.hasTelemetry = true;
+            gEx.violationLists.push(normalizedSetViolations);
+          }
         }
       }
     }
@@ -881,22 +903,31 @@ export default function HistoryScreen() {
     // 4. Cumulative AI Exercise Mastery Matrix
     const exerciseMastery = Array.from(exerciseMap.entries()).map(([name, data]) => {
       const exAvgAcc = Math.round(data.accuracies.reduce((a, b) => a + b, 0) / data.accuracies.length);
+      const aggregatedViolations = aggregateViolationList(data.violationLists, name);
+      const totalViolations = getViolationTotalCount(aggregatedViolations);
       const status: 'Mastered' | 'Proficient' | 'Needs Focus' =
-        exAvgAcc >= 90 ? 'Mastered' : exAvgAcc >= 75 ? 'Proficient' : 'Needs Focus';
+        data.hasTelemetry
+          ? totalViolations === 0 && exAvgAcc >= 85
+            ? 'Mastered'
+            : totalViolations <= 2 && exAvgAcc >= 75
+            ? 'Proficient'
+            : 'Needs Focus'
+          : exAvgAcc >= 90
+          ? 'Mastered'
+          : exAvgAcc >= 75
+          ? 'Proficient'
+          : 'Needs Focus';
 
       const key = name.toLowerCase().trim();
       const cueObj = MOVEMENT_BIOMECHANICS_MAP[key];
-      let suggestedProgression = '';
-      if (cueObj) {
-        suggestedProgression = status === 'Mastered' ? cueObj.mastered : status === 'Proficient' ? cueObj.proficient : cueObj.needsFocus;
-      } else {
-        suggestedProgression =
-          status === 'Mastered'
-            ? 'Good form! Keep it up! Zero major violations detected.'
-            : status === 'Proficient'
-            ? 'Consistent execution detected. Maintain strict control on every repetition.'
-            : 'Form breakdown detected under fatigue. Maintain strict posture and controlled repetitions.';
-      }
+      const diag = buildViolationDiagnostic(
+        name,
+        aggregatedViolations,
+        data.hasTelemetry,
+        exAvgAcc,
+        cueObj
+      );
+      const suggestedProgression = diag.primaryCue;
 
       const avgReps = data.totalSets > 0 && data.totalReps > 0 ? Math.round(data.totalReps / data.totalSets) : 12;
       const masteryBurn = estimateCompletedBurn(name, data.totalSets, null, avgReps);
@@ -1097,7 +1128,15 @@ export default function HistoryScreen() {
         totalDurationSecs: number;
         count: number;
         workoutExerciseId?: number;
-        setDetails: Array<{ setNumber: number; reps: number; durationSecs?: number; accuracy: number; performedAt?: string }>;
+        hasViolationTelemetry: boolean;
+        setDetails: {
+          setNumber: number;
+          reps: number;
+          durationSecs?: number;
+          accuracy: number;
+          performedAt?: string;
+          violations: ViolationSummaryItem[] | null;
+        }[];
       }>();
       let totalAccuracySum = 0;
 
@@ -1113,7 +1152,15 @@ export default function HistoryScreen() {
             totalDurationSecs: 0,
             count: 0,
             workoutExerciseId: ex.workoutExerciseId,
-            setDetails: [] as Array<{ setNumber: number; reps: number; durationSecs?: number; accuracy: number; performedAt?: string }>,
+            hasViolationTelemetry: false,
+            setDetails: [] as {
+              setNumber: number;
+              reps: number;
+              durationSecs?: number;
+              accuracy: number;
+              performedAt?: string;
+              violations: ViolationSummaryItem[] | null;
+            }[],
           };
           existing.reps += ex.repsCompleted || 0;
           existing.sets += 1;
@@ -1124,6 +1171,11 @@ export default function HistoryScreen() {
             existing.workoutExerciseId = ex.workoutExerciseId;
           }
 
+          const normalizedSetViolations = normalizeViolationList(ex.violations, exName);
+          if (normalizedSetViolations !== null) {
+            existing.hasViolationTelemetry = true;
+          }
+
           const setNum = existing.setDetails.length + 1;
           existing.setDetails.push({
             setNumber: setNum,
@@ -1131,6 +1183,7 @@ export default function HistoryScreen() {
             durationSecs: ex.durationSecs || undefined,
             accuracy: ex.accuracyScore || 85,
             performedAt: ex.createdAt ? new Date(ex.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : undefined,
+            violations: normalizedSetViolations,
           });
 
           exerciseMap.set(exName, existing);
@@ -1142,11 +1195,18 @@ export default function HistoryScreen() {
       const exercises = Array.from(exerciseMap.entries()).map(([exerciseName, stats]) => {
         const accuracyScore = Math.round(stats.totalAccuracy / stats.count);
         const mapEntry = MOVEMENT_BIOMECHANICS_MAP[exerciseName.toLowerCase()];
-        let feedbackCue = 'Great effort! Strict execution and consistent range of motion maintained.';
-        if (mapEntry) {
-          feedbackCue =
-            accuracyScore >= 90 ? mapEntry.mastered : accuracyScore >= 75 ? mapEntry.proficient : mapEntry.needsFocus;
-        }
+        const aggregatedViolations = aggregateViolationList(
+          stats.setDetails.map((s) => s.violations),
+          exerciseName
+        );
+        const diagnostic = buildViolationDiagnostic(
+          exerciseName,
+          aggregatedViolations,
+          stats.hasViolationTelemetry,
+          accuracyScore,
+          mapEntry
+        );
+        const feedbackCue = diagnostic.primaryCue;
 
         const matchedPex = findMatchingPrescribedExercise(prescribedExercises, exerciseName, stats.workoutExerciseId);
         const targetSets = matchedPex?.sets || 3;
@@ -1178,21 +1238,18 @@ export default function HistoryScreen() {
         const actualDurationSecs = stats.totalDurationSecs > 0 ? stats.totalDurationSecs : duration.completedSeconds;
         const actualDurationMins = Math.max(actualDurationSecs > 0 ? 1 : 0, Math.round(actualDurationSecs / 60));
 
-        const formDiagnostic =
-          accuracyScore >= 90
-            ? 'Flawless Form · 0 Violations'
-            : accuracyScore >= 75
-            ? 'Proficient · Minor Deviation'
-            : 'Form Breakdown Detected';
-
         return {
           exerciseName,
           repsCompleted,
           sets,
-          formDiagnostic,
+          formDiagnostic: diagnostic.diagnosticLabel,
+          diagnosticTone: diagnostic.tone,
           isTargetReached,
           accuracyScore,
           feedbackCue,
+          violations: diagnostic.violations,
+          totalViolations: diagnostic.totalViolations,
+          hasViolationTelemetry: stats.hasViolationTelemetry,
           completedKcal: burn.completedKcal,
           totalPrescribedKcal: burn.totalPrescribedKcal,
           completedDurationMinutes: actualDurationMins,
@@ -2791,7 +2848,34 @@ export default function HistoryScreen() {
                               WORKOUTS COMPLETED ({workout.exercises.length})
                             </Text>
 
-                            {workout.exercises.map((ex: any, exIdx: number) => (
+                            {workout.exercises.map((ex: any, exIdx: number) => {
+                              const cardKey = `${workout.dateStr}::${ex.exerciseName}::${exIdx}`;
+                              const selectedSetObj =
+                                selectedActivitySet?.cardKey === cardKey
+                                  ? (ex.setDetails || []).find((s: any) => s.setNumber === selectedActivitySet.setNumber)
+                                  : null;
+                              const activeDiag =
+                                selectedSetObj && Array.isArray(selectedSetObj.violations)
+                                  ? buildViolationDiagnostic(
+                                      ex.exerciseName,
+                                      selectedSetObj.violations,
+                                      true,
+                                      selectedSetObj.accuracy || ex.accuracyScore,
+                                      MOVEMENT_BIOMECHANICS_MAP[ex.exerciseName.toLowerCase()],
+                                      `Set ${selectedSetObj.setNumber}`
+                                    )
+                                  : {
+                                      diagnosticLabel: ex.formDiagnostic,
+                                      tone:
+                                        ex.diagnosticTone ||
+                                        (ex.accuracyScore >= 90 ? 'emerald' : ex.accuracyScore >= 75 ? 'amber' : 'rose'),
+                                      primaryCue: ex.feedbackCue,
+                                      totalViolations: ex.totalViolations || 0,
+                                      violations: ex.violations || [],
+                                      hasTelemetry: !!ex.hasViolationTelemetry,
+                                    };
+
+                              return (
                           <View
                             key={exIdx}
                             className="p-3 bg-white rounded-2xl border border-slate-200/80 mb-2 shadow-xs"
@@ -2801,7 +2885,7 @@ export default function HistoryScreen() {
                               <View className="flex-row items-center flex-1 mr-2">
                                 <View
                                   className={`w-5 h-5 rounded-full items-center justify-center mr-2 ${
-                                    ex.isTargetReached ? 'bg-emerald-500' : 'bg-slate-400'
+                                    ex.isTargetReached ? 'bg-emerald-600' : 'bg-slate-500'
                                   }`}
                                 >
                                   <Text className="text-white text-[10px] font-black">✓</Text>
@@ -2845,7 +2929,7 @@ export default function HistoryScreen() {
 
                                 <View className="bg-rose-50 px-2.5 py-1 rounded-lg border border-rose-200 flex-row items-center">
                                   <Ionicons name="flame" size={11} color="#E11D48" style={{ marginRight: 3 }} />
-                                  <Text className="text-rose-700 font-mono text-[11px] font-black">
+                                  <Text className="text-rose-800 font-mono text-[11px] font-black">
                                     {ex.completedKcal} kcal
                                   </Text>
                                 </View>
@@ -2860,7 +2944,7 @@ export default function HistoryScreen() {
 
                               {ex.isTargetReached ? (
                                 <View className="bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg flex-row items-center shrink-0">
-                                  <Ionicons name="checkmark-circle" size={12} color="#10B981" style={{ marginRight: 3 }} />
+                                  <Ionicons name="checkmark-circle" size={12} color="#059669" style={{ marginRight: 3 }} />
                                   <Text className="text-emerald-800 font-black text-[10px]">
                                     Target Reached
                                   </Text>
@@ -2879,11 +2963,13 @@ export default function HistoryScreen() {
                             {ex.setDetails && ex.setDetails.length > 0 && (
                               <View className="mt-2 pt-2 border-t border-slate-100">
                                 <View className="flex-row items-center justify-between mb-1.5">
-                                  <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
+                                  <Text className="text-slate-500 text-[10px] font-black uppercase tracking-wider">
                                     SET BREAKDOWN & TIME
                                   </Text>
                                   <Text className="text-slate-500 text-[10px] font-bold font-mono">
-                                    {ex.setDetails.length} {ex.setDetails.length === 1 ? 'Set' : 'Sets'} Logged
+                                    {ex.hasViolationTelemetry
+                                      ? `${ex.setDetails.length} ${ex.setDetails.length === 1 ? 'Set' : 'Sets'} (tap to inspect)`
+                                      : `${ex.setDetails.length} ${ex.setDetails.length === 1 ? 'Set' : 'Sets'} Logged`}
                                   </Text>
                                 </View>
 
@@ -2893,13 +2979,19 @@ export default function HistoryScreen() {
                                     const mins = Math.floor(dur / 60);
                                     const secs = dur % 60;
                                     const formattedTime = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+                                    const hasSetViolations = Array.isArray(set.violations);
+                                    const setFaults = hasSetViolations ? getViolationTotalCount(set.violations) : null;
+                                    const isSetSelected =
+                                      selectedActivitySet?.cardKey === cardKey &&
+                                      selectedActivitySet?.setNumber === set.setNumber;
 
-                                    return (
-                                      <View
-                                        key={sIdx}
-                                        className="bg-slate-50 border border-slate-200/90 rounded-xl px-2.5 py-1.5 flex-row items-center"
-                                      >
-                                        <View className="w-5 h-5 rounded-md bg-slate-900 items-center justify-center mr-2">
+                                    const chipBody = (
+                                      <>
+                                        <View
+                                          className={`w-5 h-5 rounded-md items-center justify-center mr-2 ${
+                                            isSetSelected ? 'bg-[#8B0000]' : 'bg-slate-900'
+                                          }`}
+                                        >
                                           <Text className="text-white text-[9px] font-black">
                                             S{set.setNumber}
                                           </Text>
@@ -2908,10 +3000,67 @@ export default function HistoryScreen() {
                                           <Text className="text-slate-800 text-[10px] font-bold">
                                             {set.reps} reps · {set.accuracy}%
                                           </Text>
-                                          <Text className="text-blue-600 text-[10px] font-mono font-black mt-0.5">
-                                            ⏱️ {formattedTime}
-                                          </Text>
+                                          <View className="flex-row items-center gap-1.5 mt-0.5">
+                                            <View className="flex-row items-center">
+                                              <Ionicons name="time-outline" size={10} color="#2563EB" style={{ marginRight: 2 }} />
+                                              <Text className="text-blue-700 text-[10px] font-mono font-black">
+                                                {formattedTime}
+                                              </Text>
+                                            </View>
+                                            {setFaults !== null && (
+                                              <View
+                                                className={`px-1.5 py-0.5 rounded border ${
+                                                  setFaults === 0
+                                                    ? 'bg-emerald-50 border-emerald-200'
+                                                    : 'bg-rose-50 border-rose-200'
+                                                }`}
+                                              >
+                                                <Text
+                                                  className={`text-[9px] font-black ${
+                                                    setFaults === 0 ? 'text-emerald-800' : 'text-rose-800'
+                                                  }`}
+                                                >
+                                                  {setFaults === 0
+                                                    ? '0 faults'
+                                                    : `${setFaults} ${setFaults === 1 ? 'fault' : 'faults'}`}
+                                                </Text>
+                                              </View>
+                                            )}
+                                          </View>
                                         </View>
+                                      </>
+                                    );
+
+                                    if (hasSetViolations) {
+                                      return (
+                                        <TouchableOpacity
+                                          key={sIdx}
+                                          activeOpacity={0.75}
+                                          accessibilityRole="button"
+                                          accessibilityState={{ selected: isSetSelected }}
+                                          onPress={() => {
+                                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+                                            setSelectedActivitySet((prev) =>
+                                              isSetSelected ? null : { cardKey, setNumber: set.setNumber }
+                                            );
+                                          }}
+                                          className={`rounded-xl px-2.5 py-1.5 flex-row items-center border ${
+                                            isSetSelected
+                                              ? 'bg-rose-50/50 border-[#8B0000]'
+                                              : 'bg-slate-50 border-slate-200/90'
+                                          }`}
+                                        >
+                                          {chipBody}
+                                        </TouchableOpacity>
+                                      );
+                                    }
+
+                                    return (
+                                      <View
+                                        key={sIdx}
+                                        className="bg-slate-50 border border-slate-200/90 rounded-xl px-2.5 py-1.5 flex-row items-center"
+                                      >
+                                        {chipBody}
                                       </View>
                                     );
                                   })}
@@ -2919,58 +3068,99 @@ export default function HistoryScreen() {
                               </View>
                             )}
 
-                            {/* Biomechanical Camera Diagnostic Pill */}
-                            <View className="mt-1 flex-row items-center">
-                              <View
-                                className={`px-2 py-0.5 rounded-md flex-row items-center ${
-                                  ex.accuracyScore >= 90
-                                    ? 'bg-emerald-50 border border-emerald-200'
-                                    : ex.accuracyScore >= 75
-                                    ? 'bg-amber-50 border border-amber-200'
-                                    : 'bg-rose-50 border border-rose-200'
-                                }`}
-                              >
-                                <Ionicons
-                                  name={
-                                    ex.accuracyScore >= 90
-                                      ? 'shield-checkmark'
-                                      : ex.accuracyScore >= 75
-                                      ? 'alert-circle-outline'
-                                      : 'warning-outline'
-                                  }
-                                  size={11}
-                                  color={
-                                    ex.accuracyScore >= 90
-                                      ? '#059669'
-                                      : ex.accuracyScore >= 75
-                                      ? '#D97706'
-                                      : '#E11D48'
-                                  }
-                                  style={{ marginRight: 4 }}
-                                />
-                                <Text
-                                  className={`text-[9px] font-black uppercase tracking-wider ${
-                                    ex.accuracyScore >= 90
-                                      ? 'text-emerald-800'
-                                      : ex.accuracyScore >= 75
-                                      ? 'text-amber-800'
-                                      : 'text-rose-800'
+                            {/* Biomechanical Camera Diagnostic Pill & Violation Chips */}
+                            <View className="mt-2 pt-2 border-t border-slate-100">
+                              <View className="flex-row items-center justify-between flex-wrap gap-1.5">
+                                <View
+                                  className={`px-2 py-0.5 rounded-md flex-row items-center ${
+                                    activeDiag.tone === 'emerald'
+                                      ? 'bg-emerald-50 border border-emerald-200'
+                                      : activeDiag.tone === 'amber'
+                                      ? 'bg-amber-50 border border-amber-200'
+                                      : 'bg-rose-50 border border-rose-200'
                                   }`}
                                 >
-                                  {ex.formDiagnostic}
-                                </Text>
+                                  <Ionicons
+                                    name={
+                                      activeDiag.tone === 'emerald'
+                                        ? 'shield-checkmark'
+                                        : activeDiag.tone === 'amber'
+                                        ? 'alert-circle-outline'
+                                        : 'warning-outline'
+                                    }
+                                    size={11}
+                                    color={
+                                      activeDiag.tone === 'emerald'
+                                        ? '#059669'
+                                        : activeDiag.tone === 'amber'
+                                        ? '#B45309'
+                                        : '#BE123C'
+                                    }
+                                    style={{ marginRight: 4 }}
+                                  />
+                                  <Text
+                                    className={`text-[9px] font-black uppercase tracking-wider ${
+                                      activeDiag.tone === 'emerald'
+                                        ? 'text-emerald-800'
+                                        : activeDiag.tone === 'amber'
+                                        ? 'text-amber-800'
+                                        : 'text-rose-800'
+                                    }`}
+                                  >
+                                    {activeDiag.diagnosticLabel}
+                                  </Text>
+                                </View>
+
+                                {selectedSetObj && (
+                                  <TouchableOpacity
+                                    activeOpacity={0.75}
+                                    onPress={() => setSelectedActivitySet(null)}
+                                    className="px-2 py-0.5 rounded-md border border-slate-200 bg-slate-50"
+                                  >
+                                    <Text className="text-[10px] font-bold text-slate-700 underline">
+                                      Show all sets
+                                    </Text>
+                                  </TouchableOpacity>
+                                )}
                               </View>
+
+                              {activeDiag.violations.length > 0 && (
+                                <View className="flex-row flex-wrap gap-1.5 mt-1.5">
+                                  {activeDiag.violations.map((v: ViolationSummaryItem, vIdx: number) => (
+                                    <View
+                                      key={v.key || vIdx}
+                                      className="bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-md"
+                                    >
+                                      <Text className="text-rose-800 text-[10px] font-extrabold">
+                                        {v.title} x{v.count}
+                                      </Text>
+                                    </View>
+                                  ))}
+                                </View>
+                              )}
                             </View>
 
                             {/* Form Feedback Cue */}
-                            <View className="bg-slate-50 p-2 rounded-xl border border-slate-100 mt-1 flex-row items-start">
-                              <Ionicons name="bulb-outline" size={12} color="#8B0000" style={{ marginRight: 5, marginTop: 1 }} />
-                              <Text className="text-slate-600 text-[11px] font-medium flex-1 leading-4">
-                                {ex.feedbackCue}
-                              </Text>
+                            <View className="bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 mt-1.5 flex-row items-start">
+                              <Ionicons name="bulb-outline" size={13} color="#8B0000" style={{ marginRight: 6, marginTop: 1 }} />
+                              {activeDiag.violations.length > 0 ? (
+                                <View className="flex-1 gap-1">
+                                  {activeDiag.violations.map((v: ViolationSummaryItem, cIdx: number) => (
+                                    <Text key={v.key || cIdx} className="text-slate-700 text-[11px] font-medium leading-4">
+                                      <Text className="font-black text-slate-900">{v.title}: </Text>
+                                      {v.feedback}
+                                    </Text>
+                                  ))}
+                                </View>
+                              ) : (
+                                <Text className="text-slate-700 text-[11px] font-medium flex-1 leading-4">
+                                  {activeDiag.primaryCue}
+                                </Text>
+                              )}
                             </View>
                           </View>
-                        ))}
+                              );
+                            })}
                       </View>
                     ) : (
                       <View className="p-4 bg-white rounded-2xl border border-slate-200/80 items-center justify-center my-1 shadow-xs">

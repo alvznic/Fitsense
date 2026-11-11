@@ -89,12 +89,28 @@ export class WorkoutController {
             }
           }
         }
+        const sanitizedViolations = Array.isArray(ex.violations)
+          ? ex.violations
+              .filter((v: any) => v && (v.key || v.title))
+              .slice(0, 20)
+              .map((v: any) => ({
+                key: String(v.key || '')
+                  .toLowerCase()
+                  .trim()
+                  .slice(0, 80),
+                title: String(v.title || v.key || 'Form Violation').slice(0, 120),
+                count: Math.max(1, Math.round(Number(v.count) || 1)),
+                feedback: String(v.feedback || '').slice(0, 240),
+              }))
+          : undefined;
+
         return {
           workoutExerciseId: ex.workoutExerciseId,
           exerciseName: ex.exerciseName || 'Unknown Exercise',
           repsCompleted: cappedReps,
           accuracyScore: ex.accuracyScore || 0,
           durationSecs: ex.durationSecs !== undefined && ex.durationSecs !== null ? Number(ex.durationSecs) : null,
+          ...(sanitizedViolations !== undefined ? { violations: sanitizedViolations } : {}),
         };
       })
     );

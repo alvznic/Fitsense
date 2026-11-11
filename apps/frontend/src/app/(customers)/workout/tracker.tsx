@@ -13,6 +13,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { markSetCompleted, getCompletedSets } from '../../../services/workoutChecklist';
 import { estimateCompletedBurn } from '../../../services/exerciseCalorie';
+import {
+    NON_VIOLATION_LABELS,
+    ViolationSummaryItem,
+    resolveViolationDetails,
+} from '../../../constants/formViolations';
 
 // Helper to get exercise details from ID
 const getExerciseMeta = (id: string) => {
@@ -106,146 +111,7 @@ const defaultRepsMap: Record<string, number> = {
     'calf_raise': 15,
 };
 
-// Trained exercise feedback cues strictly from the AI engine modules (bicep_curl.py, lateral_raise.py, bodyweight_squats.py)
-interface TrainedViolationInfo {
-    title: string;
-    feedback: string;
-}
-
-const TRAINED_VIOLATIONS_MAP: Record<string, TrainedViolationInfo> = {
-    // Lateral Raise (lateral_raise.py)
-    arms_too_high: {
-        title: 'Arms Raised Too High',
-        feedback: "Don't lift higher than your shoulders!",
-    },
-    bent_arms: {
-        title: 'Bent/Flared Arms',
-        feedback: 'Keep your arms down and mostly straight!',
-    },
-    swinging_body: {
-        title: 'Body Swinging',
-        feedback: 'Stop swinging your body!',
-    },
-    leaning_forward: {
-        title: 'Torso Leaning Forward',
-        feedback: "Stand up straight, don't lean forward!",
-    },
-    leaning_backward: {
-        title: 'Torso Leaning Backward',
-        feedback: "Keep your back straight, don't lean backward!",
-    },
-    incomplete_rep: {
-        title: 'Incomplete Repetition',
-        feedback: 'Press all the way up to full lockout!',
-    },
-    crouching: {
-        title: 'Crouching Posture',
-        feedback: "Stand up straight, don't crouch!",
-    },
-
-    // Bicep Curl (bicep_curl.py)
-    elbows_flaring: {
-        title: 'Elbows Flaring Forward/Out',
-        feedback: 'Keep your elbows pinned to your sides!',
-    },
-    bad_posture: {
-        title: 'Posture Breakdown',
-        feedback: 'Stand straight! Keep your chest up!',
-    },
-    shoulder_shrugging: {
-        title: 'Shoulders Shrugging',
-        feedback: 'Keep your shoulders down and relaxed!',
-    },
-    incomplete_curl: {
-        title: 'Incomplete Curl',
-        feedback: 'Curl all the way up!',
-    },
-    incomplete_extension: {
-        title: 'Incomplete Extension',
-        feedback: 'Extend your arms all the way down! And curl the way up',
-    },
-    bad_wrist_posture: {
-        title: 'Bent Wrists',
-        feedback: 'Keep your wrists straight!',
-    },
-    palm_down: {
-        title: 'Palms Downwards',
-        feedback: 'Keep your palms facing UP!',
-    },
-    too_fast: {
-        title: 'Cadence Too Fast',
-        feedback: 'Slow down your reps!',
-    },
-
-    // Dumbbell Shoulder Press (shoulder_press.py)
-    uneven_press: {
-        title: 'Uneven Press',
-        feedback: 'Press both arms evenly together!',
-    },
-    elbows_too_low: {
-        title: 'Elbows Dropped Too Low',
-        feedback: "Don't drop your elbows below chest level!",
-    },
-    incomplete_press: {
-        title: 'Incomplete Lockout',
-        feedback: 'Press all the way up to full lockout!',
-    },
-    back_arched: {
-        title: 'Arched Lower Back',
-        feedback: "Keep your core tight! Don't arch your back.",
-    },
-    elbows_flared: {
-        title: 'Flared Elbows',
-        feedback: 'Keep your elbows slightly in front of you.',
-    },
-
-    // Dumbbell Shrugs (dumbbell_shrugs.py)
-    uneven_shrug: {
-        title: 'Uneven Shrug',
-        feedback: 'Shrug both shoulders up evenly!',
-    },
-
-    // Bodyweight Calf Raises (bodyweight_calf_raises.py)
-    knees_bent: {
-        title: 'Bent Knees',
-        feedback: 'Keep your knees straight! Lift with your calves, not a squat.',
-    },
-
-    // Bodyweight Squats (bodyweight_squats.py)
-    knees_caving: {
-        title: 'Knees Caving In',
-        feedback: 'Push your knees out!',
-    },
-    not_low_enough: {
-        title: 'Insufficient Depth',
-        feedback: 'Squat deeper! Try to break parallel.',
-    },
-    dummy_bad_form: {
-        title: 'Form Breakdown',
-        feedback: 'Bad form detected! Reset posture.',
-    },
-};
-
-const NON_VIOLATION_LABELS = new Set([
-    'good_form',
-    'idling',
-    'lazy_idling',
-    'not_ready',
-    'arms_hidden',
-    'legs_hidden',
-    'down',
-    'up',
-    'idle',
-    'unknown',
-    '',
-]);
-
-export interface ViolationSummaryItem {
-    key: string;
-    title: string;
-    count: number;
-    feedback: string;
-}
+export type { ViolationSummaryItem };
 
 export interface SetResultRecord {
     setNumber: number;
@@ -254,6 +120,7 @@ export interface SetResultRecord {
     durationSecs: number;
     performedAt: string;
     accuracyScore: number;
+    violations?: ViolationSummaryItem[];
 }
 
 export interface PostTrackingSummary {
@@ -316,6 +183,10 @@ export default function WorkoutTrackingScreen() {
     }, [id, exerciseName]);
     const exercise = getExerciseMeta(resolvedModelId);
     const displayName = exerciseName || exercise.title;
+    const resolvedModelIdRef = useRef(resolvedModelId);
+    useEffect(() => {
+        resolvedModelIdRef.current = resolvedModelId;
+    }, [resolvedModelId]);
 
     const handleSafeBack = async () => {
         Speech.stop();
@@ -414,8 +285,21 @@ export default function WorkoutTrackingScreen() {
 
     // Live Tracking Telemetry Accumulators (Strictly from AI engine stream)
     const isTrackingRef = useRef(false);
-    const sessionViolationsRef = useRef<Map<string, { count: number; feedback: string }>>(new Map());
+    const sessionViolationsRef = useRef<Map<string, ViolationSummaryItem>>(new Map());
+    const currentSetViolationsRef = useRef<Map<string, ViolationSummaryItem>>(new Map());
+    const activeViolationStateRef = useRef<Map<string, { isActive: boolean; missFrames: number; lastCountedAt: number }>>(new Map());
     const confidenceSamplesRef = useRef<number[]>([]);
+
+    const snapshotViolationsMap = (source: Map<string, ViolationSummaryItem>): ViolationSummaryItem[] => {
+        return Array.from(source.values())
+            .map((v) => ({ ...v }))
+            .sort((a, b) => b.count - a.count);
+    };
+
+    const resetCurrentSetViolations = () => {
+        currentSetViolationsRef.current.clear();
+        activeViolationStateRef.current.clear();
+    };
 
     const { hasPermission, requestPermission } = useCameraPermission();
     const device = useCameraDevice('front');
@@ -486,12 +370,12 @@ export default function WorkoutTrackingScreen() {
         // Format detected violations strictly based on what was detected during session
         const detectedList: ViolationSummaryItem[] = [];
         sessionViolationsRef.current.forEach((val, key) => {
-            const trained = TRAINED_VIOLATIONS_MAP[key];
+            const resolved = resolveViolationDetails(key, resolvedModelId, val.feedback);
             detectedList.push({
-                key,
-                title: trained?.title || key.replace(/_/g, ' ').toUpperCase(),
+                key: resolved.key,
+                title: resolved.title,
                 count: val.count,
-                feedback: trained?.feedback || val.feedback,
+                feedback: resolved.feedback,
             });
         });
         detectedList.sort((a, b) => b.count - a.count);
@@ -536,7 +420,9 @@ export default function WorkoutTrackingScreen() {
                 durationSecs: setDuration,
                 performedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
                 accuracyScore: 88,
+                violations: snapshotViolationsMap(currentSetViolationsRef.current),
             });
+            resetCurrentSetViolations();
             finalRecords.sort((a, b) => a.setNumber - b.setNumber);
             setRecordsRef.current = finalRecords;
             setSetRecords(finalRecords);
@@ -553,6 +439,7 @@ export default function WorkoutTrackingScreen() {
             repsCompleted: rec.repsCompleted,
             accuracyScore: rec.accuracyScore,
             durationSecs: rec.durationSecs,
+            violations: Array.isArray(rec.violations) ? rec.violations : [],
         }));
 
         try {
@@ -621,6 +508,8 @@ export default function WorkoutTrackingScreen() {
 
         const completedReps = overrideReps !== undefined ? overrideReps : repsInCurrentSet;
         const performedTimeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const completedSetViolations = snapshotViolationsMap(currentSetViolationsRef.current);
+        resetCurrentSetViolations();
 
         const newRecord: SetResultRecord = {
             setNumber: currentSetIndex + 1,
@@ -629,6 +518,7 @@ export default function WorkoutTrackingScreen() {
             durationSecs: setDuration,
             performedAt: performedTimeStr,
             accuracyScore: setAccuracy,
+            violations: completedSetViolations,
         };
 
         const updatedRecords = [
@@ -696,6 +586,8 @@ export default function WorkoutTrackingScreen() {
         restEndTimeRef.current = null;
         setActiveRestDuration(defaultRestSecs);
         currentSetStartTimeRef.current = null;
+        currentSetConfidenceRef.current = [];
+        resetCurrentSetViolations();
         setCurrentSetElapsedSecs(0);
         Speech.speak(`Starting Set ${currentSetIndex + 2}. Target is ${targetReps} reps.`, { rate: 1.1 });
         setCountdown(3);
@@ -772,6 +664,8 @@ export default function WorkoutTrackingScreen() {
                 const setDuration = currentSetStartTimeRef.current
                     ? Math.max(1, Math.round((now - currentSetStartTimeRef.current) / 1000))
                     : Math.max(1, currentSetElapsedSecs);
+                const setViolations = snapshotViolationsMap(currentSetViolationsRef.current);
+                resetCurrentSetViolations();
                 const currentRecord: SetResultRecord = {
                     setNumber: currentSetIndex + 1,
                     repsCompleted: repsInCurrentSet,
@@ -779,6 +673,7 @@ export default function WorkoutTrackingScreen() {
                     durationSecs: setDuration,
                     performedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
                     accuracyScore: 88,
+                    violations: setViolations,
                 };
                 const updated = [
                     ...setRecordsRef.current.filter(r => r.setNumber !== currentRecord.setNumber),
@@ -806,6 +701,8 @@ export default function WorkoutTrackingScreen() {
         setSetRecords([]);
         workoutStartTimeRef.current = null;
         currentSetStartTimeRef.current = null;
+        currentSetConfidenceRef.current = [];
+        resetCurrentSetViolations();
         setCurrentSetElapsedSecs(0);
         setCurrentSetIndex(0);
         setSetBaseReps(feedbackData?.reps || 0);
@@ -832,6 +729,7 @@ export default function WorkoutTrackingScreen() {
             }
             currentSetStartTimeRef.current = now;
             currentSetConfidenceRef.current = [];
+            resetCurrentSetViolations();
             setSessionStartTime(now);
             setCountdown(null);
         }
@@ -855,28 +753,70 @@ export default function WorkoutTrackingScreen() {
                     currentSetConfidenceRef.current.push(data.confidence);
                 }
 
-                // Check for detected form violations from AI Engine
-                const labels: string[] = [];
+                const rawEntries: { label: string; feedback?: string }[] = [];
                 if (Array.isArray(data.raw_labels) && data.raw_labels.length > 0) {
-                    labels.push(...data.raw_labels);
+                    data.raw_labels.forEach((lbl: string, idx: number) => {
+                        rawEntries.push({
+                            label: lbl,
+                            feedback: Array.isArray(data.feedbacks) ? data.feedbacks[idx] : undefined,
+                        });
+                    });
                 } else if (data.raw_label) {
-                    labels.push(data.raw_label);
+                    rawEntries.push({ label: data.raw_label, feedback: data.feedback });
                 }
 
-                labels.forEach((rawL) => {
-                    const normalized = (rawL || '').toLowerCase().trim();
-                    if (normalized && !NON_VIOLATION_LABELS.has(normalized)) {
-                        const trained = TRAINED_VIOLATIONS_MAP[normalized];
-                        const feedbackText =
-                            (Array.isArray(data.feedbacks) && data.feedbacks[0]) ||
-                            data.feedback ||
-                            trained?.feedback ||
-                            'Focus on strict form!';
+                const frameViolations = new Map<string, { title: string; feedback: string }>();
+                rawEntries.forEach(({ label, feedback }) => {
+                    const normalized = (label || '').toLowerCase().trim();
+                    if (normalized && !NON_VIOLATION_LABELS.has(normalized) && !frameViolations.has(normalized)) {
+                        const resolved = resolveViolationDetails(normalized, resolvedModelIdRef.current, feedback);
+                        frameViolations.set(resolved.key, {
+                            title: resolved.title,
+                            feedback: resolved.feedback,
+                        });
+                    }
+                });
 
-                        const existing = sessionViolationsRef.current.get(normalized);
-                        sessionViolationsRef.current.set(normalized, {
-                            count: (existing?.count || 0) + 1,
-                            feedback: feedbackText || trained?.feedback,
+                // Clear violations after 2 clean frames so brief transitions do not double-count one mistake.
+                activeViolationStateRef.current.forEach((state, activeKey) => {
+                    if (!frameViolations.has(activeKey)) {
+                        const missFrames = state.missFrames + 1;
+                        if (missFrames >= 2) {
+                            activeViolationStateRef.current.set(activeKey, {
+                                ...state,
+                                isActive: false,
+                                missFrames,
+                            });
+                        } else {
+                            activeViolationStateRef.current.set(activeKey, { ...state, missFrames });
+                        }
+                    }
+                });
+
+                const now = Date.now();
+                frameViolations.forEach((info, key) => {
+                    const state = activeViolationStateRef.current.get(key);
+                    const shouldCount = !state || !state.isActive || (now - state.lastCountedAt >= 2500);
+                    if (shouldCount) {
+                        activeViolationStateRef.current.set(key, {
+                            isActive: true,
+                            missFrames: 0,
+                            lastCountedAt: now,
+                        });
+                        [currentSetViolationsRef.current, sessionViolationsRef.current].forEach((bucket) => {
+                            const existing = bucket.get(key);
+                            bucket.set(key, {
+                                key,
+                                title: info.title,
+                                count: (existing?.count || 0) + 1,
+                                feedback: info.feedback,
+                            });
+                        });
+                    } else {
+                        activeViolationStateRef.current.set(key, {
+                            isActive: true,
+                            missFrames: 0,
+                            lastCountedAt: state.lastCountedAt,
                         });
                     }
                 });
@@ -1749,7 +1689,7 @@ export default function WorkoutTrackingScreen() {
                                             </View>
                                             <View className="bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full">
                                                 <Text className="text-rose-800 text-[10px] font-black uppercase tracking-wider">
-                                                    {item.count} {item.count === 1 ? 'detection' : 'detections'}
+                                                    {item.count} {item.count === 1 ? 'time' : 'times'}
                                                 </Text>
                                             </View>
                                         </View>
