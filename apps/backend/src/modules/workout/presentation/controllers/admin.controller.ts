@@ -145,7 +145,23 @@ const EXERCISE_ALIASES: Record<string, string> = {
   tricepsdips: 'Triceps Dips',
   tricepsdipsusingasturdychairbench: 'Triceps Dips',
   crunches: 'Crunches',
+  reverselunge: 'Reverse Lunges',
+  reverselunges: 'Reverse Lunges',
+  reverselungesalternatingleg: 'Reverse Lunges',
+  reverselungesalternatinglegs: 'Reverse Lunges',
+  dumbbellbentoverrow: 'Dumbbell Bent-Over Row',
+  dumbbellbentoverrows: 'Dumbbell Bent-Over Row',
+  skullcrusher: 'Skull Crushers',
+  skullcrushers: 'Skull Crushers',
+  forwardlunge: 'Forward Lunges',
+  forwardlunges: 'Forward Lunges',
 };
+
+function parseNumericExerciseId(idStr: string): number | null {
+  const cleaned = String(idStr || '').replace(/^(db|cat|custom)-/i, '').trim();
+  const num = Number(cleaned);
+  return Number.isInteger(num) && num > 0 ? num : null;
+}
 
 function getCanonicalExerciseName(name: string): string {
   const raw = String(name || '').trim();
@@ -227,6 +243,10 @@ function getCanonicalExerciseName(name: string): string {
   if (key.includes('legraise')) return 'Hanging Leg Raises';
   if (key.includes('tricepextension')) return 'Tricep Extensions';
   if (key.includes('glutebridge')) return 'Banded Glute Bridges';
+  if (key.includes('reverselunge')) return 'Reverse Lunges';
+  if (key.includes('dumbbellbentoverrow')) return 'Dumbbell Bent-Over Row';
+  if (key.includes('skullcrusher')) return 'Skull Crushers';
+  if (key.includes('forwardlunge')) return 'Forward Lunges';
 
   return raw.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
@@ -1281,7 +1301,7 @@ export class AdminController {
     const [workoutExercises, exerciseSessions, dbExercises] = await Promise.all([
       this.prisma.workoutExercise.findMany({ select: { name: true } }),
       this.prisma.exerciseSession.findMany({ select: { exerciseName: true } }),
-      this.prisma.exercise.findMany().catch((): any[] => []),
+      this.prisma.exercise.findMany({ orderBy: { id: 'asc' } }).catch((): any[] => []),
     ]);
 
     const usageCountMap: Record<string, number> = {};
@@ -1834,188 +1854,128 @@ export class AdminController {
     });
 
     const catalogKeyMap = new Map<string, any>();
+    const defaultMetaMap = new Map<string, any>();
+    defaultCatalog.forEach((item) => {
+      defaultMetaMap.set(normalizeExerciseKey(item.name), item);
+    });
+
     const result: any[] = [];
 
-    // Build dbExercise lookup map so database IDs are respected and never overridden by hardcoded defaults
-    const dbExerciseMap = new Map<string, any>();
-    dbExercises.forEach((dbEx: any) => {
-      // Filter out duplicate dip entries in step 3
-      const rawNorm = normalizeExerciseKey(dbEx.name);
-      if (rawNorm === 'dip' || rawNorm === 'dips' || rawNorm.includes('chairbench') || rawNorm.includes('sturdychair')) {
-        return;
-      }
-      const k = normalizeExerciseKey(dbEx.name);
-      if (k) dbExerciseMap.set(k, dbEx);
-    });
+    // Dynamic Primary Source: PostgreSQL Database Catalog (prisma.exercise)
+    if (dbExercises.length > 0) {
+      dbExercises.forEach((dbEx: any) => {
+        const canonicalName = dbEx.name?.trim() || '';
+        const key = normalizeExerciseKey(canonicalName);
+        if (!key || catalogKeyMap.has(key)) return;
 
-    // 1. Process Default Catalog
-    const assignedIds = new Set<string>();
-    defaultCatalog.forEach((item) => {
-      const key = normalizeExerciseKey(item.name);
-      if (
-        !AdminController.deletedExerciseKeys.has(key) &&
-        !AdminController.deletedExerciseKeys.has(String(item.id))
-      ) {
-        const dbMatch = dbExerciseMap.get(key);
-        let resolvedId = dbMatch ? dbMatch.id : item.id;
-        if (assignedIds.has(String(resolvedId))) {
-          resolvedId = `cat-${resolvedId}`;
+        // Reconcile stale persistence flag if exercise currently exists in DB
+        if (AdminController.deletedExerciseKeys.has(key)) {
+          AdminController.deletedExerciseKeys.delete(key);
         }
-        assignedIds.add(String(resolvedId));
 
-        catalogKeyMap.set(key, item);
-        const imageUrl = AdminController.exerciseImages[key] || AdminController.exerciseImages[String(resolvedId)] || AdminController.exerciseImages[String(item.id)] || (item as any).imageUrl;
-        const refVideo = AdminController.referenceVideos[key] || AdminController.referenceVideos[String(resolvedId)] || AdminController.referenceVideos[String(item.id)];
-        result.push({
-          ...item,
-          id: resolvedId,
-          imageUrl,
-          videoUrl: refVideo?.url || (item as any).videoUrl,
-          referenceVideo: refVideo,
-          usageCount: usageCountMap[item.name] || 0,
-          datasetCount: datasetCountMap[item.name] || 0,
-        });
-      }
-    });
-
-    // 2. Process Persisted Custom Exercises
-    AdminController.customExercises.forEach((custom) => {
-      const key = normalizeExerciseKey(custom.name);
-      if (
-        !catalogKeyMap.has(key) &&
-        !AdminController.deletedExerciseKeys.has(key) &&
-        !AdminController.deletedExerciseKeys.has(String(custom.id))
-      ) {
-        catalogKeyMap.set(key, custom);
-        let resolvedId = custom.id;
-        if (assignedIds.has(String(resolvedId))) {
-          resolvedId = `custom-${resolvedId}`;
-        }
-        assignedIds.add(String(resolvedId));
-
-        const imageUrl = AdminController.exerciseImages[key] || AdminController.exerciseImages[String(custom.id)] || custom.imageUrl;
-        const refVideo = AdminController.referenceVideos[key] || AdminController.referenceVideos[String(custom.id)];
-        result.push({
-          ...custom,
-          id: resolvedId,
-          imageUrl,
-          videoUrl: refVideo?.url || custom.videoUrl,
-          referenceVideo: refVideo,
-          usageCount: usageCountMap[custom.name] || custom.usageCount || 0,
-          datasetCount: datasetCountMap[custom.name] || 0,
-        });
-      }
-    });
-
-    // 3. Process Exercises from PostgreSQL Database Catalog (prisma.exercise)
-    dbExercises.forEach((dbEx: any) => {
-      const canonicalName = getCanonicalExerciseName(dbEx.name) || dbEx.name;
-      const key = normalizeExerciseKey(canonicalName);
-      if (
-        !catalogKeyMap.has(key) &&
-        !AdminController.deletedExerciseKeys.has(key) &&
-        !AdminController.deletedExerciseKeys.has(String(dbEx.id)) &&
-        canonicalName.trim().length > 0
-      ) {
         catalogKeyMap.set(key, dbEx);
-        let resolvedId = dbEx.id;
-        if (assignedIds.has(String(resolvedId))) {
-          resolvedId = `db-${resolvedId}`;
-        }
-        assignedIds.add(String(resolvedId));
+        const meta = defaultMetaMap.get(key);
+        const resolvedId = dbEx.id;
 
-        const imageUrl = AdminController.exerciseImages[key] || AdminController.exerciseImages[String(dbEx.id)] || dbEx.imageUrl;
-        const refVideo = AdminController.referenceVideos[key] || AdminController.referenceVideos[String(dbEx.id)];
+        const imageUrl =
+          AdminController.exerciseImages[key] ||
+          AdminController.exerciseImages[String(resolvedId)] ||
+          dbEx.imageUrl ||
+          meta?.imageUrl;
+        const refVideo =
+          AdminController.referenceVideos[key] ||
+          AdminController.referenceVideos[String(resolvedId)] ||
+          (dbEx.referenceVideoUrl
+            ? { url: dbEx.referenceVideoUrl, label: 'Good Form', exerciseName: canonicalName }
+            : undefined);
+
+        const primaryMuscles = dbEx.primaryMuscles || meta?.primaryMuscles || 'Primary Muscles';
+        const secondaryMuscles = dbEx.secondaryMuscles || meta?.secondaryMuscles || 'Secondary Stabilizers';
+        const targetMuscle =
+          meta?.targetMuscle ||
+          `${dbEx.primaryMuscles || ''}, ${dbEx.secondaryMuscles || ''}`.replace(/^, |, $/g, '') ||
+          'Full Body';
+
         result.push({
           id: resolvedId,
           name: canonicalName,
-          category: dbEx.category || 'Strength',
-          targetMuscle: `${dbEx.primaryMuscles || ''}, ${dbEx.secondaryMuscles || ''}`.replace(/^, |, $/g, '') || 'Full Body',
-          primaryMuscles: dbEx.primaryMuscles || 'Primary Muscles',
-          secondaryMuscles: dbEx.secondaryMuscles || 'Secondary Stabilizers',
-          equipment: dbEx.equipment || 'General',
-          difficulty: (dbEx.difficulty as any) || 'Beginner',
+          category: dbEx.category || meta?.category || 'Strength',
+          targetMuscle,
+          primaryMuscles,
+          secondaryMuscles,
+          equipment: dbEx.equipment || meta?.equipment || 'General',
+          difficulty: (dbEx.difficulty as any) || meta?.difficulty || 'Beginner',
+          movementType: dbEx.movementType || 'Compound',
           aiStatus: (dbEx.aiStatus as any) || 'Active',
-          description: dbEx.description || '',
-          instructions: dbEx.instructions || 'Perform exercise with controlled cadence, neutral spinal alignment, and steady rhythmic breathing.',
+          hasAiTracking: Boolean(dbEx.hasAiTracking),
+          description: dbEx.description || meta?.description || '',
+          instructions:
+            dbEx.instructions ||
+            meta?.instructions ||
+            'Perform exercise with controlled cadence, neutral spinal alignment, and steady rhythmic breathing.',
           imageUrl,
           videoUrl: refVideo?.url || dbEx.referenceVideoUrl,
           referenceVideo: refVideo,
-          formCues: dbEx.formCues?.length ? dbEx.formCues : ['Maintain neutral spinal alignment', 'Control movement through full range'],
-          commonMistakes: [
+          formCues: dbEx.formCues?.length
+            ? dbEx.formCues
+            : meta?.formCues?.length
+            ? meta.formCues
+            : ['Maintain neutral spinal alignment', 'Control movement through full range'],
+          commonMistakes: meta?.commonMistakes || [
             { name: 'Excessive Momentum', description: 'Using body swing rather than isolated muscle contraction', severity: 'Medium' as const, detectionStatus: 'Active' as const },
             { name: 'Compromised Joint Alignment', description: 'Joint deviation under heavy loads', severity: 'High' as const, detectionStatus: 'Active' as const }
           ],
           usageCount: usageCountMap[canonicalName] || 0,
           datasetCount: datasetCountMap[canonicalName] || 0,
         });
-      }
-    });
-
-    // 4. Process Non-Catalog exercises from DB usage
-    let nextId = 100;
-    for (const [canonicalName, count] of Object.entries(usageCountMap)) {
-      // Filter out duplicate dip entries in step 4
-      const rawNorm = normalizeExerciseKey(canonicalName);
-      if (rawNorm === 'dip' || rawNorm === 'dips' || rawNorm.includes('chairbench') || rawNorm.includes('sturdychair')) {
-        continue;
-      }
-      const key = normalizeExerciseKey(canonicalName);
-      if (
-        !catalogKeyMap.has(key) &&
-        !AdminController.deletedExerciseKeys.has(key) &&
-        canonicalName.trim().length > 0
-      ) {
-        catalogKeyMap.set(key, true);
-        const imageUrl = AdminController.exerciseImages[key] || undefined;
-        const refVideo = AdminController.referenceVideos[key];
-        while (assignedIds.has(String(nextId))) {
-          nextId++;
+      });
+    } else {
+      // Offline fallback if PostgreSQL catalog is completely uninitialized/empty
+      defaultCatalog.forEach((item) => {
+        const key = normalizeExerciseKey(item.name);
+        if (
+          !AdminController.deletedExerciseKeys.has(key) &&
+          !AdminController.deletedExerciseKeys.has(String(item.id))
+        ) {
+          catalogKeyMap.set(key, item);
+          const imageUrl = AdminController.exerciseImages[key] || AdminController.exerciseImages[String(item.id)] || (item as any).imageUrl;
+          const refVideo = AdminController.referenceVideos[key] || AdminController.referenceVideos[String(item.id)];
+          result.push({
+            ...item,
+            hasAiTracking: item.aiStatus === 'Active',
+            imageUrl,
+            videoUrl: refVideo?.url || (item as any).videoUrl,
+            referenceVideo: refVideo,
+            usageCount: usageCountMap[item.name] || 0,
+            datasetCount: datasetCountMap[item.name] || 0,
+          });
         }
-        const nonCatId = nextId++;
-        assignedIds.add(String(nonCatId));
-        result.push({
-          id: nonCatId,
-          name: canonicalName,
-          category: 'Strength' as const,
-          targetMuscle: 'Various Muscles',
-          primaryMuscles: 'Target Muscle Group',
-          secondaryMuscles: 'Stabilizers',
-          equipment: 'General',
-          difficulty: 'Intermediate' as const,
-          aiStatus: 'Active' as const,
-          description: `Custom exercise sequence configured for athlete workout plans.`,
-          instructions: 'Perform exercise with controlled cadence, neutral spinal alignment, and steady rhythmic breathing.',
-          imageUrl,
-          videoUrl: refVideo?.url,
-          referenceVideo: refVideo,
-          formCues: [
-            'Maintain neutral spinal alignment',
-            'Controlled 2-3 second eccentric tempo',
-            'Smooth uninterrupted breathing cadence'
-          ],
-          commonMistakes: [
-            { name: 'Excessive Momentum', description: 'Using body swing rather than isolated muscle contraction', severity: 'Medium' as const, detectionStatus: 'Active' as const },
-            { name: 'Compromised Joint Alignment', description: 'Joint deviation under heavy loads', severity: 'High' as const, detectionStatus: 'Active' as const }
-          ],
-          usageCount: count,
-          datasetCount: datasetCountMap[canonicalName] || 0,
-        });
-      }
+      });
+
+      AdminController.customExercises.forEach((custom) => {
+        const key = normalizeExerciseKey(custom.name);
+        if (
+          !catalogKeyMap.has(key) &&
+          !AdminController.deletedExerciseKeys.has(key) &&
+          !AdminController.deletedExerciseKeys.has(String(custom.id))
+        ) {
+          catalogKeyMap.set(key, custom);
+          const imageUrl = AdminController.exerciseImages[key] || AdminController.exerciseImages[String(custom.id)] || custom.imageUrl;
+          const refVideo = AdminController.referenceVideos[key] || AdminController.referenceVideos[String(custom.id)];
+          result.push({
+            ...custom,
+            hasAiTracking: custom.aiStatus === 'Active',
+            imageUrl,
+            videoUrl: refVideo?.url || custom.videoUrl,
+            referenceVideo: refVideo,
+            usageCount: usageCountMap[custom.name] || custom.usageCount || 0,
+            datasetCount: datasetCountMap[custom.name] || 0,
+          });
+        }
+      });
     }
 
-    // 5. Strictly deduplicate result by canonical key
-    const seen = new Set<string>();
-    const deduplicatedResult: any[] = [];
-    result.forEach((item) => {
-      const key = normalizeExerciseKey(item.name);
-      if (!seen.has(key)) {
-        seen.add(key);
-        deduplicatedResult.push(item);
-      }
-    });
-
-    return deduplicatedResult;
+    return result;
   }
 
   // ── POST /admin/exercises ─────────────────────────────────────────────────────
@@ -2030,7 +1990,9 @@ export class AdminController {
       secondaryMuscles?: string;
       equipment?: string;
       difficulty?: 'Beginner' | 'Intermediate' | 'Advanced';
+      movementType?: string;
       aiStatus?: 'Active' | 'Training' | 'No Model' | 'Failed';
+      hasAiTracking?: boolean;
       description?: string;
       instructions?: string;
       imageUrl?: string;
@@ -2052,6 +2014,9 @@ export class AdminController {
 
     const canonicalName = getCanonicalExerciseName(body.name);
     const key = normalizeExerciseKey(canonicalName);
+    const aiStatus = body.aiStatus || 'Active';
+    const hasAiTracking =
+      body.hasAiTracking !== undefined ? body.hasAiTracking : aiStatus === 'Active';
 
     if (body.imageUrl) {
       AdminController.exerciseImages[key] = body.imageUrl;
@@ -2074,7 +2039,9 @@ export class AdminController {
       secondaryMuscles: body.secondaryMuscles || 'Secondary Stabilizers',
       equipment: body.equipment || 'Bodyweight',
       difficulty: body.difficulty || 'Beginner',
-      aiStatus: body.aiStatus || 'Active',
+      movementType: body.movementType || 'Compound',
+      aiStatus,
+      hasAiTracking,
       description: body.description || '',
       instructions: body.instructions || '',
       imageUrl: body.imageUrl,
@@ -2085,6 +2052,45 @@ export class AdminController {
       usageCount: 0,
     };
 
+    // Sync to PostgreSQL Exercise catalog first so Admin receives the real database ID
+    try {
+      const dbRecord = await this.prisma.exercise.upsert({
+        where: { name: canonicalName },
+        update: {
+          category: newExercise.category,
+          primaryMuscles: newExercise.primaryMuscles,
+          secondaryMuscles: newExercise.secondaryMuscles,
+          equipment: newExercise.equipment,
+          difficulty: newExercise.difficulty,
+          movementType: newExercise.movementType,
+          aiStatus: newExercise.aiStatus,
+          description: newExercise.description,
+          instructions: newExercise.instructions,
+          imageUrl: newExercise.imageUrl,
+          formCues: newExercise.formCues,
+          hasAiTracking,
+        },
+        create: {
+          name: canonicalName,
+          category: newExercise.category,
+          primaryMuscles: newExercise.primaryMuscles,
+          secondaryMuscles: newExercise.secondaryMuscles,
+          equipment: newExercise.equipment,
+          difficulty: newExercise.difficulty,
+          movementType: newExercise.movementType,
+          aiStatus: newExercise.aiStatus,
+          description: newExercise.description,
+          instructions: newExercise.instructions,
+          imageUrl: newExercise.imageUrl,
+          formCues: newExercise.formCues,
+          hasAiTracking,
+        },
+      });
+      newExercise.id = dbRecord.id;
+    } catch (e) {
+      console.warn('Could not upsert exercise to database:', e);
+    }
+
     if (existingIdx >= 0) {
       AdminController.customExercises[existingIdx] = {
         ...AdminController.customExercises[existingIdx],
@@ -2094,40 +2100,6 @@ export class AdminController {
       AdminController.customExercises.push(newExercise);
     }
     AdminController.savePersistence();
-
-    // Sync to PostgreSQL Exercise catalog so the AI Workout Planner recognizes it immediately
-    try {
-      await this.prisma.exercise.upsert({
-        where: { name: canonicalName },
-        update: {
-          category: newExercise.category,
-          primaryMuscles: newExercise.primaryMuscles,
-          secondaryMuscles: newExercise.secondaryMuscles,
-          equipment: newExercise.equipment,
-          difficulty: newExercise.difficulty,
-          aiStatus: newExercise.aiStatus,
-          description: newExercise.description,
-          instructions: newExercise.instructions,
-          imageUrl: newExercise.imageUrl,
-          hasAiTracking: true,
-        },
-        create: {
-          name: canonicalName,
-          category: newExercise.category,
-          primaryMuscles: newExercise.primaryMuscles,
-          secondaryMuscles: newExercise.secondaryMuscles,
-          equipment: newExercise.equipment,
-          difficulty: newExercise.difficulty,
-          aiStatus: newExercise.aiStatus,
-          description: newExercise.description,
-          instructions: newExercise.instructions,
-          imageUrl: newExercise.imageUrl,
-          hasAiTracking: true,
-        },
-      });
-    } catch (e) {
-      console.warn('Could not upsert exercise to database:', e);
-    }
 
     return newExercise;
   }
@@ -2145,7 +2117,9 @@ export class AdminController {
       secondaryMuscles?: string;
       equipment?: string;
       difficulty?: 'Beginner' | 'Intermediate' | 'Advanced';
+      movementType?: string;
       aiStatus?: 'Active' | 'Training' | 'No Model' | 'Failed';
+      hasAiTracking?: boolean;
       description?: string;
       instructions?: string;
       imageUrl?: string;
@@ -2160,34 +2134,68 @@ export class AdminController {
   ) {
     await this.assertAdmin(req);
     AdminController.loadPersistence();
-    const exerciseId = Number(idStr);
+    const parsedId = parseNumericExerciseId(idStr);
+
+    let existingDb: any = null;
+    if (parsedId !== null) {
+      existingDb = await this.prisma.exercise.findUnique({ where: { id: parsedId } }).catch(() => null);
+    }
+    if (!existingDb && body.name) {
+      const candidate = getCanonicalExerciseName(body.name);
+      existingDb = await this.prisma.exercise
+        .findFirst({
+          where: {
+            OR: [
+              { name: { equals: candidate, mode: 'insensitive' } },
+              { name: { equals: body.name, mode: 'insensitive' } },
+            ],
+          },
+        })
+        .catch(() => null);
+    }
 
     const existingIdx = AdminController.customExercises.findIndex(
-      (c) => c.id === exerciseId || normalizeExerciseKey(c.name) === normalizeExerciseKey(idStr)
+      (c) => (parsedId !== null && Number(c.id) === parsedId) || normalizeExerciseKey(c.name) === normalizeExerciseKey(idStr)
     );
 
-    const key = normalizeExerciseKey(body.name || idStr);
+    const resolvedName = body.name
+      ? getCanonicalExerciseName(body.name)
+      : existingDb?.name || (existingIdx >= 0 ? AdminController.customExercises[existingIdx].name : undefined);
+    const key = normalizeExerciseKey(resolvedName || idStr);
+
     if (body.imageUrl !== undefined) {
       AdminController.exerciseImages[key] = body.imageUrl;
       AdminController.exerciseImages[String(idStr)] = body.imageUrl;
     }
 
-    const updated = {
-      id: exerciseId || Date.now(),
-      name: body.name ? getCanonicalExerciseName(body.name) : undefined,
-      category: body.category,
-      primaryMuscles: body.primaryMuscles,
-      secondaryMuscles: body.secondaryMuscles,
-      equipment: body.equipment,
-      difficulty: body.difficulty,
-      aiStatus: body.aiStatus,
-      description: body.description,
-      instructions: body.instructions,
-      imageUrl: body.imageUrl,
-      formCues: body.formCues,
-      commonMistakes: body.commonMistakes,
+    const hasAiTracking =
+      body.hasAiTracking !== undefined
+        ? body.hasAiTracking
+        : body.aiStatus !== undefined
+        ? body.aiStatus === 'Active'
+        : undefined;
+
+    const updated: Record<string, any> = {
+      id: existingDb?.id ?? parsedId ?? Date.now(),
+      ...(resolvedName ? { name: resolvedName } : {}),
+      ...(body.category !== undefined ? { category: body.category } : {}),
+      ...(body.primaryMuscles !== undefined ? { primaryMuscles: body.primaryMuscles } : {}),
+      ...(body.secondaryMuscles !== undefined ? { secondaryMuscles: body.secondaryMuscles } : {}),
+      ...(body.equipment !== undefined ? { equipment: body.equipment } : {}),
+      ...(body.difficulty !== undefined ? { difficulty: body.difficulty } : {}),
+      ...(body.movementType !== undefined ? { movementType: body.movementType } : {}),
+      ...(body.aiStatus !== undefined ? { aiStatus: body.aiStatus } : {}),
+      ...(hasAiTracking !== undefined ? { hasAiTracking } : {}),
+      ...(body.description !== undefined ? { description: body.description } : {}),
+      ...(body.instructions !== undefined ? { instructions: body.instructions } : {}),
+      ...(body.imageUrl !== undefined ? { imageUrl: body.imageUrl } : {}),
+      ...(body.formCues !== undefined ? { formCues: body.formCues } : {}),
+      ...(body.commonMistakes !== undefined ? { commonMistakes: body.commonMistakes } : {}),
     };
 
+    if (key) {
+      AdminController.deletedExerciseKeys.delete(key);
+    }
     if (existingIdx >= 0) {
       AdminController.customExercises[existingIdx] = {
         ...AdminController.customExercises[existingIdx],
@@ -2198,35 +2206,51 @@ export class AdminController {
 
     // Sync updated fields to PostgreSQL Exercise catalog
     try {
-      const canonicalName = getCanonicalExerciseName(body.name || (existingIdx >= 0 ? AdminController.customExercises[existingIdx].name : idStr));
-      await this.prisma.exercise.upsert({
-        where: { name: canonicalName },
-        update: {
-          category: updated.category || 'Strength',
-          primaryMuscles: updated.primaryMuscles,
-          secondaryMuscles: updated.secondaryMuscles,
-          equipment: updated.equipment || 'Bodyweight',
-          difficulty: updated.difficulty || 'Beginner',
-          aiStatus: updated.aiStatus || 'Active',
-          description: updated.description,
-          instructions: updated.instructions,
-          imageUrl: updated.imageUrl,
-          hasAiTracking: true,
-        },
-        create: {
-          name: canonicalName,
-          category: updated.category || 'Strength',
-          primaryMuscles: updated.primaryMuscles,
-          secondaryMuscles: updated.secondaryMuscles,
-          equipment: updated.equipment || 'Bodyweight',
-          difficulty: updated.difficulty || 'Beginner',
-          aiStatus: updated.aiStatus || 'Active',
-          description: updated.description,
-          instructions: updated.instructions,
-          imageUrl: updated.imageUrl,
-          hasAiTracking: true,
-        },
-      });
+      const dbUpdateData: Record<string, any> = {};
+      if (resolvedName && existingDb && resolvedName !== existingDb.name) dbUpdateData.name = resolvedName;
+      if (body.category !== undefined) dbUpdateData.category = body.category;
+      if (body.primaryMuscles !== undefined) dbUpdateData.primaryMuscles = body.primaryMuscles;
+      if (body.secondaryMuscles !== undefined) dbUpdateData.secondaryMuscles = body.secondaryMuscles;
+      if (body.equipment !== undefined) dbUpdateData.equipment = body.equipment;
+      if (body.difficulty !== undefined) dbUpdateData.difficulty = body.difficulty;
+      if (body.movementType !== undefined) dbUpdateData.movementType = body.movementType;
+      if (body.aiStatus !== undefined) dbUpdateData.aiStatus = body.aiStatus;
+      if (hasAiTracking !== undefined) dbUpdateData.hasAiTracking = hasAiTracking;
+      if (body.description !== undefined) dbUpdateData.description = body.description;
+      if (body.instructions !== undefined) dbUpdateData.instructions = body.instructions;
+      if (body.imageUrl !== undefined) dbUpdateData.imageUrl = body.imageUrl;
+      if (body.formCues !== undefined) dbUpdateData.formCues = body.formCues;
+
+      if (existingDb) {
+        const saved = await this.prisma.exercise.update({
+          where: { id: existingDb.id },
+          data: dbUpdateData,
+        });
+        updated.id = saved.id;
+        updated.hasAiTracking = saved.hasAiTracking;
+      } else if (resolvedName) {
+        const saved = await this.prisma.exercise.upsert({
+          where: { name: resolvedName },
+          update: dbUpdateData,
+          create: {
+            name: resolvedName,
+            category: body.category || 'Strength',
+            primaryMuscles: body.primaryMuscles,
+            secondaryMuscles: body.secondaryMuscles,
+            equipment: body.equipment || 'Bodyweight',
+            difficulty: body.difficulty || 'Beginner',
+            movementType: body.movementType || 'Compound',
+            aiStatus: body.aiStatus || 'Active',
+            description: body.description,
+            instructions: body.instructions,
+            imageUrl: body.imageUrl,
+            formCues: body.formCues || [],
+            hasAiTracking: hasAiTracking !== undefined ? hasAiTracking : (body.aiStatus || 'Active') === 'Active',
+          },
+        });
+        updated.id = saved.id;
+        updated.hasAiTracking = saved.hasAiTracking;
+      }
     } catch (e) {
       console.warn('Could not sync updated exercise to database:', e);
     }
@@ -2355,83 +2379,64 @@ export class AdminController {
 
   // ── DELETE /admin/exercises/:id ───────────────────────────────────────────────
   @Delete('exercises/:id')
-  async deleteExercise(@Request() req: any, @Param('id') idStr: string) {
+  async deleteExercise(
+    @Request() req: any,
+    @Param('id') idStr: string,
+    @Query('name') nameParam?: string,
+  ) {
     await this.assertAdmin(req);
     AdminController.loadPersistence();
 
-    const numId = Number(idStr);
-    let targetName = idStr;
+    const parsedId = parseNumericExerciseId(idStr);
+    const existingDb =
+      parsedId !== null
+        ? await this.prisma.exercise.findUnique({ where: { id: parsedId } }).catch(() => null)
+        : null;
 
-    // Search custom exercises
     const customMatch = AdminController.customExercises.find(
-      (c) => c.id === numId || normalizeExerciseKey(c.name) === normalizeExerciseKey(idStr)
+      (c) => (parsedId !== null && Number(c.id) === parsedId) || normalizeExerciseKey(c.name) === normalizeExerciseKey(nameParam || idStr)
     );
-    if (customMatch) {
-      targetName = customMatch.name;
-    }
 
+    const targetName = existingDb?.name || nameParam?.trim() || customMatch?.name || idStr;
     const canonicalName = getCanonicalExerciseName(targetName);
     const key = normalizeExerciseKey(canonicalName);
     const rawKey = normalizeExerciseKey(idStr);
 
-    // Add to persistent deleted keys
     AdminController.deletedExerciseKeys.add(key);
     AdminController.deletedExerciseKeys.add(rawKey);
     AdminController.deletedExerciseKeys.add(String(idStr));
     if (targetName) {
       AdminController.deletedExerciseKeys.add(normalizeExerciseKey(targetName));
     }
-    // Lateral raise specific alias purge
-    if (key.includes('lateralraise') || rawKey.includes('lateralraise')) {
-      AdminController.deletedExerciseKeys.add('lateralraise');
-      AdminController.deletedExerciseKeys.add('lateralraises');
-      AdminController.deletedExerciseKeys.add('lateral_raise');
-      AdminController.deletedExerciseKeys.add('lateral_raises');
-    }
 
-    // Remove from custom exercises
     AdminController.customExercises = AdminController.customExercises.filter(
-      (c) => normalizeExerciseKey(c.name) !== key && String(c.id) !== idStr
+      (c) => normalizeExerciseKey(c.name) !== key && String(c.id) !== String(idStr) && (parsedId === null || Number(c.id) !== parsedId)
     );
     AdminController.savePersistence();
 
-    // Clean DB records so they never resurrect on next query
+    const nameOrFilters = [canonicalName, targetName]
+      .filter((v): v is string => Boolean(v && v.trim()))
+      .map((n) => ({ name: { equals: n, mode: 'insensitive' as const } }));
+
+    const whereConditions: any[] = [...nameOrFilters];
+    if (parsedId !== null) {
+      whereConditions.unshift({ id: parsedId });
+    }
+
+    let dbDeletedCount = 0;
     try {
-      await Promise.all([
-        this.prisma.workoutExercise.deleteMany({
-          where: {
-            OR: [
-              { name: { equals: canonicalName, mode: 'insensitive' } },
-              { name: { equals: targetName, mode: 'insensitive' } },
-              { name: { contains: key, mode: 'insensitive' } },
-            ],
-          },
-        }),
-        this.prisma.exerciseSession.deleteMany({
-          where: {
-            OR: [
-              { exerciseName: { equals: canonicalName, mode: 'insensitive' } },
-              { exerciseName: { equals: targetName, mode: 'insensitive' } },
-              { exerciseName: { contains: key, mode: 'insensitive' } },
-            ],
-          },
-        }),
-        this.prisma.exercise.deleteMany({
-          where: {
-            OR: [
-              { name: { equals: canonicalName, mode: 'insensitive' } },
-              { name: { equals: targetName, mode: 'insensitive' } },
-            ],
-          },
-        }),
-      ]);
+      const del = await this.prisma.exercise.deleteMany({
+        where: { OR: whereConditions },
+      });
+      dbDeletedCount = del.count;
     } catch (e) {
       console.warn('DB exercise delete warning:', e);
     }
 
     return {
       success: true,
-      message: `Exercise "${canonicalName || targetName}" permanently deleted from library.`,
+      deletedCount: dbDeletedCount,
+      message: `Exercise "${canonicalName || targetName}" permanently deleted from database and Admin library.`,
     };
   }
 

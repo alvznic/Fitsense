@@ -29,65 +29,14 @@ export class AiGeneratorService {
   /**
    * Fetches exercises directly from PostgreSQL database.
    * Filters for active exercises with real-time AI camera tracking enabled,
-   * guaranteeing users are only prescribed exercises the mobile vision system can track.
+   * guaranteeing users are only prescribed exercises present in the Admin catalog.
    */
   async getDatabaseExercises(): Promise<ExerciseCatalogItem[]> {
     try {
-      // Ensure recently integrated AI models are marked active with AI tracking
-      await this.prisma.exercise.updateMany({
-        where: {
-          name: {
-            in: [
-              'Dumbbell Shrugs',
-              'dumbbell_shrugs',
-              'Bodyweight Calf Raises',
-              'bodyweight_calf_raises',
-              'Calf Raises',
-              'calf_raises',
-              'Resistance Band Lateral Raises',
-              'resistance_band_lateral_raises',
-              'Resistance Band Shoulder Press',
-              'resistance_band_shoulder_press',
-              'Resistance Band Bicep Curls',
-              'resistance_band_bicep_curls',
-              'Barbell Bicep Curls',
-              'barbell_bicep_curls',
-            ],
-          },
-          hasAiTracking: false,
-        },
-        data: {
-          hasAiTracking: true,
-          aiStatus: 'Active',
-        },
-      }).catch(() => {});
-
       const exercises = await this.prisma.exercise.findMany({
         where: {
           aiStatus: 'Active',
-          OR: [
-            { hasAiTracking: true },
-            {
-              name: {
-                in: [
-                  'Dumbbell Shrugs',
-                  'dumbbell_shrugs',
-                  'Bodyweight Calf Raises',
-                  'bodyweight_calf_raises',
-                  'Calf Raises',
-                  'calf_raises',
-                  'Dumbbell Rows',
-                  'dumbbell_rows',
-                  'Resistance Band Lateral Raises',
-                  'resistance_band_lateral_raises',
-                  'Resistance Band Shoulder Press',
-                  'resistance_band_shoulder_press',
-                  'Barbell Bicep Curls',
-                  'barbell_bicep_curls',
-                ],
-              },
-            },
-          ],
+          hasAiTracking: true,
         },
         select: {
           name: true,
@@ -100,12 +49,10 @@ export class AiGeneratorService {
         orderBy: { name: 'asc' },
       });
 
-      if (exercises && exercises.length > 0) {
-        this.logger.log(`Dynamically loaded ${exercises.length} active AI-trackable exercises from database.`);
-        return exercises;
-      }
+      this.logger.log(`Dynamically loaded ${exercises.length} active AI-trackable exercises from database.`);
+      return exercises;
     } catch (e) {
-      this.logger.warn('Failed to fetch exercises from database, falling back to local file/list', e);
+      this.logger.warn('Failed to fetch exercises from database, falling back to local seed catalog', e);
     }
 
     return this.loadAiEngineExercises();
@@ -114,6 +61,8 @@ export class AiGeneratorService {
   private loadAiEngineExercises(): ExerciseCatalogItem[] {
     try {
       const candidates = [
+        path.resolve(process.cwd(), 'prisma/exercises-seed-data.json'),
+        path.resolve(process.cwd(), 'apps/backend/prisma/exercises-seed-data.json'),
         path.resolve(process.cwd(), '../ai-engine/data/exercises.json'),
         path.resolve(process.cwd(), 'apps/ai-engine/data/exercises.json'),
         path.resolve(__dirname, '../../../../../../ai-engine/data/exercises.json'),
@@ -124,69 +73,36 @@ export class AiGeneratorService {
           const raw = fs.readFileSync(p, 'utf-8');
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed) && parsed.length > 0) {
-            this.logger.log(`Successfully synced ${parsed.length} exercises from ai-engine catalog: ${p}`);
-            return parsed.map((item: any) => this.inferExerciseMetadata(item.name || item.id));
+            this.logger.log(`Synced ${parsed.length} exercises from fallback catalog: ${p}`);
+            return parsed
+              .filter((item: any) => !item.aiStatus || (item.aiStatus === 'Active' && item.hasAiTracking !== false))
+              .map((item: any) =>
+                item.category && item.equipment && item.movementType
+                  ? {
+                      name: item.name,
+                      category: item.category,
+                      equipment: item.equipment,
+                      movementType: item.movementType,
+                      primaryMuscles: item.primaryMuscles ?? null,
+                      hasAiTracking: item.hasAiTracking !== false,
+                    }
+                  : this.inferExerciseMetadata(item.name || item.id),
+              );
           }
         }
       }
     } catch (e) {
-      this.logger.warn('Failed to read ai-engine exercises.json dynamically, using verified fallback list', e);
+      this.logger.warn('Failed to read local fallback catalog dynamically', e);
     }
 
-    return [
-      {"id":"banded_face_pulls","name":"Banded Face Pulls"},
-      {"id":"banded_glute_bridges","name":"Banded Glute Bridges"},
-      {"id":"banded_lateral_walks","name":"Banded Lateral Walks"},
-      {"id":"banded_pull_aparts","name":"Banded Pull Aparts"},
-      {"id":"barbell_back_squat","name":"Barbell Back Squat"},
-      {"id":"barbell_bench_press","name":"Barbell Bench Press"},
-      {"id":"barbell_bent_over_row","name":"Barbell Bent Over Row"},
-      {"id":"barbell_bicep_curls","name":"Barbell Bicep Curls"},
-      {"id":"barbell_deadlift","name":"Barbell Deadlift"},
-      {"id":"barbell_overhead_press","name":"Barbell Overhead Press"},
-      {"id":"barbell_romanian_deadlift","name":"Barbell Romanian Deadlift"},
-      {"id":"bicycle_crunches","name":"Bicycle Crunches"},
-      {"id":"bodyweight_calf_raises","name":"Bodyweight Calf Raises"},
-      {"id":"bodyweight_push_ups","name":"Bodyweight Push-Ups"},
-      {"id":"bodyweight_squats","name":"Bodyweight Squats"},
-      {"id":"bulgarian_split_squats","name":"Bulgarian Split Squats"},
-      {"id":"burpees","name":"Burpees"},
-      {"id":"decline_barbell_bench_press","name":"Decline Barbell Bench Press"},
-      {"id":"decline_dumbbell_press","name":"Decline Dumbbell Press"},
-      {"id":"dumbbell_bench_press","name":"Dumbbell Bench Press"},
-      {"id":"dumbbell_bicep_curls","name":"Dumbbell Bicep Curls"},
-      {"id":"dumbbell_lateral_raises","name":"Dumbbell Lateral Raises"},
-      {"id":"dumbbell_lunges","name":"Dumbbell Lunges"},
-      {"id":"dumbbell_pullover","name":"Dumbbell Pullover"},
-      {"id":"dumbbell_romanian_deadlifts","name":"Dumbbell Romanian Deadlifts"},
-      {"id":"dumbbell_rows","name":"Dumbbell Rows"},
-      {"id":"dumbbell_shoulder_press","name":"Dumbbell Shoulder Press"},
-      {"id":"dumbbell_shrugs","name":"Dumbbell Shrugs"},
-      {"id":"goblet_squats_kettlebell","name":"Goblet Squats Kettlebell"},
-      {"id":"hanging_leg_raises","name":"Hanging Leg Raises"},
-      {"id":"high_knees","name":"High Knees"},
-      {"id":"incline_barbell_bench_press","name":"Incline Barbell Bench Press"},
-      {"id":"incline_dumbbell_press","name":"Incline Dumbbell Press"},
-      {"id":"jumping_jacks","name":"Jumping Jacks"},
-      {"id":"kettlebell_lunges","name":"Kettlebell Lunges"},
-      {"id":"kettlebell_overhead_press","name":"Kettlebell Overhead Press"},
-      {"id":"kettlebell_romanian_deadlift","name":"Kettlebell Romanian Deadlift"},
-      {"id":"kettlebell_rows","name":"Kettlebell Rows"},
-      {"id":"kettlebell_russian_twists","name":"Kettlebell Russian Twists"},
-      {"id":"kettlebell_swings","name":"Kettlebell Swings"},
-      {"id":"mountain_climbers","name":"Mountain Climbers"},
-      {"id":"pike_push_ups","name":"Pike Push Ups"},
-      {"id":"resistance_band_bicep_curls","name":"Resistance Band Bicep Curls"},
-      {"id":"resistance_band_lateral_raises","name":"Resistance Band Lateral Raises"},
-      {"id":"resistance_band_shoulder_press","name":"Resistance Band Shoulder Press"}
-    ].map((item) => this.inferExerciseMetadata(item.name));
+    return [];
   }
 
   private inferExerciseMetadata(name: string): ExerciseCatalogItem {
     const clean = name.toLowerCase();
     const isBarbell = clean.includes('barbell');
-    const isDumbbell = clean.includes('dumbbell') || clean.includes('bulgarian');
-    const isKettlebell = clean.includes('kettlebell') || clean.includes('goblet');
+    const isDumbbell = clean.includes('dumbbell') || clean.includes('bulgarian') || clean.includes('skull crusher') || clean.includes('tricep extension');
+    const isKettlebell = !isDumbbell && (clean.includes('kettlebell') || clean.includes('goblet'));
     const isBand = clean.includes('band');
 
     const equipment = isBarbell
@@ -204,7 +120,14 @@ export class AiGeneratorService {
       clean.includes('curl') ||
       clean.includes('twist') ||
       clean.includes('bridge') ||
-      clean.includes('calf');
+      clean.includes('calf') ||
+      clean.includes('skull') ||
+      clean.includes('extension') ||
+      clean.includes('push-down') ||
+      clean.includes('pushdown') ||
+      clean.includes('shrug') ||
+      clean.includes('crunch') ||
+      clean.includes('superman');
 
     const isCardio =
       clean.includes('jack') ||
@@ -214,19 +137,26 @@ export class AiGeneratorService {
 
     let primaryMuscles = '';
     if (clean.includes('lateral raise')) primaryMuscles = 'Lateral Deltoids';
-    else if (clean.includes('bicep curl')) primaryMuscles = 'Biceps Brachii';
+    else if (clean.includes('bicep curl') || clean.includes('hammer curl')) primaryMuscles = 'Biceps Brachii';
+    else if (clean.includes('tricep') || clean.includes('skull') || clean.includes('push-down')) primaryMuscles = 'Triceps Brachii';
     else if (clean.includes('shoulder press') || clean.includes('overhead press')) primaryMuscles = 'Deltoids, Triceps';
     else if (clean.includes('bench press') || clean.includes('push-up') || clean.includes('push up')) primaryMuscles = 'Chest, Triceps';
     else if (clean.includes('squat')) primaryMuscles = 'Quadriceps, Glutes';
     else if (clean.includes('deadlift')) primaryMuscles = 'Hamstrings, Glutes, Lower Back';
     else if (clean.includes('lunge')) primaryMuscles = 'Quadriceps, Glutes';
     else if (clean.includes('row') || clean.includes('pull')) primaryMuscles = 'Back, Biceps';
-    else if (clean.includes('crunch') || clean.includes('twist') || clean.includes('plank')) primaryMuscles = 'Core, Abs';
+    else if (clean.includes('crunch') || clean.includes('twist') || clean.includes('plank') || clean.includes('hollow')) primaryMuscles = 'Core, Abs';
     else if (clean.includes('calf')) primaryMuscles = 'Calves';
 
     return {
       name,
-      category: isCardio ? 'Cardio' : clean.includes('squat') || clean.includes('lunge') || clean.includes('deadlift') || clean.includes('calf') || clean.includes('bridge') ? 'Lower Body' : 'Upper Body',
+      category: isCardio
+        ? 'Cardio'
+        : clean.includes('crunch') || clean.includes('twist') || clean.includes('plank') || clean.includes('hollow') || clean.includes('superman') || clean.includes('leg raise')
+        ? 'Core'
+        : clean.includes('squat') || clean.includes('lunge') || clean.includes('deadlift') || clean.includes('calf') || clean.includes('bridge')
+        ? 'Lower Body'
+        : 'Upper Body',
       equipment,
       movementType: isCardio ? 'Cardio' : isIsolation ? 'Isolation' : 'Compound',
       primaryMuscles,
@@ -257,7 +187,7 @@ export class AiGeneratorService {
       tags.push('knees');
     }
 
-    // Shoulders: Overhead presses, bench presses, push-ups, pull-ups/chinups, hanging movements, lateral raises, pullovers, burpees, pike push-ups, swings
+    // Shoulders: Overhead presses, bench presses, push-ups, pull-ups/chinups, hanging movements, lateral raises, pullovers, dips, burpees, pike push-ups
     if (
       clean.includes('overhead') ||
       clean.includes('shoulderpress') ||
@@ -268,6 +198,7 @@ export class AiGeneratorService {
       clean.includes('hanging') ||
       clean.includes('lateralraise') ||
       clean.includes('pullover') ||
+      clean.includes('tricepsdip') ||
       clean.includes('burpee') ||
       clean.includes('mountainclimber') ||
       clean.includes('jumpingjack') ||
@@ -276,36 +207,42 @@ export class AiGeneratorService {
       tags.push('shoulders');
     }
 
-    // Lower Back: Deadlifts, Romanian Deadlifts, back squats, bent over rows, swings, russian twists
+    // Lower Back: Deadlifts, Romanian Deadlifts, back squats, bent over rows, swings, russian twists, superman
     if (
       clean.includes('deadlift') ||
       clean.includes('backsquat') ||
       clean.includes('bentoverrow') ||
       clean.includes('swing') ||
       clean.includes('russiantwist') ||
+      clean.includes('superman') ||
       clean.includes('burpee')
     ) {
       tags.push('lower back');
     }
 
-    // Wrists: Push-ups, burpees, mountain climbers, pike push-ups, heavy barbell presses
+    // Wrists: Push-ups, burpees, mountain climbers, pike push-ups, dips, heavy barbell presses
     if (
       clean.includes('pushup') ||
       clean.includes('burpee') ||
       clean.includes('mountainclimber') ||
+      clean.includes('tricepsdip') ||
       clean.includes('barbellbenchpress') ||
       clean.includes('barbelloverheadpress')
     ) {
       tags.push('wrists');
     }
 
-    // Elbows: Heavy pressing movements
+    // Elbows: Pressing movements and heavy triceps isolation
     if (
       clean.includes('benchpress') ||
       clean.includes('overheadpress') ||
       clean.includes('shoulderpress') ||
       clean.includes('pikepushup') ||
-      clean.includes('pushup')
+      clean.includes('pushup') ||
+      clean.includes('skullcrusher') ||
+      clean.includes('tricepextension') ||
+      clean.includes('pushdown') ||
+      clean.includes('tricepsdip')
     ) {
       tags.push('elbows');
     }
@@ -339,16 +276,17 @@ export class AiGeneratorService {
       clean.includes('jumpingjack') ||
       clean.includes('highknee') ||
       clean.includes('mountainclimber') ||
-      clean.includes('calfraises')
+      clean.includes('calfraise')
     ) {
       tags.push('ankles');
     }
 
-    // Chest: Bench presses, push-ups, pullover
+    // Chest: Bench presses, push-ups, pullover, dips
     if (
       clean.includes('benchpress') ||
       clean.includes('pushup') ||
-      clean.includes('pullover')
+      clean.includes('pullover') ||
+      clean.includes('tricepsdip')
     ) {
       tags.push('chest');
     }
@@ -383,18 +321,18 @@ export class AiGeneratorService {
     if (clean.includes('barbell')) {
       return `${bbCmpKg} kg (${Math.round(bbCmpKg * 2.2)} lbs)`;
     }
+    if (clean.includes('dumbbell') || clean.includes('skull') || clean.includes('tricep extension')) {
+      if (clean.includes('curl') || clean.includes('raise') || clean.includes('skull') || clean.includes('tricep')) {
+        return `${dbIsoKg} kg (${Math.round(dbIsoKg * 2.2)} lbs)`;
+      }
+      return `${dbCmpKg} kg (${Math.round(dbCmpKg * 2.2)} lbs)`;
+    }
     if (clean.includes('kettlebell') || clean.includes('goblet')) {
       if (clean.includes('twist')) {
         const twKg = Math.max(4, Math.round(kbCmpKg * 0.6));
         return `${twKg} kg (${Math.round(twKg * 2.2)} lbs)`;
       }
       return `${kbCmpKg} kg (${Math.round(kbCmpKg * 2.2)} lbs)`;
-    }
-    if (clean.includes('dumbbell')) {
-      if (clean.includes('curl') || clean.includes('raise')) {
-        return `${dbIsoKg} kg (${Math.round(dbIsoKg * 2.2)} lbs)`;
-      }
-      return `${dbCmpKg} kg (${Math.round(dbCmpKg * 2.2)} lbs)`;
     }
     return 'Bodyweight';
   }
@@ -503,6 +441,45 @@ export class AiGeneratorService {
       }
     }
 
+    if (safeCatalog.length === 0) {
+      throw new Error('No active AI-trackable exercises found in database catalog.');
+    }
+
+    const pickExamples = (predicate: (ex: ExerciseCatalogItem) => boolean, limit = 4): string => {
+      const names = safeCatalog.filter(predicate).slice(0, limit).map((e) => `'${e.name}'`);
+      return names.length > 0 ? names.join(', ') : 'the available exercises listed above';
+    };
+
+    const dynamicFullBody = pickExamples((e) => e.movementType === 'Compound' || e.category === 'Cardio', 4);
+    const dynamicUpperPrehab = pickExamples(
+      (e) =>
+        e.category === 'Upper Body' &&
+        (e.name.toLowerCase().includes('pull') || e.name.toLowerCase().includes('row')),
+      3,
+    );
+    const dynamicLowerPrehab = pickExamples(
+      (e) =>
+        e.category === 'Lower Body' &&
+        (e.name.toLowerCase().includes('glute') ||
+          e.name.toLowerCase().includes('walk') ||
+          e.name.toLowerCase().includes('squat')),
+      3,
+    );
+    const dynamicBandUpper = pickExamples(
+      (e) => e.equipment.toLowerCase().includes('band') && e.category === 'Upper Body',
+      5,
+    );
+    const dynamicBandLower = pickExamples(
+      (e) => e.equipment.toLowerCase().includes('band') && e.category === 'Lower Body',
+      3,
+    );
+    const dynamicSafeUpper = pickExamples(
+      (e) =>
+        e.category === 'Upper Body' &&
+        !this.getExerciseContraindications(e.name).includes('shoulders'),
+      5,
+    );
+
     const formattedCatalog = safeCatalog
       .map(
         (e) =>
@@ -542,11 +519,11 @@ export class AiGeneratorService {
       - Endomorph (Wider pelvic/waist structure, slower metabolic rate, natural raw strength):
         * High workout density and elevated metabolic caloric expenditure.
         * Rep range: 10-15 reps. Shorter rest intervals: 45-60s.
-        * Proactively incorporate explosive or full-body compounds (e.g. Kettlebell Swings, Dumbbell Goblet Squats, Lunges, Push-Ups) when available.
+        * Proactively incorporate full-body compounds from the catalog (e.g. ${dynamicFullBody}) when appropriate.
 
       POSTURE-AWARE PREHAB INJECTION (MANDATORY):
-      - If the posture assessment indicates shoulder asymmetry, rounded shoulders, or forward head, include upper back prehab ('Banded Face Pulls', 'Banded Pull Aparts', or 'Dumbbell Rows').
-      - If the posture assessment indicates pelvic tilt or knee alignment compensations, include posterior-chain stabilizers ('Banded Glute Bridges', 'Banded Lateral Walks', or 'Bodyweight Squats').
+      - If the posture assessment indicates shoulder asymmetry, rounded shoulders, or forward head, include upper back prehab from the catalog (${dynamicUpperPrehab}).
+      - If the posture assessment indicates pelvic tilt or knee alignment compensations, include posterior-chain stabilizers from the catalog (${dynamicLowerPrehab}).
       
       CRITICAL INSTRUCTION - STRICT DATABASE EXERCISE CATALOG:
       You are ONLY allowed to construct routines using exercises from the FitSense Database Catalog below.
@@ -556,19 +533,19 @@ ${formattedCatalog}
       DYNAMIC SPORTS-SCIENCE WEIGHT CALIBRATION RULES (MANDATORY):
       The user weighs ${userWeightKg} kg (~${Math.round(userWeightKg * 2.2)} lbs), has a fitness level of ${fitnessLevel}/5, and gender is ${gender}.
       You MUST specify a physiologically calibrated 'targetWeight' for EVERY exercise:
-      - Dumbbell Isolation (e.g. Lateral Raises, Bicep Curls): '${dbIsoKg} kg (${dbIsoLbs} lbs)' per hand. (NEVER suggest heavy weight or bodyweight!).
-      - Dumbbell Compound (e.g. Shoulder Press, Bench Press, Lunges, Rows, Pullover): '${dbCmpKg} kg (${dbCmpLbs} lbs)' per hand.
-      - Barbell Compound (e.g. Back Squat, Bench Press, Deadlift, Bent Over Row, Overhead Press): '${bbCmpKg} kg (${bbCmpLbs} lbs)'.
-      - Kettlebell Movements (e.g. Swings, Goblet Squats, Lunges, Rows): '${kbCmpKg} kg (${kbCmpLbs} lbs)'. Core/twists: '${Math.max(4, Math.round(kbCmpKg * 0.6))} kg (${Math.max(10, Math.round(kbCmpKg * 0.6 * 2.2))} lbs)'.
-      - Resistance Band Isolation (e.g. Resistance Band Lateral Raises, Resistance Band Bicep Curls, Banded Face Pulls, Banded Pull Aparts): Output 'Light Band' or 'Medium Band'.
-      - Resistance Band Compound (e.g. Resistance Band Shoulder Press, Banded Glute Bridges, Banded Lateral Walks): Output 'Medium Band' or 'Heavy Band'.
-      - Bodyweight Movements (e.g. Push-Ups, Squats, Calf Raises, Planks, Crunches, Burpees, Jumping Jacks, High Knees): Output 'Bodyweight'.
+      - Dumbbell Isolation (e.g. Lateral Raises, Bicep Curls, Hammer Curls, Skull Crushers, Tricep Extensions): '${dbIsoKg} kg (${dbIsoLbs} lbs)' per hand. (NEVER suggest heavy weight or bodyweight!).
+      - Dumbbell Compound (e.g. Shoulder Press, Bench Press, Lunges, Rows, Pullover, Goblet Squats): '${dbCmpKg} kg (${dbCmpLbs} lbs)' per hand.
+      - Barbell Compound (e.g. Back Squat, Bench Press, Deadlift, Bent Over Row, Overhead Press, Romanian Deadlift): '${bbCmpKg} kg (${bbCmpLbs} lbs)'.
+      - Kettlebell Movements (e.g. Goblet Squats Kettlebell, Overhead Press, Lunges, Rows, Romanian Deadlift): '${kbCmpKg} kg (${kbCmpLbs} lbs)'. Core/twists: '${Math.max(4, Math.round(kbCmpKg * 0.6))} kg (${Math.max(10, Math.round(kbCmpKg * 0.6 * 2.2))} lbs)'.
+      - Resistance Band Isolation: Output 'Light Band' or 'Medium Band'.
+      - Resistance Band Compound: Output 'Medium Band' or 'Heavy Band'.
+      - Bodyweight Movements: Output 'Bodyweight'.
       CRITICAL: NEVER output 'Bodyweight' or null for a Dumbbell, Barbell, or Kettlebell exercise!
       
       CRITICAL SPLIT INTEGRITY RULES (MANDATORY):
       1. UPPER BODY ROUTINES MUST ONLY CONTAIN UPPER BODY EXERCISES (Chest, Back, Arms, Shoulders) and safe Core. NEVER substitute Lower Body movements (like Deadlifts, Squats, Glute Bridges, Lateral Walks) into an Upper Body routine!
       2. LOWER BODY ROUTINES MUST ONLY CONTAIN LOWER BODY EXERCISES (Quads, Hamstrings, Glutes, Calves) and safe Core. NEVER substitute Upper Body movements into a Lower Body routine!
-      3. If injuries limit an area (e.g. Shoulder injury on an Upper Body day), you MUST use ONLY the safe Upper Body exercises provided in the catalog above (such as Banded Face Pulls, Banded Pull Aparts, Dumbbell Rows, Dumbbell Bicep Curls, Resistance Band Bicep Curls) plus safe Core. Do NOT inject leg exercises on an Upper Body day! When shoulders are HEALTHY and the athlete uses Resistance Bands, proactively prescribe 'Resistance Band Lateral Raises' and 'Resistance Band Shoulder Press' for complete 3D shoulder development.
+      3. If injuries limit an area (e.g. Shoulder injury on an Upper Body day), you MUST use ONLY the safe Upper Body exercises provided in the catalog above (${dynamicSafeUpper}) plus safe Core. Do NOT inject leg exercises on an Upper Body day!
 
       CRITICAL EQUIPMENT SELECTION CONSTRAINT (MANDATORY):
       The user's available equipment is: "${equipment}".
@@ -577,18 +554,18 @@ ${formattedCatalog}
       - If the user does NOT have Dumbbells, NEVER include any Dumbbell exercises.
       - If the user does NOT have Kettlebells, NEVER include any Kettlebell exercises.
       - If the user does NOT have Resistance Bands, NEVER include any Resistance Band exercises.
-      - If the user has Resistance Bands, actively prescribe and prioritize resistance band exercises from the catalog: for Upper Body and Shoulders, prescribe 'Resistance Band Lateral Raises', 'Resistance Band Shoulder Press', 'Resistance Band Bicep Curls', 'Banded Face Pulls', and 'Banded Pull Aparts'; for Lower Body, prescribe 'Banded Glute Bridges' and 'Banded Lateral Walks'.
+      - If the user has Resistance Bands, actively prescribe resistance band exercises available in the catalog (Upper Body: ${dynamicBandUpper}; Lower Body: ${dynamicBandLower}).
       - Bodyweight exercises are always accessible and acceptable.
 
-      ${injuries.toLowerCase().includes('knee') ? "CRITICAL INJURY RULE: The user has a Knee injury. You MUST strictly AVOID ALL Squats, Lunges, Deadlifts (including Romanian Deadlifts), and jumping cardio. For Lower Body days, stick strictly to Banded Glute Bridges, Banded Lateral Walks, and Bodyweight Calf Raises. Use safe Upper Body and Core exercises." : ""}
-      ${injuries.toLowerCase().includes('lower back') ? "CRITICAL INJURY RULE: The user has a Lower Back injury. You MUST strictly AVOID Deadlifts, Romanian Deadlifts, Barbell Back Squats, Bent-Over Rows, and Swings. Focus on supported exercises (e.g. Dumbbell Bench Press, Dumbbell Rows, Glute Bridges, Calf Raises, Bicep Curls) and core stability." : ""}
-      ${injuries.toLowerCase().includes('shoulder') ? "CRITICAL INJURY RULE: The user has a Shoulder injury. You MUST strictly AVOID all overhead presses, bench presses, push-ups, and lateral raises. For Upper Body days, maintain Split Integrity by using safe horizontal pulls and arm isolation: Banded Face Pulls, Banded Pull Aparts, Dumbbell Rows, Dumbbell Bicep Curls, and Resistance Band Bicep Curls. NEVER place leg exercises on an Upper Body day!" : ""}
+      ${injuries.toLowerCase().includes('knee') ? "CRITICAL INJURY RULE: The user has a Knee injury. You MUST strictly AVOID ALL Squats, Lunges, Deadlifts (including Romanian Deadlifts), and jumping cardio. Stick strictly to safe lower body (glute/hip/calf) exercises from the catalog above plus safe Upper Body and Core exercises." : ""}
+      ${injuries.toLowerCase().includes('lower back') ? "CRITICAL INJURY RULE: The user has a Lower Back injury. You MUST strictly AVOID Deadlifts, Romanian Deadlifts, Barbell Back Squats, and Bent-Over Rows. Focus on supported movements from the catalog above and core stability." : ""}
+      ${injuries.toLowerCase().includes('shoulder') ? `CRITICAL INJURY RULE: The user has a Shoulder injury. You MUST strictly AVOID all overhead presses, bench presses, push-ups, lateral raises, and dips. Maintain Split Integrity using safe Upper Body pulls and arm isolation (${dynamicSafeUpper}). NEVER place leg exercises on an Upper Body day!` : ""}
       ${injuries.toLowerCase().includes('neck') ? "CRITICAL INJURY RULE: The user has a Neck injury. You MUST strictly AVOID Barbell Back Squats, Pike Push Ups, and Bicycle Crunches." : ""}
-      ${injuries.toLowerCase().includes('chest') ? "CRITICAL INJURY RULE: The user has a Chest injury. You MUST strictly AVOID Bench Presses (all variants), Bodyweight Push-Ups, and Pike Push Ups." : ""}
-      ${injuries.toLowerCase().includes('elbow') ? "CRITICAL INJURY RULE: The user has an Elbow injury. You MUST strictly AVOID Overhead Presses, Bench Presses (all variants), and Pike Push Ups." : ""}
-      ${injuries.toLowerCase().includes('oblique') || injuries.toLowerCase().includes('abs') ? "CRITICAL INJURY RULE: The user has an Abdominal/Oblique injury. You MUST strictly AVOID Bicycle Crunches, Hanging Leg Raises, Russian Twists, Heavy Squats, and Heavy Deadlifts." : ""}
-      ${injuries.toLowerCase().includes('hip') ? "CRITICAL INJURY RULE: The user has a Hip injury. You MUST strictly AVOID Squats (all variants), Lunges (all variants), Deadlifts (all variants), Kettlebell Swings, and Mountain Climbers." : ""}
-      ${injuries.toLowerCase().includes('wrist') ? "CRITICAL INJURY RULE: The user has a Wrist injury. You MUST strictly AVOID floor palm hyperextension movements like Bodyweight Push-Ups, Burpees, Mountain Climbers, and Pike Push Ups." : ""}
+      ${injuries.toLowerCase().includes('chest') ? "CRITICAL INJURY RULE: The user has a Chest injury. You MUST strictly AVOID Bench Presses (all variants), Push-Ups, Dips, and Pullovers." : ""}
+      ${injuries.toLowerCase().includes('elbow') ? "CRITICAL INJURY RULE: The user has an Elbow injury. You MUST strictly AVOID Overhead Presses, Bench Presses, Push-Ups, Skull Crushers, and Tricep Extensions." : ""}
+      ${injuries.toLowerCase().includes('oblique') || injuries.toLowerCase().includes('abs') ? "CRITICAL INJURY RULE: The user has an Abdominal/Oblique injury. You MUST strictly AVOID Crunches, Hanging Leg Raises, Russian Twists, Heavy Squats, and Heavy Deadlifts." : ""}
+      ${injuries.toLowerCase().includes('hip') ? "CRITICAL INJURY RULE: The user has a Hip injury. You MUST strictly AVOID Squats, Lunges, Deadlifts, and Mountain Climbers." : ""}
+      ${injuries.toLowerCase().includes('wrist') ? "CRITICAL INJURY RULE: The user has a Wrist injury. You MUST strictly AVOID floor palm hyperextension movements like Push-Ups, Burpees, Mountain Climbers, Dips, and Pike Push Ups." : ""}
       ${injuries.toLowerCase().includes('ankle') ? "CRITICAL INJURY RULE: The user has an Ankle injury. You MUST strictly AVOID high-impact jumping and running movements like Burpees, Jumping Jacks, High Knees, and Calf Raises." : ""}
 
       WEEKLY PROGRAM TITLE RULE:
@@ -670,6 +647,8 @@ ${formattedCatalog}
           routines = parsed.routines;
         }
 
+        routines = this.enforceCatalogCompliance(routines, safeCatalog, customerProfile);
+
         if (!programName) {
           const userGoal = customerProfile.goal || 'Strength & Conditioning';
           programName = `${userGoal} Program`;
@@ -688,5 +667,120 @@ ${formattedCatalog}
         throw error;
       }
     }
+  }
+
+  private normalizeCatalogKey(name: string): string {
+    return String(name || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '')
+      .replace(/([^s])s$/, '$1');
+  }
+
+  /**
+   * Resolves LLM exercise names strictly against the active database catalog.
+   * Rejects or substitutes any exercise not present in `safeCatalog`.
+   */
+  private enforceCatalogCompliance(
+    routines: any[],
+    safeCatalog: ExerciseCatalogItem[],
+    customerProfile: any,
+  ): any[] {
+    const byNorm = new Map<string, ExerciseCatalogItem>();
+    for (const item of safeCatalog) {
+      byNorm.set(this.normalizeCatalogKey(item.name), item);
+    }
+
+    const resolveAliasToCatalog = (rawName: string): ExerciseCatalogItem | undefined => {
+      const key = this.normalizeCatalogKey(rawName);
+      if (byNorm.has(key)) return byNorm.get(key);
+
+      const synonymTargets: Record<string, string[]> = {
+        pushup: ['bodyweightpushup'],
+        squat: ['bodyweightsquat'],
+        calfraise: ['bodyweightcalfraises', 'bodyweightcalfraise'],
+        bicepcurl: ['dumbbellbicepcurl'],
+        lateralraise: ['dumbbelllateralraise'],
+        shoulderpress: ['dumbbellshoulderpress'],
+        deadlift: ['barbelldeadlift'],
+        romaniandeadlift: ['barbellromaniandeadlift'],
+        dip: ['tricepsdip'],
+        tricepsdipsusingasturdychairbench: ['tricepsdip'],
+        reverselungesalternatingleg: ['reverselunge'],
+        legraise: ['hanginglegraise'],
+        russiantwist: ['kettlebellrussiantwist'],
+        glutebridge: ['bandedglutebridge'],
+        gobletsquat: ['dumbbellgobletsquat', 'gobletsquatskettlebell'],
+        gobletsquatsdumbbell: ['dumbbellgobletsquat'],
+        gobletsquatdumbbell: ['dumbbellgobletsquat'],
+        kettlebellgobletsquat: ['gobletsquatskettlebell'],
+        gobletsquatkettlebell: ['gobletsquatskettlebell'],
+        pullup: ['pullup'],
+      };
+
+      const targets = synonymTargets[key];
+      if (targets) {
+        for (const t of targets) {
+          const match = byNorm.get(t);
+          if (match) return match;
+        }
+      }
+      return undefined;
+    };
+
+    const inferDesiredCategory = (routineName: string): string | null => {
+      const lower = String(routineName || '').toLowerCase();
+      if (lower.includes('lower') || lower.includes('leg') || lower.includes('glute')) return 'Lower Body';
+      if (lower.includes('upper') || lower.includes('chest') || lower.includes('back') || lower.includes('arm') || lower.includes('shoulder') || lower.includes('push') || lower.includes('pull')) return 'Upper Body';
+      if (lower.includes('core') || lower.includes('ab')) return 'Core';
+      if (lower.includes('cardio') || lower.includes('hiit') || lower.includes('condition')) return 'Cardio';
+      return null;
+    };
+
+    return (routines || []).map((routine) => {
+      const desiredCat = inferDesiredCategory(routine?.name);
+      const usedNames = new Set<string>();
+      const validExercises: any[] = [];
+
+      for (const ex of routine?.exercises || []) {
+        const matched = resolveAliasToCatalog(ex?.name || '');
+        if (matched) {
+          if (!usedNames.has(matched.name)) {
+            usedNames.add(matched.name);
+            validExercises.push({
+              ...ex,
+              name: matched.name,
+            });
+          }
+          continue;
+        }
+
+        const candidatePool = safeCatalog.filter(
+          (c) => !usedNames.has(c.name) && (!desiredCat || c.category === desiredCat || c.category === 'Core'),
+        );
+        const substitute =
+          candidatePool.find((c) => c.category === desiredCat) ||
+          candidatePool[0] ||
+          safeCatalog.find((c) => !usedNames.has(c.name));
+
+        if (substitute) {
+          this.logger.warn(
+            `Rejected non-catalog AI exercise "${ex?.name}"; substituted "${substitute.name}".`,
+          );
+          usedNames.add(substitute.name);
+          validExercises.push({
+            ...ex,
+            name: substitute.name,
+            targetWeight: this.calculateTargetWeight(customerProfile, substitute.name),
+          });
+        } else {
+          this.logger.warn(`Dropped non-catalog AI exercise "${ex?.name}" with no available substitute.`);
+        }
+      }
+
+      return {
+        ...routine,
+        exercises: validExercises,
+      };
+    });
   }
 }

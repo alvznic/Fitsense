@@ -966,23 +966,12 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
       });
       let list: Exercise[] = res.data || [];
 
-      // 1. Filter out client-side deleted exercises
+      // Backend PostgreSQL catalog is the single source of truth; clear legacy local hides
       try {
-        const deletedRaw = localStorage.getItem('fitsense_deleted_exercises');
-        if (deletedRaw) {
-          const deletedKeys = new Set(
-            JSON.parse(deletedRaw).map((k: string) => normalizeExerciseKey(k))
-          );
-          list = list.filter(
-            (e) =>
-              !deletedKeys.has(normalizeExerciseKey(e.name)) &&
-              !deletedKeys.has(normalizeExerciseKey(String(e.id))) &&
-              !deletedKeys.has(String(e.id))
-          );
-        }
+        localStorage.removeItem('fitsense_deleted_exercises');
       } catch {}
 
-      // 2. Strictly deduplicate exercises by canonical normalized key
+      // 1. Strictly deduplicate exercises by canonical normalized key
       const seen = new Set<string>();
       const deduped: Exercise[] = [];
       list.forEach((e) => {
@@ -1008,6 +997,8 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
           name = 'Kettlebell Russian Twists';
         } else if (norm === 'glutebridge' || norm === 'glutebridges') {
           name = 'Banded Glute Bridges';
+        } else if (norm.includes('reverselunge')) {
+          name = 'Reverse Lunges';
         } else if (
           norm === 'gobletsquat' ||
           norm === 'gobletsquats' ||
@@ -1527,6 +1518,7 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
         equipment: form.equipment.trim(),
         difficulty: form.difficulty,
         aiStatus: form.aiStatus,
+        hasAiTracking: form.aiStatus === 'Active',
         description: form.description.trim(),
         instructions: form.instructions.trim(),
         imageUrl: form.imageUrl?.trim() || undefined,
@@ -1570,22 +1562,9 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
     try {
       const token = localStorage.getItem('fitsense_admin_token');
       await axios.delete(`${BACKEND_URL}/admin/exercises/${deletingExercise.id}`, {
+        params: { name: deletingExercise.name },
         headers: { Authorization: `Bearer ${token}` },
       });
-
-      // Store deleted exercise identifiers in localStorage so it never resurrects
-      try {
-        const stored = JSON.parse(localStorage.getItem('fitsense_deleted_exercises') || '[]');
-        stored.push(
-          String(deletingExercise.id),
-          deletingExercise.name,
-          normalizeExerciseKey(deletingExercise.name)
-        );
-        if (normalizeExerciseKey(deletingExercise.name).includes('lateralraise')) {
-          stored.push('lateralraise', 'lateralraises', 'lateral_raise', 'lateral_raises', 'Lateral Raise', 'Lateral Raises');
-        }
-        localStorage.setItem('fitsense_deleted_exercises', JSON.stringify(stored));
-      } catch {}
 
       const targetKey = normalizeExerciseKey(deletingExercise.name);
       setExercises((prev) =>
@@ -1595,7 +1574,7 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
             normalizeExerciseKey(e.name) !== targetKey
         )
       );
-      setToastMessage(`Exercise "${deletingExercise.name}" removed from library.`);
+      setToastMessage(`Exercise "${deletingExercise.name}" removed from database & library.`);
       setDeletingExercise(null);
     } catch (err: any) {
       alert('Failed to delete exercise.');

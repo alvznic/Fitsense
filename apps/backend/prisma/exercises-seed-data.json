@@ -84,20 +84,6 @@
     "hasAiTracking": true
   },
   {
-    "name": "Resistance Band Shoulder Press",
-    "category": "Upper Body",
-    "primaryMuscles": "Anterior Deltoids, Lateral Deltoids",
-    "secondaryMuscles": "Triceps Brachii, Upper Trapezius",
-    "equipment": "Resistance Bands",
-    "difficulty": "Beginner",
-    "movementType": "Compound",
-    "aiStatus": "Active",
-    "description": "Vertical pressing movement utilizing elastic resistance to target the anterior and lateral deltoid heads while sparing the rotator cuff.",
-    "instructions": "Stand on the center of the band. Bring handles to shoulder height with elbows bent and palms facing forward. Press vertically overhead to full lockout without shrugging, then lower with control.",
-    "formCues": [],
-    "hasAiTracking": true
-  },
-  {
     "name": "Banded Push-downs",
     "category": "Upper Body",
     "primaryMuscles": "Triceps Brachii",
@@ -109,7 +95,7 @@
     "description": "Elbow extension movement isolating all three heads of the triceps with variable elastic tension.",
     "instructions": "Anchor band overhead. Pin elbows to ribs and extend forearms downward to full tricep contraction.",
     "formCues": [],
-    "hasAiTracking": false
+    "hasAiTracking": true
   },
   {
     "name": "Barbell Back Squat",
@@ -196,34 +182,6 @@
     "hasAiTracking": true
   },
   {
-    "name": "Incline Barbell Bench Press",
-    "category": "Upper Body",
-    "primaryMuscles": "Clavicular Head Pectoralis Major",
-    "secondaryMuscles": "Anterior Deltoids, Triceps Brachii",
-    "equipment": "Barbell",
-    "difficulty": "Intermediate",
-    "movementType": "Compound",
-    "aiStatus": "Active",
-    "description": "Angled pressing variation specifically emphasizing clavicular upper pectoral fibers and shoulder transition strength.",
-    "instructions": "Set bench to 30-45 degrees. Lower bar with elbows at 60 degrees to touch upper clavicles, then press firmly upward.",
-    "formCues": [],
-    "hasAiTracking": true
-  },
-  {
-    "name": "Decline Barbell Bench Press",
-    "category": "Upper Body",
-    "primaryMuscles": "Sternal Head Pectoralis Major",
-    "secondaryMuscles": "Triceps Brachii, Anterior Deltoids",
-    "equipment": "Barbell",
-    "difficulty": "Intermediate",
-    "movementType": "Compound",
-    "aiStatus": "Active",
-    "description": "Declined pressing variation targeting lower pectoral development with reduced anterior shoulder strain.",
-    "instructions": "Secure shins on decline bench pad. Lower bar to lower chest line under steady control, then drive up to lockout.",
-    "formCues": [],
-    "hasAiTracking": true
-  },
-  {
     "name": "Barbell Bicep Curls",
     "category": "Upper Body",
     "primaryMuscles": "Biceps Brachii",
@@ -290,34 +248,6 @@
     "aiStatus": "Active",
     "description": "Horizontal press allowing deeper pectoral stretch and converging press arc than rigid barbells.",
     "instructions": "Lie on flat bench. Press dumbbells upward together in a slight convergent arc, then descend slowly until weights are level with chest.",
-    "formCues": [],
-    "hasAiTracking": true
-  },
-  {
-    "name": "Incline Dumbbell Press",
-    "category": "Upper Body",
-    "primaryMuscles": "Upper Pectorals (Clavicular Head)",
-    "secondaryMuscles": "Anterior Deltoids, Triceps",
-    "equipment": "Dumbbells",
-    "difficulty": "Beginner",
-    "movementType": "Compound",
-    "aiStatus": "Active",
-    "description": "Angled dumbbell press isolating the upper chest shelf with greater shoulder joint freedom.",
-    "instructions": "Set bench to 30-45 degrees. Press dumbbells overhead in a smooth converging line, pausing briefly at the peak.",
-    "formCues": [],
-    "hasAiTracking": true
-  },
-  {
-    "name": "Decline Dumbbell Press",
-    "category": "Upper Body",
-    "primaryMuscles": "Lower Pectorals (Sternal Head)",
-    "secondaryMuscles": "Triceps, Anterior Delts",
-    "equipment": "Dumbbells",
-    "difficulty": "Beginner",
-    "movementType": "Compound",
-    "aiStatus": "Active",
-    "description": "Dumbbell press on decline slope targeting the lower pectoralis fibers with minimal shoulder impingement.",
-    "instructions": "Lie on decline bench with shins locked. Lower dumbbells to lower rib line, then press smoothly up.",
     "formCues": [],
     "hasAiTracking": true
   },
@@ -389,7 +319,7 @@
     "description": "Dumbbell hip hinge with free path of motion permitting comfortable neutral grip during deep hamstring loading.",
     "instructions": "Hold dumbbells in front of thighs. Push hips backwards with flat back until stretch is felt in hamstrings, then contract glutes to return upright.",
     "formCues": [],
-    "hasAiTracking": false
+    "hasAiTracking": true
   },
   {
     "name": "Hammer Curls",
@@ -403,7 +333,7 @@
     "description": "Neutral grip arm curl isolating the brachialis and forearm flexors for greater arm thickness and grip strength.",
     "instructions": "Keep palms facing inward throughout the movement. Curl dumbbells upward to shoulder level with no wrist rotation.",
     "formCues": [],
-    "hasAiTracking": false
+    "hasAiTracking": true
   },
   {
     "name": "Dumbbell Shrugs",
@@ -430,20 +360,6 @@
     "aiStatus": "Active",
     "description": "Front-loaded squat variation teaching upright torso posture, core bracing, and clean knee flexion mechanics.",
     "instructions": "Hold kettlebell horns at chest level. Push hips back, descend between knees with chest proud, elbows lightly touching inner thighs, then drive upward.",
-    "formCues": [],
-    "hasAiTracking": true
-  },
-  {
-    "name": "Kettlebell Swings",
-    "category": "Lower Body",
-    "primaryMuscles": "Hamstrings, Gluteus Maximus",
-    "secondaryMuscles": "Core, Lower Back, Latissimus Dorsi",
-    "equipment": "Kettlebell",
-    "difficulty": "Intermediate",
-    "movementType": "Compound",
-    "aiStatus": "Active",
-    "description": "Ballistic hip hinge powerhouse exercise developing explosive triple extension, grip stamina, and metabolic conditioning.",
-    "instructions": "Hinge hips backwards sending kettlebell between legs. Violently snap hips forward, squeezing glutes and allowing bell to float to chest height.",
     "formCues": [],
     "hasAiTracking": true
   },
@@ -686,20 +602,6 @@
     "hasAiTracking": true
   },
   {
-    "name": "Chin-ups",
-    "category": "Upper Body",
-    "primaryMuscles": "Biceps Brachii, Latissimus Dorsi",
-    "secondaryMuscles": "Brachialis, Upper Back",
-    "equipment": "Bodyweight",
-    "difficulty": "Intermediate",
-    "movementType": "Compound",
-    "aiStatus": "Active",
-    "description": "Underhand vertical pull emphasizing bicep recruitment alongside lat engagement.",
-    "instructions": "Grip bar shoulder-width with palms facing you. Pull chest toward bar until chin clears bar.",
-    "formCues": [],
-    "hasAiTracking": false
-  },
-  {
     "name": "Triceps Dips",
     "category": "Upper Body",
     "primaryMuscles": "Triceps Brachii",
@@ -711,49 +613,7 @@
     "description": "Bench or chair supported tricep dip suitable for all fitness levels.",
     "instructions": "Place palms on edge of bench behind you. Lower hips by bending elbows to 90 degrees, then press up.",
     "formCues": [],
-    "hasAiTracking": false
-  },
-  {
-    "name": "Incline Push-ups",
-    "category": "Upper Body",
-    "primaryMuscles": "Lower Pectorals, Triceps",
-    "secondaryMuscles": "Core, Deltoids",
-    "equipment": "Bodyweight",
-    "difficulty": "Beginner",
-    "movementType": "Compound",
-    "aiStatus": "Active",
-    "description": "Hands-elevated push-up reducing load to build foundational pressing capacity.",
-    "instructions": "Place hands on elevated bench or wall. Lower chest to edge, then press away smoothly.",
-    "formCues": [],
-    "hasAiTracking": false
-  },
-  {
-    "name": "Diamond Push-ups",
-    "category": "Upper Body",
-    "primaryMuscles": "Triceps Brachii",
-    "secondaryMuscles": "Inner Pectorals, Anterior Deltoids",
-    "equipment": "Bodyweight",
-    "difficulty": "Intermediate",
-    "movementType": "Compound",
-    "aiStatus": "Active",
-    "description": "Close-hand push-up creating high elbow extension demand on triceps.",
-    "instructions": "Place hands together under center of chest forming diamond with index fingers and thumbs. Lower chest and press up.",
-    "formCues": [],
-    "hasAiTracking": false
-  },
-  {
-    "name": "Jump Squats",
-    "category": "Lower Body",
-    "primaryMuscles": "Quadriceps, Gluteus Maximus",
-    "secondaryMuscles": "Calves, Core",
-    "equipment": "Bodyweight",
-    "difficulty": "Intermediate",
-    "movementType": "Cardio",
-    "aiStatus": "Active",
-    "description": "Plyometric lower body drill for developing vertical jump power and explosive speed.",
-    "instructions": "Perform bodyweight squat, then explosively leap vertically. Land softly with bent knees into next repetition.",
-    "formCues": [],
-    "hasAiTracking": false
+    "hasAiTracking": true
   },
   {
     "name": "Walking Lunges",
@@ -767,7 +627,7 @@
     "description": "Continuous forward stepping lunges building dynamic single-leg strength and hip extension.",
     "instructions": "Step forward into lunge, then drive directly into next forward step without stopping.",
     "formCues": [],
-    "hasAiTracking": false
+    "hasAiTracking": true
   },
   {
     "name": "Reverse Lunges",
@@ -781,21 +641,7 @@
     "description": "Stepping backwards lunge that is exceptionally joint-friendly for knees.",
     "instructions": "Step one foot backward and descend until back knee touches floor softly. Drive through front heel to return.",
     "formCues": [],
-    "hasAiTracking": false
-  },
-  {
-    "name": "Side Plank",
-    "category": "Core",
-    "primaryMuscles": "Obliques, Quadratus Lumborum",
-    "secondaryMuscles": "Gluteus Medius, Core",
-    "equipment": "Bodyweight",
-    "difficulty": "Beginner",
-    "movementType": "Compound",
-    "aiStatus": "Active",
-    "description": "Lateral anti-lateral flexion core stability exercise protecting the lumbar spine.",
-    "instructions": "Lie on side supported by forearm. Lift hips to form straight line from shoulder to ankles.",
-    "formCues": [],
-    "hasAiTracking": false
+    "hasAiTracking": true
   },
   {
     "name": "Crunches",
@@ -809,21 +655,7 @@
     "description": "Controlled spinal flexion isolating the upper abdominal wall without hip flexor involvement.",
     "instructions": "Lie on back with knees bent. Contract upper abs to curl shoulder blades off floor while keeping lower back anchored.",
     "formCues": [],
-    "hasAiTracking": false
-  },
-  {
-    "name": "Flutter Kicks",
-    "category": "Core",
-    "primaryMuscles": "Lower Rectus Abdominis, Hip Flexors",
-    "secondaryMuscles": "Transverse Abdominis",
-    "equipment": "Bodyweight",
-    "difficulty": "Beginner",
-    "movementType": "Isolation",
-    "aiStatus": "Active",
-    "description": "Continuous small kicking motion challenging lower abdominal endurance.",
-    "instructions": "Lie flat, hands under glutes. Lift legs 6 inches off floor and perform rapid small alternate up-and-down kicks.",
-    "formCues": [],
-    "hasAiTracking": false
+    "hasAiTracking": true
   },
   {
     "name": "Hollow Body Hold",
@@ -837,7 +669,7 @@
     "description": "Gymnastic foundation exercise teaching total anterior core tension and pelvic tilt.",
     "instructions": "Lie on back. Press lumbar spine flush into floor, extend arms overhead and legs outward in banana shape.",
     "formCues": [],
-    "hasAiTracking": false
+    "hasAiTracking": true
   },
   {
     "name": "Superman",
@@ -851,34 +683,110 @@
     "description": "Prone back extension strengthening posterior chain stabilizers to counteract seated posture.",
     "instructions": "Lie face down. Simultaneously raise arms, chest, and legs off floor, squeezing lower back and glutes for 2 seconds.",
     "formCues": [],
-    "hasAiTracking": false
+    "hasAiTracking": true
   },
   {
-    "name": "Cat-Cow Mobility Stretch",
-    "category": "Mobility",
-    "primaryMuscles": "Spinal Erectors, Abdominals",
-    "secondaryMuscles": "Neck, Pelvic Floor",
-    "equipment": "Bodyweight",
+    "name": "Resistance Band Shoulder Press",
+    "category": "Upper Body",
+    "primaryMuscles": "Anterior Deltoids, Lateral Deltoids",
+    "secondaryMuscles": "Triceps Brachii, Upper Trapezius",
+    "equipment": "Resistance Bands",
     "difficulty": "Beginner",
-    "movementType": "Mobility",
+    "movementType": "Compound",
     "aiStatus": "Active",
-    "description": "Gentle spinal mobilization flow lubricating vertebrae and relieving back stiffness.",
-    "instructions": "On hands and knees, alternate between arching back down while looking up (Cow) and rounding spine toward ceiling while tucking chin (Cat).",
+    "description": "Vertical pressing movement utilizing elastic resistance to target the anterior and lateral deltoid heads while sparing the rotator cuff.",
+    "instructions": "Stand on the center of the band. Bring handles to shoulder height with elbows bent and palms facing forward. Press vertically overhead to full lockout without shrugging, then lower with control.",
     "formCues": [],
-    "hasAiTracking": false
+    "hasAiTracking": true
   },
   {
-    "name": "Hamstring & Hip Flexor Stretch Flow",
-    "category": "Mobility",
-    "primaryMuscles": "Hamstrings, Iliopsoas",
-    "secondaryMuscles": "Glutes, Lower Back",
+    "name": "Dumbbell Bent-Over Row",
+    "category": "Upper Body",
+    "primaryMuscles": "Latissimus Dorsi, Rhomboids",
+    "secondaryMuscles": "Rear Deltoids, Biceps Brachii",
+    "equipment": "Dumbbells",
+    "difficulty": "Beginner",
+    "movementType": "Compound",
+    "aiStatus": "Active",
+    "description": "Bent-over hip-hinge dumbbell pulling exercise building mid-back thickness, lats, and postural strength.",
+    "instructions": "1. Hinge at hips with knees slightly bent and back flat holding dumbbells.\n2. Pull dumbbells toward hips by driving elbows back and squeezing shoulder blades.\n3. Lower weights under 2-3 second control without rounding the lower back.",
+    "formCues": [
+      "Maintain flat neutral spine at ~45-degree torso angle",
+      "Lead pull with elbows rather than flexing wrists",
+      "Squeeze shoulder blades together at top"
+    ],
+    "hasAiTracking": true
+  },
+  {
+    "name": "Dumbbell Goblet Squats",
+    "category": "Lower Body",
+    "primaryMuscles": "Quadriceps, Gluteus Maximus",
+    "secondaryMuscles": "Core, Upper Back, Calves",
+    "equipment": "Dumbbells",
+    "difficulty": "Beginner",
+    "movementType": "Compound",
+    "aiStatus": "Active",
+    "description": "Front-loaded squat variation holding a vertical dumbbell against chest to teach upright torso posture and deep knee flexion.",
+    "instructions": "1. Stand with feet shoulder-width apart holding a dumbbell vertically against chest.\n2. Inhale, brace core, and descend until hip crease reaches parallel.\n3. Drive through midfoot with heels flat to return upright.",
+    "formCues": [
+      "Keep dumbbell firmly anchored against sternum",
+      "Maintain tall chest with elbows tracking inside knees",
+      "Drive through midfoot and keep heels flat on the floor"
+    ],
+    "hasAiTracking": true
+  },
+  {
+    "name": "Forward Lunges",
+    "category": "Lower Body",
+    "primaryMuscles": "Quadriceps, Gluteus Maximus",
+    "secondaryMuscles": "Hamstrings, Calves, Core",
     "equipment": "Bodyweight",
     "difficulty": "Beginner",
-    "movementType": "Mobility",
+    "movementType": "Compound",
     "aiStatus": "Active",
-    "description": "Dynamic lower body mobility sequence opening tight hips and restoring posterior elasticity.",
-    "instructions": "Move between low lunge to stretch hip flexors and half-kneeling hamstring stretch, holding each position for 3-5 breaths.",
-    "formCues": [],
-    "hasAiTracking": false
+    "description": "Unilateral lower-body stepping movement emphasizing front-leg quadriceps strength, deceleration control, and balance.",
+    "instructions": "1. Stand upright with feet hip-width apart and core braced.\n2. Step one foot forward and lower hips until both knees approach 90 degrees.\n3. Push powerfully through the front heel back to the starting stance and alternate legs.",
+    "formCues": [
+      "Keep torso tall and shoulders stacked over hips",
+      "Track front knee aligned over middle toes",
+      "Push back smoothly through front midfoot and heel"
+    ],
+    "hasAiTracking": true
+  },
+  {
+    "name": "Skull Crushers",
+    "category": "Upper Body",
+    "primaryMuscles": "Triceps Brachii",
+    "secondaryMuscles": "Anconeus, Forearms",
+    "equipment": "Dumbbells",
+    "difficulty": "Intermediate",
+    "movementType": "Isolation",
+    "aiStatus": "Active",
+    "description": "Supine elbow-extension isolation exercise targeting all three heads of the triceps with deep long-head stretch.",
+    "instructions": "1. Lie flat holding dumbbells pressed overhead with palms facing inward.\n2. Keeping upper arms vertical and elbows tucked, bend elbows to lower weights beside temples.\n3. Extend elbows smoothly back to top lockout without flaring.",
+    "formCues": [
+      "Keep upper arms steady and perpendicular to floor",
+      "Tuck elbows rather than flaring outward",
+      "Control eccentric descent without bouncing"
+    ],
+    "hasAiTracking": true
+  },
+  {
+    "name": "Tricep Extensions",
+    "category": "Upper Body",
+    "primaryMuscles": "Triceps Brachii",
+    "secondaryMuscles": "Shoulders, Core",
+    "equipment": "Dumbbells",
+    "difficulty": "Beginner",
+    "movementType": "Isolation",
+    "aiStatus": "Active",
+    "description": "Targeted triceps extension isolating elbow extension through full range of motion for arm strength and tone.",
+    "instructions": "1. Hold dumbbell overhead or brace torso in hinge stance with elbows pinned.\n2. Lower weight behind head or bend elbow to 90 degrees under control.\n3. Extend elbow cleanly to full contraction and squeeze triceps.",
+    "formCues": [
+      "Keep elbows pointed straight ahead and close to ears",
+      "Brace core to avoid arching lower back",
+      "Use strict elbow flexion/extension without swinging"
+    ],
+    "hasAiTracking": true
   }
 ]

@@ -215,6 +215,10 @@ export const getCanonicalExerciseName = (str: string = ''): string => {
   // Specific Biceps
   if (norm.includes('barbellbicepcurl')) return 'Barbell Bicep Curls';
   if (norm.includes('hammercurl')) return 'Hammer Curls';
+  if (norm.includes('reverselunge')) return 'Reverse Lunges';
+  if (norm.includes('dumbbellbentoverrow')) return 'Dumbbell Bent-Over Row';
+  if (norm.includes('skullcrusher')) return 'Skull Crushers';
+  if (norm.includes('forwardlunge')) return 'Forward Lunges';
 
   // Generic Fallbacks
   if (norm === 'bicepcurl') return 'Dumbbell Bicep Curls';
@@ -593,12 +597,8 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
         });
         if (res.data && Array.isArray(res.data) && res.data.length > 0) {
           const exMap = new Map<string, ExerciseItem>();
-          const deletedKeys = new Set<string>();
           try {
-            const rawDel = localStorage.getItem('fitsense_deleted_exercises');
-            if (rawDel) {
-              JSON.parse(rawDel).forEach((k: string) => deletedKeys.add(normalizeExerciseKey(k)));
-            }
+            localStorage.removeItem('fitsense_deleted_exercises');
           } catch {}
 
           const usedIds = new Set<string>();
@@ -618,7 +618,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
             usedIds.add(id);
 
             const key = normalizeExerciseKey(name);
-            if (!deletedKeys.has(key) && !deletedKeys.has(String(e.id)) && !deletedKeys.has(id) && !exMap.has(key)) {
+            if (!exMap.has(key)) {
               exMap.set(key, {
                 id,
                 name,

@@ -1,48 +1,222 @@
 [
-  {"id":"banded_face_pulls","name":"Banded Face Pulls"},
-  {"id":"banded_glute_bridges","name":"Banded Glute Bridges"},
-  {"id":"banded_lateral_walks","name":"Banded Lateral Walks"},
-  {"id":"banded_pull_aparts","name":"Banded Pull Aparts"},
-  {"id":"barbell_back_squat","name":"Barbell Back Squat"},
-  {"id":"barbell_bench_press","name":"Barbell Bench Press"},
-  {"id":"barbell_bent_over_row","name":"Barbell Bent Over Row"},
-  {"id":"barbell_bicep_curls","name":"Barbell Bicep Curls"},
-  {"id":"barbell_deadlift","name":"Barbell Deadlift"},
-  {"id":"barbell_overhead_press","name":"Barbell Overhead Press"},
-  {"id":"barbell_romanian_deadlift","name":"Barbell Romanian Deadlift"},
-  {"id":"bicycle_crunches","name":"Bicycle Crunches"},
-  {"id":"bodyweight_calf_raises","name":"Bodyweight Calf Raises"},
-  {"id":"bodyweight_push_ups","name":"Bodyweight Push-Ups"},
-  {"id":"bodyweight_squats","name":"Bodyweight Squats"},
-  {"id":"bulgarian_split_squats","name":"Bulgarian Split Squats"},
-  {"id":"burpees","name":"Burpees"},
-  {"id":"decline_barbell_bench_press","name":"Decline Barbell Bench Press"},
-  {"id":"decline_dumbbell_press","name":"Decline Dumbbell Press"},
-  {"id":"dumbbell_bench_press","name":"Dumbbell Bench Press"},
-  {"id":"dumbbell_bicep_curls","name":"Dumbbell Bicep Curls"},
-  {"id":"dumbbell_lateral_raises","name":"Dumbbell Lateral Raises"},
-  {"id":"dumbbell_lunges","name":"Dumbbell Lunges"},
-  {"id":"dumbbell_pullover","name":"Dumbbell Pullover"},
-  {"id":"dumbbell_romanian_deadlifts","name":"Dumbbell Romanian Deadlifts"},
-  {"id":"dumbbell_rows","name":"Dumbbell Rows"},
-  {"id":"dumbbell_shoulder_press","name":"Dumbbell Shoulder Press"},
-  {"id":"dumbbell_shrugs","name":"Dumbbell Shrugs"},
-  {"id":"dumbbell_goblet_squats","name":"Dumbbell Goblet Squats"},
-  {"id":"goblet_squats_kettlebell","name":"Goblet Squats Kettlebell"},
-  {"id":"hanging_leg_raises","name":"Hanging Leg Raises"},
-  {"id":"high_knees","name":"High Knees"},
-  {"id":"incline_barbell_bench_press","name":"Incline Barbell Bench Press"},
-  {"id":"incline_dumbbell_press","name":"Incline Dumbbell Press"},
-  {"id":"jumping_jacks","name":"Jumping Jacks"},
-  {"id":"kettlebell_lunges","name":"Kettlebell Lunges"},
-  {"id":"kettlebell_overhead_press","name":"Kettlebell Overhead Press"},
-  {"id":"kettlebell_romanian_deadlift","name":"Kettlebell Romanian Deadlift"},
-  {"id":"kettlebell_rows","name":"Kettlebell Rows"},
-  {"id":"kettlebell_russian_twists","name":"Kettlebell Russian Twists"},
-  {"id":"kettlebell_swings","name":"Kettlebell Swings"},
-  {"id":"mountain_climbers","name":"Mountain Climbers"},
-  {"id":"pike_push_ups","name":"Pike Push Ups"},
-  {"id":"resistance_band_bicep_curls","name":"Resistance Band Bicep Curls"},
-  {"id":"resistance_band_lateral_raises","name":"Resistance Band Lateral Raises"},
-  {"id":"resistance_band_shoulder_press","name":"Resistance Band Shoulder Press"}
+  {
+    "id": "banded_face_pulls",
+    "name": "Banded Face Pulls"
+  },
+  {
+    "id": "banded_glute_bridges",
+    "name": "Banded Glute Bridges"
+  },
+  {
+    "id": "banded_lateral_walks",
+    "name": "Banded Lateral Walks"
+  },
+  {
+    "id": "banded_pull_aparts",
+    "name": "Banded Pull Aparts"
+  },
+  {
+    "id": "banded_push_downs",
+    "name": "Banded Push-downs"
+  },
+  {
+    "id": "barbell_back_squat",
+    "name": "Barbell Back Squat"
+  },
+  {
+    "id": "barbell_bench_press",
+    "name": "Barbell Bench Press"
+  },
+  {
+    "id": "barbell_bent_over_row",
+    "name": "Barbell Bent Over Row"
+  },
+  {
+    "id": "barbell_bicep_curls",
+    "name": "Barbell Bicep Curls"
+  },
+  {
+    "id": "barbell_deadlift",
+    "name": "Barbell Deadlift"
+  },
+  {
+    "id": "barbell_overhead_press",
+    "name": "Barbell Overhead Press"
+  },
+  {
+    "id": "barbell_romanian_deadlift",
+    "name": "Barbell Romanian Deadlift"
+  },
+  {
+    "id": "bicycle_crunches",
+    "name": "Bicycle Crunches"
+  },
+  {
+    "id": "bodyweight_calf_raises",
+    "name": "Bodyweight Calf Raises"
+  },
+  {
+    "id": "bodyweight_push_ups",
+    "name": "Bodyweight Push-Ups"
+  },
+  {
+    "id": "bodyweight_squats",
+    "name": "Bodyweight Squats"
+  },
+  {
+    "id": "bulgarian_split_squats",
+    "name": "Bulgarian Split Squats"
+  },
+  {
+    "id": "burpees",
+    "name": "Burpees"
+  },
+  {
+    "id": "crunches",
+    "name": "Crunches"
+  },
+  {
+    "id": "dumbbell_bench_press",
+    "name": "Dumbbell Bench Press"
+  },
+  {
+    "id": "dumbbell_bent_over_row",
+    "name": "Dumbbell Bent-Over Row"
+  },
+  {
+    "id": "dumbbell_bicep_curls",
+    "name": "Dumbbell Bicep Curls"
+  },
+  {
+    "id": "dumbbell_goblet_squats",
+    "name": "Dumbbell Goblet Squats"
+  },
+  {
+    "id": "dumbbell_lateral_raises",
+    "name": "Dumbbell Lateral Raises"
+  },
+  {
+    "id": "dumbbell_lunges",
+    "name": "Dumbbell Lunges"
+  },
+  {
+    "id": "dumbbell_pullover",
+    "name": "Dumbbell Pullover"
+  },
+  {
+    "id": "dumbbell_romanian_deadlifts",
+    "name": "Dumbbell Romanian Deadlifts"
+  },
+  {
+    "id": "dumbbell_rows",
+    "name": "Dumbbell Rows"
+  },
+  {
+    "id": "dumbbell_shoulder_press",
+    "name": "Dumbbell Shoulder Press"
+  },
+  {
+    "id": "dumbbell_shrugs",
+    "name": "Dumbbell Shrugs"
+  },
+  {
+    "id": "forward_lunges",
+    "name": "Forward Lunges"
+  },
+  {
+    "id": "goblet_squats_kettlebell",
+    "name": "Goblet Squats Kettlebell"
+  },
+  {
+    "id": "hammer_curls",
+    "name": "Hammer Curls"
+  },
+  {
+    "id": "hanging_leg_raises",
+    "name": "Hanging Leg Raises"
+  },
+  {
+    "id": "high_knees",
+    "name": "High Knees"
+  },
+  {
+    "id": "hollow_body_hold",
+    "name": "Hollow Body Hold"
+  },
+  {
+    "id": "jumping_jacks",
+    "name": "Jumping Jacks"
+  },
+  {
+    "id": "kettlebell_lunges",
+    "name": "Kettlebell Lunges"
+  },
+  {
+    "id": "kettlebell_overhead_press",
+    "name": "Kettlebell Overhead Press"
+  },
+  {
+    "id": "kettlebell_romanian_deadlift",
+    "name": "Kettlebell Romanian Deadlift"
+  },
+  {
+    "id": "kettlebell_rows",
+    "name": "Kettlebell Rows"
+  },
+  {
+    "id": "kettlebell_russian_twists",
+    "name": "Kettlebell Russian Twists"
+  },
+  {
+    "id": "mountain_climbers",
+    "name": "Mountain Climbers"
+  },
+  {
+    "id": "pike_push_ups",
+    "name": "Pike Push Ups"
+  },
+  {
+    "id": "plank",
+    "name": "Plank"
+  },
+  {
+    "id": "pull_up",
+    "name": "Pull-Up"
+  },
+  {
+    "id": "resistance_band_bicep_curls",
+    "name": "Resistance Band Bicep Curls"
+  },
+  {
+    "id": "resistance_band_lateral_raises",
+    "name": "Resistance Band Lateral Raises"
+  },
+  {
+    "id": "resistance_band_shoulder_press",
+    "name": "Resistance Band Shoulder Press"
+  },
+  {
+    "id": "reverse_lunges",
+    "name": "Reverse Lunges"
+  },
+  {
+    "id": "skull_crushers",
+    "name": "Skull Crushers"
+  },
+  {
+    "id": "superman",
+    "name": "Superman"
+  },
+  {
+    "id": "tricep_extensions",
+    "name": "Tricep Extensions"
+  },
+  {
+    "id": "triceps_dips",
+    "name": "Triceps Dips"
+  },
+  {
+    "id": "walking_lunges",
+    "name": "Walking Lunges"
+  }
 ]
