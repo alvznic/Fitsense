@@ -19,6 +19,8 @@ interface ExerciseDetailModalProps {
   exercise: ExerciseDetail | null;
   onClose: () => void;
   onLaunchTracker?: (exercise: ExerciseDetail) => void;
+  canTrack?: boolean;
+  trackingLockedLabel?: string;
 }
 
 export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
@@ -26,6 +28,8 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   exercise,
   onClose,
   onLaunchTracker,
+  canTrack = true,
+  trackingLockedLabel,
 }) => {
   const [isPlayingVideo, setIsPlayingVideo] = useState(false);
 
@@ -466,13 +470,30 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
             </TouchableOpacity>
 
             <TouchableOpacity
-              activeOpacity={0.85}
+              activeOpacity={canTrack ? 0.85 : 0.9}
               onPress={handleLaunch}
-              className="flex-1 bg-[#E61E4D] py-3.5 px-4 rounded-2xl flex-row items-center justify-center shadow-md shadow-[#E61E4D]/25"
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !canTrack }}
+              className={`flex-1 py-3.5 px-4 rounded-2xl flex-row items-center justify-center ${
+                canTrack
+                  ? 'bg-[#E61E4D] shadow-md shadow-[#E61E4D]/25'
+                  : 'bg-slate-100 border border-slate-200'
+              }`}
             >
-              <Ionicons name="videocam" size={17} color="#FFFFFF" style={{ marginRight: 6 }} />
-              <Text className="text-white font-black text-xs uppercase tracking-wider">
-                Start AI Camera Tracker
+              <Ionicons
+                name={canTrack ? 'videocam' : 'lock-closed'}
+                size={17}
+                color={canTrack ? '#FFFFFF' : '#475569'}
+                style={{ marginRight: 6 }}
+              />
+              <Text
+                key={canTrack ? 'track-active' : `track-locked-${trackingLockedLabel || 'locked'}`}
+                style={{ flexShrink: 1 }}
+                className={`font-extrabold text-xs text-center ${
+                  canTrack ? 'text-white' : 'text-slate-700'
+                }`}
+              >
+                {canTrack ? 'Start AI Camera Tracker' : (trackingLockedLabel || 'Tracking Locked')}
               </Text>
             </TouchableOpacity>
           </View>

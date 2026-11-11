@@ -60,6 +60,40 @@ const CLOUDINARY_WORKOUT_BANNERS = {
 
 const FALLBACK_WORKOUT_HERO = require('../../../../assets/images/workout-hero.jpg');
 
+const WEEKDAY_NAMES_TITLE = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
+
+const ISO_DAY_ORDER: Record<string, number> = {
+  monday: 1,
+  tuesday: 2,
+  wednesday: 3,
+  thursday: 4,
+  friday: 5,
+  saturday: 6,
+  sunday: 7,
+};
+
+function getTodayIsoWeekday(): number {
+  const dayNum = new Date().getDay();
+  return dayNum === 0 ? 7 : dayNum;
+}
+
+function getDayTiming(dayKey: string, todayIso = getTodayIsoWeekday()) {
+  const itemIso = ISO_DAY_ORDER[(dayKey || '').trim().toLowerCase()] ?? 8;
+  return {
+    isPastDay: itemIso < todayIso,
+    isToday: itemIso === todayIso,
+    isUpcomingDay: itemIso > todayIso,
+  };
+}
+
 export default function WorkoutsTabScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -68,8 +102,8 @@ export default function WorkoutsTabScreen() {
   const [bannerImgError, setBannerImgError] = useState(false);
   
   // Real-world day name (e.g. 'Thursday' or 'Sunday')
-  const todayName = new Date().toLocaleDateString('en-US', { weekday: 'long' });
-  const [selectedDay, setSelectedDay] = useState<string>(todayName || 'Thursday');
+  const todayName = WEEKDAY_NAMES_TITLE[new Date().getDay()] || 'Thursday';
+  const [selectedDay, setSelectedDay] = useState<string>(todayName);
   const ribbonScrollRef = useRef<ScrollView>(null);
   
   const [isLoading, setIsLoading] = useState(true);
@@ -196,6 +230,49 @@ export default function WorkoutsTabScreen() {
 
     return { completed, inProgress, progressMap };
   }, [weeklyPlans, weekSessions, completedSets, DAYS]);
+
+  const liveTodayName = WEEKDAY_NAMES_TITLE[new Date().getDay()] || todayName || 'Monday';
+  const displaySelectedDay = (selectedDay || liveTodayName).trim();
+  const selectedDayKey = displaySelectedDay.toLowerCase();
+  const selectedDayTiming = getDayTiming(selectedDayKey);
+  const selectedDayProgress = dayCompletionStatus.progressMap[selectedDayKey] || { done: 0, total: 0 };
+  const isSelectedDayCompleted = dayCompletionStatus.completed.includes(selectedDayKey);
+  const isSelectedDayInProgress = dayCompletionStatus.inProgress.includes(selectedDayKey);
+  const isSelectedDayLocked = selectedDayTiming.isPastDay || isSelectedDayCompleted;
+  const canTrackSelectedDay = selectedDayTiming.isToday && !isSelectedDayCompleted;
+
+  const trackingLockedLabel = selectedDayTiming.isPastDay
+    ? 'Past Day · Tracking Locked'
+    : isSelectedDayCompleted
+      ? 'Routine Completed · Locked'
+      : `Available on ${displaySelectedDay}`;
+
+  const showTrackingBlockedAlert = () => {
+    try {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    } catch {}
+
+    if (selectedDayTiming.isPastDay) {
+      Alert.alert(
+        'Past Day Locked',
+        `${selectedDay}'s workout has already passed and is locked to protect your weekly history. Switch to today (${liveTodayName}) to track.`
+      );
+      return;
+    }
+
+    if (isSelectedDayCompleted) {
+      Alert.alert(
+        'Routine Completed & Locked',
+        `You already completed all prescribed exercises for ${selectedDay}. This routine is locked to preserve your training history.`
+      );
+      return;
+    }
+
+    Alert.alert(
+      'Available Only Today',
+      `AI tracking is only allowed on today's scheduled workout (${liveTodayName}). Come back on ${selectedDay} to start this session.`
+    );
+  };
 
   // Immediate synchronization when workout routines or schedule are updated from profile
   useEffect(() => {
@@ -400,9 +477,9 @@ export default function WorkoutsTabScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      const currentToday = new Date().toLocaleDateString('en-US', { weekday: 'long' });
+      const currentToday = WEEKDAY_NAMES_TITLE[new Date().getDay()] || 'Monday';
       // Automatically show today's workout when navigating to the workouts tab
-      const targetDay = (params?.targetDay || params?.day || currentToday) as string;
+      const targetDay = ((params?.targetDay || params?.day || currentToday) as string).trim() || currentToday;
       setSelectedDay(targetDay);
       setExpandedIndex(0);
       fetchPlans();
@@ -458,15 +535,10 @@ export default function WorkoutsTabScreen() {
       try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch {}
 
       // Preserve all locked past and completed days to safeguard data integrity
-      const DAY_ORDER: Record<string, number> = {
-        monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6, sunday: 7
-      };
-      const currentDayNum = new Date().getDay();
-      const todayIso = currentDayNum === 0 ? 7 : currentDayNum;
+      const todayIso = getTodayIsoWeekday();
       
       const lockedDaysToKeep = availableDays.filter((d) => {
-        const dIso = DAY_ORDER[d.toLowerCase()] ?? 8;
-        const isPast = dIso < todayIso;
+        const { isPastDay: isPast } = getDayTiming(d, todayIso);
         const isDone = dayCompletionStatus.completed.includes(d.toLowerCase());
         return isPast || isDone;
       });
@@ -710,6 +782,10 @@ export default function WorkoutsTabScreen() {
   };
 
   const toggleSet = async (key: string, exercise?: any, sIdx?: number, isCurrentlyDone?: boolean) => {
+    if (!canTrackSelectedDay) {
+      showTrackingBlockedAlert();
+      return;
+    }
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     } catch {}
@@ -811,26 +887,44 @@ export default function WorkoutsTabScreen() {
     }).catch(() => {});
   };
 
+  const launchTrackerForExercise = (
+    exerciseObj: any,
+    targetSetIndex: number,
+    detail?: ExerciseDetail
+  ) => {
+    if (!canTrackSelectedDay) {
+      showTrackingBlockedAlert();
+      return false;
+    }
+
+    router.push({
+      pathname: '/(customers)/workout/tracker',
+      params: {
+        id: detail?.modelId || exerciseObj?.modelId || 'dumbbell_bicep_curls',
+        exerciseId: String(exerciseObj?.id || 1),
+        exerciseName: detail?.name || exerciseObj?.name || 'Exercise',
+        targetReps: String(exerciseObj?.reps || 15),
+        targetSets: String(exerciseObj?.sets || 4),
+        setIndex: String(targetSetIndex),
+        planId: currentPlan?.id ? String(currentPlan.id) : undefined,
+        planName: currentPlan?.name || 'Workout Routine',
+        restSecs: String(exerciseObj?.restSecs || exerciseObj?.restTime || 60),
+      },
+    });
+    return true;
+  };
+
   const handleLaunchTrackerFromModal = (detail: ExerciseDetail) => {
-    setIsDetailModalVisible(false);
+    if (!canTrackSelectedDay) {
+      showTrackingBlockedAlert();
+      return;
+    }
     const match = exercises.find((e: any) => e.name.toLowerCase() === detail.name.toLowerCase()) || exercises[0];
     const sIdx = match?.setList?.findIndex((_: any, idx: number) => !completedSets[`${match.id}-${idx}`]);
     const activeIdx = sIdx !== -1 && sIdx !== undefined ? sIdx : 0;
 
-    router.push({
-      pathname: '/(customers)/workout/tracker',
-      params: { 
-        id: detail.modelId || 'dumbbell_bicep_curls',
-        exerciseId: String(match?.id || 1),
-        exerciseName: detail.name,
-        targetReps: String(match?.reps || 15),
-        targetSets: String(match?.sets || 4),
-        setIndex: String(activeIdx),
-        planId: currentPlan?.id ? String(currentPlan.id) : undefined,
-        planName: currentPlan?.name || 'Workout Routine',
-        restSecs: String(match?.restSecs || match?.restTime || 60),
-      }
-    });
+    setIsDetailModalVisible(false);
+    launchTrackerForExercise(match, activeIdx, detail);
   };
 
   const getClientExerciseAlternatives = (currentEx: any, existingExercises: any[], activeInjuries: string[]) => {
@@ -1075,6 +1169,10 @@ export default function WorkoutsTabScreen() {
   };
 
   const openSwapModal = async (exercise: any) => {
+    if (isSelectedDayLocked) {
+      showTrackingBlockedAlert();
+      return;
+    }
     try {
       Haptics.selectionAsync();
     } catch {}
@@ -1494,13 +1592,8 @@ export default function WorkoutsTabScreen() {
                 ? availableDays.some(d => d.toLowerCase() === item.key.toLowerCase())
                 : weeklyPlans.some(p => p.day?.toLowerCase() === item.key.toLowerCase());
             
-            const DAY_ORDER: Record<string, number> = {
-              monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6, sunday: 7
-            };
-            const currentDayNum = new Date().getDay();
-            const todayIso = currentDayNum === 0 ? 7 : currentDayNum;
-            const itemIso = DAY_ORDER[item.key.toLowerCase()] ?? 8;
-            const isPastDay = itemIso < todayIso;
+            const todayIso = getTodayIsoWeekday();
+            const { isPastDay } = getDayTiming(item.key, todayIso);
 
             const dayKey = item.key.toLowerCase();
             const isCompletedDay = dayCompletionStatus.completed.includes(dayKey);
@@ -1518,6 +1611,8 @@ export default function WorkoutsTabScreen() {
             } else if (isTrainingDay) {
               statusText = isPastDay ? 'LOCKED' : 'WORKOUT';
             }
+
+            const isPastLockedTraining = isTrainingDay && isPastDay && !isCompletedDay && !isInProgressDay;
 
             return (
               <TouchableOpacity
@@ -1553,7 +1648,7 @@ export default function WorkoutsTabScreen() {
                   style={{ 
                     color: isSelected 
                       ? '#FFFFFF' 
-                      : (isTrainingDay ? '#E61E4D' : '#94A3B8'),
+                      : (isPastLockedTraining ? '#475569' : (isTrainingDay ? '#E61E4D' : '#64748B')),
                   }}
                   className="text-[10px] font-extrabold mt-1.5 tracking-tight"
                 >
@@ -1650,67 +1745,82 @@ export default function WorkoutsTabScreen() {
             </View>
           ) : (
             <>
-              {/* Selected Day Status Calculation */}
-              {(() => {
-                const selectedDayKey = (selectedDay || '').toLowerCase();
-                const currentDayProgress = dayCompletionStatus.progressMap[selectedDayKey] || { done: 0, total: 0 };
-                const isCurrentDayFullyDone = dayCompletionStatus.completed.includes(selectedDayKey);
-                const isCurrentDayInProgress = dayCompletionStatus.inProgress.includes(selectedDayKey);
-                const DAY_ORDER: Record<string, number> = {
-                  monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6, sunday: 7
-                };
-                const currentDayNum = new Date().getDay();
-                const todayIso = currentDayNum === 0 ? 7 : currentDayNum;
-                const itemIso = DAY_ORDER[selectedDayKey] ?? 8;
-                const isPastDay = itemIso < todayIso;
+              {/* Selected Day Status Banners */}
+              <>
+                {/* Completed Routine Lock Banner */}
+                {isSelectedDayCompleted && (
+                  <View className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 mb-2.5 flex-row items-start">
+                    <Ionicons name="checkmark-circle" size={18} color="#059669" style={{ marginRight: 8, marginTop: 1 }} />
+                    <View className="flex-1">
+                      <Text className="text-emerald-900 font-extrabold text-xs">
+                        Workout Completed ({selectedDayProgress.done}/{selectedDayProgress.total} Exercises Done)
+                      </Text>
+                      <Text className="text-emerald-800 font-medium text-[11px] mt-0.5 leading-4">
+                        All prescribed exercises completed for {selectedDay}. This routine is locked to preserve your completed training history.
+                      </Text>
+                    </View>
+                  </View>
+                )}
 
-                return (
-                  <>
-                    {/* Completed Routine Lock Banner */}
-                    {isCurrentDayFullyDone && (
-                      <View className="bg-emerald-50 border border-emerald-200 rounded-2xl p-3.5 mb-2.5 flex-row items-start">
-                        <Ionicons name="checkmark-circle" size={18} color="#059669" style={{ marginRight: 8, marginTop: 1 }} />
-                        <View className="flex-1">
-                          <Text className="text-emerald-900 font-extrabold text-xs">
-                            Workout Completed ({currentDayProgress.done}/{currentDayProgress.total} Exercises Done)
-                          </Text>
-                          <Text className="text-emerald-700 font-medium text-[11px] mt-0.5 leading-4">
-                            All prescribed exercises completed for {selectedDay}. This routine is locked to preserve your completed training history.
-                          </Text>
-                        </View>
-                      </View>
-                    )}
+                {/* In-Progress Today Routine Banner */}
+                {isSelectedDayInProgress && !isSelectedDayCompleted && selectedDayTiming.isToday && (
+                  <View className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 mb-2.5 flex-row items-start">
+                    <Ionicons name="time" size={18} color="#D97706" style={{ marginRight: 8, marginTop: 1 }} />
+                    <View className="flex-1">
+                      <Text className="text-amber-900 font-extrabold text-xs">
+                        Workout In Progress ({selectedDayProgress.done}/{selectedDayProgress.total} Exercises Done)
+                      </Text>
+                      <Text className="text-amber-800 font-medium text-[11px] mt-0.5 leading-4">
+                        Great work so far! Complete the remaining {selectedDayProgress.total - selectedDayProgress.done} exercise{selectedDayProgress.total - selectedDayProgress.done > 1 ? 's' : ''} to finish today&apos;s routine.
+                      </Text>
+                    </View>
+                  </View>
+                )}
 
-                    {/* In-Progress Routine Banner */}
-                    {isCurrentDayInProgress && !isCurrentDayFullyDone && (
-                      <View className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 mb-2.5 flex-row items-start">
-                        <Ionicons name="time" size={18} color="#D97706" style={{ marginRight: 8, marginTop: 1 }} />
-                        <View className="flex-1">
-                          <Text className="text-amber-900 font-extrabold text-xs">
-                            Workout In Progress ({currentDayProgress.done}/{currentDayProgress.total} Exercises Done)
-                          </Text>
-                          <Text className="text-amber-700 font-medium text-[11px] mt-0.5 leading-4">
-                            Great work so far! Complete the remaining {currentDayProgress.total - currentDayProgress.done} exercise{currentDayProgress.total - currentDayProgress.done > 1 ? 's' : ''} to finish today's routine.
-                          </Text>
-                        </View>
+                {/* Past Workout Archive Banner */}
+                {!isSelectedDayCompleted && selectedDayTiming.isPastDay && hasPlanForDay && (
+                  <View className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 mb-2.5 flex-row items-center justify-between gap-2.5">
+                    <View className="flex-row items-start flex-1">
+                      <Ionicons name="lock-closed" size={16} color="#475569" style={{ marginRight: 8, marginTop: 1 }} />
+                      <View className="flex-1">
+                        <Text className="text-slate-900 font-extrabold text-xs">Past Routine (Locked)</Text>
+                        <Text className="text-slate-600 font-medium text-[11px] mt-0.5 leading-4">
+                          This day has passed. AI tracking and edits are locked to protect your weekly history.
+                        </Text>
                       </View>
-                    )}
+                    </View>
+                    <TouchableOpacity
+                      activeOpacity={0.8}
+                      onPress={() => setSelectedDay(liveTodayName)}
+                      className="bg-slate-900 px-2.5 py-1.5 rounded-lg"
+                    >
+                      <Text className="text-white font-bold text-[10px] uppercase tracking-wider">Today</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
 
-                    {/* Past Workout Archive Banner */}
-                    {!isCurrentDayFullyDone && !isCurrentDayInProgress && isPastDay && hasPlanForDay && (
-                      <View className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 mb-2.5 flex-row items-start">
-                        <Ionicons name="lock-closed" size={16} color="#64748B" style={{ marginRight: 8, marginTop: 1 }} />
-                        <View className="flex-1">
-                          <Text className="text-slate-900 font-extrabold text-xs">Past Routine (Locked)</Text>
-                          <Text className="text-slate-600 font-medium text-[11px] mt-0.5 leading-4">
-                            This day has passed. The workout is preserved to protect your weekly history and prevent changes.
-                          </Text>
-                        </View>
+                {/* Upcoming Scheduled Training Day Preview Banner */}
+                {!isSelectedDayCompleted && selectedDayTiming.isUpcomingDay && hasPlanForDay && (
+                  <View className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 mb-2.5 flex-row items-center justify-between gap-2.5">
+                    <View className="flex-row items-start flex-1">
+                      <Ionicons name="calendar-outline" size={16} color="#475569" style={{ marginRight: 8, marginTop: 1 }} />
+                      <View className="flex-1">
+                        <Text className="text-slate-900 font-extrabold text-xs">Scheduled for {selectedDay} (Preview Only)</Text>
+                        <Text className="text-slate-600 font-medium text-[11px] mt-0.5 leading-4">
+                          AI tracking is only available on today&apos;s workout ({liveTodayName}). Come back on {selectedDay} to start.
+                        </Text>
                       </View>
-                    )}
-                  </>
-                );
-              })()}
+                    </View>
+                    <TouchableOpacity
+                      activeOpacity={0.8}
+                      onPress={() => setSelectedDay(liveTodayName)}
+                      className="bg-slate-900 px-2.5 py-1.5 rounded-lg"
+                    >
+                      <Text className="text-white font-bold text-[10px] uppercase tracking-wider">Today</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </>
 
               {/* Daily Routine Title & Meta Card */}
               <View className="bg-white rounded-[26px] p-5 mb-4 border border-slate-100 shadow-xs">
@@ -1855,15 +1965,18 @@ export default function WorkoutsTabScreen() {
                 <Text className="text-slate-400 text-[11px] font-black tracking-widest uppercase">
                   EXERCISES ({exercises.length})
                 </Text>
-                <Text className="text-slate-400 text-xs font-medium">
-                  Tap a set to complete it
+                <Text className="text-slate-500 text-xs font-medium">
+                  {canTrackSelectedDay
+                    ? 'Tap a set to complete it'
+                    : selectedDayTiming.isUpcomingDay
+                      ? `Preview only · Opens ${selectedDay}`
+                      : 'History locked · Read only'}
                 </Text>
               </View>
 
               {/* Enhanced Exercise Accordion Cards */}
               {exercises.map((exercise: any, index: number) => {
                 const isExpanded = expandedIndex === index;
-                const selectedDayKey = (selectedDay || '').toLowerCase();
                 const plan = weeklyPlans.find((p) => (p.day || '').trim().toLowerCase() === selectedDayKey);
                 const daySessions = weekSessions.filter((s) => {
                   if (!s.completedAt) return false;
@@ -2127,9 +2240,13 @@ export default function WorkoutsTabScreen() {
                               }`}
                             >
                               <TouchableOpacity
-                                activeOpacity={0.7}
+                                activeOpacity={canTrackSelectedDay ? 0.7 : 0.9}
                                 className="flex-row items-center flex-1"
                                 onPress={() => {
+                                  if (!canTrackSelectedDay) {
+                                    showTrackingBlockedAlert();
+                                    return;
+                                  }
                                   const firstUnfinishedIdx = exercise.setList.findIndex((_: any, idx: number) => !checkIsSetDone(idx));
                                   if (firstUnfinishedIdx !== -1 && firstUnfinishedIdx < sIdx) {
                                     Alert.alert(
@@ -2139,20 +2256,7 @@ export default function WorkoutsTabScreen() {
                                     );
                                     return;
                                   }
-                                  router.push({
-                                    pathname: '/(customers)/workout/tracker',
-                                    params: { 
-                                      id: exercise.modelId || 'bicep_curl',
-                                      exerciseId: String(exercise.id),
-                                      exerciseName: exercise.name,
-                                      targetReps: String(exercise.reps || 15),
-                                      targetSets: String(exercise.sets || 4),
-                                      setIndex: String(sIdx),
-                                      planId: currentPlan?.id ? String(currentPlan.id) : undefined,
-                                      planName: currentPlan?.name || 'Workout Routine',
-                                      restSecs: String(exercise.restSecs || exercise.restTime || 60),
-                                    }
-                                  });
+                                  launchTrackerForExercise(exercise, sIdx);
                                 }}
                               >
                                 <Text className="text-slate-700 font-bold text-sm w-12">
@@ -2191,13 +2295,26 @@ export default function WorkoutsTabScreen() {
                     {/* Dual Action Row: Swap Exercise + Exercise Guide (Side-by-Side 50/50) */}
                     <View className="flex-row items-center gap-2 mt-3">
                       <TouchableOpacity
-                        activeOpacity={0.8}
+                        activeOpacity={isSelectedDayLocked ? 0.9 : 0.8}
+                        accessibilityRole="button"
+                        accessibilityState={{ disabled: isSelectedDayLocked }}
                         onPress={() => openSwapModal(exercise)}
                         hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                        className="flex-1 bg-amber-50 border border-amber-200/90 py-2.5 px-3 rounded-xl flex-row items-center justify-center shadow-2xs"
+                        className={`flex-1 py-2.5 px-3 rounded-xl flex-row items-center justify-center shadow-2xs border ${
+                          isSelectedDayLocked
+                            ? 'bg-slate-100 border-slate-200'
+                            : 'bg-amber-50 border-amber-200/90'
+                        }`}
                       >
-                        <Ionicons name="swap-horizontal" size={13} color="#D97706" style={{ marginRight: 5 }} />
-                        <Text className="text-amber-800 font-extrabold text-xs">Swap Exercise</Text>
+                        <Ionicons
+                          name={isSelectedDayLocked ? 'lock-closed' : 'swap-horizontal'}
+                          size={13}
+                          color={isSelectedDayLocked ? '#475569' : '#D97706'}
+                          style={{ marginRight: 5 }}
+                        />
+                        <Text className={`font-extrabold text-xs ${isSelectedDayLocked ? 'text-slate-600' : 'text-amber-800'}`}>
+                          {isSelectedDayLocked ? 'Swap Locked' : 'Swap Exercise'}
+                        </Text>
                       </TouchableOpacity>
 
                       <TouchableOpacity
@@ -2213,46 +2330,59 @@ export default function WorkoutsTabScreen() {
 
                     {/* RED AI CAMERA TRACK BUTTON AT THE BOTTOM OF THE CARD (WITHIN THE CARD) */}
                     <TouchableOpacity
-                      activeOpacity={0.85}
-                      onPress={() => router.push({
-                        pathname: '/(customers)/workout/tracker',
-                        params: { 
-                          id: exercise.modelId || 'bicep_curl',
-                          exerciseId: String(exercise.id),
-                          exerciseName: exercise.name,
-                          targetReps: String(exercise.reps || 15),
-                          targetSets: String(exercise.sets || 4),
-                          setIndex: String(isExerciseFinished ? 0 : activeSetIndex),
-                          planId: currentPlan?.id ? String(currentPlan.id) : undefined,
-                          planName: currentPlan?.name || 'Workout Routine',
-                          restSecs: String(exercise.restSecs || exercise.restTime || 60),
+                      activeOpacity={canTrackSelectedDay ? 0.85 : 0.9}
+                      accessibilityRole="button"
+                      accessibilityState={{ disabled: !canTrackSelectedDay }}
+                      onPress={() => {
+                        if (!canTrackSelectedDay) {
+                          showTrackingBlockedAlert();
+                          return;
                         }
-                      })}
+                        launchTrackerForExercise(exercise, isExerciseFinished ? 0 : activeSetIndex);
+                      }}
                       className={`w-full mt-2 py-3.5 px-4 rounded-xl flex-row items-center justify-center shadow-xs ${
-                        isExerciseFinished 
-                          ? 'bg-emerald-50 border border-emerald-200' 
-                          : 'bg-[#E61E4D]'
+                        !canTrackSelectedDay
+                          ? 'bg-slate-100 border border-slate-200'
+                          : isExerciseFinished
+                            ? 'bg-emerald-50 border border-emerald-200'
+                            : 'bg-[#E61E4D]'
                       }`}
                     >
-                      <Ionicons 
-                        name={isExerciseFinished ? "checkmark-circle" : "videocam"} 
-                        size={16} 
-                        color={isExerciseFinished ? "#059669" : "#FFFFFF"} 
-                        style={{ marginRight: 6 }} 
+                      <Ionicons
+                        name={
+                          !canTrackSelectedDay
+                            ? (selectedDayTiming.isUpcomingDay ? 'calendar-outline' : 'lock-closed')
+                            : (isExerciseFinished ? 'checkmark-circle' : 'videocam')
+                        }
+                        size={16}
+                        color={!canTrackSelectedDay ? '#475569' : (isExerciseFinished ? '#059669' : '#FFFFFF')}
+                        style={{ marginRight: 6 }}
                       />
-                      <Text className={`font-black text-xs uppercase tracking-wider ${
-                        isExerciseFinished ? 'text-emerald-800' : 'text-white'
-                      }`}>
-                        {isExerciseFinished 
-                          ? 'All Sets Completed · Tap to Redo' 
-                          : `Track Set ${activeSetIndex + 1} of ${exercise.sets} with AI Camera`}
+                      <Text
+                        key={canTrackSelectedDay ? `track-${activeSetIndex}-${isExerciseFinished}` : `locked-${selectedDayKey}`}
+                        style={{ flexShrink: 1 }}
+                        className={`font-extrabold text-xs text-center ${
+                          !canTrackSelectedDay
+                            ? 'text-slate-700'
+                            : isExerciseFinished
+                              ? 'text-emerald-800'
+                              : 'text-white'
+                        }`}
+                      >
+                        {!canTrackSelectedDay
+                          ? trackingLockedLabel
+                          : isExerciseFinished
+                            ? 'All Sets Completed · Tap to Redo'
+                            : `Track Set ${activeSetIndex + 1} of ${exercise.sets} with AI Camera`}
                       </Text>
-                      <Ionicons 
-                        name="chevron-forward" 
-                        size={14} 
-                        color={isExerciseFinished ? "#059669" : "#FFFFFF"} 
-                        style={{ marginLeft: 4 }} 
-                      />
+                      {canTrackSelectedDay && (
+                        <Ionicons
+                          name="chevron-forward"
+                          size={14}
+                          color={isExerciseFinished ? '#059669' : '#FFFFFF'}
+                          style={{ marginLeft: 4 }}
+                        />
+                      )}
                     </TouchableOpacity>
                   </View>
                 );
@@ -2269,6 +2399,8 @@ export default function WorkoutsTabScreen() {
           exercise={selectedDetailExercise}
           onClose={() => setIsDetailModalVisible(false)}
           onLaunchTracker={handleLaunchTrackerFromModal}
+          canTrack={canTrackSelectedDay}
+          trackingLockedLabel={trackingLockedLabel}
         />
       ) : null}
 
@@ -2441,13 +2573,7 @@ export default function WorkoutsTabScreen() {
                   <View className="gap-2">
                     {WEEK_DAYS_LIST.map((item) => {
                       const isSelected = tempSelectedDays.some(d => d.toLowerCase() === item.key.toLowerCase());
-                      const DAY_ORDER: Record<string, number> = {
-                        monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6, sunday: 7
-                      };
-                      const currentDayNum = new Date().getDay();
-                      const todayIso = currentDayNum === 0 ? 7 : currentDayNum;
-                      const itemIso = DAY_ORDER[item.key.toLowerCase()] ?? 8;
-                      const isPastDay = itemIso < todayIso;
+                      const { isPastDay } = getDayTiming(item.key);
                       const isCompletedDay = dayCompletionStatus.completed.includes(item.key.toLowerCase());
                       const isLocked = isPastDay || isCompletedDay;
 
