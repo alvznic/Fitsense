@@ -1,9 +1,21 @@
-import { Controller, Post, Get, UseGuards, Request, Body, Param, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  NotFoundException,
+  Param,
+  Post,
+  Request,
+  ServiceUnavailableException,
+  UseGuards,
+} from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { GeneratePlanUseCase } from '../../application/use-cases/generate-plan.usecase';
 import { PrismaService } from '../../../../database/prisma.service';
 import { GeneratePlanDto } from '../../application/dto/generate-plan.dto';
 import { SwapExerciseDto } from '../../application/dto/swap-exercise.dto';
+import { selectSwapAlternatives } from '../../application/utils/exercise-swap.util';
 import { AiGeneratorService } from '../../infrastructure/services/ai-generator.service';
 
 @Controller('workouts')
@@ -157,6 +169,21 @@ export class WorkoutController {
   }
 
   @UseGuards(AuthGuard('jwt'))
+  @Get('catalog')
+  async getExerciseCatalog() {
+    try {
+      const exercises = await this.aiGeneratorService.getActiveDatabaseExercisesStrict();
+      return {
+        source: 'database',
+        count: exercises.length,
+        exercises,
+      };
+    } catch {
+      throw new ServiceUnavailableException('Unable to load exercise catalog from database.');
+    }
+  }
+
+  @UseGuards(AuthGuard('jwt'))
   @Get('exercises/:exerciseId/alternatives')
   async getExerciseAlternatives(@Request() req: any, @Param('exerciseId') exerciseIdParam: string) {
     const customer = await this.prisma.customers.findFirst({
@@ -188,120 +215,52 @@ export class WorkoutController {
       .filter((i: string) => i && i !== 'none');
 
     const userEquipment = (customer.equipment || []).map((e: string) => e.trim().toLowerCase());
-    const isFullGym = userEquipment.length === 0 || userEquipment.some((e: string) => e.includes('gym') || e.includes('all'));
 
-    const catalog = await this.aiGeneratorService.getDatabaseExercises();
+    let catalog;
+    try {
+      catalog = await this.aiGeneratorService.getActiveDatabaseExercisesStrict();
+    } catch {
+      throw new ServiceUnavailableException('Unable to verify exercise catalog from database.');
+    }
 
-    // Determine current exercise movement characteristics
-    const currentClean = exercise.name.toLowerCase();
-    const isCurrentLower = currentClean.includes('squat') || currentClean.includes('lunge') || currentClean.includes('deadlift') || currentClean.includes('bridge') || currentClean.includes('calf');
-    const isCurrentCore = currentClean.includes('crunch') || currentClean.includes('twist') || currentClean.includes('plank') || currentClean.includes('leg raise');
-    const isCurrentCardio = currentClean.includes('burpee') || currentClean.includes('jack') || currentClean.includes('high knee') || currentClean.includes('climber');
-    const currentCategory = isCurrentCardio ? 'Cardio' : isCurrentCore ? 'Core' : isCurrentLower ? 'Lower Body' : 'Upper Body';
+    const currentClean = exercise.name.trim().toLowerCase();
+    const currentCatalogItem = catalog.find(
+      (item) => item.name.trim().toLowerCase() === currentClean
+    );
 
-    const safeAlternatives = catalog.filter((candidate) => {
-      const candidateClean = candidate.name.toLowerCase();
-      // Skip if it's the exact same exercise
-      if (candidateClean === currentClean) return false;
-      // Skip if already in the routine
-      if (existingExerciseNames.has(candidateClean)) return false;
-
-      // Contraindication check
-      const candidateContra = this.aiGeneratorService.getExerciseContraindications(candidate.name);
-      if (activeInjuries.some((inj: string) => candidateContra.includes(inj))) {
-        return false;
-      }
-
-      // Equipment check
-      if (!isFullGym) {
-        const eqClean = candidate.equipment.toLowerCase();
-        if (eqClean === 'barbell' && !userEquipment.some((e: string) => e.includes('barbell'))) return false;
-        if (eqClean === 'dumbbells' && !userEquipment.some((e: string) => e.includes('dumbbell'))) return false;
-        if (eqClean === 'kettlebell' && !userEquipment.some((e: string) => e.includes('kettlebell'))) return false;
-        if (eqClean === 'resistance bands' && !userEquipment.some((e: string) => e.includes('band'))) return false;
-        if (eqClean.includes('pull-up') && !userEquipment.some((e: string) => e.includes('pull-up') || e.includes('bar'))) return false;
-      }
-
-      return true;
+    const selection = selectSwapAlternatives({
+      currentExercise: {
+        name: exercise.name,
+        primaryMuscles: currentCatalogItem?.primaryMuscles,
+        category: currentCatalogItem?.category,
+      },
+      catalog,
+      existingExerciseNames,
+      userEquipment,
+      activeInjuries,
+      somatotype: customer.somatotype,
+      dislikes: customer.dislikes || [],
+      environment: customer.environment,
+      fitnessLevel: customer.fitnessLevel,
+      getContraindications: (name) => this.aiGeneratorService.getExerciseContraindications(name),
+      getTargetWeight: (name) => this.aiGeneratorService.calculateTargetWeight(customer, name),
+      limit: 10,
     });
-
-    // Infer current exercise equipment & biomechanical movement pattern
-    const isCurrentDumbbell = currentClean.includes('dumbbell') || currentClean.includes('bulgarian');
-    const isCurrentBarbell = currentClean.includes('barbell');
-    const isCurrentKettlebell = currentClean.includes('kettlebell') || currentClean.includes('goblet');
-    const isCurrentBand = currentClean.includes('band');
-
-    const isCurrentPull =
-      currentClean.includes('row') ||
-      currentClean.includes('shrug') ||
-      currentClean.includes('pull') ||
-      currentClean.includes('chin') ||
-      currentClean.includes('lat') ||
-      currentClean.includes('curl');
-    const isCurrentPush =
-      currentClean.includes('bench') ||
-      currentClean.includes('press') ||
-      currentClean.includes('push') ||
-      currentClean.includes('raise') ||
-      currentClean.includes('dip');
-
-    // Score and rank alternatives:
-    // 1. Same anatomical category (Upper with Upper, Lower with Lower) - Split Integrity! (+10)
-    // 2. Same movement pattern (Pull/Back with Pull/Back/Traps, Push with Push) (+15)
-    // 3. Same equipment preference (+5)
-    const ranked = safeAlternatives.map((candidate) => {
-      const candidateClean = candidate.name.toLowerCase();
-      let score = 0;
-      if (candidate.category === currentCategory) score += 10;
-
-      const isCandidatePull =
-        candidateClean.includes('row') ||
-        candidateClean.includes('shrug') ||
-        candidateClean.includes('pull') ||
-        candidateClean.includes('chin') ||
-        candidateClean.includes('lat') ||
-        candidateClean.includes('curl');
-      const isCandidatePush =
-        candidateClean.includes('bench') ||
-        candidateClean.includes('press') ||
-        candidateClean.includes('push') ||
-        candidateClean.includes('raise') ||
-        candidateClean.includes('dip');
-
-      if (isCurrentPull && isCandidatePull) score += 15;
-      if (isCurrentPush && isCandidatePush) score += 15;
-
-      const candEq = candidate.equipment.toLowerCase();
-      if (isCurrentDumbbell && candEq.includes('dumbbell')) score += 5;
-      else if (isCurrentBarbell && candEq.includes('barbell')) score += 5;
-      else if (isCurrentKettlebell && candEq.includes('kettlebell')) score += 5;
-      else if (isCurrentBand && candEq.includes('band')) score += 5;
-
-      const targetWeight = this.aiGeneratorService.calculateTargetWeight(customer, candidate.name);
-      const isJointSafe = activeInjuries.length > 0;
-
-      return {
-        name: candidate.name,
-        category: candidate.category,
-        equipment: candidate.equipment,
-        movementType: candidate.movementType,
-        primaryMuscles: candidate.primaryMuscles || candidate.category,
-        targetWeight,
-        reason: isJointSafe ? `🛡️ Joint-safe for ${activeInjuries.join(', ')}` : `Matches ${candidate.equipment}`,
-        score,
-      };
-    });
-
-    ranked.sort((a, b) => b.score - a.score);
 
     return {
+      source: 'database',
       currentExercise: {
         id: exercise.id,
         name: exercise.name,
         targetWeight: exercise.targetWeight,
-        category: currentCategory,
+        category: currentCatalogItem?.category || selection.currentMuscleLabel,
+        muscleGroup: selection.currentMuscleGroup,
+        muscleGroupLabel: selection.currentMuscleLabel,
       },
-      alternatives: ranked.slice(0, 10),
+      somatotype: selection.somatotypeLabel,
+      matchMode: 'muscle_scoped_v1',
+      hasStrictMatches: selection.hasStrictMatches,
+      alternatives: selection.alternatives,
     };
   }
 
@@ -327,12 +286,25 @@ export class WorkoutController {
       throw new NotFoundException('Exercise not found in user plan');
     }
 
-    const calculatedWeight = this.aiGeneratorService.calculateTargetWeight(customer, body.newExerciseName);
+    const requestedName = (body?.newExerciseName || '').trim();
+    if (!requestedName) {
+      throw new BadRequestException('Replacement exercise name is required.');
+    }
+
+    const dbExercise = await this.aiGeneratorService.findActiveDatabaseExerciseByName(requestedName);
+    if (!dbExercise) {
+      throw new BadRequestException(
+        `Exercise "${requestedName}" does not exist or is inactive in the exercise database.`,
+      );
+    }
+
+    const canonicalName = dbExercise.name;
+    const calculatedWeight = this.aiGeneratorService.calculateTargetWeight(customer, canonicalName);
 
     await this.prisma.workoutExercise.update({
       where: { id: exerciseId },
       data: {
-        name: body.newExerciseName,
+        name: canonicalName,
         targetWeight: body.targetWeight || calculatedWeight,
       },
     });

@@ -7,10 +7,16 @@ import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { api } from '../../../services/api';
 import { getCompletedSets, toggleSetCompleted } from '../../../services/workoutChecklist';
-import { getExerciseDetails, fetchReferenceVideos, subscribeReferenceVideos, ExerciseDetail, EXERCISE_CATALOG } from '../../../services/exerciseCatalog';
+import { getExerciseDetails, fetchReferenceVideos, subscribeReferenceVideos, ExerciseDetail } from '../../../services/exerciseCatalog';
 import { ExerciseDetailModal } from '../../../components/workout/ExerciseDetailModal';
 import { resolveExerciseWeight } from '../../../services/exerciseWeight';
 import { estimateExerciseBurn, estimateExerciseDuration } from '../../../services/exerciseCalorie';
+import {
+  resolveSwapModalResult,
+  selectClientSwapAlternatives,
+  SwapAlternativeItem,
+  SwapCandidate,
+} from '../../../utils/exerciseSwap';
 
 const INJURY_LIST = [
   { id: 'None', label: 'None / Full Health', desc: 'No active pain or movement restrictions' },
@@ -143,9 +149,16 @@ export default function WorkoutsTabScreen() {
   // 1-Tap Exercise Swapper State
   const [isSwapModalVisible, setIsSwapModalVisible] = useState(false);
   const [selectedExerciseForSwap, setSelectedExerciseForSwap] = useState<any>(null);
-  const [swapAlternatives, setSwapAlternatives] = useState<any[]>([]);
+  const [swapAlternatives, setSwapAlternatives] = useState<SwapAlternativeItem[]>([]);
+  const [swapMeta, setSwapMeta] = useState<{
+    currentMuscleLabel: string;
+    somatotypeLabel?: string | null;
+    hasStrictMatches: boolean;
+  } | null>(null);
+  const [swapLoadError, setSwapLoadError] = useState<string | null>(null);
   const [isLoadingAlternatives, setIsLoadingAlternatives] = useState(false);
   const [isSwappingExercise, setIsSwappingExercise] = useState(false);
+  const dbExerciseCatalogRef = useRef<SwapCandidate[] | null>(null);
 
   // Full 7-day schedule starting on Sunday - no hardcoded training flags
   const DAYS = [
@@ -927,245 +940,20 @@ export default function WorkoutsTabScreen() {
     launchTrackerForExercise(match, activeIdx, detail);
   };
 
-  const getClientExerciseAlternatives = (currentEx: any, existingExercises: any[], activeInjuries: string[]) => {
-    const activeInjuriesList = (activeInjuries || [])
-      .map((i) => i.trim().toLowerCase())
-      .filter((i) => i && i !== 'none');
-
-    const currentClean = (currentEx?.name || '').toLowerCase();
-    const isCurrentLower =
-      currentClean.includes('squat') ||
-      currentClean.includes('lunge') ||
-      currentClean.includes('deadlift') ||
-      currentClean.includes('bridge') ||
-      currentClean.includes('calf');
-    const isCurrentCore =
-      currentClean.includes('crunch') ||
-      currentClean.includes('twist') ||
-      currentClean.includes('plank') ||
-      currentClean.includes('leg raise');
-    const isCurrentCardio =
-      currentClean.includes('burpee') ||
-      currentClean.includes('jack') ||
-      currentClean.includes('high knee') ||
-      currentClean.includes('climber');
-    const currentCategory = isCurrentCardio
-      ? 'Cardio'
-      : isCurrentCore
-      ? 'Core'
-      : isCurrentLower
-      ? 'Lower Body'
-      : 'Upper Body';
-
-    const existingNames = new Set((existingExercises || []).map((e: any) => (e.name || '').toLowerCase().trim()));
-
-    const allCatalogEntries = Object.values(EXERCISE_CATALOG);
-
-    const safeList = allCatalogEntries.filter((candidate) => {
-      const clean = candidate.name.toLowerCase().replace(/[^a-z0-9]/g, '');
-      if (candidate.name.toLowerCase().trim() === currentClean.trim()) return false;
-      if (existingNames.has(candidate.name.toLowerCase().trim())) return false;
-
-      // User equipment check
-      const userEquip = (userProfileData?.equipment || []).map((e: string) => e.toLowerCase());
-      const isFullGym = userEquip.length === 0 || userEquip.some((e: string) => e.includes('gym') || e.includes('all'));
-      if (!isFullGym) {
-        const itemEq = candidate.equipment.toLowerCase();
-        if (itemEq.includes('pull-up') && !userEquip.some((e: string) => e.includes('pull-up') || e.includes('bar'))) return false;
-        if (itemEq.includes('barbell') && !userEquip.some((e: string) => e.includes('barbell'))) return false;
-        if (itemEq.includes('dumbbell') && !userEquip.some((e: string) => e.includes('dumbbell'))) return false;
-        if (itemEq.includes('kettlebell') && !userEquip.some((e: string) => e.includes('kettlebell'))) return false;
-        if (itemEq.includes('band') && !userEquip.some((e: string) => e.includes('band'))) return false;
+  const fetchDbCatalogIfNeeded = async (): Promise<SwapCandidate[]> => {
+    if (dbExerciseCatalogRef.current && dbExerciseCatalogRef.current.length > 0) {
+      return dbExerciseCatalogRef.current;
+    }
+    try {
+      const catRes = await api.get('/workouts/catalog');
+      if (catRes.data?.source === 'database' && Array.isArray(catRes.data?.exercises)) {
+        dbExerciseCatalogRef.current = catRes.data.exercises;
+        return catRes.data.exercises;
       }
-
-      // Injury contraindications
-      for (const inj of activeInjuriesList) {
-        if (inj.includes('knee')) {
-          if (
-            clean.includes('squat') ||
-            clean.includes('lunge') ||
-            clean.includes('deadlift') ||
-            clean.includes('burpee') ||
-            clean.includes('highknee') ||
-            clean.includes('jumpingjack') ||
-            clean.includes('mountainclimber') ||
-            clean.includes('swing')
-          ) {
-            return false;
-          }
-        }
-        if (inj.includes('shoulder')) {
-          if (
-            clean.includes('overhead') ||
-            clean.includes('shoulderpress') ||
-            clean.includes('benchpress') ||
-            clean.includes('pushup') ||
-            clean.includes('pullup') ||
-            clean.includes('chinup') ||
-            clean.includes('hanging') ||
-            clean.includes('lateralraise') ||
-            clean.includes('pullover') ||
-            clean.includes('burpee') ||
-            clean.includes('mountainclimber') ||
-            clean.includes('jumpingjack') ||
-            clean.includes('swing')
-          ) {
-            return false;
-          }
-        }
-        if (inj.includes('lower back') || inj.includes('back')) {
-          if (
-            clean.includes('deadlift') ||
-            clean.includes('backsquat') ||
-            clean.includes('bentoverrow') ||
-            clean.includes('swing') ||
-            clean.includes('russiantwist') ||
-            clean.includes('burpee')
-          ) {
-            return false;
-          }
-        }
-        if (inj.includes('wrist')) {
-          if (
-            clean.includes('pushup') ||
-            clean.includes('burpee') ||
-            clean.includes('mountainclimber') ||
-            clean.includes('barbellbenchpress') ||
-            clean.includes('barbelloverheadpress')
-          ) {
-            return false;
-          }
-        }
-        if (inj.includes('elbow')) {
-          if (
-            clean.includes('benchpress') ||
-            clean.includes('overheadpress') ||
-            clean.includes('shoulderpress') ||
-            clean.includes('pikepushup') ||
-            clean.includes('pushup')
-          ) {
-            return false;
-          }
-        }
-        if (inj.includes('neck')) {
-          if (clean.includes('backsquat') || clean.includes('bicyclecrunch') || clean.includes('pikepushup')) {
-            return false;
-          }
-        }
-        if (inj.includes('hip')) {
-          if (
-            clean.includes('squat') ||
-            clean.includes('lunge') ||
-            clean.includes('deadlift') ||
-            clean.includes('swing') ||
-            clean.includes('mountainclimber') ||
-            clean.includes('bicyclecrunch')
-          ) {
-            return false;
-          }
-        }
-        if (inj.includes('ankle')) {
-          if (
-            clean.includes('burpee') ||
-            clean.includes('jumpingjack') ||
-            clean.includes('highknee') ||
-            clean.includes('mountainclimber') ||
-            clean.includes('calfraises')
-          ) {
-            return false;
-          }
-        }
-      }
-
-      return true;
-    });
-
-    const isCurrentDumbbell = currentClean.includes('dumbbell') || currentClean.includes('bulgarian');
-    const isCurrentBarbell = currentClean.includes('barbell');
-    const isCurrentKettlebell = currentClean.includes('kettlebell') || currentClean.includes('goblet');
-    const isCurrentBand = currentClean.includes('band');
-
-    const isCurrentPull =
-      currentClean.includes('row') ||
-      currentClean.includes('shrug') ||
-      currentClean.includes('pull') ||
-      currentClean.includes('chin') ||
-      currentClean.includes('lat') ||
-      currentClean.includes('curl');
-    const isCurrentPush =
-      currentClean.includes('bench') ||
-      currentClean.includes('press') ||
-      currentClean.includes('push') ||
-      currentClean.includes('raise') ||
-      currentClean.includes('dip');
-
-    const ranked = safeList.map((item) => {
-      const itemClean = item.name.toLowerCase();
-      const isItemLower =
-        itemClean.includes('squat') ||
-        itemClean.includes('lunge') ||
-        itemClean.includes('deadlift') ||
-        itemClean.includes('bridge') ||
-        itemClean.includes('calf');
-      const isItemCore =
-        itemClean.includes('crunch') ||
-        itemClean.includes('twist') ||
-        itemClean.includes('plank') ||
-        itemClean.includes('leg raise');
-      const isItemCardio =
-        itemClean.includes('burpee') ||
-        itemClean.includes('jack') ||
-        itemClean.includes('high knee') ||
-        itemClean.includes('climber');
-      const itemCat = isItemCardio
-        ? 'Cardio'
-        : isItemCore
-        ? 'Core'
-        : isItemLower
-        ? 'Lower Body'
-        : 'Upper Body';
-
-      let score = 0;
-      if (itemCat === currentCategory) score += 10;
-
-      const isCandidatePull =
-        itemClean.includes('row') ||
-        itemClean.includes('shrug') ||
-        itemClean.includes('pull') ||
-        itemClean.includes('chin') ||
-        itemClean.includes('lat') ||
-        itemClean.includes('curl');
-      const isCandidatePush =
-        itemClean.includes('bench') ||
-        itemClean.includes('press') ||
-        itemClean.includes('push') ||
-        itemClean.includes('raise') ||
-        itemClean.includes('dip');
-
-      if (isCurrentPull && isCandidatePull) score += 15;
-      if (isCurrentPush && isCandidatePush) score += 15;
-
-      const candEq = (item.equipment || '').toLowerCase();
-      if (isCurrentDumbbell && candEq.includes('dumbbell')) score += 5;
-      else if (isCurrentBarbell && candEq.includes('barbell')) score += 5;
-      else if (isCurrentKettlebell && candEq.includes('kettlebell')) score += 5;
-      else if (isCurrentBand && candEq.includes('band')) score += 5;
-
-      const isJointSafe = activeInjuriesList.length > 0;
-      return {
-        name: item.name,
-        category: itemCat,
-        equipment: item.equipment,
-        movementType: item.difficulty || 'Compound',
-        primaryMuscles: item.primaryMuscles || item.targetMuscle || itemCat,
-        targetWeight: resolveExerciseWeight(item.name),
-        reason: isJointSafe ? `🛡️ Joint-safe for ${activeInjuriesList.join(', ')}` : `Matches ${item.equipment}`,
-        score,
-      };
-    });
-
-    ranked.sort((a, b) => b.score - a.score);
-    return ranked.slice(0, 10);
+    } catch (catErr) {
+      console.warn('Could not load /workouts/catalog from database:', catErr);
+    }
+    return [];
   };
 
   const openSwapModal = async (exercise: any) => {
@@ -1180,22 +968,77 @@ export default function WorkoutsTabScreen() {
     setIsSwapModalVisible(true);
     setIsLoadingAlternatives(true);
     setSwapAlternatives([]);
+    setSwapMeta(null);
+    setSwapLoadError(null);
 
-    // 1. Attempt to fetch alternatives from backend
+    const effectiveEquipment =
+      userEquipment.length > 0
+        ? userEquipment
+        : Array.isArray(userProfileData?.equipment)
+          ? userProfileData.equipment
+          : [];
+    const detail = safeGetExerciseDetail(exercise.name);
+    const swapFallbackParams = {
+      currentExercise: {
+        name: exercise.name,
+        primaryMuscles: detail.primaryMuscles,
+        category: detail.category,
+      },
+      existingExercises: exercises,
+      userEquipment: effectiveEquipment,
+      activeInjuries: userInjuries,
+      somatotype: userProfileData?.somatotype || null,
+      dislikes: Array.isArray(userProfileData?.dislikes) ? userProfileData.dislikes : [],
+      environment: userProfileData?.environment || null,
+      fitnessLevel:
+        typeof userProfileData?.fitnessLevel === 'number'
+          ? userProfileData.fitnessLevel
+          : parseInt(userProfileData?.fitnessLevel, 10) || null,
+    };
+
+    // 1. Fetch database-verified alternatives from backend
     try {
       const res = await api.get(`/workouts/exercises/${exercise.id}/alternatives`);
-      if (res.data?.alternatives && res.data.alternatives.length > 0) {
-        setSwapAlternatives(res.data.alternatives);
+      if (Array.isArray(res.data?.alternatives)) {
+        const verifiedDbCatalog =
+          res.data?.source === 'database' ? [] : await fetchDbCatalogIfNeeded();
+        const result = resolveSwapModalResult(res.data, {
+          ...swapFallbackParams,
+          databaseCatalog: verifiedDbCatalog,
+        });
+        setSwapAlternatives(result.alternatives);
+        setSwapMeta({
+          currentMuscleLabel: result.currentMuscleLabel,
+          somatotypeLabel: result.somatotypeLabel,
+          hasStrictMatches: result.hasStrictMatches,
+        });
         setIsLoadingAlternatives(false);
         return;
       }
     } catch (err) {
-      console.warn('Backend alternatives endpoint returned 404 / unavailable on remote VPS. Using instant client-side fallback:', err);
+      console.warn('Backend alternatives endpoint unavailable, checking DB catalog fallback:', err);
     }
 
-    // 2. Client-side fallback: computes biomechanically safe movements on-device
-    const fallbackList = getClientExerciseAlternatives(exercise, exercises, userInjuries);
-    setSwapAlternatives(fallbackList);
+    // 2. Database-only fallback from /workouts/catalog (never injects unverified static exercises)
+    const verifiedDbCatalog = await fetchDbCatalogIfNeeded();
+    if (verifiedDbCatalog.length > 0) {
+      const fallbackResult = selectClientSwapAlternatives({
+        ...swapFallbackParams,
+        databaseCatalog: verifiedDbCatalog,
+      });
+      setSwapAlternatives(fallbackResult.alternatives);
+      setSwapMeta({
+        currentMuscleLabel: fallbackResult.currentMuscleLabel,
+        somatotypeLabel: fallbackResult.somatotypeLabel,
+        hasStrictMatches: fallbackResult.hasStrictMatches,
+      });
+      setIsLoadingAlternatives(false);
+      return;
+    }
+
+    setSwapLoadError(
+      'Unable to load verified exercises from the database. Check your connection and try again.'
+    );
     setIsLoadingAlternatives(false);
   };
 
@@ -1250,7 +1093,12 @@ export default function WorkoutsTabScreen() {
       Alert.alert('Exercise Swapped', `Replaced with ${alt.name}. Your routine has been updated.`);
     } catch (err: any) {
       console.error('Failed to swap exercise:', err);
-      Alert.alert('Swap Failed', err?.response?.data?.message || 'Could not save swap to server. Please ensure backend is updated.');
+      const serverMsg = err?.response?.data?.message;
+      Alert.alert('Swap Failed', serverMsg || 'Could not save swap to server. Please ensure backend is updated.');
+      if (err?.response?.status === 400 && selectedExerciseForSwap) {
+        dbExerciseCatalogRef.current = null;
+        openSwapModal(selectedExerciseForSwap);
+      }
     } finally {
       setIsSwappingExercise(false);
     }
@@ -3085,10 +2933,12 @@ export default function WorkoutsTabScreen() {
 
             {/* Modal Header */}
             <View className="flex-row items-center justify-between mb-3">
-              <View>
+              <View className="flex-1 mr-3">
                 <Text className="text-slate-900 font-black text-xl">Swap Exercise</Text>
-                <Text className="text-slate-400 text-xs font-medium mt-0.5">
-                  Select a joint-safe, equipment-matched alternative
+                <Text className="text-slate-500 text-xs font-medium mt-0.5">
+                  {swapMeta?.currentMuscleLabel
+                    ? `Same target: ${swapMeta.currentMuscleLabel}${swapMeta.somatotypeLabel ? ` · ${swapMeta.somatotypeLabel} profile` : ''} · Joint-safe`
+                    : 'Select a joint-safe, equipment-matched alternative'}
                 </Text>
               </View>
               <TouchableOpacity
@@ -3096,7 +2946,7 @@ export default function WorkoutsTabScreen() {
                 onPress={() => setIsSwapModalVisible(false)}
                 className="w-8 h-8 rounded-full bg-slate-100 items-center justify-center"
               >
-                <Ionicons name="close" size={18} color="#64748B" />
+                <Ionicons name="close" size={18} color="#475569" />
               </TouchableOpacity>
             </View>
 
@@ -3112,14 +2962,15 @@ export default function WorkoutsTabScreen() {
                     />
                   </View>
                   <View className="flex-1 pr-1">
-                    <Text className="text-slate-400 font-bold text-[10px] uppercase tracking-wider">
+                    <Text className="text-slate-500 font-bold text-[10px] uppercase tracking-wider">
                       Replacing Current Exercise
                     </Text>
                     <Text className="text-slate-900 font-extrabold text-sm sm:text-base leading-snug">
                       {selectedExerciseForSwap.name}
                     </Text>
-                    <Text className="text-slate-500 font-medium text-xs mt-0.5">
+                    <Text className="text-slate-600 font-medium text-xs mt-0.5">
                       {selectedExerciseForSwap.sets} sets × {selectedExerciseForSwap.reps || 10} reps
+                      {swapMeta?.currentMuscleLabel ? ` · ${swapMeta.currentMuscleLabel}` : ''}
                     </Text>
                   </View>
                 </View>
@@ -3129,26 +2980,63 @@ export default function WorkoutsTabScreen() {
               </View>
             )}
 
+            {/* Option B Labeled Fallback Notice (shown only when 0 strict same-muscle options exist) */}
+            {!isLoadingAlternatives && swapAlternatives.length > 0 && swapMeta && !swapMeta.hasStrictMatches && (
+              <View className="bg-amber-50 border border-amber-200 rounded-2xl p-3 mb-3 flex-row items-start">
+                <Ionicons name="information-circle" size={16} color="#B45309" style={{ marginRight: 8, marginTop: 1 }} />
+                <View className="flex-1">
+                  <Text className="text-amber-900 font-extrabold text-xs">
+                    No joint-safe {swapMeta.currentMuscleLabel} swaps available
+                  </Text>
+                  <Text className="text-amber-900 font-medium text-[11px] mt-0.5 leading-4">
+                    Filtered by your current equipment and injuries. Showing safe related muscles instead.
+                  </Text>
+                </View>
+              </View>
+            )}
+
             {/* Alternatives List */}
-            <Text className="text-slate-400 text-[11px] font-black uppercase tracking-wider mb-2">
-              RECOMMENDED ALTERNATIVES
+            <Text className="text-slate-500 text-[11px] font-black uppercase tracking-wider mb-2">
+              {!isLoadingAlternatives && swapMeta && !swapMeta.hasStrictMatches && swapAlternatives.length > 0
+                ? 'RELATED SAFE ALTERNATIVES'
+                : swapMeta?.currentMuscleLabel
+                  ? `RECOMMENDED ${swapMeta.currentMuscleLabel.toUpperCase()} ALTERNATIVES`
+                  : 'RECOMMENDED ALTERNATIVES'}
             </Text>
 
             {isLoadingAlternatives ? (
               <View className="py-12 items-center justify-center">
                 <ActivityIndicator size="large" color="#E61E4D" />
-                <Text className="text-slate-500 font-bold text-xs mt-3">
-                  Screening biomechanically safe movements...
+                <Text className="text-slate-600 font-bold text-xs mt-3">
+                  Matching target muscle, equipment & injury safety...
                 </Text>
+              </View>
+            ) : swapLoadError ? (
+              <View className="py-8 items-center justify-center bg-rose-50 rounded-2xl border border-rose-200 p-4 mb-4">
+                <Ionicons name="cloud-offline" size={28} color="#BE123C" />
+                <Text className="text-slate-900 font-extrabold text-sm mt-2 text-center">
+                  Database Catalog Unavailable
+                </Text>
+                <Text className="text-slate-700 font-medium text-xs text-center mt-1 leading-4">
+                  {swapLoadError}
+                </Text>
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={() => selectedExerciseForSwap && openSwapModal(selectedExerciseForSwap)}
+                  className="mt-3 bg-slate-900 px-4 py-2 rounded-xl flex-row items-center"
+                >
+                  <Ionicons name="refresh" size={14} color="#FFFFFF" style={{ marginRight: 6 }} />
+                  <Text className="text-white font-bold text-xs">Retry</Text>
+                </TouchableOpacity>
               </View>
             ) : swapAlternatives.length === 0 ? (
               <View className="py-10 items-center justify-center bg-slate-50 rounded-2xl border border-slate-200/70 p-4 mb-4">
-                <Ionicons name="shield-checkmark" size={28} color="#94A3B8" />
-                <Text className="text-slate-700 font-extrabold text-sm mt-2 text-center">
-                  No Additional Alternatives Found
+                <Ionicons name="shield-checkmark" size={28} color="#475569" />
+                <Text className="text-slate-800 font-extrabold text-sm mt-2 text-center">
+                  No Joint-Safe {swapMeta?.currentMuscleLabel || ''} Alternatives Found
                 </Text>
-                <Text className="text-slate-400 font-medium text-xs text-center mt-1">
-                  All other movements are contraindicated by your active injuries or equipment setup.
+                <Text className="text-slate-600 font-medium text-xs text-center mt-1 leading-4">
+                  Every other movement is filtered out by your active injuries or available equipment.
                 </Text>
               </View>
             ) : (
@@ -3156,6 +3044,7 @@ export default function WorkoutsTabScreen() {
                 <View className="gap-2.5">
                   {swapAlternatives.map((alt, idx) => {
                     const detail = safeGetExerciseDetail(alt.name);
+                    const isSynergy = alt.matchType === 'synergy_fallback';
                     return (
                       <TouchableOpacity
                         key={idx}
@@ -3167,7 +3056,7 @@ export default function WorkoutsTabScreen() {
                         <View className="flex-row items-center flex-1 mr-2.5">
                           <View className="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 items-center justify-center mr-3 overflow-hidden">
                             <Image
-                              source={{ uri: detail.imageUrl }}
+                              source={{ uri: alt.imageUrl || detail.imageUrl }}
                               style={{ width: 48, height: 48 }}
                               contentFit="cover"
                             />
@@ -3176,15 +3065,39 @@ export default function WorkoutsTabScreen() {
                             <Text className="text-slate-900 font-extrabold text-sm sm:text-base leading-snug">
                               {alt.name}
                             </Text>
-                            <Text className="text-slate-500 font-medium text-xs mt-0.5" numberOfLines={1}>
+                            <Text className="text-slate-600 font-medium text-xs mt-0.5" numberOfLines={1}>
                               {alt.equipment} · {alt.primaryMuscles}
                             </Text>
                             <View className="flex-row items-center gap-1.5 mt-1.5 flex-wrap">
-                              <View className="bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
-                                <Text className="text-emerald-700 font-bold text-[10px]">
+                              <View
+                                className={`px-2 py-0.5 rounded-md border ${
+                                  isSynergy
+                                    ? 'bg-amber-50 border-amber-200'
+                                    : 'bg-emerald-50 border-emerald-200'
+                                }`}
+                              >
+                                <Text
+                                  className={`font-bold text-[10px] ${
+                                    isSynergy ? 'text-amber-900' : 'text-emerald-800'
+                                  }`}
+                                >
+                                  {isSynergy
+                                    ? `Related · ${alt.muscleGroupLabel}`
+                                    : `Same Target · ${alt.muscleGroupLabel}`}
+                                </Text>
+                              </View>
+                              <View className="bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-md">
+                                <Text className="text-slate-700 font-bold text-[10px]">
                                   {alt.reason}
                                 </Text>
                               </View>
+                              {alt.profileFit && (
+                                <View className="bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-md">
+                                  <Text className="text-indigo-900 font-bold text-[10px]">
+                                    {alt.profileFit}
+                                  </Text>
+                                </View>
+                              )}
                               {alt.targetWeight && alt.targetWeight !== 'Bodyweight' && (
                                 <View className="bg-slate-100 border border-slate-200/80 px-2 py-0.5 rounded-md">
                                   <Text className="text-slate-700 font-bold text-[10px]">
@@ -3196,7 +3109,7 @@ export default function WorkoutsTabScreen() {
                           </View>
                         </View>
 
-                        <View className="bg-amber-500 px-3 py-2 rounded-xl flex-row items-center">
+                        <View className="bg-[#B45309] px-3 py-2 rounded-xl flex-row items-center">
                           <Ionicons name="swap-horizontal" size={13} color="#FFFFFF" style={{ marginRight: 3 }} />
                           <Text className="text-white font-black text-xs">SWAP</Text>
                         </View>

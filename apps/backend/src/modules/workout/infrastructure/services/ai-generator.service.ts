@@ -6,12 +6,15 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 export interface ExerciseCatalogItem {
+  id?: number;
   name: string;
   category: string;
   equipment: string;
+  difficulty?: string | null;
   movementType: string;
   primaryMuscles?: string | null;
   hasAiTracking: boolean;
+  imageUrl?: string | null;
 }
 
 @Injectable()
@@ -24,6 +27,62 @@ export class AiGeneratorService {
     private readonly prisma: PrismaService,
   ) {
     this.ai = new GoogleGenAI({ apiKey: this.configService.get<string>('GEMINI_API_KEY') });
+  }
+
+  /**
+   * Strictly fetches active AI-trackable exercises directly from PostgreSQL
+   * with zero local JSON fallback so swap recommendations match the live database.
+   */
+  async getActiveDatabaseExercisesStrict(): Promise<ExerciseCatalogItem[]> {
+    const exercises = await this.prisma.exercise.findMany({
+      where: {
+        aiStatus: 'Active',
+        hasAiTracking: true,
+      },
+      select: {
+        id: true,
+        name: true,
+        category: true,
+        equipment: true,
+        difficulty: true,
+        movementType: true,
+        primaryMuscles: true,
+        hasAiTracking: true,
+        imageUrl: true,
+      },
+      orderBy: { name: 'asc' },
+    });
+
+    this.logger.log(`Strictly loaded ${exercises.length} active exercises from PostgreSQL.`);
+    return exercises;
+  }
+
+  /**
+   * Resolves an exercise name against active PostgreSQL Exercise rows (case-insensitive)
+   * and returns the canonical database record if valid.
+   */
+  async findActiveDatabaseExerciseByName(name: string): Promise<ExerciseCatalogItem | null> {
+    const normalized = (name || '').trim();
+    if (!normalized) return null;
+
+    return this.prisma.exercise.findFirst({
+      where: {
+        aiStatus: 'Active',
+        hasAiTracking: true,
+        name: { equals: normalized, mode: 'insensitive' },
+      },
+      select: {
+        id: true,
+        name: true,
+        category: true,
+        equipment: true,
+        difficulty: true,
+        movementType: true,
+        primaryMuscles: true,
+        hasAiTracking: true,
+        imageUrl: true,
+      },
+    });
   }
 
   /**
