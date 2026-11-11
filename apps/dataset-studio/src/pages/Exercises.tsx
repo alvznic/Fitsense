@@ -1194,6 +1194,22 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
     return count;
   }, [categoryFilter, difficultyFilter, equipmentFilter, targetMuscleFilter, aiStatusFilter]);
 
+  const availableCategories = useMemo(() => {
+    const preferredOrder = ['Upper Body', 'Lower Body', 'Core', 'Cardio'];
+    const set = new Set<string>(preferredOrder);
+    exercises.forEach((e) => {
+      if (e.category && e.category.trim()) set.add(e.category.trim());
+    });
+    return Array.from(set).sort((a, b) => {
+      const ia = preferredOrder.indexOf(a);
+      const ib = preferredOrder.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.localeCompare(b);
+    });
+  }, [exercises]);
+
   // Normalize mistakes helper
   const normalizeMistakes = (mistakes: any): AiViolationTrigger[] => {
     if (!mistakes || !Array.isArray(mistakes)) return [];
@@ -1239,11 +1255,21 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
           equipmentFilter === 'All' ||
           e.equipment.toLowerCase().includes(equipmentFilter.toLowerCase());
 
+        const muscleFilterTerms: Record<string, string[]> = {
+          chest: ['chest', 'pectoral', 'pec'],
+          arm: ['arm', 'bicep', 'tricep', 'brachial', 'forearm'],
+          leg: ['leg', 'quad', 'hamstring', 'calf', 'calves', 'gastrocnemius', 'soleus', 'glute'],
+          back: ['back', 'latissimus', 'lat', 'rhomboid', 'trapezius', 'erector', 'rear delt'],
+          shoulder: ['shoulder', 'delt', 'rotator cuff'],
+          core: ['core', 'abdom', 'oblique', 'transverse'],
+          glutes: ['glute'],
+          'full body': ['full body', 'cardiovascular'],
+        };
+        const muscleHaystack = `${e.primaryMuscles || ''} ${e.secondaryMuscles || ''} ${e.targetMuscle || ''}`.toLowerCase();
+        const muscleTerms = muscleFilterTerms[targetMuscleFilter.toLowerCase()] || [targetMuscleFilter.toLowerCase()];
         const matchMuscle =
           targetMuscleFilter === 'All' ||
-          (e.primaryMuscles && e.primaryMuscles.toLowerCase().includes(targetMuscleFilter.toLowerCase())) ||
-          (e.secondaryMuscles && e.secondaryMuscles.toLowerCase().includes(targetMuscleFilter.toLowerCase())) ||
-          (e.targetMuscle && e.targetMuscle.toLowerCase().includes(targetMuscleFilter.toLowerCase()));
+          muscleTerms.some((term) => muscleHaystack.includes(term));
 
         const matchAi =
           aiStatusFilter === 'All' || e.aiStatus.toLowerCase() === aiStatusFilter.toLowerCase();
@@ -1724,12 +1750,11 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                       className="w-full text-xs border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-800 px-3 py-2 focus:outline-none focus:border-[#8B0000]"
                     >
                       <option value="All">All Categories</option>
-                      <option value="Strength">Strength</option>
-                      <option value="Bodyweight">Bodyweight</option>
-                      <option value="Core">Core</option>
-                      <option value="Cardio">Cardio</option>
-                      <option value="Mobility">Mobility</option>
-                      <option value="Flexibility">Flexibility</option>
+                      {availableCategories.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
                     </select>
                   </div>
 

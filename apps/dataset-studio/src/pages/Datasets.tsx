@@ -56,8 +56,7 @@ export interface DatasetItem {
   category: string;
   videoCount: number;
   uploadDate: string;
-  status: 'Ready' | 'Processing' | 'Raw' | 'Archived';
-  aiModelStatus: 'Active' | 'Training' | 'Untrained' | 'Failed';
+  aiModelStatus: 'Active' | 'Training' | 'No Model' | 'Failed';
   description?: string;
   samples?: {
     id: string;
@@ -102,7 +101,7 @@ const FALLBACK_EXERCISES: ExerciseItem[] = [
   { id: 'decline_barbell_bench_press', name: 'Decline Barbell Bench Press', category: 'Strength', targetMuscle: 'Chest', equipment: 'Barbell', aiStatus: 'Training' },
   { id: 'banded_glute_bridges', name: 'Banded Glute Bridges', category: 'Bodyweight', targetMuscle: 'Legs', equipment: 'Resistance Bands', aiStatus: 'Active' },
   { id: 'hanging_leg_raises', name: 'Hanging Leg Raises', category: 'Core', targetMuscle: 'Core', equipment: 'Pull-Up Bar', aiStatus: 'Active' },
-  { id: 'pike_push_ups', name: 'Pike Push Ups', category: 'Bodyweight', targetMuscle: 'Shoulders', equipment: 'Bodyweight', aiStatus: 'Untrained' },
+  { id: 'pike_push_ups', name: 'Pike Push Ups', category: 'Bodyweight', targetMuscle: 'Shoulders', equipment: 'Bodyweight', aiStatus: 'No Model' },
   { id: 'triceps_dips', name: 'Triceps Dips', category: 'Upper Body', targetMuscle: 'Triceps Brachii', equipment: 'Bodyweight', aiStatus: 'Active' },
   { id: 'barbell_romanian_deadlift', name: 'Barbell Romanian Deadlift', category: 'Strength', targetMuscle: 'Hamstrings & Glutes', equipment: 'Barbell', aiStatus: 'Active' },
   { id: 'dumbbell_romanian_deadlifts', name: 'Dumbbell Romanian Deadlifts', category: 'Strength', targetMuscle: 'Hamstrings & Glutes', equipment: 'Dumbbells', aiStatus: 'Active' },
@@ -322,9 +321,8 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
     return 'all';
   });
   const [categoryFilter, setCategoryFilter] = useState('All');
-  const [statusFilter, setStatusFilter] = useState('All');
   const [aiModelStatusFilter, setAiModelStatusFilter] = useState('All');
-  const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'videos' | 'name'>('newest');
+  const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'name'>('newest');
 
   // Exercise Combobox Dropdown State
   const [isComboboxOpen, setIsComboboxOpen] = useState(false);
@@ -800,7 +798,6 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                     category: item.category || 'Strength',
                     videoCount: 1,
                     uploadDate: sample.createdAt ? new Date(sample.createdAt).toISOString() : item.uploadDate || new Date().toISOString(),
-                    status: item.status || 'Ready',
                     aiModelStatus: item.aiModelStatus || 'Active',
                     description: item.description || `Training clip for ${item.exerciseName} (${sample.label || 'Good Form'}).`,
                     samples: [sample],
@@ -891,18 +888,28 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
           itemName = String(itemName || '').replace(/Leg Raise(s)?/gi, 'Hanging Leg Raises');
         }
 
+        const normPoolEx = normalizeExerciseKey(exName || exId);
+        const matchedPoolEx = loadedExercises.find(
+          (e) =>
+            String(e.id).toLowerCase() === exId ||
+            normalizeExerciseKey(e.id) === normPoolEx ||
+            normalizeExerciseKey(e.name) === normPoolEx
+        );
+        const resolvedAiStatus = ((s?: string) => (s === 'Untrained' ? 'No Model' : s || 'Active'))(
+          matchedPoolEx?.aiStatus || item.aiModelStatus
+        ) as DatasetItem['aiModelStatus'];
+
         if (item.samples && item.samples.length > 0) {
           item.samples.forEach((sample: any, sIdx: number) => {
             const singleItem: DatasetItem = {
               id: item.samples.length === 1 ? String(item.id) : `${item.id}-${sIdx}`,
               exerciseId: exId,
-              exerciseName: exName,
+              exerciseName: matchedPoolEx?.name || exName,
               name: item.samples.length === 1 ? itemName : `${itemName} (${sIdx + 1})`,
-              category: item.category || 'Strength',
+              category: matchedPoolEx?.category || item.category || 'Strength',
               videoCount: 1,
               uploadDate: sample.createdAt ? new Date(sample.createdAt).toISOString() : item.uploadDate || new Date().toISOString(),
-              status: item.status || 'Ready',
-              aiModelStatus: item.aiModelStatus || 'Active',
+              aiModelStatus: resolvedAiStatus,
               description: item.description || `Training clip for ${exName} (${sample.label || 'Good Form'}).`,
               samples: [sample],
             };
@@ -954,6 +961,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
             const exSlug = getExerciseSlug(exName || vidExId);
             const exId = matchedEx ? String(matchedEx.id) : exSlug;
             const formLabel = v.label === 'form_violation' ? 'Form Violation' : 'Good Form';
+            const syncedAiStatus = (matchedEx?.aiStatus === 'Untrained' ? 'No Model' : matchedEx?.aiStatus || 'Active') as DatasetItem['aiModelStatus'];
 
             return {
               id: `cloud-${v.id || idx}`,
@@ -963,8 +971,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
               category: matchedEx?.category || 'Strength',
               videoCount: 1,
               uploadDate: v.created_at || new Date().toISOString(),
-              status: 'Ready' as const,
-              aiModelStatus: 'Active' as const,
+              aiModelStatus: syncedAiStatus,
               description: `${formLabel} training video execution for ${exName}.`,
               samples: [
                 {
@@ -1129,16 +1136,34 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
   // Reset pagination when filters change
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, selectedExerciseId, categoryFilter, statusFilter, aiModelStatusFilter, sortBy]);
+  }, [search, selectedExerciseId, categoryFilter, aiModelStatusFilter, sortBy]);
 
   // Active filter count inside popover
   const popoverActiveFilterCount = useMemo(() => {
     let count = 0;
     if (categoryFilter !== 'All') count++;
-    if (statusFilter !== 'All') count++;
     if (aiModelStatusFilter !== 'All') count++;
     return count;
-  }, [categoryFilter, statusFilter, aiModelStatusFilter]);
+  }, [categoryFilter, aiModelStatusFilter]);
+
+  const availableCategories = useMemo(() => {
+    const preferredOrder = ['Upper Body', 'Lower Body', 'Core', 'Cardio'];
+    const set = new Set<string>(preferredOrder);
+    exercises.forEach((e) => {
+      if (e.category && e.category.trim()) set.add(e.category.trim());
+    });
+    datasets.forEach((d) => {
+      if (d.category && d.category.trim()) set.add(d.category.trim());
+    });
+    return Array.from(set).sort((a, b) => {
+      const ia = preferredOrder.indexOf(a);
+      const ib = preferredOrder.indexOf(b);
+      if (ia !== -1 && ib !== -1) return ia - ib;
+      if (ia !== -1) return -1;
+      if (ib !== -1) return 1;
+      return a.localeCompare(b);
+    });
+  }, [exercises, datasets]);
 
   // Combobox Filtered Exercises
   const filteredExercisesList = useMemo(() => {
@@ -1303,14 +1328,13 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
         const matchCategory =
           categoryFilter === 'All' || d.category.toLowerCase() === categoryFilter.toLowerCase();
 
-        const matchStatus =
-          statusFilter === 'All' || d.status.toLowerCase() === statusFilter.toLowerCase();
-
+        const normalizedAi =
+          (d.aiModelStatus as string) === 'Untrained' ? 'No Model' : d.aiModelStatus || 'Active';
         const matchAi =
           aiModelStatusFilter === 'All' ||
-          d.aiModelStatus.toLowerCase() === aiModelStatusFilter.toLowerCase();
+          normalizedAi.toLowerCase() === aiModelStatusFilter.toLowerCase();
 
-        return matchSearch && matchExercise && matchCategory && matchStatus && matchAi;
+        return matchSearch && matchExercise && matchCategory && matchAi;
       })
       .sort((a, b) => {
         if (sortBy === 'newest') {
@@ -1319,15 +1343,12 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
         if (sortBy === 'oldest') {
           return new Date(a.uploadDate).getTime() - new Date(b.uploadDate).getTime();
         }
-        if (sortBy === 'videos') {
-          return (b.videoCount || 0) - (a.videoCount || 0);
-        }
         if (sortBy === 'name') {
           return a.exerciseName.localeCompare(b.exerciseName);
         }
         return 0;
       });
-  }, [datasets, search, selectedExerciseId, activeSelectedExercise, categoryFilter, statusFilter, aiModelStatusFilter, sortBy]);
+  }, [datasets, search, selectedExerciseId, activeSelectedExercise, categoryFilter, aiModelStatusFilter, sortBy]);
 
   // Paginated Datasets
   const totalPages = Math.max(1, Math.ceil(filteredDatasets.length / DATASETS_PER_PAGE));
@@ -1341,7 +1362,6 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
     setSearch('');
     setSelectedExerciseId('all');
     setCategoryFilter('All');
-    setStatusFilter('All');
     setAiModelStatusFilter('All');
     setSortBy('newest');
     setIsFilterOpen(false);
@@ -1351,7 +1371,6 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
     search.trim() !== '' ||
     selectedExerciseId !== 'all' ||
     categoryFilter !== 'All' ||
-    statusFilter !== 'All' ||
     aiModelStatusFilter !== 'All' ||
     sortBy !== 'newest';
 
@@ -1509,8 +1528,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
           category: targetEx?.category || 'Strength',
           videoCount: 1,
           uploadDate: new Date().toISOString(),
-          status: 'Ready' as const,
-          aiModelStatus: 'Active' as const,
+          aiModelStatus: ((targetEx?.aiStatus === 'Untrained' ? 'No Model' : targetEx?.aiStatus) || 'Active') as DatasetItem['aiModelStatus'],
           description: `Standard Good Form training sample for ${exerciseName}.`,
           samples: [sample],
         };
@@ -1695,9 +1713,37 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
             <div>
               <div className="flex items-center gap-2.5 flex-wrap">
                 <h3 className="text-lg font-bold text-zinc-900">{activeSelectedExercise.name}</h3>
-                <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 font-semibold flex items-center gap-1">
-                  <CheckCircle className="w-3 h-3 text-emerald-600" /> AI Model: Active
-                </span>
+                {(() => {
+                  const bannerAi = activeSelectedExercise.aiStatus === 'Untrained' ? 'No Model' : activeSelectedExercise.aiStatus || 'Active';
+                  return (
+                    <span
+                      className={cn(
+                        'text-xs px-2.5 py-0.5 rounded-full border font-semibold flex items-center gap-1',
+                        bannerAi === 'Active'
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                          : bannerAi === 'Training'
+                            ? 'bg-amber-50 border-amber-200 text-amber-700'
+                            : bannerAi === 'Failed'
+                              ? 'bg-rose-50 border-rose-200 text-rose-700'
+                              : 'bg-zinc-100 border-zinc-200 text-zinc-600'
+                      )}
+                    >
+                      <CheckCircle
+                        className={cn(
+                          'w-3 h-3',
+                          bannerAi === 'Active'
+                            ? 'text-emerald-600'
+                            : bannerAi === 'Training'
+                              ? 'text-amber-600'
+                              : bannerAi === 'Failed'
+                                ? 'text-rose-600'
+                                : 'text-zinc-500'
+                        )}
+                      />{' '}
+                      AI Model: {bannerAi}
+                    </span>
+                  );
+                })()}
                 <span className="text-xs px-2.5 py-0.5 rounded-full bg-zinc-100 border border-zinc-200 text-zinc-600 font-medium">
                   {activeSelectedExercise.category}
                 </span>
@@ -1891,7 +1937,6 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                     <button
                       onClick={() => {
                         setCategoryFilter('All');
-                        setStatusFilter('All');
                         setAiModelStatusFilter('All');
                       }}
                       className="text-xs font-semibold text-[#8B0000] hover:underline cursor-pointer flex items-center gap-1"
@@ -1911,28 +1956,11 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                       className="w-full text-xs border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-800 px-3 py-2 focus:outline-none focus:border-[#8B0000]"
                     >
                       <option value="All">All Categories</option>
-                      <option value="Strength">Strength</option>
-                      <option value="Bodyweight">Bodyweight</option>
-                      <option value="Core">Core</option>
-                      <option value="Cardio">Cardio</option>
-                      <option value="Mobility">Mobility</option>
-                      <option value="Flexibility">Flexibility</option>
-                    </select>
-                  </div>
-
-                  {/* Dataset Status Filter */}
-                  <div>
-                    <label className="block text-xs font-bold text-zinc-700 mb-1.5">Dataset Status</label>
-                    <select
-                      value={statusFilter}
-                      onChange={(e) => setStatusFilter(e.target.value)}
-                      className="w-full text-xs border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-800 px-3 py-2 focus:outline-none focus:border-[#8B0000]"
-                    >
-                      <option value="All">All Statuses</option>
-                      <option value="Ready">Ready</option>
-                      <option value="Processing">Processing</option>
-                      <option value="Raw">Raw</option>
-                      <option value="Archived">Archived</option>
+                      {availableCategories.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
                     </select>
                   </div>
 
@@ -1947,7 +1975,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                       <option value="All">All AI Model Statuses</option>
                       <option value="Active">Active Model</option>
                       <option value="Training">Training</option>
-                      <option value="Untrained">Untrained</option>
+                      <option value="No Model">No Model</option>
                       <option value="Failed">Failed</option>
                     </select>
                   </div>
@@ -1978,7 +2006,6 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
               >
                 <option value="newest">Sort: Newest</option>
                 <option value="oldest">Sort: Oldest</option>
-                <option value="videos">Sort: Most Videos</option>
                 <option value="name">Sort: Exercise Name (A-Z)</option>
               </select>
               <ArrowUpDown className="w-3.5 h-3.5 text-zinc-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -2025,19 +2052,6 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                 Category: {categoryFilter}
                 <button
                   onClick={() => setCategoryFilter('All')}
-                  className="hover:text-red-600 p-0.5 rounded cursor-pointer"
-                  title="Remove filter"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              </span>
-            )}
-
-            {statusFilter !== 'All' && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-100 border border-zinc-200 text-zinc-700 text-xs font-medium">
-                Status: {statusFilter}
-                <button
-                  onClick={() => setStatusFilter('All')}
                   className="hover:text-red-600 p-0.5 rounded cursor-pointer"
                   title="Remove filter"
                 >
@@ -2161,7 +2175,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                             : 'bg-emerald-500/90 text-white border-emerald-400'
                         )}
                       >
-                        {hasSamples && ds.samples![0]?.label ? ds.samples![0].label : ds.status}
+                        {hasSamples && ds.samples![0]?.label ? ds.samples![0].label : 'Good Form'}
                       </span>
                     </div>
 
@@ -2223,28 +2237,37 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                       </div>
 
                       <div className="flex items-center gap-1">
-                        <span
-                          className={cn(
-                            'inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold text-[11px]',
-                            ds.aiModelStatus === 'Active'
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : ds.aiModelStatus === 'Training'
-                                ? 'bg-amber-50 text-amber-700 border border-amber-200'
-                                : 'bg-zinc-100 text-zinc-600 border border-zinc-200'
-                          )}
-                        >
-                          <span
-                            className={cn(
-                              'w-1.5 h-1.5 rounded-full',
-                              ds.aiModelStatus === 'Active'
-                                ? 'bg-emerald-500'
-                                : ds.aiModelStatus === 'Training'
-                                  ? 'bg-amber-500 animate-pulse'
-                                  : 'bg-zinc-400'
-                            )}
-                          />
-                          AI Model: {ds.aiModelStatus}
-                        </span>
+                        {(() => {
+                          const displayAi = (ds.aiModelStatus as string) === 'Untrained' ? 'No Model' : ds.aiModelStatus;
+                          return (
+                            <span
+                              className={cn(
+                                'inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-semibold text-[11px]',
+                                displayAi === 'Active'
+                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                  : displayAi === 'Training'
+                                    ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                    : displayAi === 'Failed'
+                                      ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                      : 'bg-zinc-100 text-zinc-600 border border-zinc-200'
+                              )}
+                            >
+                              <span
+                                className={cn(
+                                  'w-1.5 h-1.5 rounded-full',
+                                  displayAi === 'Active'
+                                    ? 'bg-emerald-500'
+                                    : displayAi === 'Training'
+                                      ? 'bg-amber-500 animate-pulse'
+                                      : displayAi === 'Failed'
+                                        ? 'bg-rose-500'
+                                        : 'bg-zinc-400'
+                                )}
+                              />
+                              AI Model: {displayAi}
+                            </span>
+                          );
+                        })()}
                       </div>
                     </div>
                   </div>
@@ -2981,15 +3004,13 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
             )}
 
             {/* Metadata Row */}
-            <div className="grid grid-cols-2 gap-3 text-xs">
-              <div className="bg-zinc-50 border border-zinc-100 rounded-xl p-3">
-                <span className="text-zinc-400 block text-[11px] font-medium">AI Model Status</span>
-                <span className="font-bold text-zinc-800">{viewingDataset.aiModelStatus}</span>
-              </div>
-              <div className="bg-zinc-50 border border-zinc-100 rounded-xl p-3">
-                <span className="text-zinc-400 block text-[11px] font-medium">Dataset Status</span>
-                <span className="font-bold text-zinc-800">{viewingDataset.status}</span>
-              </div>
+            <div className="bg-zinc-50 border border-zinc-100 rounded-xl p-3 text-xs">
+              <span className="text-zinc-400 block text-[11px] font-medium">AI Model Status</span>
+              <span className="font-bold text-zinc-800">
+                {(viewingDataset.aiModelStatus as string) === 'Untrained'
+                  ? 'No Model'
+                  : viewingDataset.aiModelStatus}
+              </span>
             </div>
           </div>
 
