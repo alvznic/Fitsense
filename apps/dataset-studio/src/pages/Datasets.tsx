@@ -17,12 +17,10 @@ import {
   Cpu,
   Video,
   Eye,
-  Settings,
   Plus,
   RefreshCw,
   RotateCcw,
   Check,
-  Sparkles,
   ArrowUpDown,
   FolderOpen,
   Dumbbell,
@@ -344,7 +342,6 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [viewingDataset, setViewingDataset] = useState<DatasetItem | null>(null);
   const [activeClipIndex, setActiveClipIndex] = useState(0);
-  const [managingDataset, setManagingDataset] = useState<DatasetItem | null>(null);
   const [deletingDataset, setDeletingDataset] = useState<DatasetItem | null>(null);
 
   // Upload Form State
@@ -2262,12 +2259,6 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                     <Eye className="w-3.5 h-3.5 text-zinc-500" /> View
                   </button>
                   <button
-                    onClick={() => setManagingDataset(ds)}
-                    className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-lg bg-white border border-zinc-200 text-xs font-semibold text-zinc-700 hover:bg-zinc-100 hover:border-zinc-300 transition-all cursor-pointer shadow-2xs"
-                  >
-                    <Settings className="w-3.5 h-3.5 text-zinc-500" /> Manage
-                  </button>
-                  <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
@@ -3028,16 +3019,6 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
               )}
               <button
                 onClick={() => {
-                  const dsToManage = viewingDataset;
-                  setViewingDataset(null);
-                  setManagingDataset(dsToManage);
-                }}
-                className="flex items-center gap-1.5 px-3.5 py-2 bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-bold rounded-xl transition-all cursor-pointer"
-              >
-                <Settings className="w-3.5 h-3.5" /> Manage
-              </button>
-              <button
-                onClick={() => {
                   const dsToDelete = viewingDataset;
                   setViewingDataset(null);
                   setDeletingDataset(dsToDelete);
@@ -3058,108 +3039,6 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
       </div>
     );
   })()
-}
-
-{/* ── MANAGE DATASET MODAL ── */ }
-{
-  managingDataset && (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="bg-white rounded-3xl border border-zinc-200 shadow-2xl max-w-lg w-full max-h-[90vh] flex flex-col overflow-hidden">
-        <div className="flex items-center justify-between p-6 sm:p-8 pb-4 border-b border-zinc-100 flex-shrink-0 bg-white">
-          <div>
-            <h3 className="text-lg font-bold text-zinc-900">Manage Dataset</h3>
-            <p className="text-xs text-zinc-500 mt-0.5">{managingDataset.exerciseName}</p>
-          </div>
-          <button
-            onClick={() => setManagingDataset(null)}
-            className="p-1.5 rounded-full hover:bg-zinc-100 text-zinc-400 hover:text-zinc-600 transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="p-6 sm:p-8 space-y-4 overflow-y-auto flex-1">
-          <div>
-            <label className="block text-xs font-bold text-zinc-700 mb-1.5">Dataset Name</label>
-            <input
-              type="text"
-              value={managingDataset.name}
-              onChange={(e) =>
-                setManagingDataset({ ...managingDataset, name: e.target.value })
-              }
-              className="w-full text-sm border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-900 px-3.5 py-2.5 focus:outline-none focus:border-[#8B0000]"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-zinc-700 mb-1.5">Dataset Status</label>
-            <select
-              value={managingDataset.status}
-              onChange={(e) =>
-                setManagingDataset({
-                  ...managingDataset,
-                  status: e.target.value as any,
-                })
-              }
-              className="w-full text-sm border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-900 px-3.5 py-2.5 focus:outline-none focus:border-[#8B0000]"
-            >
-              <option value="Ready">Ready</option>
-              <option value="Processing">Processing</option>
-              <option value="Raw">Raw</option>
-              <option value="Archived">Archived</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-zinc-700 mb-1.5">AI Model Status</label>
-            <select
-              value={managingDataset.aiModelStatus}
-              onChange={(e) =>
-                setManagingDataset({
-                  ...managingDataset,
-                  aiModelStatus: e.target.value as any,
-                })
-              }
-              className="w-full text-sm border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-900 px-3.5 py-2.5 focus:outline-none focus:border-[#8B0000]"
-            >
-              <option value="Active">Active</option>
-              <option value="Training">Training</option>
-              <option value="Untrained">Untrained</option>
-              <option value="Failed">Failed</option>
-            </select>
-          </div>
-
-          <div className="bg-amber-50 border border-amber-200 rounded-xl p-3.5 flex items-start gap-2.5">
-            <Sparkles className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
-            <p className="text-xs text-amber-800">
-              Changing status to <strong>Training</strong> will trigger landmark extraction pipeline on the AI Engine.
-            </p>
-          </div>
-        </div>
-
-        <div className="p-6 sm:p-8 pt-4 pb-6 border-t border-zinc-100 flex items-center justify-end gap-3 flex-shrink-0 bg-white">
-          <button
-            onClick={() => setManagingDataset(null)}
-            className="px-4 py-2 text-xs font-semibold text-zinc-700 bg-white border border-zinc-200 rounded-xl hover:bg-zinc-50 cursor-pointer"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={() => {
-              setDatasets((prev) =>
-                prev.map((d) => (d.id === managingDataset.id ? managingDataset : d))
-              );
-              setToastMessage(`Dataset "${managingDataset.name}" updated.`);
-              setManagingDataset(null);
-            }}
-            className="px-5 py-2 bg-[#8B0000] text-white text-xs font-bold rounded-xl hover:bg-[#720000] transition-all cursor-pointer shadow-md"
-          >
-            Save Changes
-          </button>
-        </div>
-      </div>
-    </div>
-  )
 }
 
 {/* ── DELETE CONFIRMATION MODAL ── */ }
