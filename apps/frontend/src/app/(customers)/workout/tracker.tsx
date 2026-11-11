@@ -18,6 +18,11 @@ import {
     ViolationSummaryItem,
     resolveViolationDetails,
 } from '../../../constants/formViolations';
+import { ExerciseDetailModal } from '../../../components/workout/ExerciseDetailModal';
+import {
+    getExerciseDetails,
+    fetchReferenceVideos,
+} from '../../../services/exerciseCatalog';
 
 // Helper to get exercise details from ID
 const getExerciseMeta = (id: string) => {
@@ -146,7 +151,8 @@ export default function WorkoutTrackingScreen() {
         targetSets: paramTargetSets,
         setIndex: paramSetIndex,
         setKey: paramSetKey,
-        restSecs: paramRestSecs
+        restSecs: paramRestSecs,
+        showGuide: paramShowGuide,
     } = useLocalSearchParams<{
         id: string;
         planId?: string;
@@ -158,6 +164,7 @@ export default function WorkoutTrackingScreen() {
         setIndex?: string;
         setKey?: string;
         restSecs?: string;
+        showGuide?: string;
     }>();
 
     const router = useRouter();
@@ -187,6 +194,34 @@ export default function WorkoutTrackingScreen() {
     useEffect(() => {
         resolvedModelIdRef.current = resolvedModelId;
     }, [resolvedModelId]);
+
+    const [referenceVideosVersion, setReferenceVideosVersion] = useState(0);
+    const guideExerciseDetail = useMemo(() => {
+        void referenceVideosVersion;
+        return getExerciseDetails(displayName || resolvedModelId);
+    }, [displayName, resolvedModelId, referenceVideosVersion]);
+    const [isGuideVisible, setIsGuideVisible] = useState<boolean>(paramShowGuide === '1');
+    const routeGuideKey = `${paramShowGuide || ''}|${exerciseId || ''}|${id || ''}`;
+    const [syncedGuideKey, setSyncedGuideKey] = useState(routeGuideKey);
+    if (routeGuideKey !== syncedGuideKey) {
+        setSyncedGuideKey(routeGuideKey);
+        if (paramShowGuide === '1') {
+            setIsGuideVisible(true);
+        } else if (paramShowGuide === '0') {
+            setIsGuideVisible(false);
+        }
+    }
+    const [isGuidePausedMidSet, setIsGuidePausedMidSet] = useState<boolean>(false);
+    const wasTrackingBeforeGuideRef = useRef<boolean>(false);
+    const guidePauseStartedAtRef = useRef<number | null>(null);
+
+    useEffect(() => {
+        fetchReferenceVideos()
+            .then(() => {
+                setReferenceVideosVersion((v) => v + 1);
+            })
+            .catch(() => {});
+    }, [displayName, resolvedModelId]);
 
     const handleSafeBack = async () => {
         Speech.stop();
@@ -616,9 +651,9 @@ export default function WorkoutTrackingScreen() {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
     };
 
-    // Rest Countdown Timer Effect using accurate timestamps
+    // Rest Countdown Timer Effect using accurate timestamps (pauses cleanly while Guide is open)
     useEffect(() => {
-        if (!isResting) return;
+        if (!isResting || isGuideVisible) return;
 
         const tick = () => {
             if (!restEndTimeRef.current) return;
@@ -640,7 +675,67 @@ export default function WorkoutTrackingScreen() {
         tick();
         const interval = setInterval(tick, 500);
         return () => clearInterval(interval);
-    }, [isResting, currentSetIndex]);
+    }, [isResting, isGuideVisible, currentSetIndex]);
+
+    const handleOpenGuide = () => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
+        Speech.stop();
+
+        if (isTrackingRef.current) {
+            wasTrackingBeforeGuideRef.current = true;
+            setIsGuidePausedMidSet(true);
+            guidePauseStartedAtRef.current = Date.now();
+            isTrackingRef.current = false;
+            setIsTracking(false);
+        } else {
+            wasTrackingBeforeGuideRef.current = false;
+            setIsGuidePausedMidSet(false);
+            guidePauseStartedAtRef.current = isResting ? Date.now() : null;
+            if (countdown !== null) {
+                setCountdown(null);
+            }
+        }
+
+        fetchReferenceVideos()
+            .then(() => {
+                setReferenceVideosVersion((v) => v + 1);
+            })
+            .catch(() => {});
+        setIsGuideVisible(true);
+    };
+
+    const handleCloseGuide = (shouldStartCountdown: boolean = false) => {
+        setIsGuideVisible(false);
+        const wasPausedMidSet = wasTrackingBeforeGuideRef.current;
+        const pausedAt = guidePauseStartedAtRef.current;
+        wasTrackingBeforeGuideRef.current = false;
+        setIsGuidePausedMidSet(false);
+        guidePauseStartedAtRef.current = null;
+
+        const pausedDelta = pausedAt ? Math.max(0, Date.now() - pausedAt) : 0;
+
+        if (wasPausedMidSet) {
+            if (pausedDelta > 0) {
+                if (currentSetStartTimeRef.current) {
+                    currentSetStartTimeRef.current += pausedDelta;
+                }
+                if (workoutStartTimeRef.current) {
+                    workoutStartTimeRef.current += pausedDelta;
+                }
+            }
+            isTrackingRef.current = true;
+            setIsTracking(true);
+            return;
+        }
+
+        if (isResting && restEndTimeRef.current && pausedDelta > 0) {
+            restEndTimeRef.current += pausedDelta;
+        }
+
+        if (shouldStartCountdown && !isTrackingRef.current && !isSetCompleted && countdown === null) {
+            setCountdown(3);
+        }
+    };
 
     // Stop tracking helper
     const handleStopTracking = () => {
@@ -716,7 +811,7 @@ export default function WorkoutTrackingScreen() {
 
     // Countdown Timer Logic
     useEffect(() => {
-        if (countdown === null) return;
+        if (countdown === null || isGuideVisible) return;
         if (countdown > 0) {
             const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
             return () => clearTimeout(timer);
@@ -733,7 +828,7 @@ export default function WorkoutTrackingScreen() {
             setSessionStartTime(now);
             setCountdown(null);
         }
-    }, [countdown]);
+    }, [countdown, isGuideVisible]);
 
     // Manage WebSocket Connection
     const isAwaitingResponse = useRef(false);
@@ -1019,16 +1114,17 @@ export default function WorkoutTrackingScreen() {
                         </Text>
                     </View>
 
-                    {/* Options / Settings Circular Button */}
+                    {/* Exercise Form Guide Button */}
                     <TouchableOpacity
-                        className="w-11 h-11 rounded-full items-center justify-center shadow-lg"
-                        style={{ backgroundColor: 'rgba(0, 0, 0, 0.40)', borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.15)' }}
+                        className="h-11 px-3 rounded-full flex-row items-center justify-center shadow-lg"
+                        style={{ backgroundColor: 'rgba(15, 23, 42, 0.78)', borderWidth: 1, borderColor: 'rgba(255, 255, 255, 0.25)' }}
                         activeOpacity={0.8}
-                        onPress={() => {
-                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
-                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel="Open exercise form guide"
+                        onPress={handleOpenGuide}
                     >
-                        <Ionicons name="options-outline" size={18} color="#FFFFFF" />
+                        <Ionicons name="book-outline" size={15} color="#FFFFFF" />
+                        <Text className="text-white text-xs font-extrabold ml-1.5">Guide</Text>
                     </TouchableOpacity>
                 </View>
 
@@ -1817,6 +1913,31 @@ export default function WorkoutTrackingScreen() {
                     </ScrollView>
                 </SafeAreaView>
             </Modal>
+
+            {/* Interactive Pre-Track & In-Session Exercise Form Guide Modal */}
+            <ExerciseDetailModal
+                visible={isGuideVisible}
+                exercise={guideExerciseDetail}
+                onClose={() => handleCloseGuide(false)}
+                onLaunchTracker={() => handleCloseGuide(!isGuidePausedMidSet && !isSetCompleted)}
+                dismissLabel={isSetCompleted ? 'Close' : 'Open Camera'}
+                hideSecondaryAction={isGuidePausedMidSet || isSetCompleted}
+                launchLabel={
+                    isGuidePausedMidSet
+                        ? 'Resume Tracking'
+                        : isSetCompleted
+                            ? 'Back to Rest Timer'
+                            : 'Start 3s Countdown'
+                }
+                launchIconName={isGuidePausedMidSet || !isSetCompleted ? 'play' : 'arrow-back'}
+                statusBannerText={
+                    isGuidePausedMidSet
+                        ? 'Tracking is paused while viewing this guide. Your reps and timer are saved.'
+                        : isSetCompleted
+                            ? 'Rest timer is paused while viewing form cues.'
+                            : 'Review form cues and camera framing before starting your set.'
+                }
+            />
         </View>
     );
 }

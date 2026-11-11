@@ -229,6 +229,7 @@ export default function WorkoutDetailsScreen() {
                  planId: String(plan.id),
                  planName: plan.title,
                   restSecs: String(firstEx?.restSecs || firstEx?.restTime || 60),
+                 showGuide: '1',
                } 
              });
           }}

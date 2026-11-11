@@ -903,7 +903,8 @@ export default function WorkoutsTabScreen() {
   const launchTrackerForExercise = (
     exerciseObj: any,
     targetSetIndex: number,
-    detail?: ExerciseDetail
+    detail?: ExerciseDetail,
+    showGuideOnEntry: boolean = true
   ) => {
     if (!canTrackSelectedDay) {
       showTrackingBlockedAlert();
@@ -922,6 +923,7 @@ export default function WorkoutsTabScreen() {
         planId: currentPlan?.id ? String(currentPlan.id) : undefined,
         planName: currentPlan?.name || 'Workout Routine',
         restSecs: String(exerciseObj?.restSecs || exerciseObj?.restTime || 60),
+        showGuide: showGuideOnEntry ? '1' : '0',
       },
     });
     return true;
@@ -937,7 +939,7 @@ export default function WorkoutsTabScreen() {
     const activeIdx = sIdx !== -1 && sIdx !== undefined ? sIdx : 0;
 
     setIsDetailModalVisible(false);
-    launchTrackerForExercise(match, activeIdx, detail);
+    launchTrackerForExercise(match, activeIdx, detail, false);
   };
 
   const fetchDbCatalogIfNeeded = async (): Promise<SwapCandidate[]> => {

@@ -21,6 +21,11 @@ interface ExerciseDetailModalProps {
   onLaunchTracker?: (exercise: ExerciseDetail) => void;
   canTrack?: boolean;
   trackingLockedLabel?: string;
+  dismissLabel?: string;
+  launchLabel?: string;
+  launchIconName?: keyof typeof Ionicons.glyphMap;
+  hideSecondaryAction?: boolean;
+  statusBannerText?: string | null;
 }
 
 export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
@@ -30,6 +35,11 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   onLaunchTracker,
   canTrack = true,
   trackingLockedLabel,
+  dismissLabel = 'Dismiss',
+  launchLabel,
+  launchIconName,
+  hideSecondaryAction = false,
+  statusBannerText = null,
 }) => {
   const [isPlayingVideo, setIsPlayingVideo] = useState(false);
 
@@ -218,6 +228,16 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
               </View>
             )}
           </View>
+
+          {/* Optional Tracking Status Notice */}
+          {statusBannerText ? (
+            <View className="mx-6 mt-3 px-3.5 py-2.5 rounded-xl bg-amber-100 border border-amber-300 flex-row items-center">
+              <Ionicons name="information-circle" size={16} color="#0F172A" style={{ marginRight: 8 }} />
+              <Text className="text-slate-900 font-bold text-xs flex-1 leading-4">
+                {statusBannerText}
+              </Text>
+            </View>
+          ) : null}
 
           {/* Full Guide Scrollable Content */}
           <ScrollView
@@ -461,13 +481,15 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
 
           {/* Sticky Bottom Action Bar with Generous Padding */}
           <View className="px-6 py-4 bg-white border-t border-slate-100 flex-row gap-3">
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={handleClose}
-              className="bg-slate-100 px-5 py-3.5 rounded-2xl items-center justify-center border border-slate-200"
-            >
-              <Text className="text-slate-700 font-extrabold text-xs">Dismiss</Text>
-            </TouchableOpacity>
+            {!hideSecondaryAction && (
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={handleClose}
+                className="bg-slate-100 px-5 py-3.5 rounded-2xl items-center justify-center border border-slate-200"
+              >
+                <Text className="text-slate-800 font-extrabold text-xs">{dismissLabel}</Text>
+              </TouchableOpacity>
+            )}
 
             <TouchableOpacity
               activeOpacity={canTrack ? 0.85 : 0.9}
@@ -481,19 +503,21 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
               }`}
             >
               <Ionicons
-                name={canTrack ? 'videocam' : 'lock-closed'}
+                name={launchIconName || (canTrack ? 'videocam' : 'lock-closed')}
                 size={17}
                 color={canTrack ? '#FFFFFF' : '#475569'}
                 style={{ marginRight: 6 }}
               />
               <Text
-                key={canTrack ? 'track-active' : `track-locked-${trackingLockedLabel || 'locked'}`}
+                key={canTrack ? `track-active-${launchLabel || 'default'}` : `track-locked-${trackingLockedLabel || 'locked'}`}
                 style={{ flexShrink: 1 }}
                 className={`font-extrabold text-xs text-center ${
                   canTrack ? 'text-white' : 'text-slate-700'
                 }`}
               >
-                {canTrack ? 'Start AI Camera Tracker' : (trackingLockedLabel || 'Tracking Locked')}
+                {canTrack
+                  ? (launchLabel || 'Start AI Camera Tracker')
+                  : (trackingLockedLabel || 'Tracking Locked')}
               </Text>
             </TouchableOpacity>
           </View>

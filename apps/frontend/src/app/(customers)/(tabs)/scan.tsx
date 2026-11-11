@@ -418,6 +418,7 @@ export default function ScanScreen() {
                   targetSets: '3',
                   setIndex: '0',
                   restSecs: '60',
+                  showGuide: '1',
                 },
               })
             }
