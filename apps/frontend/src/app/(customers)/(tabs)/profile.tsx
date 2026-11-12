@@ -704,10 +704,7 @@ export default function ProfileScreen() {
         </View>
 
         {/* WORKOUT REMINDERS */}
-        <WorkoutReminderCard
-          trainingDays={Array.isArray(rawDays) ? rawDays : []}
-          onEditDays={() => router.push('/profile/edit')}
-        />
+        <WorkoutReminderCard />
 
         {/* 4. TARGET FOCUS & GEAR CARD */}
         <View className="bg-white rounded-[28px] p-5 mb-5 shadow-sm border border-slate-100">

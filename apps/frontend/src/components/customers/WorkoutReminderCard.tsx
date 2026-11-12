@@ -67,12 +67,7 @@ const REMINDER_TYPE_ITEMS: {
   },
 ];
 
-interface WorkoutReminderCardProps {
-  trainingDays: string[];
-  onEditDays?: () => void;
-}
-
-export default function WorkoutReminderCard({ trainingDays, onEditDays }: WorkoutReminderCardProps) {
+export default function WorkoutReminderCard() {
   const [prefs, setPrefs] = useState<ReminderPrefs | null>(null);
   const [permission, setPermission] = useState<ReminderPermission>('undetermined');
   const [isToggling, setIsToggling] = useState(false);
@@ -336,9 +331,7 @@ export default function WorkoutReminderCard({ trainingDays, onEditDays }: Workou
       <View
         style={{
           opacity: enabled ? 1 : 0.45,
-          paddingVertical: 12,
-          borderBottomWidth: 1,
-          borderBottomColor: '#F1F5F9',
+          paddingTop: 12,
         }}
       >
         <View
@@ -698,47 +691,6 @@ export default function WorkoutReminderCard({ trainingDays, onEditDays }: Workou
               })}
             </View>
           </View>
-        )}
-      </View>
-
-      {/* 3. Selected Training Days */}
-      <View className="pt-3">
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: 8,
-          }}
-        >
-          <Text style={{ color: '#94A3B8', fontSize: 10, fontWeight: '900', letterSpacing: 0.8 }}>
-            SELECTED TRAINING DAYS
-          </Text>
-          {onEditDays && (
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={onEditDays}
-              accessibilityRole="button"
-              accessibilityLabel="Edit training days"
-            >
-              <Text style={{ color: '#E61E4D', fontSize: 11, fontWeight: '800' }}>
-                Edit Days
-              </Text>
-            </TouchableOpacity>
-          )}
-        </View>
-        {trainingDays.length > 0 ? (
-          <View className="flex-row flex-wrap">
-            {trainingDays.map((d) => (
-              <View key={d} className="bg-slate-100 rounded-xl px-3.5 py-1.5 mr-2 mb-1 border border-slate-200/50">
-                <Text className="text-slate-700 font-bold text-xs">{d}</Text>
-              </View>
-            ))}
-          </View>
-        ) : (
-          <Text className="text-slate-500 text-xs font-medium">
-            Choose your training days in your profile settings to receive scheduled reminders.
-          </Text>
         )}
       </View>
     </View>
