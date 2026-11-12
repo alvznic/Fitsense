@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getUserScopedKey } from './auth';
 
 const CHECKLIST_STORAGE_KEY = '@fitsense_workout_completed_sets_v1';
 
@@ -8,7 +9,8 @@ const CHECKLIST_STORAGE_KEY = '@fitsense_workout_completed_sets_v1';
  */
 export const getCompletedSets = async (): Promise<Record<string, boolean>> => {
   try {
-    const raw = await AsyncStorage.getItem(CHECKLIST_STORAGE_KEY);
+    const { key } = await getUserScopedKey(CHECKLIST_STORAGE_KEY);
+    const raw = await AsyncStorage.getItem(key);
     return raw ? JSON.parse(raw) : {};
   } catch (e) {
     console.error('[Checklist] Failed to load completed sets:', e);
@@ -21,9 +23,10 @@ export const getCompletedSets = async (): Promise<Record<string, boolean>> => {
  */
 export const markSetCompleted = async (setKey: string): Promise<Record<string, boolean>> => {
   try {
+    const { key } = await getUserScopedKey(CHECKLIST_STORAGE_KEY);
     const current = await getCompletedSets();
     current[setKey] = true;
-    await AsyncStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(current));
+    await AsyncStorage.setItem(key, JSON.stringify(current));
     return current;
   } catch (e) {
     console.error('[Checklist] Failed to mark set completed:', e);
@@ -36,9 +39,10 @@ export const markSetCompleted = async (setKey: string): Promise<Record<string, b
  */
 export const toggleSetCompleted = async (setKey: string): Promise<Record<string, boolean>> => {
   try {
+    const { key } = await getUserScopedKey(CHECKLIST_STORAGE_KEY);
     const current = await getCompletedSets();
     current[setKey] = !current[setKey];
-    await AsyncStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(current));
+    await AsyncStorage.setItem(key, JSON.stringify(current));
     return current;
   } catch (e) {
     console.error('[Checklist] Failed to toggle set:', e);
@@ -51,7 +55,8 @@ export const toggleSetCompleted = async (setKey: string): Promise<Record<string,
  */
 export const clearCompletedSets = async (): Promise<void> => {
   try {
-    await AsyncStorage.removeItem(CHECKLIST_STORAGE_KEY);
+    const { key } = await getUserScopedKey(CHECKLIST_STORAGE_KEY);
+    await AsyncStorage.removeItem(key);
   } catch (e) {
     console.error('[Checklist] Failed to clear completed sets:', e);
   }

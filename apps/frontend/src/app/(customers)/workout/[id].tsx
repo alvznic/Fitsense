@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { getWorkoutPlanById } from '../../../services/customers.service';
 import { resolveExerciseWeight } from '../../../services/exerciseWeight';
+import { resolveTrackerModelId } from '../../../services/exerciseCatalog';
 
 // Enable layout animation for Android
 if (Platform.OS === 'android') {
@@ -201,21 +202,7 @@ export default function WorkoutDetailsScreen() {
           onPress={() => {
              const firstEx = plan.exercises?.[0];
              const rawName = firstEx?.name || 'Workout';
-             const modelId = rawName.toLowerCase().includes('lateral') 
-               ? 'dumbbell_lateral_raises' 
-               : rawName.toLowerCase().includes('squat') 
-                 ? 'bodyweight_squats' 
-                 : rawName.toLowerCase().includes('shoulder') 
-                   ? 'dumbbell_shoulder_press' 
-                   : rawName.toLowerCase().includes('deadlift')
-                     ? 'barbell_deadlift'
-                     : rawName.toLowerCase().includes('push') 
-                       ? 'bodyweight_push_ups' 
-                       : rawName.toLowerCase().includes('shrug')
-                         ? 'dumbbell_shrugs'
-                         : rawName.toLowerCase().includes('calf')
-                           ? 'bodyweight_calf_raises'
-                           : 'dumbbell_bicep_curls';
+             const modelId = resolveTrackerModelId(rawName);
 
              router.push({ 
                pathname: '/(customers)/workout/tracker', 

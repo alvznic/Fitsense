@@ -5,8 +5,7 @@ import React, { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 
 import { useOnboarding } from '../../context/OnboardingContext';
-import { removeAuthToken, removeUser } from '../../services/auth';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { clearAuthSession } from '../../services/auth';
 import { OnboardingProgressBar } from '../../components/OnboardingProgressBar';
 
 export default function GenderScreen() {
@@ -22,10 +21,7 @@ export default function GenderScreen() {
   };
 
   const handleLogout = async () => {
-    await removeAuthToken();
-    await removeUser();
-    AsyncStorage.removeItem('@fitsense_body_scans_v1_guest').catch(() => {});
-    AsyncStorage.removeItem('@fitsense_body_scans_v1').catch(() => {});
+    await clearAuthSession();
     router.replace('/(auth)/login');
   };
 

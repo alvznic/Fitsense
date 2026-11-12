@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { getAuthToken, getRefreshToken, saveAuthToken, saveRefreshToken, removeAuthToken, removeRefreshToken } from './auth';
+import { getAuthToken, getRefreshToken, saveAuthToken, saveRefreshToken, clearAuthSession } from './auth';
 
 export const BACKEND_URL = process.env.EXPO_PUBLIC_API_URL || 'http://192.168.1.5:3000';
 
@@ -56,9 +56,8 @@ api.interceptors.response.use(
             return axios(originalRequest);
           }
         } catch (refreshError) {
-          // If refresh fails, log the user out entirely
-          await removeAuthToken();
-          await removeRefreshToken();
+          // If refresh fails, log the user out cleanly
+          await clearAuthSession();
           // You could optionally dispatch an event here to trigger navigation to Login screen
         }
       }

@@ -20,6 +20,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { api } from '../../../services/api';
 import { performBodyScan, generateSampleScanResult } from '../../../services/bodyScanner';
+import { readOnboardingDraft } from '../../../context/OnboardingContext';
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
@@ -104,19 +105,31 @@ export default function BodyScanCameraScreen() {
 
   useEffect(() => {
     const loadProfileBiometrics = async () => {
+      let profile: Record<string, any> = {};
+      let draft: Record<string, any> = {};
+      try {
+        draft = await readOnboardingDraft();
+      } catch {}
       try {
         const response = await api.get('/auth/profile');
-        if (response?.data) {
-          const p = response.data;
-          setUserBiometrics({
-            weightKg: p.weight ? Number(p.weight) : 70,
-            heightCm: p.height ? Number(p.height) : 175,
-            gender: p.gender ? String(p.gender).toLowerCase() : 'male',
-          });
-        }
-      } catch {
-        // Fall back gracefully if offline or unauthenticated
-      }
+        profile = response?.data || {};
+      } catch {}
+
+      const rawWeight = profile.weight ?? draft.weight;
+      const weightKg =
+        rawWeight && draft.weightUnit === 'lbs' && !profile.weight
+          ? Number((Number(rawWeight) / 2.20462).toFixed(1))
+          : rawWeight
+          ? Number(rawWeight)
+          : 70;
+      const resolvedHeight = profile.height ?? draft.height;
+      const resolvedGender = profile.gender ?? draft.gender;
+
+      setUserBiometrics({
+        weightKg,
+        heightCm: resolvedHeight ? Number(resolvedHeight) : 175,
+        gender: resolvedGender ? String(resolvedGender).toLowerCase() : 'male',
+      });
     };
     loadProfileBiometrics();
   }, []);

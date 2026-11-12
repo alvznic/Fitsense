@@ -158,7 +158,7 @@ const DEFAULT_PERFORMANCE_SESSIONS: CompletedSessionLog[] = [
         status: 'Mastered',
       },
       {
-        name: 'Forward Lunges',
+        name: 'Bodyweight Forward Lunges',
         reps: 12,
         targetReps: 12,
         sets: 3,
@@ -168,7 +168,7 @@ const DEFAULT_PERFORMANCE_SESSIONS: CompletedSessionLog[] = [
         status: 'Proficient',
       },
       {
-        name: 'Core Crunches',
+        name: 'Bodyweight Crunches',
         reps: 20,
         targetReps: 20,
         sets: 3,

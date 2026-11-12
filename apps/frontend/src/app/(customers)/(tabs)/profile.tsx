@@ -14,8 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { api } from '../../../services/api';
-import { removeAuthToken, removeUser } from '../../../services/auth';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { clearAuthSession } from '../../../services/auth';
 import { getLatestScan, ScanResult } from '../../../services/bodyScanner';
 
 export default function ProfileScreen() {
@@ -67,8 +66,8 @@ export default function ProfileScreen() {
       if (subRes.status === 'fulfilled') {
         setSubscription(subRes.value.data);
       }
-      if (localScan.status === 'fulfilled' && localScan.value) {
-        setLatestScan(localScan.value);
+      if (localScan.status === 'fulfilled') {
+        setLatestScan(localScan.value ?? null);
       }
     } catch (err: any) {
       console.error('Error fetching profile:', err);
@@ -85,10 +84,7 @@ export default function ProfileScreen() {
         text: "Log Out", 
         style: "destructive",
         onPress: async () => {
-          await removeAuthToken();
-          await removeUser();
-          AsyncStorage.removeItem('@fitsense_body_scans_v1_guest').catch(() => {});
-          AsyncStorage.removeItem('@fitsense_body_scans_v1').catch(() => {});
+          await clearAuthSession();
           router.replace('/(auth)/login');
         }
       }

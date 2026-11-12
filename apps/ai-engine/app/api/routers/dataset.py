@@ -1,8 +1,9 @@
 from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Query, Body
 import os
+import re
 import time
 import json
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List
 from pydantic import BaseModel
 from dotenv import load_dotenv
 import cloudinary
@@ -22,37 +23,180 @@ cloudinary.config(
 
 router = APIRouter(prefix="/dataset", tags=["Dataset"])
 
+LEGACY_EXERCISE_ID_MAP: Dict[str, str] = {
+    "1": "dumbbell_bicep_curls",
+    "bicep_curl": "dumbbell_bicep_curls",
+    "bicep_curls": "dumbbell_bicep_curls",
+    "bicepcurl": "dumbbell_bicep_curls",
+    "5": "dumbbell_lateral_raises",
+    "lateral_raise": "dumbbell_lateral_raises",
+    "lateral_raises": "dumbbell_lateral_raises",
+    "lateralraise": "dumbbell_lateral_raises",
+    "15": "dumbbell_shoulder_press",
+    "shoulder_press": "dumbbell_shoulder_press",
+    "shoulderpress": "dumbbell_shoulder_press",
+    "overhead_press": "dumbbell_shoulder_press",
+    "3": "bodyweight_squats",
+    "squat": "bodyweight_squats",
+    "squats": "bodyweight_squats",
+    "4": "barbell_deadlift",
+    "deadlift": "barbell_deadlift",
+    "deadlifts": "barbell_deadlift",
+    "romanian_deadlift": "barbell_romanian_deadlift",
+    "6": "bodyweight_push_ups",
+    "push_up": "bodyweight_push_ups",
+    "push_ups": "bodyweight_push_ups",
+    "pushup": "bodyweight_push_ups",
+    "pushups": "bodyweight_push_ups",
+    "bodyweightpushup": "bodyweight_push_ups",
+    "calf_raise": "bodyweight_calf_raises",
+    "calf_raises": "bodyweight_calf_raises",
+    "calfraise": "bodyweight_calf_raises",
+    "calf_raises_standing": "bodyweight_calf_raises",
+    "shrug": "dumbbell_shrugs",
+    "shrugs": "dumbbell_shrugs",
+    "dumbbell_shrug": "dumbbell_shrugs",
+    "dumbbellshrugs": "dumbbell_shrugs",
+    "goblet_squat": "dumbbell_goblet_squats",
+    "goblet_squats": "dumbbell_goblet_squats",
+    "goblet_squats_dumbbell": "dumbbell_goblet_squats",
+    "dumbbell_lunges": "dumbbell_forward_lunges",
+    "dumbbell_lunge": "dumbbell_forward_lunges",
+    "forward_lunges": "bodyweight_forward_lunges",
+    "forward_lunge": "bodyweight_forward_lunges",
+    "lunges": "bodyweight_forward_lunges",
+    "lunge": "bodyweight_forward_lunges",
+    "bodyweight_lunges": "bodyweight_forward_lunges",
+    "kettlebell_lunges": "kettlebell_forward_lunges",
+    "kettlebell_lunge": "kettlebell_forward_lunges",
+    "bulgarian_split_squats": "dumbbell_bulgarian_split_squats",
+    "bulgarian_split_squat": "dumbbell_bulgarian_split_squats",
+    "bulgarian_split_squats_dumbbell": "dumbbell_bulgarian_split_squats",
+    "hammer_curls": "dumbbell_hammer_curls",
+    "hammer_curl": "dumbbell_hammer_curls",
+    "skull_crushers": "dumbbell_skull_crushers",
+    "skull_crusher": "dumbbell_skull_crushers",
+    "tricep_extensions": "dumbbell_tricep_extensions",
+    "triceps_extensions": "dumbbell_tricep_extensions",
+    "tricep_extension": "dumbbell_tricep_extensions",
+    "pike_push_ups": "bodyweight_pike_push_ups",
+    "pike_push_up": "bodyweight_pike_push_ups",
+    "pike_pushups": "bodyweight_pike_push_ups",
+    "pike_pushup": "bodyweight_pike_push_ups",
+    "burpees": "bodyweight_burpees",
+    "burpee": "bodyweight_burpees",
+    "burpees_no_push_up_if_preferred": "bodyweight_burpees",
+    "jumping_jacks": "bodyweight_jumping_jacks",
+    "jumping_jack": "bodyweight_jumping_jacks",
+    "high_knees": "bodyweight_high_knees",
+    "high_knee": "bodyweight_high_knees",
+    "mountain_climbers": "bodyweight_mountain_climbers",
+    "mountain_climber": "bodyweight_mountain_climbers",
+    "bicycle_crunches": "bodyweight_bicycle_crunches",
+    "bicycle_crunch": "bodyweight_bicycle_crunches",
+    "hanging_leg_raises": "pull_up_bar_hanging_leg_raises",
+    "leg_raises": "pull_up_bar_hanging_leg_raises",
+    "leg_raise": "pull_up_bar_hanging_leg_raises",
+    "legraise": "pull_up_bar_hanging_leg_raises",
+    "8": "bodyweight_plank",
+    "plank": "bodyweight_plank",
+    "plank_hold": "bodyweight_plank",
+    "pull_up": "pull_up_bar_pull_ups",
+    "pull_ups": "pull_up_bar_pull_ups",
+    "pullup": "pull_up_bar_pull_ups",
+    "pullups": "pull_up_bar_pull_ups",
+    "triceps_dips": "bodyweight_triceps_dips",
+    "tricep_dips": "bodyweight_triceps_dips",
+    "triceps_dips_using_a_sturdy_chair_bench": "bodyweight_triceps_dips",
+    "dips": "bodyweight_triceps_dips",
+    "walking_lunges": "bodyweight_walking_lunges",
+    "walking_lunge": "bodyweight_walking_lunges",
+    "reverse_lunges": "bodyweight_reverse_lunges",
+    "reverse_lunge": "bodyweight_reverse_lunges",
+    "reverse_lunges_alternating_legs": "bodyweight_reverse_lunges",
+    "crunches": "bodyweight_crunches",
+    "crunch": "bodyweight_crunches",
+    "hollow_body_hold": "bodyweight_hollow_body_hold",
+    "hollow_hold": "bodyweight_hollow_body_hold",
+    "superman": "bodyweight_superman",
+    "russian_twists": "kettlebell_russian_twists",
+    "russian_twist": "kettlebell_russian_twists",
+}
+
+EQUIPMENT_PREFIXES = (
+    "bodyweight_",
+    "dumbbell_",
+    "kettlebell_",
+    "barbell_",
+    "pull_up_bar_",
+    "resistance_band_",
+    "banded_",
+    "goblet_squats_kettlebell",
+)
+
+def _to_slug(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "_", str(text or "").strip().lower()).strip("_")
+
 def canonicalize_exercise_id(exercise_id: str, exercise_name: str = "") -> str:
     cleaned = str(exercise_id or "").strip().lower()
-    name_cleaned = str(exercise_name or "").strip().lower()
+    id_slug = _to_slug(cleaned)
+    name_slug = _to_slug(exercise_name)
 
-    if cleaned in ["1", "bicep_curl", "bicep_curls", "bicepcurl"] or "bicep" in name_cleaned:
-        return "dumbbell_bicep_curls"
-    if cleaned in ["5", "lateral_raise", "lateral_raises", "lateralraise"] or "lateral" in name_cleaned:
-        return "dumbbell_lateral_raises"
-    if cleaned in ["15", "shoulder_press", "shoulderpress"] or "shoulder" in name_cleaned:
-        return "dumbbell_shoulder_press"
-    if cleaned in ["3", "squat", "squats"] or "squat" in name_cleaned:
-        return "bodyweight_squats"
-    if "romanian" in cleaned or "romanian" in name_cleaned:
-        if "dumbbell" in cleaned or "dumbbell" in name_cleaned:
+    if cleaned in LEGACY_EXERCISE_ID_MAP:
+        return LEGACY_EXERCISE_ID_MAP[cleaned]
+    if id_slug in LEGACY_EXERCISE_ID_MAP:
+        return LEGACY_EXERCISE_ID_MAP[id_slug]
+    if name_slug in LEGACY_EXERCISE_ID_MAP:
+        return LEGACY_EXERCISE_ID_MAP[name_slug]
+
+    candidate = id_slug or name_slug
+    if candidate.startswith(EQUIPMENT_PREFIXES):
+        return candidate
+
+    combined = f"{cleaned} {str(exercise_name or '').lower()}"
+    if "romanian" in combined:
+        if "dumbbell" in combined:
             return "dumbbell_romanian_deadlifts"
-        if "kettlebell" in cleaned or "kettlebell" in name_cleaned:
+        if "kettlebell" in combined:
             return "kettlebell_romanian_deadlift"
         return "barbell_romanian_deadlift"
-    if cleaned in ["4", "deadlift", "deadlifts"] or ("deadlift" in name_cleaned and "romanian" not in name_cleaned):
+    if "deadlift" in combined:
         return "barbell_deadlift"
-    if cleaned in ["6", "push_ups", "pushup", "pushups", "push_up", "bodyweight_push_ups", "bodyweightpushup"] or "push" in name_cleaned:
+    if "bulgarian" in combined:
+        return "dumbbell_bulgarian_split_squats"
+    if "goblet" in combined and "kettlebell" in combined:
+        return "goblet_squats_kettlebell"
+    if "goblet" in combined:
+        return "dumbbell_goblet_squats"
+    if "bicep" in combined:
+        return "dumbbell_bicep_curls"
+    if "lateral" in combined:
+        return "dumbbell_lateral_raises"
+    if "shoulder" in combined and "press" in combined:
+        return "dumbbell_shoulder_press"
+    if "squat" in combined:
+        return "bodyweight_squats"
+    if "pike" in combined and "push" in combined:
+        return "bodyweight_pike_push_ups"
+    if "push" in combined:
         return "bodyweight_push_ups"
-    if cleaned in ["calf_raises", "calf_raise", "calfraise"] or "calf" in name_cleaned:
+    if "calf" in combined:
         return "bodyweight_calf_raises"
-    if cleaned in ["leg_raises", "leg_raise", "legraise"] or "leg" in name_cleaned:
-        return "hanging_leg_raises"
-    if cleaned in ["shrug", "shrugs", "dumbbell_shrug", "dumbbell_shrugs", "dumbbellshrugs"] or "shrug" in name_cleaned:
+    if "leg" in combined and "raise" in combined:
+        return "pull_up_bar_hanging_leg_raises"
+    if "shrug" in combined:
         return "dumbbell_shrugs"
-    if cleaned in ["8", "plank"] or "plank" in name_cleaned:
-        return "plank"
-    return cleaned
+    if "plank" in combined:
+        return "bodyweight_plank"
+    return candidate or cleaned
+
+def get_candidate_exercise_dirs(exercise_id: str) -> List[str]:
+    canon = canonicalize_exercise_id(exercise_id)
+    candidates = [str(exercise_id or "").strip().lower(), canon]
+    for legacy, mapped in LEGACY_EXERCISE_ID_MAP.items():
+        if mapped == canon or legacy == str(exercise_id or "").strip().lower():
+            candidates.append(legacy)
+    return list(dict.fromkeys(c for c in candidates if c))
 
 def get_ref_videos_file_path() -> str:
     base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__))))
@@ -92,23 +236,7 @@ async def upload_training_video(
     video: UploadFile = File(...)
 ):
     try:
-        # Canonicalize exercise IDs
-        if exercise_id in ["bicep_curl", "bicep_curls"]:
-            exercise_id = "dumbbell_bicep_curls"
-        elif exercise_id in ["lateral_raise", "lateral_raises"]:
-            exercise_id = "dumbbell_lateral_raises"
-        elif exercise_id in ["shoulder_press", "shoulderpress"]:
-            exercise_id = "dumbbell_shoulder_press"
-        elif exercise_id in ["squat", "squats"]:
-            exercise_id = "bodyweight_squats"
-        elif exercise_id in ["deadlift", "deadlifts"]:
-            exercise_id = "barbell_deadlift"
-        elif exercise_id in ["push_ups", "pushup", "pushups", "push_up"]:
-            exercise_id = "bodyweight_push_ups"
-        elif exercise_id in ["calf_raises", "calf_raise"]:
-            exercise_id = "bodyweight_calf_raises"
-        elif exercise_id in ["leg_raises", "leg_raise"]:
-            exercise_id = "hanging_leg_raises"
+        exercise_id = canonicalize_exercise_id(exercise_id)
 
         # Read the video file bytes
         file_content = await video.read()
@@ -202,25 +330,9 @@ async def delete_training_video(public_id: str = Query(...)):
             file_base = parts[-1]
             
             base_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(__file__)))), "data", "training_videos")
-            candidate_dirs = [exercise_id]
-            if exercise_id in ["lateral_raises", "lateral_raise", "dumbbell_lateral_raises"]:
-                candidate_dirs.extend(["lateral_raises", "lateral_raise", "dumbbell_lateral_raises"])
-            elif exercise_id in ["bicep_curl", "bicep_curls", "dumbbell_bicep_curls"]:
-                candidate_dirs.extend(["bicep_curl", "bicep_curls", "dumbbell_bicep_curls"])
-            elif exercise_id in ["shoulder_press", "dumbbell_shoulder_press"]:
-                candidate_dirs.extend(["shoulder_press", "dumbbell_shoulder_press"])
-            elif exercise_id in ["squat", "bodyweight_squats"]:
-                candidate_dirs.extend(["squat", "bodyweight_squats"])
-            elif exercise_id in ["deadlift", "barbell_deadlift"]:
-                candidate_dirs.extend(["deadlift", "barbell_deadlift"])
-            elif exercise_id in ["push_ups", "pushup", "bodyweight_push_ups"]:
-                candidate_dirs.extend(["push_ups", "bodyweight_push_ups"])
-            elif exercise_id in ["calf_raises", "bodyweight_calf_raises"]:
-                candidate_dirs.extend(["calf_raises", "bodyweight_calf_raises"])
-            elif exercise_id in ["leg_raises", "hanging_leg_raises"]:
-                candidate_dirs.extend(["leg_raises", "hanging_leg_raises"])
+            candidate_dirs = get_candidate_exercise_dirs(exercise_id)
 
-            for edir in set(candidate_dirs):
+            for edir in candidate_dirs:
                 for ext in [".webm", ".mp4", ".mov", ".mkv", ""]:
                     local_filepath = os.path.join(base_dir, edir, label, file_base + ext)
                     if os.path.exists(local_filepath):
@@ -270,24 +382,8 @@ async def list_training_videos():
             exercise_id = "unknown"
             label = "unknown"
             if len(parts) >= 3:
-                exercise_id = parts[1]
+                exercise_id = canonicalize_exercise_id(parts[1])
                 label = parts[2]
-                if exercise_id in ["lateral_raises", "lateral_raise"]:
-                    exercise_id = "dumbbell_lateral_raises"
-                elif exercise_id in ["bicep_curl", "bicep_curls"]:
-                    exercise_id = "dumbbell_bicep_curls"
-                elif exercise_id in ["shoulder_press", "shoulderpress"]:
-                    exercise_id = "dumbbell_shoulder_press"
-                elif exercise_id in ["squat", "squats"]:
-                    exercise_id = "bodyweight_squats"
-                elif exercise_id in ["deadlift", "deadlifts"]:
-                    exercise_id = "barbell_deadlift"
-                elif exercise_id in ["push_ups", "pushup", "pushups", "push_up"]:
-                    exercise_id = "bodyweight_push_ups"
-                elif exercise_id in ["calf_raises", "calf_raise"]:
-                    exercise_id = "bodyweight_calf_raises"
-                elif exercise_id in ["leg_raises", "leg_raise"]:
-                    exercise_id = "hanging_leg_raises"
                 
             videos.append({
                 "id": resource.get("public_id"),
@@ -319,7 +415,11 @@ async def list_available_exercises():
         for ex in exercises:
             ex_id = ex.get("id", "")
             canon_id = canonicalize_exercise_id(ex_id)
-            ref_info = ref_videos.get(canon_id) or ref_videos.get(ex_id)
+            ref_info = None
+            for candidate in get_candidate_exercise_dirs(canon_id):
+                if ref_videos.get(candidate):
+                    ref_info = ref_videos.get(candidate)
+                    break
             ex_copy = dict(ex)
             if ref_info:
                 ex_copy["reference_video_url"] = ref_info.get("video_url")

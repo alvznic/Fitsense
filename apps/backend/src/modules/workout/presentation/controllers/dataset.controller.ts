@@ -173,8 +173,35 @@ export class DatasetController {
     if (safeExercise === 'bodyweight_calf_raises' || safeExercise === 'calf_raises' || safeExercise === 'calfraise') {
       exerciseAliases.push('bodyweight_calf_raises', 'calf_raises', 'calfraise');
     }
-    if (safeExercise === 'hanging_leg_raises' || safeExercise === 'leg_raises' || safeExercise === 'legraise') {
-      exerciseAliases.push('hanging_leg_raises', 'leg_raises', 'legraise');
+    const LEGACY_ALIAS_GROUPS: string[][] = [
+      ['pull_up_bar_hanging_leg_raises', 'hanging_leg_raises', 'leg_raises', 'legraise'],
+      ['bodyweight_forward_lunges', 'forward_lunges', 'forward_lunge', 'lunges', 'bodyweight_lunges'],
+      ['dumbbell_forward_lunges', 'dumbbell_lunges', 'dumbbell_lunge'],
+      ['kettlebell_forward_lunges', 'kettlebell_lunges', 'kettlebell_lunge'],
+      ['dumbbell_bulgarian_split_squats', 'bulgarian_split_squats', 'bulgarian_split_squats_dumbbell'],
+      ['dumbbell_hammer_curls', 'hammer_curls', 'hammer_curl'],
+      ['dumbbell_skull_crushers', 'skull_crushers', 'skull_crusher'],
+      ['dumbbell_tricep_extensions', 'tricep_extensions', 'triceps_extensions', 'tricep_extension'],
+      ['bodyweight_pike_push_ups', 'pike_push_ups', 'pike_push_up', 'pike_pushups'],
+      ['bodyweight_burpees', 'burpees', 'burpee'],
+      ['bodyweight_jumping_jacks', 'jumping_jacks', 'jumping_jack'],
+      ['bodyweight_high_knees', 'high_knees', 'high_knee'],
+      ['bodyweight_mountain_climbers', 'mountain_climbers', 'mountain_climber'],
+      ['bodyweight_bicycle_crunches', 'bicycle_crunches', 'bicycle_crunch'],
+      ['bodyweight_plank', 'plank'],
+      ['pull_up_bar_pull_ups', 'pull_ups', 'pull_up', 'pullup', 'pullups'],
+      ['bodyweight_triceps_dips', 'triceps_dips', 'tricep_dips', 'triceps_dips_using_a_sturdy_chair_bench', 'dips'],
+      ['bodyweight_walking_lunges', 'walking_lunges', 'walking_lunge'],
+      ['bodyweight_reverse_lunges', 'reverse_lunges', 'reverse_lunge', 'reverse_lunges_alternating_legs'],
+      ['bodyweight_crunches', 'crunches', 'crunch'],
+      ['bodyweight_hollow_body_hold', 'hollow_body_hold'],
+      ['bodyweight_superman', 'superman'],
+      ['kettlebell_russian_twists', 'russian_twists', 'russian_twist'],
+    ];
+    for (const group of LEGACY_ALIAS_GROUPS) {
+      if (group.includes(safeExercise)) {
+        exerciseAliases.push(...group);
+      }
     }
 
     let filePath = '';

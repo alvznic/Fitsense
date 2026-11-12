@@ -1,22 +1,21 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
-import { getUser } from './auth';
+import { getUserScopedKey } from './auth';
 import { api } from './api';
 
 const BASE_STORAGE_KEY = '@fitsense_body_scans_v1';
 
-export const getScopedStorageKey = async (userId?: string | number): Promise<string> => {
-  if (userId) {
-    return `${BASE_STORAGE_KEY}_${userId}`;
+const clearLegacySharedScanKeys = async (clearGuestKey: boolean): Promise<void> => {
+  const keys = ['@fitsense_body_scans_v1_latest', BASE_STORAGE_KEY];
+  if (clearGuestKey) {
+    keys.push(`${BASE_STORAGE_KEY}_guest`);
   }
-  try {
-    const user = await getUser();
-    const identifier = user?.id || user?.email;
-    if (identifier) {
-      return `${BASE_STORAGE_KEY}_${identifier}`;
-    }
-  } catch {}
-  return `${BASE_STORAGE_KEY}_guest`;
+  await Promise.all(keys.map((k) => AsyncStorage.removeItem(k).catch(() => {})));
+};
+
+export const getScopedStorageKey = async (userId?: string | number): Promise<string> => {
+  const { key } = await getUserScopedKey(BASE_STORAGE_KEY, userId);
+  return key;
 };
 
 export interface PostureData {
@@ -231,7 +230,7 @@ export const generateSampleScanResult = async (): Promise<ScanResult> => {
 
 export const saveScanResult = async (result: ScanResult, userId?: string | number): Promise<void> => {
   try {
-    const key = await getScopedStorageKey(userId);
+    const { key, isAuthenticated } = await getUserScopedKey(BASE_STORAGE_KEY, userId);
     let existing: ScanResult[] = [];
     try {
       const raw = await AsyncStorage.getItem(key);
@@ -239,11 +238,10 @@ export const saveScanResult = async (result: ScanResult, userId?: string | numbe
     } catch {}
 
     const updated = [result, ...existing.filter((s) => s.id !== result.id)];
-    
-    // Save to user-scoped key, legacy key, and global latest key to ensure 100% retrieval reliability
+
+    // Store strictly under this account's key so scans never leak across users on the same device.
     await AsyncStorage.setItem(key, JSON.stringify(updated));
-    await AsyncStorage.setItem('@fitsense_body_scans_v1_latest', JSON.stringify(result)).catch(() => {});
-    await AsyncStorage.setItem(BASE_STORAGE_KEY, JSON.stringify(updated)).catch(() => {});
+    await clearLegacySharedScanKeys(isAuthenticated);
   } catch (err) {
     console.error('[BodyScanner] Failed to save scan to storage:', err);
   }
@@ -264,10 +262,12 @@ export const saveScanResult = async (result: ScanResult, userId?: string | numbe
 };
 
 export const getScanHistory = async (userId?: string | number): Promise<ScanResult[]> => {
-  const key = await getScopedStorageKey(userId);
+  const { key, isAuthenticated } = await getUserScopedKey(BASE_STORAGE_KEY, userId);
   let localHistory: ScanResult[] = [];
 
-  // 1. Try user-scoped storage key
+  clearLegacySharedScanKeys(isAuthenticated).catch(() => {});
+
+  // 1. Read strictly from this user's own local cache
   try {
     const data = await AsyncStorage.getItem(key);
     if (data) {
@@ -281,34 +281,11 @@ export const getScanHistory = async (userId?: string | number): Promise<ScanResu
     return localHistory;
   }
 
-  // 2. Fallback to guest storage key
-  try {
-    const guestData = await AsyncStorage.getItem(`${BASE_STORAGE_KEY}_guest`);
-    if (guestData) {
-      const parsed = JSON.parse(guestData) as ScanResult[];
-      if (parsed.length > 0) return parsed;
-    }
-  } catch {}
+  if (!isAuthenticated) {
+    return [];
+  }
 
-  // 3. Fallback to legacy base storage key
-  try {
-    const legacyData = await AsyncStorage.getItem(BASE_STORAGE_KEY);
-    if (legacyData) {
-      const parsed = JSON.parse(legacyData) as ScanResult[];
-      if (parsed.length > 0) return parsed;
-    }
-  } catch {}
-
-  // 4. Fallback to latest scan cache
-  try {
-    const latestData = await AsyncStorage.getItem('@fitsense_body_scans_v1_latest');
-    if (latestData) {
-      const parsed = JSON.parse(latestData) as ScanResult;
-      if (parsed?.id) return [parsed];
-    }
-  } catch {}
-
-  // 5. If local storage is empty, restore history from cloud database
+  // 2. Restore strictly from this authenticated user's cloud database records
   try {
     const res = await api.get('/scans', { timeout: 4000 });
     if (res.data?.data && Array.isArray(res.data.data) && res.data.data.length > 0) {
@@ -332,20 +309,17 @@ export const getScanHistory = async (userId?: string | number): Promise<ScanResu
 };
 
 export const getLatestScan = async (userId?: string | number): Promise<ScanResult | null> => {
-  // 1. Check global latest scan cache directly
-  try {
-    const latestData = await AsyncStorage.getItem('@fitsense_body_scans_v1_latest');
-    if (latestData) {
-      const parsed = JSON.parse(latestData) as ScanResult;
-      if (parsed?.id && parsed.posture) return parsed;
-    }
-  } catch {}
+  const { key, isAuthenticated } = await getUserScopedKey(BASE_STORAGE_KEY, userId);
 
-  // 2. Check scan history fallbacks
+  // 1. Check user-scoped scan history first
   const history = await getScanHistory(userId);
   if (history.length > 0) return history[0];
 
-  // 3. Cloud database fallback
+  if (!isAuthenticated) {
+    return null;
+  }
+
+  // 2. Cloud database fallback scoped by JWT customer ID
   try {
     const res = await api.get('/scans/latest', { timeout: 4000 });
     if (res.data?.data) {
@@ -359,7 +333,6 @@ export const getLatestScan = async (userId?: string | number): Promise<ScanResul
         silhouette_outline: [],
         key_joints: {},
       };
-      const key = await getScopedStorageKey(userId);
       await AsyncStorage.setItem(key, JSON.stringify([restored])).catch(() => {});
       return restored;
     }
@@ -370,10 +343,11 @@ export const getLatestScan = async (userId?: string | number): Promise<ScanResul
 
 export const deleteScan = async (scanId: string, userId?: string | number): Promise<void> => {
   try {
-    const key = await getScopedStorageKey(userId);
+    const { key, isAuthenticated } = await getUserScopedKey(BASE_STORAGE_KEY, userId);
     const history = await getScanHistory(userId);
     const filtered = history.filter((s) => s.id !== scanId);
     await AsyncStorage.setItem(key, JSON.stringify(filtered));
+    await clearLegacySharedScanKeys(isAuthenticated);
   } catch (err) {
     console.error('[BodyScanner] Failed to delete scan:', err);
   }
@@ -385,8 +359,9 @@ export const deleteScan = async (scanId: string, userId?: string | number): Prom
 
 export const clearScanHistory = async (userId?: string | number): Promise<void> => {
   try {
-    const key = await getScopedStorageKey(userId);
+    const { key, isAuthenticated } = await getUserScopedKey(BASE_STORAGE_KEY, userId);
     await AsyncStorage.removeItem(key);
+    await clearLegacySharedScanKeys(isAuthenticated);
   } catch (err) {
     console.error('[BodyScanner] Failed to clear scan history:', err);
   }

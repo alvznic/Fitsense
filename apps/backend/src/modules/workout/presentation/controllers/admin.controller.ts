@@ -46,15 +46,19 @@ const EXERCISE_ALIASES: Record<string, string> = {
   resistancebandbicepcurls: 'Resistance Band Bicep Curls',
   bicepcurlresistanceband: 'Resistance Band Bicep Curls',
   bicepcurlsresistanceband: 'Resistance Band Bicep Curls',
-  hammercurl: 'Hammer Curls',
-  hammercurls: 'Hammer Curls',
+  hammercurl: 'Dumbbell Hammer Curls',
+  hammercurls: 'Dumbbell Hammer Curls',
+  dumbbellhammercurl: 'Dumbbell Hammer Curls',
+  dumbbellhammercurls: 'Dumbbell Hammer Curls',
   squat: 'Bodyweight Squats',
   squats: 'Bodyweight Squats',
   barbellbacksquat: 'Barbell Back Squat',
   bodyweightsquat: 'Bodyweight Squats',
   bodyweightsquats: 'Bodyweight Squats',
-  jumpsquat: 'Jump Squats',
-  jumpsquats: 'Jump Squats',
+  jumpsquat: 'Bodyweight Jump Squats',
+  jumpsquats: 'Bodyweight Jump Squats',
+  bodyweightjumpsquat: 'Bodyweight Jump Squats',
+  bodyweightjumpsquats: 'Bodyweight Jump Squats',
   benchpress: 'Barbell Bench Press',
   barbellbenchpress: 'Barbell Bench Press',
   dumbbellbenchpress: 'Dumbbell Bench Press',
@@ -66,16 +70,26 @@ const EXERCISE_ALIASES: Record<string, string> = {
   pushups: 'Bodyweight Push-Ups',
   bodyweightpushup: 'Bodyweight Push-Ups',
   bodyweightpushups: 'Bodyweight Push-Ups',
-  inclinepushup: 'Incline Push-ups',
-  inclinepushups: 'Incline Push-ups',
-  diamondpushup: 'Diamond Push-ups',
-  diamondpushups: 'Diamond Push-ups',
-  pikepushup: 'Pike Push Ups',
-  pikepushups: 'Pike Push Ups',
-  pullup: 'Pull-Up',
-  pullups: 'Pull-Up',
-  chinup: 'Chin-ups',
-  chinups: 'Chin-ups',
+  inclinepushup: 'Bodyweight Incline Push-Ups',
+  inclinepushups: 'Bodyweight Incline Push-Ups',
+  bodyweightinclinepushup: 'Bodyweight Incline Push-Ups',
+  bodyweightinclinepushups: 'Bodyweight Incline Push-Ups',
+  diamondpushup: 'Bodyweight Diamond Push-Ups',
+  diamondpushups: 'Bodyweight Diamond Push-Ups',
+  bodyweightdiamondpushup: 'Bodyweight Diamond Push-Ups',
+  bodyweightdiamondpushups: 'Bodyweight Diamond Push-Ups',
+  pikepushup: 'Bodyweight Pike Push-Ups',
+  pikepushups: 'Bodyweight Pike Push-Ups',
+  bodyweightpikepushup: 'Bodyweight Pike Push-Ups',
+  bodyweightpikepushups: 'Bodyweight Pike Push-Ups',
+  pullup: 'Pull-Up Bar Pull-Ups',
+  pullups: 'Pull-Up Bar Pull-Ups',
+  pullupbarpullup: 'Pull-Up Bar Pull-Ups',
+  pullupbarpullups: 'Pull-Up Bar Pull-Ups',
+  chinup: 'Pull-Up Bar Chin-Ups',
+  chinups: 'Pull-Up Bar Chin-Ups',
+  pullupbarchinup: 'Pull-Up Bar Chin-Ups',
+  pullupbarchinups: 'Pull-Up Bar Chin-Ups',
   shoulderpress: 'Dumbbell Shoulder Press',
   shoulderpres: 'Dumbbell Shoulder Press',
   dumbbellshoulderpress: 'Dumbbell Shoulder Press',
@@ -92,8 +106,14 @@ const EXERCISE_ALIASES: Record<string, string> = {
   dumbbellromaniandeadlifts: 'Dumbbell Romanian Deadlifts',
   kettlebellromaniandeadlift: 'Kettlebell Romanian Deadlift',
   kettlebellromaniandeadlifts: 'Kettlebell Romanian Deadlift',
-  bulgariansplitsquat: 'Bulgarian Split Squats',
-  bulgariansplitsquats: 'Bulgarian Split Squats',
+  bulgariansplitsquat: 'Dumbbell Bulgarian Split Squats',
+  bulgariansplitsquats: 'Dumbbell Bulgarian Split Squats',
+  dumbbellbulgariansplitsquat: 'Dumbbell Bulgarian Split Squats',
+  dumbbellbulgariansplitsquats: 'Dumbbell Bulgarian Split Squats',
+  bodyweightbulgariansplitsquat: 'Bodyweight Bulgarian Split Squats',
+  bodyweightbulgariansplitsquats: 'Bodyweight Bulgarian Split Squats',
+  kettlebellbulgariansplitsquat: 'Kettlebell Bulgarian Split Squats',
+  kettlebellbulgariansplitsquats: 'Kettlebell Bulgarian Split Squats',
   gobletsquat: 'Dumbbell Goblet Squats',
   gobletsquats: 'Dumbbell Goblet Squats',
   dumbbellgobletsquat: 'Dumbbell Goblet Squats',
@@ -108,18 +128,42 @@ const EXERCISE_ALIASES: Record<string, string> = {
   russiantwists: 'Kettlebell Russian Twists',
   kettlebellrussiantwist: 'Kettlebell Russian Twists',
   kettlebellrussiantwists: 'Kettlebell Russian Twists',
-  burpee: 'Burpees',
-  burpees: 'Burpees',
-  mountainclimber: 'Mountain Climbers',
-  mountainclimbers: 'Mountain Climbers',
-  plank: 'Plank',
-  sideplank: 'Plank',
+  kettlebellswing: 'Kettlebell Swings',
+  kettlebellswings: 'Kettlebell Swings',
+  burpee: 'Bodyweight Burpees',
+  burpees: 'Bodyweight Burpees',
+  bodyweightburpee: 'Bodyweight Burpees',
+  bodyweightburpees: 'Bodyweight Burpees',
+  mountainclimber: 'Bodyweight Mountain Climbers',
+  mountainclimbers: 'Bodyweight Mountain Climbers',
+  bodyweightmountainclimber: 'Bodyweight Mountain Climbers',
+  bodyweightmountainclimbers: 'Bodyweight Mountain Climbers',
+  plank: 'Bodyweight Plank',
+  bodyweightplank: 'Bodyweight Plank',
+  sideplank: 'Bodyweight Side Plank',
+  bodyweightsideplank: 'Bodyweight Side Plank',
   calfraise: 'Bodyweight Calf Raises',
   calfraises: 'Bodyweight Calf Raises',
-  tricepextension: 'Tricep Extensions',
-  tricepextensions: 'Tricep Extensions',
-  jumpingjack: 'Jumping Jacks',
-  jumpingjacks: 'Jumping Jacks',
+  bodyweightcalfraise: 'Bodyweight Calf Raises',
+  bodyweightcalfraises: 'Bodyweight Calf Raises',
+  dumbbellcalfraise: 'Dumbbell Calf Raises',
+  dumbbellcalfraises: 'Dumbbell Calf Raises',
+  kettlebellcalfraise: 'Kettlebell Calf Raises',
+  kettlebellcalfraises: 'Kettlebell Calf Raises',
+  tricepextension: 'Dumbbell Tricep Extensions',
+  tricepextensions: 'Dumbbell Tricep Extensions',
+  dumbbelltricepextension: 'Dumbbell Tricep Extensions',
+  dumbbelltricepextensions: 'Dumbbell Tricep Extensions',
+  kettlebelltricepextension: 'Kettlebell Tricep Extensions',
+  kettlebelltricepextensions: 'Kettlebell Tricep Extensions',
+  jumpingjack: 'Bodyweight Jumping Jacks',
+  jumpingjacks: 'Bodyweight Jumping Jacks',
+  bodyweightjumpingjack: 'Bodyweight Jumping Jacks',
+  bodyweightjumpingjacks: 'Bodyweight Jumping Jacks',
+  highknee: 'Bodyweight High Knees',
+  highknees: 'Bodyweight High Knees',
+  bodyweighthighknee: 'Bodyweight High Knees',
+  bodyweighthighknees: 'Bodyweight High Knees',
   glutebridge: 'Banded Glute Bridges',
   glutebridges: 'Banded Glute Bridges',
   bandedglutebridge: 'Banded Glute Bridges',
@@ -132,29 +176,69 @@ const EXERCISE_ALIASES: Record<string, string> = {
   bandedlateralwalks: 'Banded Lateral Walks',
   bandedfacepull: 'Banded Face Pulls',
   bandedfacepulls: 'Banded Face Pulls',
-  legraise: 'Hanging Leg Raises',
-  legraises: 'Hanging Leg Raises',
-  bicyclecrunch: 'Bicycle Crunches',
-  bicyclecrunches: 'Bicycle Crunches',
-  crunch: 'Crunches',
-  dip: 'Triceps Dips',
-  dips: 'Triceps Dips',
-  tricepdip: 'Triceps Dips',
-  tricepdips: 'Triceps Dips',
-  tricepsdip: 'Triceps Dips',
-  tricepsdips: 'Triceps Dips',
-  tricepsdipsusingasturdychairbench: 'Triceps Dips',
-  crunches: 'Crunches',
-  reverselunge: 'Reverse Lunges',
-  reverselunges: 'Reverse Lunges',
-  reverselungesalternatingleg: 'Reverse Lunges',
-  reverselungesalternatinglegs: 'Reverse Lunges',
+  legraise: 'Pull-Up Bar Hanging Leg Raises',
+  legraises: 'Pull-Up Bar Hanging Leg Raises',
+  hanginglegraise: 'Pull-Up Bar Hanging Leg Raises',
+  hanginglegraises: 'Pull-Up Bar Hanging Leg Raises',
+  pullupbarhanginglegraise: 'Pull-Up Bar Hanging Leg Raises',
+  pullupbarhanginglegraises: 'Pull-Up Bar Hanging Leg Raises',
+  bicyclecrunch: 'Bodyweight Bicycle Crunches',
+  bicyclecrunches: 'Bodyweight Bicycle Crunches',
+  bodyweightbicyclecrunch: 'Bodyweight Bicycle Crunches',
+  bodyweightbicyclecrunches: 'Bodyweight Bicycle Crunches',
+  crunch: 'Bodyweight Crunches',
+  crunches: 'Bodyweight Crunches',
+  bodyweightcrunch: 'Bodyweight Crunches',
+  bodyweightcrunches: 'Bodyweight Crunches',
+  hollowbodyhold: 'Bodyweight Hollow Body Hold',
+  bodyweighthollowbodyhold: 'Bodyweight Hollow Body Hold',
+  superman: 'Bodyweight Superman',
+  bodyweightsuperman: 'Bodyweight Superman',
+  dip: 'Bodyweight Triceps Dips',
+  dips: 'Bodyweight Triceps Dips',
+  tricepdip: 'Bodyweight Triceps Dips',
+  tricepdips: 'Bodyweight Triceps Dips',
+  tricepsdip: 'Bodyweight Triceps Dips',
+  tricepsdips: 'Bodyweight Triceps Dips',
+  tricepsdipsusingasturdychairbench: 'Bodyweight Triceps Dips',
+  bodyweighttricepsdip: 'Bodyweight Triceps Dips',
+  bodyweighttricepsdips: 'Bodyweight Triceps Dips',
+  reverselunge: 'Bodyweight Reverse Lunges',
+  reverselunges: 'Bodyweight Reverse Lunges',
+  reverselungesalternatingleg: 'Bodyweight Reverse Lunges',
+  reverselungesalternatinglegs: 'Bodyweight Reverse Lunges',
+  bodyweightreverselunge: 'Bodyweight Reverse Lunges',
+  bodyweightreverselunges: 'Bodyweight Reverse Lunges',
+  dumbbellreverselunge: 'Dumbbell Reverse Lunges',
+  dumbbellreverselunges: 'Dumbbell Reverse Lunges',
+  kettlebellreverselunge: 'Kettlebell Reverse Lunges',
+  kettlebellreverselunges: 'Kettlebell Reverse Lunges',
+  walkinglunge: 'Bodyweight Walking Lunges',
+  walkinglunges: 'Bodyweight Walking Lunges',
+  bodyweightwalkinglunge: 'Bodyweight Walking Lunges',
+  bodyweightwalkinglunges: 'Bodyweight Walking Lunges',
+  dumbbellwalkinglunge: 'Dumbbell Walking Lunges',
+  dumbbellwalkinglunges: 'Dumbbell Walking Lunges',
+  kettlebellwalkinglunge: 'Kettlebell Walking Lunges',
+  kettlebellwalkinglunges: 'Kettlebell Walking Lunges',
   dumbbellbentoverrow: 'Dumbbell Bent-Over Row',
   dumbbellbentoverrows: 'Dumbbell Bent-Over Row',
-  skullcrusher: 'Skull Crushers',
-  skullcrushers: 'Skull Crushers',
-  forwardlunge: 'Forward Lunges',
-  forwardlunges: 'Forward Lunges',
+  skullcrusher: 'Dumbbell Skull Crushers',
+  skullcrushers: 'Dumbbell Skull Crushers',
+  dumbbellskullcrusher: 'Dumbbell Skull Crushers',
+  dumbbellskullcrushers: 'Dumbbell Skull Crushers',
+  forwardlunge: 'Bodyweight Forward Lunges',
+  forwardlunges: 'Bodyweight Forward Lunges',
+  bodyweightforwardlunge: 'Bodyweight Forward Lunges',
+  bodyweightforwardlunges: 'Bodyweight Forward Lunges',
+  dumbbelllunge: 'Dumbbell Forward Lunges',
+  dumbbelllunges: 'Dumbbell Forward Lunges',
+  dumbbellforwardlunge: 'Dumbbell Forward Lunges',
+  dumbbellforwardlunges: 'Dumbbell Forward Lunges',
+  kettlebelllunge: 'Kettlebell Forward Lunges',
+  kettlebelllunges: 'Kettlebell Forward Lunges',
+  kettlebellforwardlunge: 'Kettlebell Forward Lunges',
+  kettlebellforwardlunges: 'Kettlebell Forward Lunges',
 };
 
 function parseNumericExerciseId(idStr: string): number | null {
@@ -171,7 +255,7 @@ function getCanonicalExerciseName(name: string): string {
     return EXERCISE_ALIASES[key];
   }
 
-  // Dips & Triceps Dips: canonicalize all dip variants strictly to 'Triceps Dips'
+  // Dips & Triceps Dips: canonicalize all dip variants to Bodyweight Triceps Dips
   if (
     key === 'dip' ||
     key === 'dips' ||
@@ -179,7 +263,7 @@ function getCanonicalExerciseName(name: string): string {
     key.includes('chairbench') ||
     key.includes('sturdychair')
   ) {
-    return 'Triceps Dips';
+    return 'Bodyweight Triceps Dips';
   }
 
   // Banded Resistance Exercises
@@ -203,8 +287,10 @@ function getCanonicalExerciseName(name: string): string {
   if (key.includes('gobletsquatkettlebell') || (key.includes('gobletsquat') && key.includes('kettlebell'))) return 'Goblet Squats Kettlebell';
   if (key.includes('dumbbellgobletsquat') || key.includes('gobletsquatdumbbell') || (key.includes('gobletsquat') && key.includes('dumbbell'))) return 'Dumbbell Goblet Squats';
   if (key.includes('gobletsquat')) return 'Dumbbell Goblet Squats';
-  if (key.includes('bulgariansplit')) return 'Bulgarian Split Squats';
-  if (key.includes('jumpsquat')) return 'Jump Squats';
+  if (key.includes('bodyweightbulgariansplit')) return 'Bodyweight Bulgarian Split Squats';
+  if (key.includes('kettlebellbulgariansplit')) return 'Kettlebell Bulgarian Split Squats';
+  if (key.includes('bulgariansplit')) return 'Dumbbell Bulgarian Split Squats';
+  if (key.includes('jumpsquat')) return 'Bodyweight Jump Squats';
   if (key === 'squat' || key === 'squats' || key.includes('bodyweightsquat')) return 'Bodyweight Squats';
 
   // Specific Presses & Bench Press
@@ -216,14 +302,14 @@ function getCanonicalExerciseName(name: string): string {
   if (key.includes('barbellbenchpress') || key === 'benchpress' || key === 'benchpresses') return 'Barbell Bench Press';
 
   // Specific Push-Ups
-  if (key.includes('pikepushup')) return 'Pike Push Ups';
-  if (key.includes('inclinepushup')) return 'Incline Push-ups';
-  if (key.includes('diamondpushup')) return 'Diamond Push-ups';
+  if (key.includes('pikepushup')) return 'Bodyweight Pike Push-Ups';
+  if (key.includes('inclinepushup')) return 'Bodyweight Incline Push-Ups';
+  if (key.includes('diamondpushup')) return 'Bodyweight Diamond Push-Ups';
   if (key.includes('bodyweightpushup') || key === 'pushup' || key === 'pushups') return 'Bodyweight Push-Ups';
 
   // Specific Biceps
   if (key.includes('barbellbicepcurl')) return 'Barbell Bicep Curls';
-  if (key.includes('hammercurl')) return 'Hammer Curls';
+  if (key.includes('hammercurl')) return 'Dumbbell Hammer Curls';
   if (key.includes('bicepcurl')) return 'Dumbbell Bicep Curls';
 
   // Specific Shoulders
@@ -232,21 +318,40 @@ function getCanonicalExerciseName(name: string): string {
   if (key.includes('dumbbellshoulderpress') || key === 'shoulderpress' || key === 'shoulderpres') return 'Dumbbell Shoulder Press';
   if (key.includes('dumbbelllateralraise') || key === 'lateralraise' || key === 'lateralraises') return 'Dumbbell Lateral Raises';
 
+  // Lunges (Equipment-specific first)
+  if (key.includes('dumbbellreverselunge')) return 'Dumbbell Reverse Lunges';
+  if (key.includes('kettlebellreverselunge')) return 'Kettlebell Reverse Lunges';
+  if (key.includes('reverselunge')) return 'Bodyweight Reverse Lunges';
+  if (key.includes('dumbbellwalkinglunge')) return 'Dumbbell Walking Lunges';
+  if (key.includes('kettlebellwalkinglunge')) return 'Kettlebell Walking Lunges';
+  if (key.includes('walkinglunge')) return 'Bodyweight Walking Lunges';
+  if (key.includes('dumbbellforwardlunge') || key.includes('dumbbelllunge')) return 'Dumbbell Forward Lunges';
+  if (key.includes('kettlebellforwardlunge') || key.includes('kettlebelllunge')) return 'Kettlebell Forward Lunges';
+  if (key.includes('forwardlunge')) return 'Bodyweight Forward Lunges';
+
   // Other Movements
-  if (key.includes('pullup')) return 'Pull-Up';
-  if (key.includes('chinup')) return 'Chin-ups';
+  if (key.includes('pullup')) return 'Pull-Up Bar Pull-Ups';
+  if (key.includes('chinup')) return 'Pull-Up Bar Chin-Ups';
+  if (key.includes('legraise')) return 'Pull-Up Bar Hanging Leg Raises';
   if (key.includes('russiantwist')) return 'Kettlebell Russian Twists';
-  if (key.includes('mountainclimber')) return 'Mountain Climbers';
-  if (key.includes('bulgariansplit')) return 'Bulgarian Split Squats';
-  if (key.includes('burpee')) return 'Burpees';
+  if (key.includes('kettlebellswing')) return 'Kettlebell Swings';
+  if (key.includes('mountainclimber')) return 'Bodyweight Mountain Climbers';
+  if (key.includes('burpee')) return 'Bodyweight Burpees';
+  if (key.includes('jumpingjack')) return 'Bodyweight Jumping Jacks';
+  if (key.includes('highknee')) return 'Bodyweight High Knees';
+  if (key.includes('bicyclecrunch')) return 'Bodyweight Bicycle Crunches';
+  if (key.includes('hollowbody')) return 'Bodyweight Hollow Body Hold';
+  if (key.includes('superman')) return 'Bodyweight Superman';
+  if (key.includes('sideplank')) return 'Bodyweight Side Plank';
+  if (key.includes('plank')) return 'Bodyweight Plank';
+  if (key.includes('dumbbellcalfrai')) return 'Dumbbell Calf Raises';
+  if (key.includes('kettlebellcalfrai')) return 'Kettlebell Calf Raises';
   if (key.includes('calfrai')) return 'Bodyweight Calf Raises';
-  if (key.includes('legraise')) return 'Hanging Leg Raises';
-  if (key.includes('tricepextension')) return 'Tricep Extensions';
+  if (key.includes('kettlebelltricepextension')) return 'Kettlebell Tricep Extensions';
+  if (key.includes('tricepextension')) return 'Dumbbell Tricep Extensions';
   if (key.includes('glutebridge')) return 'Banded Glute Bridges';
-  if (key.includes('reverselunge')) return 'Reverse Lunges';
   if (key.includes('dumbbellbentoverrow')) return 'Dumbbell Bent-Over Row';
-  if (key.includes('skullcrusher')) return 'Skull Crushers';
-  if (key.includes('forwardlunge')) return 'Forward Lunges';
+  if (key.includes('skullcrusher')) return 'Dumbbell Skull Crushers';
 
   return raw.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
@@ -1471,7 +1576,7 @@ export class AdminController {
       },
       {
         id: 7,
-        name: 'Pull-Up',
+        name: 'Pull-Up Bar Pull-Ups',
         category: 'Bodyweight',
         targetMuscle: 'Lats, Upper Back, Biceps',
         primaryMuscles: 'Latissimus Dorsi',
@@ -1494,7 +1599,7 @@ export class AdminController {
       },
       {
         id: 8,
-        name: 'Plank',
+        name: 'Bodyweight Plank',
         category: 'Core',
         targetMuscle: 'Core, Abs, Lower Back',
         primaryMuscles: 'Rectus Abdominis, Transverse Abdominis',
@@ -1539,7 +1644,7 @@ export class AdminController {
       },
       {
         id: 10,
-        name: 'Bulgarian Split Squats',
+        name: 'Dumbbell Bulgarian Split Squats',
         category: 'Strength',
         targetMuscle: 'Quads, Glutes',
         primaryMuscles: 'Quadriceps, Gluteus Medius & Maximus',
@@ -1562,7 +1667,7 @@ export class AdminController {
       },
       {
         id: 11,
-        name: 'Burpees',
+        name: 'Bodyweight Burpees',
         category: 'Cardio',
         targetMuscle: 'Full Body, Cardiovascular',
         primaryMuscles: 'Quadriceps, Chest, Deltoids',
@@ -1585,7 +1690,7 @@ export class AdminController {
       },
       {
         id: 12,
-        name: 'Mountain Climbers',
+        name: 'Bodyweight Mountain Climbers',
         category: 'Cardio',
         targetMuscle: 'Core, Shoulders, Hip Flexors',
         primaryMuscles: 'Rectus Abdominis, Hip Flexors',

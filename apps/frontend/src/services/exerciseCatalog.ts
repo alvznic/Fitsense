@@ -307,8 +307,8 @@ export const EXERCISE_CATALOG: Record<string, ExerciseDetail> = {
   },
 
   pike_push_ups: {
-    id: 'pike_push_ups',
-    name: 'Pike Push-Ups',
+    id: 'bodyweight_pike_push_ups',
+    name: 'Bodyweight Pike Push-Ups',
     category: 'Bodyweight',
     equipment: 'Bodyweight',
     difficulty: 'Intermediate',
@@ -562,10 +562,10 @@ export const EXERCISE_CATALOG: Record<string, ExerciseDetail> = {
   },
 
   bulgarian_split_squats: {
-    id: 'bulgarian_split_squats',
-    name: 'Bulgarian Split Squats',
+    id: 'dumbbell_bulgarian_split_squats',
+    name: 'Dumbbell Bulgarian Split Squats',
     category: 'Strength',
-    equipment: 'Dumbbells / Bodyweight',
+    equipment: 'Dumbbells',
     difficulty: 'Intermediate',
     targetMuscle: 'Quads, Glutes',
     primaryMuscles: 'Quadriceps, Gluteus Medius & Maximus',
@@ -593,8 +593,8 @@ export const EXERCISE_CATALOG: Record<string, ExerciseDetail> = {
   },
 
   dumbbell_lunges: {
-    id: 'dumbbell_lunges',
-    name: 'Dumbbell Lunges',
+    id: 'dumbbell_forward_lunges',
+    name: 'Dumbbell Forward Lunges',
     category: 'Strength',
     equipment: 'Dumbbells',
     difficulty: 'Beginner',
@@ -653,8 +653,8 @@ export const EXERCISE_CATALOG: Record<string, ExerciseDetail> = {
   },
 
   burpees: {
-    id: 'burpees',
-    name: 'Burpees',
+    id: 'bodyweight_burpees',
+    name: 'Bodyweight Burpees',
     category: 'Cardio',
     equipment: 'Bodyweight',
     difficulty: 'Advanced',
@@ -683,8 +683,8 @@ export const EXERCISE_CATALOG: Record<string, ExerciseDetail> = {
   },
 
   mountain_climbers: {
-    id: 'mountain_climbers',
-    name: 'Mountain Climbers',
+    id: 'bodyweight_mountain_climbers',
+    name: 'Bodyweight Mountain Climbers',
     category: 'Cardio',
     equipment: 'Bodyweight',
     difficulty: 'Beginner',
@@ -774,10 +774,10 @@ export const EXERCISE_CATALOG: Record<string, ExerciseDetail> = {
   },
 
   pull_up: {
-    id: 'pull_up',
-    name: 'Pull-Ups',
+    id: 'pull_up_bar_pull_ups',
+    name: 'Pull-Up Bar Pull-Ups',
     category: 'Strength',
-    equipment: 'Pull-up Bar',
+    equipment: 'Pull-Up Bar',
     difficulty: 'Advanced',
     targetMuscle: 'Back, Lats, Biceps',
     primaryMuscles: 'Latissimus Dorsi',
@@ -805,8 +805,8 @@ export const EXERCISE_CATALOG: Record<string, ExerciseDetail> = {
   },
 
   plank: {
-    id: 'plank',
-    name: 'Plank',
+    id: 'bodyweight_plank',
+    name: 'Bodyweight Plank',
     category: 'Core',
     equipment: 'Bodyweight',
     difficulty: 'Beginner',
@@ -834,7 +834,280 @@ export const EXERCISE_CATALOG: Record<string, ExerciseDetail> = {
     modelId: 'bodyweight_push_ups',
     themeColor: '#0284C7',
   },
+
+  goblet_squats_kettlebell: {
+    id: 'goblet_squats_kettlebell',
+    name: 'Goblet Squats Kettlebell',
+    category: 'Strength',
+    equipment: 'Kettlebell',
+    difficulty: 'Intermediate',
+    targetMuscle: 'Quadriceps, Glutes, Core',
+    primaryMuscles: 'Quadriceps, Gluteus Maximus',
+    secondaryMuscles: 'Core Stabilizers, Upper Back',
+    imageUrl: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=800&auto=format&fit=crop&q=80',
+    description: 'Front-loaded kettlebell squat reinforcing deep knee-over-toe tracking, upright thoracic posture, and glute drive.',
+    instructions: [
+      'Hold a kettlebell by the horns close against your upper chest with elbows tucked downward.',
+      'Stand with feet slightly wider than shoulder-width and toes turned slightly outward.',
+      'Inhale, brace your core, and sit hips back and down until thighs reach parallel or below.',
+      'Drive evenly through midfoot and heels to stand tall without leaning forward.',
+    ],
+    formCues: [
+      'Keep the kettlebell anchored tightly against your sternum',
+      'Push knees out in line with your toes throughout the descent',
+      'Maintain an upright chest without rounding your lower back',
+    ],
+    commonMistakes: [
+      { name: 'Kettlebell Drifting Forward', description: 'Letting the weight pull away from the chest and straining the lower back.', severity: 'High' },
+      { name: 'Knee Valgus Collapse', description: 'Allowing knees to cave inward at the bottom of the squat.', severity: 'High' },
+    ],
+    trackingPoints: 'Squat depth angle, knee valgus alignment, upright torso posture',
+    modelId: 'goblet_squats_kettlebell',
+    themeColor: '#F43F5E',
+  },
+
+  kettlebell_overhead_press: {
+    id: 'kettlebell_overhead_press',
+    name: 'Kettlebell Overhead Press',
+    category: 'Strength',
+    equipment: 'Kettlebell',
+    difficulty: 'Intermediate',
+    targetMuscle: 'Shoulders, Triceps, Core',
+    primaryMuscles: 'Anterior & Lateral Deltoids',
+    secondaryMuscles: 'Triceps Brachii, Core Stabilizers',
+    imageUrl: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=800&auto=format&fit=crop&q=80',
+    description: 'Strict overhead kettlebell press building shoulder stability, triceps strength, and anti-extension trunk control.',
+    instructions: [
+      'Clean or rack the kettlebell at shoulder height with wrist straight and forearm vertical.',
+      'Brace your abs and squeeze glutes before initiating the press.',
+      'Press the kettlebell straight overhead until elbow locks out cleanly beside your ear.',
+      'Lower back to the front rack position under controlled tension.',
+    ],
+    formCues: [
+      'Keep ribcage stacked over pelvis without arching your lower back',
+      'Maintain a neutral wrist aligned directly over your forearm',
+      'Control the descent back into the rack position',
+    ],
+    commonMistakes: [
+      { name: 'Lower Back Hyperextension', description: 'Arching the lumbar spine to compensate for shoulder mobility limits.', severity: 'High' },
+      { name: 'Bent Wrist', description: 'Allowing the kettlebell to pull the wrist backward under load.', severity: 'Medium' },
+    ],
+    trackingPoints: 'Overhead lockout path, ribcage neutrality, elbow verticality',
+    modelId: 'kettlebell_overhead_press',
+    themeColor: '#F43F5E',
+  },
+
+  kettlebell_lunges: {
+    id: 'kettlebell_forward_lunges',
+    name: 'Kettlebell Forward Lunges',
+    category: 'Strength',
+    equipment: 'Kettlebell',
+    difficulty: 'Intermediate',
+    targetMuscle: 'Quadriceps, Glutes, Hamstrings',
+    primaryMuscles: 'Quadriceps, Gluteus Maximus',
+    secondaryMuscles: 'Adductors, Calves, Core',
+    imageUrl: 'https://images.unsplash.com/photo-1434608519344-49d77a699e1d?w=800&auto=format&fit=crop&q=80',
+    description: 'Unilateral lower-body lunge loaded with a kettlebell to strengthen leg drive, hip stability, and balance.',
+    instructions: [
+      'Hold a kettlebell securely in the goblet position at chest level or at your side.',
+      'Step forward with control and lower hips until both knees approach 90 degrees.',
+      'Push firmly through your front heel and midfoot to return tall.',
+    ],
+    formCues: [
+      'Keep front knee aligned directly over toes',
+      'Stay tall through your torso without pitching forward',
+      'Keep front heel planted firmly on the floor',
+    ],
+    commonMistakes: [
+      { name: 'Balance Wobble', description: 'Stepping on a tightrope line instead of hip-width tracks.', severity: 'Medium' },
+      { name: 'Knee Caving Inward', description: 'Letting the lead knee drift medially during the ascent.', severity: 'High' },
+    ],
+    trackingPoints: 'Lunge depth angle, torso verticality, front knee alignment',
+    modelId: 'bodyweight_squats',
+    themeColor: '#10B981',
+  },
+
+  kettlebell_romanian_deadlift: {
+    id: 'kettlebell_romanian_deadlift',
+    name: 'Kettlebell Romanian Deadlift',
+    category: 'Strength',
+    equipment: 'Kettlebell',
+    difficulty: 'Intermediate',
+    targetMuscle: 'Hamstrings, Glutes, Lower Back',
+    primaryMuscles: 'Hamstrings, Gluteus Maximus',
+    secondaryMuscles: 'Erector Spinae, Core',
+    imageUrl: 'https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?w=800&auto=format&fit=crop&q=80',
+    description: 'Posterior-chain kettlebell hip hinge targeting hamstring length, glute power, and flat-back bracing.',
+    instructions: [
+      'Stand tall with feet hip-width apart, gripping the kettlebell handle with both hands in front of your thighs.',
+      'Maintain a soft 15-degree knee bend and lock shoulders back.',
+      'Push hips straight backward as the kettlebell slides vertically along your legs until mid-shin.',
+      'Drive hips forward powerfully through your heels to stand upright.',
+    ],
+    formCues: [
+      'Initiate by pushing hips straight behind you rather than bending knees',
+      'Keep spine flat from head to tailbone throughout the hinge',
+      'Lower only as far as hamstring flexibility allows with a flat back',
+    ],
+    commonMistakes: [
+      { name: 'Lumbar Rounding', description: 'Allowing the lower back to curve instead of hinging at the hips.', severity: 'High' },
+      { name: 'Kettlebell Drifting Forward', description: 'Letting the weight swing out away from the shins.', severity: 'Medium' },
+    ],
+    trackingPoints: 'Hip hinge depth, flat spinal alignment, knee soft-lock consistency',
+    modelId: 'barbell_deadlift',
+    themeColor: '#F43F5E',
+  },
+
+  kettlebell_rows: {
+    id: 'kettlebell_rows',
+    name: 'Kettlebell Rows',
+    category: 'Strength',
+    equipment: 'Kettlebell',
+    difficulty: 'Intermediate',
+    targetMuscle: 'Upper Back, Lats, Biceps',
+    primaryMuscles: 'Latissimus Dorsi, Rhomboids',
+    secondaryMuscles: 'Biceps Brachii, Rear Deltoids, Core',
+    imageUrl: 'https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?w=800&auto=format&fit=crop&q=80',
+    description: 'Hinged kettlebell pulling movement strengthening lats, rhomboids, and postural mid-back endurance.',
+    instructions: [
+      'Hinge hips back around 45 degrees with a flat back, holding the kettlebell with arm extended.',
+      'Pull the kettlebell smoothly toward your hip crease by driving your elbow upward.',
+      'Squeeze your shoulder blade back at the top, then lower under control.',
+    ],
+    formCues: [
+      'Keep spine neutral without twisting or jerking your torso',
+      'Row elbow toward your hip rather than shrugging your shoulder',
+      'Lower all the way down to a full lat stretch on each rep',
+    ],
+    commonMistakes: [
+      { name: 'Torso Jerking', description: 'Using lower back momentum to heave the kettlebell up.', severity: 'Medium' },
+      { name: 'Rounded Upper Back', description: 'Losing thoracic posture while fatigued.', severity: 'High' },
+    ],
+    trackingPoints: 'Spinal neutrality, elbow pull height, scapular retraction',
+    modelId: 'bodyweight_push_ups',
+    themeColor: '#0284C7',
+  },
+
+  kettlebell_swings: {
+    id: 'kettlebell_swings',
+    name: 'Kettlebell Swings',
+    category: 'Strength',
+    equipment: 'Kettlebell',
+    difficulty: 'Intermediate',
+    targetMuscle: 'Glutes, Hamstrings, Core',
+    primaryMuscles: 'Gluteus Maximus, Hamstrings',
+    secondaryMuscles: 'Core Stabilizers, Shoulders, Lats',
+    imageUrl: 'https://images.unsplash.com/photo-1518611012118-696072aa579a?w=800&auto=format&fit=crop&q=80',
+    description: 'Explosive posterior-chain hip snap driving metabolic conditioning and glute-hamstring power.',
+    instructions: [
+      'Stand with feet slightly wider than shoulder-width and grip the kettlebell with both hands.',
+      'Hinge hips backward to hike the bell high between your thighs.',
+      'Snap hips forward forcefully to float the kettlebell to chest height with relaxed arms.',
+      'Let the bell fall back into the hip hinge and repeat continuously.',
+    ],
+    formCues: [
+      'Power comes from snapping hips through, not lifting with shoulders',
+      'Stand into a tall plank with braced abs at the top of each swing',
+      'Keep your lower back flat throughout every hinge',
+    ],
+    commonMistakes: [
+      { name: 'Squatting the Swing', description: 'Bending knees excessively instead of hinging the hips.', severity: 'Medium' },
+      { name: 'Lumbar Hyperextension', description: 'Leaning backward past vertical at the top of the swing.', severity: 'High' },
+    ],
+    trackingPoints: 'Hip hinge timing, standing lockout alignment, float height',
+    modelId: 'goblet_squats_kettlebell',
+    themeColor: '#F43F5E',
+  },
+
+  bodyweight_lunges: {
+    id: 'bodyweight_forward_lunges',
+    name: 'Bodyweight Forward Lunges',
+    category: 'Bodyweight',
+    equipment: 'Bodyweight',
+    difficulty: 'Beginner',
+    targetMuscle: 'Quadriceps, Glutes, Hamstrings',
+    primaryMuscles: 'Quadriceps, Gluteus Maximus',
+    secondaryMuscles: 'Calves, Core Stabilizers',
+    imageUrl: 'https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?w=800&auto=format&fit=crop&q=80',
+    description: 'Bodyweight split-stance forward lunge improving single-leg strength, hip balance, and stride control.',
+    instructions: [
+      'Stand upright with feet hip-width apart and hands on your hips or clasped at chest level.',
+      'Step one foot forward and lower slowly until both knees reach 90-degree bends.',
+      'Push cleanly through your front foot to return to standing and alternate sides.',
+    ],
+    formCues: [
+      'Keep your front knee tracking directly over your toes',
+      'Keep chest upright and core braced through every stride',
+      'Control the descent without slamming the back knee down',
+    ],
+    commonMistakes: [
+      { name: 'Knee Valgus Collapse', description: 'Front knee drifting inward while rising out of the lunge.', severity: 'High' },
+      { name: 'Heel Lifting', description: 'Shifting weight onto toes instead of pushing through full foot.', severity: 'Medium' },
+    ],
+    trackingPoints: 'Knee flexion depth, torso verticality, stride symmetry',
+    modelId: 'bodyweight_squats',
+    themeColor: '#059669',
+  },
 };
+
+function makeCatalogVariant(
+  base: ExerciseDetail,
+  overrides: Partial<ExerciseDetail> & Pick<ExerciseDetail, 'id' | 'name'>
+): ExerciseDetail {
+  return {
+    ...base,
+    ...overrides,
+  };
+}
+
+const EXTENDED_VARIANTS: ExerciseDetail[] = [
+  makeCatalogVariant(EXERCISE_CATALOG.pike_push_ups, { id: 'bodyweight_pike_push_ups', name: 'Bodyweight Pike Push-Ups' }),
+  makeCatalogVariant(EXERCISE_CATALOG.bulgarian_split_squats, { id: 'dumbbell_bulgarian_split_squats', name: 'Dumbbell Bulgarian Split Squats', equipment: 'Dumbbells' }),
+  makeCatalogVariant(EXERCISE_CATALOG.bulgarian_split_squats, { id: 'bodyweight_bulgarian_split_squats', name: 'Bodyweight Bulgarian Split Squats', category: 'Bodyweight', equipment: 'Bodyweight' }),
+  makeCatalogVariant(EXERCISE_CATALOG.bulgarian_split_squats, { id: 'kettlebell_bulgarian_split_squats', name: 'Kettlebell Bulgarian Split Squats', equipment: 'Kettlebell' }),
+  makeCatalogVariant(EXERCISE_CATALOG.dumbbell_lunges, { id: 'dumbbell_forward_lunges', name: 'Dumbbell Forward Lunges' }),
+  makeCatalogVariant(EXERCISE_CATALOG.kettlebell_lunges, { id: 'kettlebell_forward_lunges', name: 'Kettlebell Forward Lunges' }),
+  makeCatalogVariant(EXERCISE_CATALOG.bodyweight_lunges, { id: 'bodyweight_forward_lunges', name: 'Bodyweight Forward Lunges' }),
+  makeCatalogVariant(EXERCISE_CATALOG.bodyweight_lunges, { id: 'bodyweight_reverse_lunges', name: 'Bodyweight Reverse Lunges' }),
+  makeCatalogVariant(EXERCISE_CATALOG.dumbbell_lunges, { id: 'dumbbell_reverse_lunges', name: 'Dumbbell Reverse Lunges' }),
+  makeCatalogVariant(EXERCISE_CATALOG.kettlebell_lunges, { id: 'kettlebell_reverse_lunges', name: 'Kettlebell Reverse Lunges' }),
+  makeCatalogVariant(EXERCISE_CATALOG.bodyweight_lunges, { id: 'bodyweight_walking_lunges', name: 'Bodyweight Walking Lunges' }),
+  makeCatalogVariant(EXERCISE_CATALOG.dumbbell_lunges, { id: 'dumbbell_walking_lunges', name: 'Dumbbell Walking Lunges' }),
+  makeCatalogVariant(EXERCISE_CATALOG.kettlebell_lunges, { id: 'kettlebell_walking_lunges', name: 'Kettlebell Walking Lunges' }),
+  makeCatalogVariant(EXERCISE_CATALOG.burpees, { id: 'bodyweight_burpees', name: 'Bodyweight Burpees' }),
+  makeCatalogVariant(EXERCISE_CATALOG.mountain_climbers, { id: 'bodyweight_mountain_climbers', name: 'Bodyweight Mountain Climbers' }),
+  makeCatalogVariant(EXERCISE_CATALOG.pull_up, { id: 'pull_up_bar_pull_ups', name: 'Pull-Up Bar Pull-Ups', equipment: 'Pull-Up Bar' }),
+  makeCatalogVariant(EXERCISE_CATALOG.plank, { id: 'bodyweight_plank', name: 'Bodyweight Plank' }),
+  makeCatalogVariant(EXERCISE_CATALOG.bodyweight_calf_raises, { id: 'dumbbell_calf_raises', name: 'Dumbbell Calf Raises', category: 'Strength', equipment: 'Dumbbells' }),
+  makeCatalogVariant(EXERCISE_CATALOG.bodyweight_calf_raises, { id: 'kettlebell_calf_raises', name: 'Kettlebell Calf Raises', category: 'Strength', equipment: 'Kettlebell' }),
+  makeCatalogVariant(EXERCISE_CATALOG.dumbbell_bicep_curls, { id: 'dumbbell_hammer_curls', name: 'Dumbbell Hammer Curls', targetMuscle: 'Biceps, Brachialis, Forearms', primaryMuscles: 'Brachialis, Biceps Brachii' }),
+  makeCatalogVariant(EXERCISE_CATALOG.dumbbell_bicep_curls, { id: 'dumbbell_skull_crushers', name: 'Dumbbell Skull Crushers', targetMuscle: 'Triceps', primaryMuscles: 'Triceps Brachii', secondaryMuscles: 'Shoulders, Core', modelId: 'bodyweight_push_ups' }),
+  makeCatalogVariant(EXERCISE_CATALOG.dumbbell_bicep_curls, { id: 'dumbbell_tricep_extensions', name: 'Dumbbell Tricep Extensions', targetMuscle: 'Triceps', primaryMuscles: 'Triceps Brachii (Long Head)', secondaryMuscles: 'Core Stabilizers', modelId: 'bodyweight_push_ups' }),
+  makeCatalogVariant(EXERCISE_CATALOG.kettlebell_overhead_press, { id: 'kettlebell_tricep_extensions', name: 'Kettlebell Tricep Extensions', targetMuscle: 'Triceps', primaryMuscles: 'Triceps Brachii (Long Head)', secondaryMuscles: 'Core Stabilizers', modelId: 'bodyweight_push_ups' }),
+  makeCatalogVariant(EXERCISE_CATALOG.bodyweight_push_ups, { id: 'bodyweight_triceps_dips', name: 'Bodyweight Triceps Dips', targetMuscle: 'Triceps, Chest', primaryMuscles: 'Triceps Brachii', secondaryMuscles: 'Anterior Deltoids, Chest' }),
+  makeCatalogVariant(EXERCISE_CATALOG.pull_up, { id: 'pull_up_bar_hanging_leg_raises', name: 'Pull-Up Bar Hanging Leg Raises', category: 'Core', equipment: 'Pull-Up Bar', targetMuscle: 'Core, Lower Abs', primaryMuscles: 'Rectus Abdominis, Hip Flexors', modelId: 'bodyweight_push_ups' }),
+  makeCatalogVariant(EXERCISE_CATALOG.plank, { id: 'bodyweight_crunches', name: 'Bodyweight Crunches', targetMuscle: 'Core, Abs', primaryMuscles: 'Rectus Abdominis', secondaryMuscles: 'Obliques' }),
+  makeCatalogVariant(EXERCISE_CATALOG.plank, { id: 'bodyweight_bicycle_crunches', name: 'Bodyweight Bicycle Crunches', targetMuscle: 'Core, Obliques', primaryMuscles: 'Obliques, Rectus Abdominis', secondaryMuscles: 'Hip Flexors' }),
+  makeCatalogVariant(EXERCISE_CATALOG.plank, { id: 'bodyweight_hollow_body_hold', name: 'Bodyweight Hollow Body Hold', targetMuscle: 'Core Stabilizers', primaryMuscles: 'Transverse Abdominis, Rectus Abdominis', secondaryMuscles: 'Hip Flexors' }),
+  makeCatalogVariant(EXERCISE_CATALOG.plank, { id: 'bodyweight_superman', name: 'Bodyweight Superman', targetMuscle: 'Lower Back, Glutes', primaryMuscles: 'Erector Spinae, Gluteus Maximus', secondaryMuscles: 'Posterior Deltoids' }),
+  makeCatalogVariant(EXERCISE_CATALOG.goblet_squats_kettlebell, { id: 'dumbbell_goblet_squats', name: 'Dumbbell Goblet Squats', equipment: 'Dumbbells', modelId: 'dumbbell_goblet_squats' }),
+];
+
+EXTENDED_VARIANTS.forEach((variant) => {
+  EXERCISE_CATALOG[variant.id] = variant;
+});
+EXERCISE_CATALOG.bodyweight_jumping_jacks = makeCatalogVariant(EXERCISE_CATALOG.mountain_climbers, {
+  id: 'bodyweight_jumping_jacks',
+  name: 'Bodyweight Jumping Jacks',
+  targetMuscle: 'Full Body Conditioning',
+  primaryMuscles: 'Calves, Shoulders, Core',
+});
+EXERCISE_CATALOG.bodyweight_high_knees = makeCatalogVariant(EXERCISE_CATALOG.mountain_climbers, {
+  id: 'bodyweight_high_knees',
+  name: 'Bodyweight High Knees',
+  targetMuscle: 'Cardio, Hip Flexors, Calves',
+  primaryMuscles: 'Hip Flexors, Quadriceps, Calves',
+});
 
 export const getExerciseAliases = (nameOrId: string = ''): string[] => {
   const norm = normalizeExerciseKey(nameOrId);
@@ -845,35 +1118,96 @@ export const getExerciseAliases = (nameOrId: string = ''): string[] => {
   }
   if (norm) aliases.add(norm);
 
-  if (norm === '1' || norm.includes('bicepcurl') || norm.includes('hammercurl')) {
-    ['1', 'dumbbell_bicep_curls', 'bicep_curl', 'bicep_curls', 'bicepcurl', 'bicepcurls', 'dumbbellbicepcurl', 'dumbbellbicepcurls', 'Dumbbell Bicep Curls', 'Bicep Curls'].forEach((a) => aliases.add(a));
+  if (norm.includes('hammercurl')) {
+    ['dumbbell_hammer_curls', 'hammer_curls', 'hammercurl', 'Dumbbell Hammer Curls', 'Hammer Curls'].forEach((a) => aliases.add(a));
+  } else if (norm === '1' || norm.includes('bicepcurl')) {
+    if (norm.includes('barbell')) {
+      ['barbell_bicep_curls', 'barbellbicepcurl', 'Barbell Bicep Curls'].forEach((a) => aliases.add(a));
+    } else if (norm.includes('band')) {
+      ['resistance_band_bicep_curls', 'resistancebandbicepcurl', 'Resistance Band Bicep Curls'].forEach((a) => aliases.add(a));
+    } else {
+      ['1', 'dumbbell_bicep_curls', 'bicep_curl', 'bicep_curls', 'bicepcurl', 'bicepcurls', 'dumbbellbicepcurl', 'dumbbellbicepcurls', 'Dumbbell Bicep Curls', 'Bicep Curls'].forEach((a) => aliases.add(a));
+    }
   }
   if (norm === '5' || norm.includes('lateralraise')) {
     ['5', 'dumbbell_lateral_raises', 'resistance_band_lateral_raises', 'lateral_raise', 'lateral_raises', 'lateralraise', 'lateralraises', 'dumbbelllateralraise', 'dumbbelllateralraises', 'Dumbbell Lateral Raises', 'Resistance Band Lateral Raises', 'Lateral Raises'].forEach((a) => aliases.add(a));
   }
-  if (norm === '15' || norm.includes('shoulderpress') || norm.includes('overheadpress')) {
-    ['15', 'dumbbell_shoulder_press', 'resistance_band_shoulder_press', 'shoulder_press', 'shoulderpress', 'dumbbellshoulderpress', 'Dumbbell Shoulder Press', 'Resistance Band Shoulder Press', 'Shoulder Press', 'Overhead Press'].forEach((a) => aliases.add(a));
-  }
-  if (norm === '4' || norm.includes('deadlift')) {
-    ['4', 'barbell_deadlift', 'deadlift', 'deadlifts', 'barbelldeadlift', 'Barbell Deadlift', 'Deadlift'].forEach((a) => aliases.add(a));
-  }
-  if (norm === '3' || norm.includes('squat')) {
-    ['3', 'bodyweight_squats', 'squat', 'squats', 'bodyweightsquat', 'bodyweightsquats', 'barbell_back_squat', 'barbellbacksquat', 'Bodyweight Squats', 'Squats'].forEach((a) => aliases.add(a));
-  }
-  if (norm === '6' || norm.includes('pushup')) {
+  if (norm.includes('pikepushup')) {
+    ['bodyweight_pike_push_ups', 'pike_push_ups', 'pike_push_up', 'pikepushup', 'pikepushups', 'bodyweightpikepushup', 'Bodyweight Pike Push-Ups', 'Pike Push-Ups'].forEach((a) => aliases.add(a));
+  } else if (norm === '6' || norm.includes('pushup')) {
     ['6', 'bodyweight_push_ups', 'push_ups', 'pushup', 'pushups', 'push_up', 'bodyweightpushup', 'bodyweightpushups', 'Bodyweight Push-Ups', 'Push-ups', 'Push-Ups'].forEach((a) => aliases.add(a));
   }
+  if (norm === '15' || norm.includes('shoulderpress') || norm.includes('overheadpress')) {
+    ['15', 'dumbbell_shoulder_press', 'resistance_band_shoulder_press', 'kettlebell_overhead_press', 'barbell_overhead_press', 'shoulder_press', 'shoulderpress', 'dumbbellshoulderpress', 'Dumbbell Shoulder Press', 'Resistance Band Shoulder Press', 'Kettlebell Overhead Press', 'Barbell Overhead Press', 'Shoulder Press', 'Overhead Press'].forEach((a) => aliases.add(a));
+  }
+  if (norm.includes('deadlift')) {
+    if (norm.includes('kettlebell')) {
+      ['kettlebell_romanian_deadlift', 'kettlebellromaniandeadlift', 'Kettlebell Romanian Deadlift'].forEach((a) => aliases.add(a));
+    } else {
+      ['4', 'barbell_deadlift', 'deadlift', 'deadlifts', 'barbelldeadlift', 'Barbell Deadlift', 'Deadlift'].forEach((a) => aliases.add(a));
+    }
+  } else if (norm === '4') {
+    ['4', 'barbell_deadlift', 'deadlift', 'deadlifts', 'barbelldeadlift', 'Barbell Deadlift', 'Deadlift'].forEach((a) => aliases.add(a));
+  }
+  if (norm.includes('bulgarian')) {
+    if (norm.includes('kettlebell')) {
+      ['kettlebell_bulgarian_split_squats', 'kettlebellbulgariansplitsquat', 'Kettlebell Bulgarian Split Squats'].forEach((a) => aliases.add(a));
+    } else if (norm.includes('bodyweight')) {
+      ['bodyweight_bulgarian_split_squats', 'bodyweightbulgariansplitsquat', 'Bodyweight Bulgarian Split Squats'].forEach((a) => aliases.add(a));
+    } else {
+      ['dumbbell_bulgarian_split_squats', 'bulgarian_split_squats', 'dumbbellbulgariansplitsquat', 'bulgariansplitsquat', 'Dumbbell Bulgarian Split Squats', 'Bulgarian Split Squats'].forEach((a) => aliases.add(a));
+    }
+  } else if (norm.includes('goblet') && norm.includes('kettlebell')) {
+    ['goblet_squats_kettlebell', 'kettlebell_goblet_squats', 'gobletsquatskettlebell', 'Goblet Squats Kettlebell'].forEach((a) => aliases.add(a));
+  } else if (norm.includes('goblet')) {
+    ['dumbbell_goblet_squats', 'goblet_squats_dumbbell', 'dumbbellgobletsquat', 'Dumbbell Goblet Squats'].forEach((a) => aliases.add(a));
+  } else if (norm === '3' || norm.includes('squat')) {
+    ['3', 'bodyweight_squats', 'squat', 'squats', 'bodyweightsquat', 'bodyweightsquats', 'barbell_back_squat', 'barbellbacksquat', 'Bodyweight Squats', 'Squats'].forEach((a) => aliases.add(a));
+  }
+  if (norm.includes('lunge')) {
+    if (norm.includes('kettlebell')) {
+      ['kettlebell_forward_lunges', 'kettlebell_lunges', 'kettlebellforwardlunge', 'kettlebelllunge', 'Kettlebell Forward Lunges', 'Kettlebell Lunges'].forEach((a) => aliases.add(a));
+    } else if (norm.includes('dumbbell')) {
+      ['dumbbell_forward_lunges', 'dumbbell_lunges', 'dumbbellforwardlunge', 'dumbbelllunge', 'Dumbbell Forward Lunges', 'Dumbbell Lunges'].forEach((a) => aliases.add(a));
+    } else {
+      ['bodyweight_forward_lunges', 'bodyweight_lunges', 'forward_lunges', 'bodyweightforwardlunge', 'forwardlunge', 'Bodyweight Forward Lunges', 'Forward Lunges'].forEach((a) => aliases.add(a));
+    }
+  }
   if (norm.includes('calfraise')) {
-    ['bodyweight_calf_raises', 'calf_raises', 'calf_raise', 'calfraise', 'calfraises', 'Bodyweight Calf Raises', 'Calf Raises'].forEach((a) => aliases.add(a));
+    if (norm.includes('dumbbell')) {
+      ['dumbbell_calf_raises', 'dumbbellcalfraise', 'Dumbbell Calf Raises'].forEach((a) => aliases.add(a));
+    } else if (norm.includes('kettlebell')) {
+      ['kettlebell_calf_raises', 'kettlebellcalfraise', 'Kettlebell Calf Raises'].forEach((a) => aliases.add(a));
+    } else {
+      ['bodyweight_calf_raises', 'calf_raises', 'calf_raise', 'calfraise', 'calfraises', 'Bodyweight Calf Raises', 'Calf Raises'].forEach((a) => aliases.add(a));
+    }
   }
   if (norm.includes('legraise')) {
-    ['hanging_leg_raises', 'leg_raises', 'leg_raise', 'legraise', 'legraises', 'Hanging Leg Raises', 'Leg Raises'].forEach((a) => aliases.add(a));
+    ['pull_up_bar_hanging_leg_raises', 'hanging_leg_raises', 'leg_raises', 'leg_raise', 'legraise', 'legraises', 'pullupbarhanginglegraise', 'hanginglegraise', 'Pull-Up Bar Hanging Leg Raises', 'Hanging Leg Raises', 'Leg Raises'].forEach((a) => aliases.add(a));
   }
   if (norm.includes('shrug')) {
     ['dumbbell_shrugs', 'dumbbell_shrug', 'shrug', 'shrugs', 'dumbbellshrug', 'dumbbellshrugs', 'Dumbbell Shrugs', 'Shrugs'].forEach((a) => aliases.add(a));
   }
+  if (norm.includes('pullup')) {
+    ['pull_up_bar_pull_ups', 'pull_up', 'pull_ups', 'pullup', 'pullups', 'pullupbarpullup', 'Pull-Up Bar Pull-Ups', 'Pull-Ups'].forEach((a) => aliases.add(a));
+  }
+  if (norm.includes('burpee')) {
+    ['bodyweight_burpees', 'burpees', 'burpee', 'bodyweightburpee', 'Bodyweight Burpees', 'Burpees'].forEach((a) => aliases.add(a));
+  }
+  if (norm.includes('mountainclimber')) {
+    ['bodyweight_mountain_climbers', 'mountain_climbers', 'mountain_climber', 'mountainclimber', 'bodyweightmountainclimber', 'Bodyweight Mountain Climbers', 'Mountain Climbers'].forEach((a) => aliases.add(a));
+  }
+  if (norm.includes('jumpingjack')) {
+    ['bodyweight_jumping_jacks', 'jumping_jacks', 'jumpingjack', 'bodyweightjumpingjack', 'Bodyweight Jumping Jacks', 'Jumping Jacks'].forEach((a) => aliases.add(a));
+  }
+  if (norm.includes('highknee')) {
+    ['bodyweight_high_knees', 'high_knees', 'highknee', 'bodyweighthighknee', 'Bodyweight High Knees', 'High Knees'].forEach((a) => aliases.add(a));
+  }
+  if (norm.includes('russiantwist')) {
+    ['kettlebell_russian_twists', 'russian_twists', 'russiantwist', 'kettlebellrussiantwist', 'Kettlebell Russian Twists', 'Russian Twists'].forEach((a) => aliases.add(a));
+  }
   if (norm === '8' || norm.includes('plank')) {
-    ['8', 'plank', 'Plank'].forEach((a) => aliases.add(a));
+    ['8', 'bodyweight_plank', 'plank', 'bodyweightplank', 'Bodyweight Plank', 'Plank'].forEach((a) => aliases.add(a));
   }
   return Array.from(aliases);
 };
@@ -1017,6 +1351,11 @@ const DATASET_DEFAULT_VIDEOS: Record<string, { url: string; label: string }> = {
     url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790051892/fitsense_datasets/shoulder_press/good_form/video_1790051892195.mp4',
     label: 'Good Form',
   },
+  // Pike Push-Ups
+  bodyweightpikepushup: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790051892/fitsense_datasets/shoulder_press/good_form/video_1790051892195.mp4',
+    label: 'Good Form',
+  },
   pikepushup: {
     url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790051892/fitsense_datasets/shoulder_press/good_form/video_1790051892195.mp4',
     label: 'Good Form',
@@ -1059,6 +1398,14 @@ const DATASET_DEFAULT_VIDEOS: Record<string, { url: string; label: string }> = {
     url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789739412/fitsense_datasets/calf_raises/good_form/video_1789739412058.mp4',
     label: 'Good Form',
   },
+  dumbbellcalfraise: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789739412/fitsense_datasets/calf_raises/good_form/video_1789739412058.mp4',
+    label: 'Good Form',
+  },
+  kettlebellcalfraise: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789739412/fitsense_datasets/calf_raises/good_form/video_1789739412058.mp4',
+    label: 'Good Form',
+  },
   bodyweightcalfrai: {
     url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789739412/fitsense_datasets/calf_raises/good_form/video_1789739412058.mp4',
     label: 'Good Form',
@@ -1073,6 +1420,10 @@ const DATASET_DEFAULT_VIDEOS: Record<string, { url: string; label: string }> = {
   },
 
   // Pull-ups
+  pullupbarpullup: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791607179/fitsense_datasets/pull_ups/good_form/video_1791607179136.mp4',
+    label: 'Good Form',
+  },
   pullup: {
     url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791607179/fitsense_datasets/pull_ups/good_form/video_1791607179136.mp4',
     label: 'Good Form',
@@ -1083,6 +1434,10 @@ const DATASET_DEFAULT_VIDEOS: Record<string, { url: string; label: string }> = {
   },
 
   // Plank
+  bodyweightplank: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791607772/fitsense_datasets/plank/good_form/video_1791607772381.mp4',
+    label: 'Good Form',
+  },
   plank: {
     url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791607772/fitsense_datasets/plank/good_form/video_1791607772381.mp4',
     label: 'Good Form',
@@ -1099,7 +1454,19 @@ const DATASET_DEFAULT_VIDEOS: Record<string, { url: string; label: string }> = {
   },
 
   // Lunges
+  dumbbellforwardlunge: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791876929/fitsense_datasets/dumbbell_lunges/good_form/video_1791876928095.mp4',
+    label: 'Good Form',
+  },
   dumbbelllunge: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791876929/fitsense_datasets/dumbbell_lunges/good_form/video_1791876928095.mp4',
+    label: 'Good Form',
+  },
+  bodyweightforwardlunge: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791876929/fitsense_datasets/dumbbell_lunges/good_form/video_1791876928095.mp4',
+    label: 'Good Form',
+  },
+  kettlebellforwardlunge: {
     url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791876929/fitsense_datasets/dumbbell_lunges/good_form/video_1791876928095.mp4',
     label: 'Good Form',
   },
@@ -1109,7 +1476,19 @@ const DATASET_DEFAULT_VIDEOS: Record<string, { url: string; label: string }> = {
   },
 
   // Leg Raises
+  pullupbarhanginglegraise: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789445995/fitsense_datasets/leg_raises/good_form/video_1789445997484.mp4',
+    label: 'Good Form',
+  },
+  hanginglegraise: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789445995/fitsense_datasets/leg_raises/good_form/video_1789445997484.mp4',
+    label: 'Good Form',
+  },
   hanginglegrai: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789445995/fitsense_datasets/leg_raises/good_form/video_1789445997484.mp4',
+    label: 'Good Form',
+  },
+  legraise: {
     url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789445995/fitsense_datasets/leg_raises/good_form/video_1789445997484.mp4',
     label: 'Good Form',
   },
@@ -1119,12 +1498,20 @@ const DATASET_DEFAULT_VIDEOS: Record<string, { url: string; label: string }> = {
   },
 
   // High Knees
+  bodyweighthighknee: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789296757/fitsense_datasets/high_knees/good_form/video_1789296756869.mp4',
+    label: 'Good Form',
+  },
   highknee: {
     url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789296757/fitsense_datasets/high_knees/good_form/video_1789296756869.mp4',
     label: 'Good Form',
   },
 
   // Jumping Jacks
+  bodyweightjumpingjack: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789296587/fitsense_datasets/jumping_jacks/good_form/video_1789296584465.mp4',
+    label: 'Good Form',
+  },
   jumpingjack: {
     url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789296587/fitsense_datasets/jumping_jacks/good_form/video_1789296584465.mp4',
     label: 'Good Form',
@@ -1137,6 +1524,14 @@ const DATASET_DEFAULT_VIDEOS: Record<string, { url: string; label: string }> = {
   },
 
   // Goblet Squat
+  dumbbellgobletsquat: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791870982/fitsense_datasets/goblet_squats_dumbbell/good_form/video_1791870981893.mp4',
+    label: 'Good Form',
+  },
+  gobletsquatskettlebell: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791870982/fitsense_datasets/goblet_squats_dumbbell/good_form/video_1791870981893.mp4',
+    label: 'Good Form',
+  },
   gobletsquat: {
     url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791870982/fitsense_datasets/goblet_squats_dumbbell/good_form/video_1791870981893.mp4',
     label: 'Good Form',
@@ -1234,14 +1629,28 @@ function getBaseExerciseDetails(nameOrId: string = ''): ExerciseDetail {
   if (EXERCISE_CATALOG[norm]) return EXERCISE_CATALOG[norm];
 
   // 2. Specific equipment evaluation (equipment-aware matching)
+  if (norm.includes('hammercurl')) {
+    return EXERCISE_CATALOG.dumbbell_hammer_curls;
+  }
   if (norm.includes('barbellbicepcurl') || norm.includes('barbellcurl') || (norm.includes('bicepcurl') && norm.includes('barbell'))) {
     return EXERCISE_CATALOG.barbell_bicep_curls;
   }
   if (norm.includes('resistancebandbicepcurl') || norm.includes('bandbicepcurl') || (norm.includes('bicepcurl') && (norm.includes('resistanceband') || norm.includes('band')))) {
     return EXERCISE_CATALOG.resistance_band_bicep_curls;
   }
-  if (norm.includes('dumbbellbicepcurl') || norm.includes('bicepcurl') || norm.includes('hammercurl')) {
+  if (norm.includes('dumbbellbicepcurl') || norm.includes('bicepcurl')) {
     return EXERCISE_CATALOG.dumbbell_bicep_curls;
+  }
+  if (norm.includes('skullcrusher')) {
+    return EXERCISE_CATALOG.dumbbell_skull_crushers;
+  }
+  if (norm.includes('tricepextension') || norm.includes('tricepsextension')) {
+    return norm.includes('kettlebell')
+      ? EXERCISE_CATALOG.kettlebell_tricep_extensions
+      : EXERCISE_CATALOG.dumbbell_tricep_extensions;
+  }
+  if (norm.includes('tricepsdip') || norm.includes('tricepdip')) {
+    return EXERCISE_CATALOG.bodyweight_triceps_dips;
   }
 
   if (
@@ -1256,7 +1665,7 @@ function getBaseExerciseDetails(nameOrId: string = ''): ExerciseDetail {
   }
 
   if (norm.includes('pikepushup')) {
-    return EXERCISE_CATALOG.pike_push_ups;
+    return EXERCISE_CATALOG.bodyweight_pike_push_ups;
   }
   if (norm.includes('pushup')) {
     return EXERCISE_CATALOG.bodyweight_push_ups;
@@ -1272,20 +1681,37 @@ function getBaseExerciseDetails(nameOrId: string = ''): ExerciseDetail {
   ) {
     return EXERCISE_CATALOG.resistance_band_shoulder_press;
   }
+  if (
+    norm.includes('kettlebelloverheadpress') ||
+    (norm.includes('kettlebell') && (norm.includes('shoulderpress') || norm.includes('overheadpress') || norm.includes('press')))
+  ) {
+    return EXERCISE_CATALOG.kettlebell_overhead_press;
+  }
   if (norm.includes('shoulderpress') || norm.includes('overheadpress')) {
     return EXERCISE_CATALOG.dumbbell_shoulder_press;
   }
 
+  if ((norm.includes('goblet') && norm.includes('kettlebell')) || norm === 'gobletsquatskettlebell') {
+    return EXERCISE_CATALOG.goblet_squats_kettlebell;
+  }
+  if (norm.includes('goblet')) {
+    return EXERCISE_CATALOG.dumbbell_goblet_squats;
+  }
   if (norm.includes('barbellbacksquat') || norm.includes('barbellsquat')) {
     return EXERCISE_CATALOG.barbell_back_squat;
   }
   if (norm.includes('bulgariansplitsquat') || norm.includes('splitsquat')) {
-    return EXERCISE_CATALOG.bulgarian_split_squats;
+    if (norm.includes('kettlebell')) return EXERCISE_CATALOG.kettlebell_bulgarian_split_squats;
+    if (norm.includes('bodyweight')) return EXERCISE_CATALOG.bodyweight_bulgarian_split_squats;
+    return EXERCISE_CATALOG.dumbbell_bulgarian_split_squats;
   }
   if (norm.includes('squat')) {
     return EXERCISE_CATALOG.bodyweight_squats;
   }
 
+  if (norm.includes('kettlebell') && (norm.includes('deadlift') || norm.includes('romanian'))) {
+    return EXERCISE_CATALOG.kettlebell_romanian_deadlift;
+  }
   if (norm.includes('deadlift')) {
     return EXERCISE_CATALOG.barbell_deadlift;
   }
@@ -1298,7 +1724,33 @@ function getBaseExerciseDetails(nameOrId: string = ''): ExerciseDetail {
   }
 
   if (norm.includes('lunge')) {
-    return EXERCISE_CATALOG.dumbbell_lunges;
+    const isKettlebell = norm.includes('kettlebell');
+    const isDumbbell = norm.includes('dumbbell');
+    if (norm.includes('reverse')) {
+      return isKettlebell
+        ? EXERCISE_CATALOG.kettlebell_reverse_lunges
+        : isDumbbell
+          ? EXERCISE_CATALOG.dumbbell_reverse_lunges
+          : EXERCISE_CATALOG.bodyweight_reverse_lunges;
+    }
+    if (norm.includes('walking')) {
+      return isKettlebell
+        ? EXERCISE_CATALOG.kettlebell_walking_lunges
+        : isDumbbell
+          ? EXERCISE_CATALOG.dumbbell_walking_lunges
+          : EXERCISE_CATALOG.bodyweight_walking_lunges;
+    }
+    return isKettlebell
+      ? EXERCISE_CATALOG.kettlebell_forward_lunges
+      : isDumbbell
+        ? EXERCISE_CATALOG.dumbbell_forward_lunges
+        : EXERCISE_CATALOG.bodyweight_forward_lunges;
+  }
+  if (norm.includes('kettlebell') && norm.includes('row')) {
+    return EXERCISE_CATALOG.kettlebell_rows;
+  }
+  if (norm.includes('kettlebell') && norm.includes('swing')) {
+    return EXERCISE_CATALOG.kettlebell_swings;
   }
   if (norm.includes('russiantwist')) {
     return EXERCISE_CATALOG.kettlebell_russian_twists;
@@ -1307,22 +1759,45 @@ function getBaseExerciseDetails(nameOrId: string = ''): ExerciseDetail {
     return EXERCISE_CATALOG.banded_glute_bridges;
   }
   if (norm.includes('calf')) {
+    if (norm.includes('kettlebell')) return EXERCISE_CATALOG.kettlebell_calf_raises;
+    if (norm.includes('dumbbell')) return EXERCISE_CATALOG.dumbbell_calf_raises;
     return EXERCISE_CATALOG.bodyweight_calf_raises;
   }
   if (norm.includes('mountainclimber')) {
-    return EXERCISE_CATALOG.mountain_climbers;
+    return EXERCISE_CATALOG.bodyweight_mountain_climbers;
   }
   if (norm.includes('burpee')) {
-    return EXERCISE_CATALOG.burpees;
+    return EXERCISE_CATALOG.bodyweight_burpees;
+  }
+  if (norm.includes('jumpingjack')) {
+    return EXERCISE_CATALOG.bodyweight_jumping_jacks;
+  }
+  if (norm.includes('highknee')) {
+    return EXERCISE_CATALOG.bodyweight_high_knees;
+  }
+  if (norm.includes('hanginglegraise') || norm.includes('legraise')) {
+    return EXERCISE_CATALOG.pull_up_bar_hanging_leg_raises;
   }
   if (norm.includes('pullup')) {
-    return EXERCISE_CATALOG.pull_up;
+    return EXERCISE_CATALOG.pull_up_bar_pull_ups;
+  }
+  if (norm.includes('bicyclecrunch')) {
+    return EXERCISE_CATALOG.bodyweight_bicycle_crunches;
+  }
+  if (norm.includes('crunch')) {
+    return EXERCISE_CATALOG.bodyweight_crunches;
+  }
+  if (norm.includes('hollowbody')) {
+    return EXERCISE_CATALOG.bodyweight_hollow_body_hold;
+  }
+  if (norm.includes('superman')) {
+    return EXERCISE_CATALOG.bodyweight_superman;
   }
   if (norm.includes('shrug')) {
     return EXERCISE_CATALOG.dumbbell_shrugs;
   }
   if (norm.includes('plank')) {
-    return EXERCISE_CATALOG.plank;
+    return EXERCISE_CATALOG.bodyweight_plank;
   }
 
   // 3. Resilient synthesized fallback for any new or custom exercise
@@ -1330,15 +1805,17 @@ function getBaseExerciseDetails(nameOrId: string = ''): ExerciseDetail {
     id: norm || 'custom_exercise',
     name: raw || 'Exercise Details',
     category: 'Strength',
-    equipment: raw.toLowerCase().includes('barbell')
-      ? 'Barbell'
-      : raw.toLowerCase().includes('dumbbell')
-        ? 'Dumbbells'
-        : raw.toLowerCase().includes('band')
-          ? 'Resistance Band'
-          : raw.toLowerCase().includes('kettlebell')
-            ? 'Kettlebell'
-            : 'Bodyweight',
+    equipment: raw.toLowerCase().includes('pull-up') || raw.toLowerCase().includes('pull up')
+      ? 'Pull-Up Bar'
+      : raw.toLowerCase().includes('barbell')
+        ? 'Barbell'
+        : raw.toLowerCase().includes('dumbbell')
+          ? 'Dumbbells'
+          : raw.toLowerCase().includes('band')
+            ? 'Resistance Band'
+            : raw.toLowerCase().includes('kettlebell')
+              ? 'Kettlebell'
+              : 'Bodyweight',
     difficulty: 'Intermediate',
     targetMuscle: 'Target Musculature',
     primaryMuscles: 'Agonist Muscle Group',
@@ -1365,6 +1842,39 @@ function getBaseExerciseDetails(nameOrId: string = ''): ExerciseDetail {
     themeColor: '#00F0FF',
   };
 };
+
+export function resolveTrackerModelId(nameOrId: string = ''): string {
+  const combined = String(nameOrId || '').toLowerCase().trim();
+  if (!combined) return 'bodyweight_push_ups';
+  if (combined.includes('calf')) return 'bodyweight_calf_raises';
+  if (combined.includes('shrug')) return 'dumbbell_shrugs';
+  if (combined.includes('lateral') && combined.includes('walk')) return 'bodyweight_squats';
+  if ((combined.includes('resistance') || combined.includes('band')) && (combined.includes('lateral') || combined.includes('raise'))) {
+    return 'resistance_band_lateral_raises';
+  }
+  if (combined.includes('lateral')) return 'dumbbell_lateral_raises';
+  if ((combined.includes('resistance') || combined.includes('band')) && (combined.includes('shoulder') || combined.includes('overhead')) && combined.includes('press')) {
+    return 'resistance_band_shoulder_press';
+  }
+  if (combined.includes('kettlebell') && (combined.includes('shoulder') || combined.includes('overhead')) && combined.includes('press')) {
+    return 'kettlebell_overhead_press';
+  }
+  if ((combined.includes('shoulder') || combined.includes('overhead')) && combined.includes('press')) {
+    return 'dumbbell_shoulder_press';
+  }
+  if (combined.includes('deadlift')) return 'barbell_deadlift';
+  if (combined.includes('pike') && combined.includes('push')) return 'dumbbell_shoulder_press';
+  if (combined.includes('push') && combined.includes('up')) return 'bodyweight_push_ups';
+  if (combined.includes('goblet') && combined.includes('kettlebell')) return 'goblet_squats_kettlebell';
+  if (combined.includes('goblet')) return 'dumbbell_goblet_squats';
+  if (combined.includes('squat') || combined.includes('lunge')) return 'bodyweight_squats';
+  if (combined.includes('barbell') && (combined.includes('bicep') || combined.includes('curl'))) return 'barbell_bicep_curls';
+  if ((combined.includes('resistance') || combined.includes('band')) && (combined.includes('bicep') || combined.includes('curl'))) {
+    return 'resistance_band_bicep_curls';
+  }
+  if (combined.includes('bicep') || combined.includes('curl')) return 'dumbbell_bicep_curls';
+  return 'bodyweight_push_ups';
+}
 
 export function getExerciseDetails(nameOrId: string = ''): ExerciseDetail {
   const base = getBaseExerciseDetails(nameOrId);

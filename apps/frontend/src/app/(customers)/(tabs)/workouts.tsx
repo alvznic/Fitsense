@@ -7,7 +7,7 @@ import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { api } from '../../../services/api';
 import { getCompletedSets, toggleSetCompleted } from '../../../services/workoutChecklist';
-import { getExerciseDetails, fetchReferenceVideos, subscribeReferenceVideos, ExerciseDetail } from '../../../services/exerciseCatalog';
+import { getExerciseDetails, fetchReferenceVideos, subscribeReferenceVideos, resolveTrackerModelId, ExerciseDetail } from '../../../services/exerciseCatalog';
 import { ExerciseDetailModal } from '../../../components/workout/ExerciseDetailModal';
 import { resolveExerciseWeight } from '../../../services/exerciseWeight';
 import { estimateExerciseBurn, estimateExerciseDuration } from '../../../services/exerciseCalorie';
@@ -683,6 +683,14 @@ export default function WorkoutsTabScreen() {
   };
 
   const handleSaveEquipment = async () => {
+    if (tempSelectedEquipment.includes('Kettlebells') && selectedKettlebells.length === 0) {
+      Alert.alert(
+        'Kettlebell Weight Required',
+        'Please select at least one kettlebell weight you have available so your AI workout plan uses realistic loads.'
+      );
+      return;
+    }
+
     try {
       setIsSavingPreferences(true);
       try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch {}
@@ -914,9 +922,9 @@ export default function WorkoutsTabScreen() {
     router.push({
       pathname: '/(customers)/workout/tracker',
       params: {
-        id: detail?.modelId || exerciseObj?.modelId || 'dumbbell_bicep_curls',
+        id: resolveTrackerModelId(exerciseObj?.name || detail?.modelId || exerciseObj?.modelId),
         exerciseId: String(exerciseObj?.id || 1),
-        exerciseName: detail?.name || exerciseObj?.name || 'Exercise',
+        exerciseName: exerciseObj?.name || detail?.name || 'Exercise',
         targetReps: String(exerciseObj?.reps || 15),
         targetSets: String(exerciseObj?.sets || 4),
         setIndex: String(targetSetIndex),
@@ -1107,11 +1115,7 @@ export default function WorkoutsTabScreen() {
   };
 
   const getModelId = (name: string) => {
-    const n = String(name || '').toLowerCase();
-    if (n.includes('calf')) return 'bodyweight_calf_raises';
-    if (n.includes('shrug')) return 'dumbbell_shrugs';
-    const detail = safeGetExerciseDetail(name);
-    return detail.modelId || 'bodyweight_push_ups';
+    return resolveTrackerModelId(name) || safeGetExerciseDetail(name).modelId || 'bodyweight_push_ups';
   };
 
   // Strictly match the workout plan by the selected day
@@ -1147,7 +1151,7 @@ export default function WorkoutsTabScreen() {
   const exercises = (!isRestDay && hasPlanForDay)
     ? currentPlan.exercises.map((ex: any, idx: number) => {
         const detail = safeGetExerciseDetail(ex.name);
-        const resolvedWeight = resolveExerciseWeight(ex.name, ex.targetWeight || ex.weight);
+        const resolvedWeight = resolveExerciseWeight(ex.name, ex.targetWeight || ex.weight, userEquipment, equipWeightUnit);
         const burn = estimateExerciseBurn(ex.name, ex.sets || 4, ex.reps || 15);
         const duration = estimateExerciseDuration(ex.name, ex.sets || 4, ex.reps || 15, ex.restSecs || ex.restTime || 60);
         return {

@@ -620,7 +620,7 @@ class BodyPostureScanner:
             dominant_leg = "right" if right_thigh_girth_norm > left_thigh_girth_norm else "left"
             lagging_leg = "left" if dominant_leg == "right" else "right"
             corrective_exercises.append({
-                "exercise": f"Bulgarian Split Squats ({lagging_leg.capitalize()} Leg Priority)",
+                "exercise": f"Dumbbell Bulgarian Split Squats ({lagging_leg.capitalize()} Leg Priority)",
                 "category": "Strengthening",
                 "target": f"Quadriceps & Gluteus Maximus ({lagging_leg.capitalize()} Leg)",
                 "sets": 3,

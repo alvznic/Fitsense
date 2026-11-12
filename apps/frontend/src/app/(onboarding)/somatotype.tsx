@@ -11,14 +11,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useOnboarding } from '../../context/OnboardingContext';
+import { useOnboarding, readOnboardingDraft } from '../../context/OnboardingContext';
 import { api } from '../../services/api';
 import { getUser, saveUser } from '../../services/auth';
 import { OnboardingProgressBar } from '../../components/OnboardingProgressBar';
 import { getLatestScan, ScanResult } from '../../services/bodyScanner';
-
-const ONBOARDING_STORAGE_KEY = '@fitsense_onboarding_draft_v1';
 
 export default function SomatotypeScreen() {
   const router = useRouter();
@@ -26,14 +23,18 @@ export default function SomatotypeScreen() {
   const [detectedScan, setDetectedScan] = useState<ScanResult | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Check if user already took a scan (or just returned from the camera scanner)
+  // Check if the current user already took a scan (or just returned from the camera scanner)
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      getLatestScan().then((scan) => {
-        if (!active || !scan) return;
-        setDetectedScan(scan);
-      });
+      getLatestScan()
+        .then((scan) => {
+          if (!active) return;
+          setDetectedScan(scan ?? null);
+        })
+        .catch(() => {
+          if (active) setDetectedScan(null);
+        });
       return () => {
         active = false;
       };
@@ -59,14 +60,8 @@ export default function SomatotypeScreen() {
         ? 'Uncalibrated (Scan pending from profile)'
         : 'Optimal Alignment';
 
-      // Re-read directly from persistent draft to guarantee complete data assembly
-      let storedDraft: Record<string, any> = {};
-      try {
-        const raw = await AsyncStorage.getItem(ONBOARDING_STORAGE_KEY);
-        if (raw) storedDraft = JSON.parse(raw);
-      } catch (e) {
-        console.warn('Could not read draft cache:', e);
-      }
+      // Re-read directly from this user's scoped draft to guarantee complete data assembly
+      const storedDraft = await readOnboardingDraft();
 
       const merged = {
         ...storedDraft,
@@ -296,7 +291,7 @@ export default function SomatotypeScreen() {
                   <Ionicons name="body-outline" size={16} color="#990F02" style={{ marginRight: 8 }} />
                   <View className="flex-1">
                     <Text className="text-slate-800 text-xs font-bold">Automatic Frame Calibration</Text>
-                    <Text className="text-slate-400 text-[10px]">No guesswork needed—our AI matches your exact build.</Text>
+                    <Text className="text-slate-400 text-[10px]">No guesswork needed. FitSense AI matches your exact build.</Text>
                   </View>
                 </View>
 

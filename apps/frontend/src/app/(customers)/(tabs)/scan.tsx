@@ -3,6 +3,8 @@ import { View, Text, TouchableOpacity, ScrollView, StatusBar, ActivityIndicator 
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useFocusEffect } from 'expo-router';
+import { api } from '../../../services/api';
+import { isExerciseCompatibleWithEquipment } from '../../../utils/exerciseSwap';
 import {
   getLatestScan,
   generateSampleScanResult,
@@ -13,6 +15,7 @@ export default function ScanScreen() {
   const router = useRouter();
   const [latestScan, setLatestScan] = useState<ScanResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [userEquipment, setUserEquipment] = useState<string[] | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -20,6 +23,16 @@ export default function ScanScreen() {
       getLatestScan().then((res) => {
         if (isMounted) setLatestScan(res);
       });
+      api
+        .get('/auth/profile')
+        .then((res) => {
+          if (isMounted && Array.isArray(res.data?.equipment)) {
+            setUserEquipment(res.data.equipment);
+          }
+        })
+        .catch(() => {
+          // Keep safe bodyweight default if profile is temporarily unreachable
+        });
       return () => {
         isMounted = false;
       };
@@ -48,6 +61,16 @@ export default function ScanScreen() {
       trackingPoints: 'Elbow flare, arm swing, full flexion and extension',
       icon: 'barbell-outline',
       badgeColor: '#8B0000',
+      equipment: 'Dumbbells',
+    },
+    {
+      id: 'resistance_band_bicep_curls',
+      title: 'Resistance Band Bicep Curls',
+      muscleGroup: 'Arms (Biceps)',
+      trackingPoints: 'Elbow pin at sides, band tension control, full range of motion',
+      icon: 'barbell-outline',
+      badgeColor: '#8B0000',
+      equipment: 'Resistance Bands',
     },
     {
       id: 'dumbbell_lateral_raises',
@@ -56,6 +79,16 @@ export default function ScanScreen() {
       trackingPoints: 'Torso lean, parallel arm height, bilateral symmetry',
       icon: 'fitness-outline',
       badgeColor: '#0D9488',
+      equipment: 'Dumbbells',
+    },
+    {
+      id: 'resistance_band_lateral_raises',
+      title: 'Resistance Band Lateral Raises',
+      muscleGroup: 'Shoulders (Lateral Delts)',
+      trackingPoints: 'Torso stability, controlled abduction height, symmetry',
+      icon: 'fitness-outline',
+      badgeColor: '#0D9488',
+      equipment: 'Resistance Bands',
     },
     {
       id: 'dumbbell_shoulder_press',
@@ -64,6 +97,34 @@ export default function ScanScreen() {
       trackingPoints: 'Overhead lockout, pressing path, core stability',
       icon: 'arrow-up-circle-outline',
       badgeColor: '#6366F1',
+      equipment: 'Dumbbells',
+    },
+    {
+      id: 'kettlebell_overhead_press',
+      title: 'Kettlebell Overhead Press',
+      muscleGroup: 'Shoulders & Core',
+      trackingPoints: 'Vertical rack path, stacked ribs, overhead lockout',
+      icon: 'arrow-up-circle-outline',
+      badgeColor: '#6366F1',
+      equipment: 'Kettlebell',
+    },
+    {
+      id: 'resistance_band_shoulder_press',
+      title: 'Resistance Band Shoulder Press',
+      muscleGroup: 'Shoulders & Triceps',
+      trackingPoints: 'Constant band tension, overhead path, core bracing',
+      icon: 'arrow-up-circle-outline',
+      badgeColor: '#6366F1',
+      equipment: 'Resistance Bands',
+    },
+    {
+      id: 'goblet_squats_kettlebell',
+      title: 'Kettlebell Goblet Squats',
+      muscleGroup: 'Legs (Quads & Glutes)',
+      trackingPoints: 'Chest-high bell rack, parallel squat depth, knee alignment',
+      icon: 'body-outline',
+      badgeColor: '#059669',
+      equipment: 'Kettlebell',
     },
     {
       id: 'bodyweight_push_ups',
@@ -72,6 +133,7 @@ export default function ScanScreen() {
       trackingPoints: 'Chest depth, hip sag, elbow tuck angle (45 degrees)',
       icon: 'shield-checkmark-outline',
       badgeColor: '#EA580C',
+      equipment: 'Bodyweight',
     },
     {
       id: 'bodyweight_squats',
@@ -80,6 +142,7 @@ export default function ScanScreen() {
       trackingPoints: 'Parallel depth, knee valgus collapse, upright torso',
       icon: 'body-outline',
       badgeColor: '#059669',
+      equipment: 'Bodyweight',
     },
     {
       id: 'dumbbell_shrugs',
@@ -88,6 +151,7 @@ export default function ScanScreen() {
       trackingPoints: 'Trapezius elevation, arm straightness, torso sway stability',
       icon: 'fitness-outline',
       badgeColor: '#10B981',
+      equipment: 'Dumbbells',
     },
     {
       id: 'bodyweight_calf_raises',
@@ -96,8 +160,17 @@ export default function ScanScreen() {
       trackingPoints: 'Ankle plantarflexion height, straight knee alignment, top pause',
       icon: 'walk-outline',
       badgeColor: '#14B8A6',
+      equipment: 'Bodyweight',
     },
   ];
+
+  const visibleTrackers = exerciseTrackers.filter((item) =>
+    isExerciseCompatibleWithEquipment(
+      item.title,
+      item.equipment,
+      userEquipment ?? ['Bodyweight only']
+    )
+  );
 
   return (
     <SafeAreaView className="flex-1 bg-[#F8FAFC]" edges={['top']}>
@@ -404,7 +477,7 @@ export default function ScanScreen() {
           </Text>
         </View>
 
-        {exerciseTrackers.map((item) => (
+        {visibleTrackers.map((item) => (
           <TouchableOpacity
             key={item.id}
             activeOpacity={0.85}

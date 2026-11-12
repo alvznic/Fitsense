@@ -1,30 +1,57 @@
 const EXERCISE_IMAGES: Record<string, string> = {
   // Bodyweight
+  'bodyweight push-ups': '1598971639058-fab3c3109a00',
   'push-ups': '1598971639058-fab3c3109a00',
+  'bodyweight pike push-ups': '1571019614242-c5c5dee9f50b',
   'pike push-ups': '1571019614242-c5c5dee9f50b',
+  'bodyweight triceps dips': '1598971484544-577cfa90a1dc',
   'dips': '1598971484544-577cfa90a1dc',
   'bodyweight squats': '1534438327276-14e5300c3a48',
+  'bodyweight bulgarian split squats': '1583454110551-21f2fa2afe61',
+  'bodyweight forward lunges': '1583454110551-21f2fa2afe61',
   'forward lunges': '1583454110551-21f2fa2afe61',
+  'bodyweight reverse lunges': '1583454110551-21f2fa2afe61',
   'reverse lunges': '1583454110551-21f2fa2afe61',
+  'bodyweight walking lunges': '1583454110551-21f2fa2afe61',
   'glute bridges': '1518611012118-696072aa579a',
+  'bodyweight calf raises': '1536922246292-22a483d20f17',
   'calf raises': '1536922246292-22a483d20f17',
 
   // Dumbbell
   'bicep curls': '1581009146145-b5ef050c2e1e',
   'dumbbell bicep curls': '1581009146145-b5ef050c2e1e',
+  'dumbbell hammer curls': '1581009146145-b5ef050c2e1e',
   'lateral raises': '1571019613454-1cb2f99b2d8b',
   'dumbbell lateral raises': '1571019613454-1cb2f99b2d8b',
   'dumbbell shoulder press': '1571019613454-1cb2f99b2d8b',
   'shoulder press': '1571019613454-1cb2f99b2d8b',
   'overhead shoulder press': '1571019613454-1cb2f99b2d8b',
+  'dumbbell skull crushers': '1581009146145-b5ef050c2e1e',
+  'dumbbell tricep extensions': '1581009146145-b5ef050c2e1e',
   'tricep extensions': '1581009146145-b5ef050c2e1e',
   'triceps extensions': '1581009146145-b5ef050c2e1e',
   'dumbbell rows': '1541534741688-6078c6bfb5c5',
+  'dumbbell goblet squats': '1534438327276-14e5300c3a48',
   'goblet squats': '1534438327276-14e5300c3a48',
+  'dumbbell forward lunges': '1583454110551-21f2fa2afe61',
+  'dumbbell reverse lunges': '1583454110551-21f2fa2afe61',
+  'dumbbell walking lunges': '1583454110551-21f2fa2afe61',
   'dumbbell lunges': '1583454110551-21f2fa2afe61',
+  'dumbbell bulgarian split squats': '1583454110551-21f2fa2afe61',
   'bulgarian split squats': '1583454110551-21f2fa2afe61',
+  'dumbbell calf raises': '1536922246292-22a483d20f17',
 
-  // Barbell
+  // Kettlebell
+  'goblet squats kettlebell': '1534438327276-14e5300c3a48',
+  'kettlebell swings': '1518611012118-696072aa579a',
+  'kettlebell forward lunges': '1583454110551-21f2fa2afe61',
+  'kettlebell reverse lunges': '1583454110551-21f2fa2afe61',
+  'kettlebell walking lunges': '1583454110551-21f2fa2afe61',
+  'kettlebell bulgarian split squats': '1583454110551-21f2fa2afe61',
+  'kettlebell tricep extensions': '1581009146145-b5ef050c2e1e',
+  'kettlebell calf raises': '1536922246292-22a483d20f17',
+
+  // Barbell & Pull-Up Bar
   'barbell bench press': '1574680096145-d05b474e2155',
   'barbell overhead press': '1571019613454-1cb2f99b2d8b',
   'barbell bent-over row': '1541534741688-6078c6bfb5c5',
@@ -33,6 +60,8 @@ const EXERCISE_IMAGES: Record<string, string> = {
   'squats': '1534438327276-14e5300c3a48',
   'barbell deadlift': '1541534741688-6078c6bfb5c5',
   'barbell romanian deadlift': '1541534741688-6078c6bfb5c5',
+  'pull-up bar pull-ups': '1541534741688-6078c6bfb5c5',
+  'pull-up bar hanging leg raises': '1571019614242-c5c5dee9f50b',
 
   // Resistance Band
   'banded pull-aparts': '1598971484544-577cfa90a1dc',
@@ -43,14 +72,24 @@ const EXERCISE_IMAGES: Record<string, string> = {
   'banded lateral walks': '1534438327276-14e5300c3a48',
 
   // Core & Cardio
+  'bodyweight plank': '1571019614242-c5c5dee9f50b',
   'plank': '1571019614242-c5c5dee9f50b',
+  'bodyweight crunches': '1571019613454-1cb2f99b2d8b',
   'crunches': '1571019613454-1cb2f99b2d8b',
+  'bodyweight bicycle crunches': '1518611012118-696072aa579a',
   'bicycle crunches': '1518611012118-696072aa579a',
   'leg raises': '1571019614242-c5c5dee9f50b',
+  'bodyweight hollow body hold': '1571019614242-c5c5dee9f50b',
+  'bodyweight superman': '1571019614242-c5c5dee9f50b',
+  'kettlebell russian twists': '1571019613454-1cb2f99b2d8b',
   'russian twists': '1571019613454-1cb2f99b2d8b',
+  'bodyweight jumping jacks': '1552674605-152f90786815',
   'jumping jacks': '1552674605-152f90786815',
+  'bodyweight high knees': '1552674605-152f90786815',
   'high knees': '1552674605-152f90786815',
+  'bodyweight burpees': '1552674605-152f90786815',
   'burpees': '1552674605-152f90786815',
+  'bodyweight mountain climbers': '1552674605-152f90786815',
   'mountain climbers': '1552674605-152f90786815'
 };
 

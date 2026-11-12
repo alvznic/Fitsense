@@ -1,7 +1,7 @@
-import { View, Text, TouchableOpacity, ScrollView, TextInput, Pressable } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, Pressable, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { useOnboarding } from '../../context/OnboardingContext';
@@ -9,31 +9,161 @@ import { OnboardingProgressBar } from '../../components/OnboardingProgressBar';
 
 type EquipmentType = 'Bodyweight only' | 'Dumbbells' | 'Barbells' | 'Resistance Bands' | 'Kettlebells' | 'Pull-up Bar' | 'Bench';
 
+const DUMBBELL_SIZES_KG = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22.5, 25, 27.5, 30, 35, 40];
+const DUMBBELL_SIZES_LBS = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 80, 90, 100];
+const BARBELL_PLATES_KG = [1.25, 2.5, 5, 10, 15, 20, 25];
+const BARBELL_PLATES_LBS = [2.5, 5, 10, 25, 35, 45];
+const BENCH_TYPES = ['Flat', 'Incline', 'Decline', 'Adjustable'];
+const KETTLEBELL_SIZES_KG = [4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 36, 40];
+const KETTLEBELL_SIZES_LBS = [9, 13, 18, 22, 26, 31, 35, 44, 53, 62, 70, 79, 88];
+
+const KNOWN_LABELS: EquipmentType[] = [
+  'Bodyweight only',
+  'Dumbbells',
+  'Barbells',
+  'Resistance Bands',
+  'Kettlebells',
+  'Pull-up Bar',
+  'Bench',
+];
+
+function snapConvertedValue(value: number, fromUnit: 'kg' | 'lbs', toUnit: 'kg' | 'lbs', targetOptions: number[]): number {
+  const converted = fromUnit === toUnit ? value : fromUnit === 'kg' ? value * 2.20462 : value / 2.20462;
+  return targetOptions.reduce((best, candidate) =>
+    Math.abs(candidate - converted) < Math.abs(best - converted) ? candidate : best,
+    targetOptions[0]
+  );
+}
+
+function convertWeightList(values: number[], fromUnit: 'kg' | 'lbs', toUnit: 'kg' | 'lbs', targetOptions: number[]): number[] {
+  const mapped = values.map((v) => snapConvertedValue(v, fromUnit, toUnit, targetOptions));
+  return Array.from(new Set(mapped)).sort((a, b) => a - b);
+}
+
+function hydrateInitialEquipment(rawEquipment: unknown, fallbackUnit: 'kg' | 'lbs') {
+  const items = Array.isArray(rawEquipment) ? rawEquipment.filter((x): x is string => typeof x === 'string') : [];
+  if (items.length === 0) {
+    return {
+      selected: ['Bodyweight only'] as EquipmentType[],
+      dumbbells: [] as number[],
+      kettlebells: [] as number[],
+      plates: {} as Record<number, number>,
+      benches: [] as string[],
+      unit: fallbackUnit,
+    };
+  }
+
+  const selected: EquipmentType[] = [];
+  let dumbbells: number[] = [];
+  let kettlebells: number[] = [];
+  const plates: Record<number, number> = {};
+  let benches: string[] = [];
+  let detectedUnit: 'kg' | 'lbs' = fallbackUnit;
+
+  for (const entry of items) {
+    const lower = entry.toLowerCase();
+    if (lower.includes('lbs')) detectedUnit = 'lbs';
+    else if (lower.includes('kg')) detectedUnit = 'kg';
+
+    const matchedLabel = KNOWN_LABELS.find((label) => lower.startsWith(label.toLowerCase()));
+    if (matchedLabel && !selected.includes(matchedLabel)) {
+      selected.push(matchedLabel);
+    }
+
+    if (lower.startsWith('dumbbells')) {
+      const nums = (entry.match(/\d+(?:\.\d+)?/g) || []).map(Number).filter((n) => !Number.isNaN(n) && n > 0);
+      dumbbells = Array.from(new Set(nums)).sort((a, b) => a - b);
+    } else if (lower.startsWith('kettlebells')) {
+      const nums = (entry.match(/\d+(?:\.\d+)?/g) || []).map(Number).filter((n) => !Number.isNaN(n) && n > 0);
+      kettlebells = Array.from(new Set(nums)).sort((a, b) => a - b);
+    } else if (lower.startsWith('barbells')) {
+      const matches = entry.matchAll(/(\d+)\s*x\s*(\d+(?:\.\d+)?)/gi);
+      for (const m of matches) {
+        const count = parseInt(m[1], 10);
+        const weight = parseFloat(m[2]);
+        if (!Number.isNaN(count) && !Number.isNaN(weight) && count > 0 && weight > 0) {
+          plates[weight] = count;
+        }
+      }
+    } else if (lower.startsWith('bench') && lower.includes('types:')) {
+      const inner = entry.split(/types:/i)[1]?.replace(/\)\s*$/, '') || '';
+      benches = inner.split(',').map((s) => s.trim()).filter(Boolean);
+    }
+  }
+
+  return {
+    selected: selected.length > 0 ? selected : (['Bodyweight only'] as EquipmentType[]),
+    dumbbells,
+    kettlebells,
+    plates,
+    benches,
+    unit: detectedUnit,
+  };
+}
+
 export default function EquipmentScreen() {
   const { data, updateData } = useOnboarding();
-  const [selected, setSelected] = useState<EquipmentType[]>(['Bodyweight only']);
-  const DUMBBELL_SIZES_KG = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22.5, 25, 27.5, 30, 35, 40];
-  const DUMBBELL_SIZES_LBS = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 80, 90, 100];
-  const BARBELL_PLATES_KG = [1.25, 2.5, 5, 10, 15, 20, 25];
-  const BARBELL_PLATES_LBS = [2.5, 5, 10, 25, 35, 45];
+  const [initial] = useState(() =>
+    hydrateInitialEquipment(data.equipment, data.weightUnit === 'lbs' ? 'lbs' : 'kg')
+  );
 
-  const [selectedDumbbells, setSelectedDumbbells] = useState<number[]>([]);
-  const [plateCounts, setPlateCounts] = useState<Record<number, number>>({});
-  const [selectedBenches, setSelectedBenches] = useState<string[]>([]);
-  const [selectedKettlebells, setSelectedKettlebells] = useState<number[]>([]);
-  const [localUnit, setLocalUnit] = useState<'kg' | 'lbs'>(data.weightUnit === 'lbs' ? 'lbs' : 'kg');
+  const scrollViewRef = useRef<ScrollView>(null);
+  const sectionYRef = useRef<Partial<Record<EquipmentType, number>>>({});
+  const pendingScrollRef = useRef<EquipmentType | null>(null);
 
-  const BENCH_TYPES = ['Flat', 'Incline', 'Decline', 'Adjustable'];
-  const KETTLEBELL_SIZES_KG = [4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 36, 40];
-  const KETTLEBELL_SIZES_LBS = [9, 13, 18, 22, 26, 31, 35, 44, 53, 62, 70, 79, 88];
+  const [selected, setSelected] = useState<EquipmentType[]>(initial.selected);
+  const [selectedDumbbells, setSelectedDumbbells] = useState<number[]>(initial.dumbbells);
+  const [plateCounts, setPlateCounts] = useState<Record<number, number>>(initial.plates);
+  const [selectedBenches, setSelectedBenches] = useState<string[]>(initial.benches);
+  const [selectedKettlebells, setSelectedKettlebells] = useState<number[]>(initial.kettlebells);
+  const [localUnit, setLocalUnit] = useState<'kg' | 'lbs'>(initial.unit);
+  const [validationErrorFor, setValidationErrorFor] = useState<'Kettlebells' | 'Dumbbells' | null>(null);
 
-  const handleUnitToggle = (unit: 'kg' | 'lbs') => {
-    if (unit !== localUnit) {
-      setLocalUnit(unit);
+  const scrollToEquipmentSection = (item: EquipmentType) => {
+    const y = sectionYRef.current[item];
+    if (typeof y === 'number') {
+      pendingScrollRef.current = null;
+      scrollViewRef.current?.scrollTo({ y: Math.max(0, y - 12), animated: true });
+      return;
+    }
+    pendingScrollRef.current = item;
+  };
+
+  const handleSectionLayout = (item: EquipmentType, y: number) => {
+    sectionYRef.current[item] = y;
+    if (pendingScrollRef.current === item) {
+      pendingScrollRef.current = null;
+      scrollViewRef.current?.scrollTo({ y: Math.max(0, y - 12), animated: true });
     }
   };
 
+  const handleUnitToggle = (unit: 'kg' | 'lbs') => {
+    if (unit === localUnit) return;
+    if (selectedDumbbells.length > 0) {
+      setSelectedDumbbells(
+        convertWeightList(selectedDumbbells, localUnit, unit, unit === 'kg' ? DUMBBELL_SIZES_KG : DUMBBELL_SIZES_LBS)
+      );
+    }
+    if (selectedKettlebells.length > 0) {
+      setSelectedKettlebells(
+        convertWeightList(selectedKettlebells, localUnit, unit, unit === 'kg' ? KETTLEBELL_SIZES_KG : KETTLEBELL_SIZES_LBS)
+      );
+    }
+    const existingPlateKeys = Object.keys(plateCounts).map(Number);
+    if (existingPlateKeys.length > 0) {
+      const targetPlateOptions = unit === 'kg' ? BARBELL_PLATES_KG : BARBELL_PLATES_LBS;
+      const nextPlates: Record<number, number> = {};
+      for (const oldWeight of existingPlateKeys) {
+        const snapped = snapConvertedValue(oldWeight, localUnit, unit, targetPlateOptions);
+        nextPlates[snapped] = Math.max(nextPlates[snapped] || 0, plateCounts[oldWeight]);
+      }
+      setPlateCounts(nextPlates);
+    }
+    setLocalUnit(unit);
+  };
+
   const toggleDumbbell = (w: number) => {
+    if (validationErrorFor === 'Dumbbells') setValidationErrorFor(null);
     if (selectedDumbbells.includes(w)) setSelectedDumbbells(selectedDumbbells.filter(x => x !== w));
     else setSelectedDumbbells([...selectedDumbbells, w].sort((a, b) => a - b));
   };
@@ -55,6 +185,7 @@ export default function EquipmentScreen() {
   };
 
   const toggleKettlebell = (w: number) => {
+    if (validationErrorFor === 'Kettlebells') setValidationErrorFor(null);
     if (selectedKettlebells.includes(w)) setSelectedKettlebells(selectedKettlebells.filter(x => x !== w));
     else setSelectedKettlebells([...selectedKettlebells, w].sort((a, b) => a - b));
   };
@@ -67,23 +198,74 @@ export default function EquipmentScreen() {
     { label: 'Kettlebells', iconSet: 'mci', iconName: 'kettlebell' },
     { label: 'Pull-up Bar', iconSet: 'mci', iconName: 'arm-flex' },
     { label: 'Bench', iconSet: 'mci', iconName: 'bench' }
-
-
-
   ];
+
+  const getEquipmentBadge = (label: EquipmentType): { text: string; needsAction: boolean } | null => {
+    if (!selected.includes(label)) return null;
+    if (label === 'Kettlebells') {
+      return selectedKettlebells.length > 0
+        ? { text: `${[...selectedKettlebells].sort((a, b) => a - b).join(', ')} ${localUnit}`, needsAction: false }
+        : { text: 'Select size below', needsAction: true };
+    }
+    if (label === 'Dumbbells') {
+      return selectedDumbbells.length > 0
+        ? { text: `${[...selectedDumbbells].sort((a, b) => a - b).join(', ')} ${localUnit}`, needsAction: false }
+        : { text: 'Select weight below', needsAction: true };
+    }
+    if (label === 'Barbells' && Object.keys(plateCounts).length > 0) {
+      const count = Object.keys(plateCounts).length;
+      return { text: `${count} plate size${count > 1 ? 's' : ''}`, needsAction: false };
+    }
+    if (label === 'Bench' && selectedBenches.length > 0) {
+      return { text: selectedBenches.join(', '), needsAction: false };
+    }
+    return null;
+  };
 
   const toggleSelection = (item: EquipmentType) => {
     if (selected.includes(item)) {
+      if (validationErrorFor === item) setValidationErrorFor(null);
+      delete sectionYRef.current[item];
+      if (pendingScrollRef.current === item) pendingScrollRef.current = null;
       setSelected(selected.filter((i) => i !== item));
     } else {
       setSelected([...selected, item]);
+      if (item === 'Kettlebells' || item === 'Dumbbells' || item === 'Barbells' || item === 'Bench') {
+        scrollToEquipmentSection(item);
+      }
     }
   };
 
   const handleNext = async () => {
+    if (selected.length === 0) {
+      Alert.alert('Equipment Required', 'Please select at least one equipment option before continuing.');
+      return;
+    }
+
+    if (selected.includes('Kettlebells') && selectedKettlebells.length === 0) {
+      setValidationErrorFor('Kettlebells');
+      scrollToEquipmentSection('Kettlebells');
+      Alert.alert(
+        'Kettlebell Weight Required',
+        'Please select at least one kettlebell weight you have available so your AI workout plan uses realistic loads.'
+      );
+      return;
+    }
+
+    if (selected.includes('Dumbbells') && selectedDumbbells.length === 0) {
+      setValidationErrorFor('Dumbbells');
+      scrollToEquipmentSection('Dumbbells');
+      Alert.alert(
+        'Dumbbell Weight Required',
+        'Please select at least one dumbbell pair weight you have available before continuing.'
+      );
+      return;
+    }
+
     const formattedEquipment = selected.map(item => {
       if (item === 'Dumbbells' && selectedDumbbells.length > 0) {
-        return `Dumbbells (Pairs of ${selectedDumbbells.join(', ')} ${localUnit})`;
+        const sorted = [...selectedDumbbells].sort((a, b) => a - b);
+        return `Dumbbells (Pairs of ${sorted.join(', ')} ${localUnit})`;
       }
       if (item === 'Barbells' && Object.keys(plateCounts).length > 0) {
         const platesStr = Object.entries(plateCounts).map(([weight, count]) => `${count}x${weight}${localUnit}`).join(', ');
@@ -93,7 +275,8 @@ export default function EquipmentScreen() {
         return `Bench (Types: ${selectedBenches.join(', ')})`;
       }
       if (item === 'Kettlebells' && selectedKettlebells.length > 0) {
-        return `Kettlebells (Sizes: ${selectedKettlebells.join(', ')} ${localUnit})`;
+        const sorted = [...selectedKettlebells].sort((a, b) => a - b);
+        return `Kettlebells (Sizes: ${sorted.join(', ')} ${localUnit})`;
       }
       return item;
     });
@@ -116,43 +299,58 @@ export default function EquipmentScreen() {
         <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 8 }}>
           <View style={{ flex: 1, marginRight: 16 }}>
             <Text style={{ fontSize: 30, fontWeight: 'bold', color: '#990F02', marginBottom: 12 }}>
-              What's in your home{"\n"}gym?
+              What&apos;s in your home{"\n"}gym?
             </Text>
           </View>
-          <View style={{ flexDirection: 'row', backgroundColor: '#E5E7EB', borderRadius: 999, padding: 4, marginTop: 8 }}>
+          <View style={{ flexDirection: 'row', backgroundColor: '#E5E7EB', borderRadius: 999, padding: 4, marginTop: 4 }}>
             <Pressable
               onPress={() => handleUnitToggle('kg')}
+              accessibilityRole="button"
+              accessibilityLabel="Use kilograms"
               style={{
-                paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999,
+                minWidth: 44,
+                minHeight: 44,
+                paddingHorizontal: 14,
+                borderRadius: 999,
+                alignItems: 'center',
+                justifyContent: 'center',
                 backgroundColor: localUnit === 'kg' ? 'white' : 'transparent',
               }}
             >
-              <Text style={{ fontWeight: 'bold', fontSize: 12, color: localUnit === 'kg' ? '#990F02' : '#6B7280' }}>KG</Text>
+              <Text style={{ fontWeight: 'bold', fontSize: 12, color: localUnit === 'kg' ? '#990F02' : '#374151' }}>KG</Text>
             </Pressable>
             <Pressable
               onPress={() => handleUnitToggle('lbs')}
+              accessibilityRole="button"
+              accessibilityLabel="Use pounds"
               style={{
-                paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999,
+                minWidth: 44,
+                minHeight: 44,
+                paddingHorizontal: 14,
+                borderRadius: 999,
+                alignItems: 'center',
+                justifyContent: 'center',
                 backgroundColor: localUnit === 'lbs' ? 'white' : 'transparent',
               }}
             >
-              <Text style={{ fontWeight: 'bold', fontSize: 12, color: localUnit === 'lbs' ? '#990F02' : '#6B7280' }}>LBS</Text>
+              <Text style={{ fontWeight: 'bold', fontSize: 12, color: localUnit === 'lbs' ? '#990F02' : '#374151' }}>LBS</Text>
             </Pressable>
           </View>
         </View>
 
         {/* Subtitle */}
         <View className="mb-8">
-          <Text className="text-gray-500 text-base">
-            Select all the equipment you have available. We'll personalize your workout plan accordingly.
+          <Text className="text-gray-600 text-base">
+            Select all the equipment you have available. We&apos;ll personalize your workout plan accordingly.
           </Text>
         </View>
 
         {/* Equipment Grid */}
-        <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
+        <ScrollView ref={scrollViewRef} className="flex-1" showsVerticalScrollIndicator={false}>
           <View className="flex-row flex-wrap justify-between">
             {equipmentOptions.map((item) => {
               const isSelected = selected.includes(item.label);
+              const badge = getEquipmentBadge(item.label);
               return (
                 <TouchableOpacity
                   key={item.label}
@@ -169,36 +367,65 @@ export default function EquipmentScreen() {
                   }}
                   className="items-center justify-center p-4"
                 >
-                  <View className="mb-4">
+                  <View className="mb-3">
                     {item.iconSet === 'ion' ? (
                       <Ionicons
                         name={item.iconName}
-                        size={64}
-                        color={isSelected ? '#990F02' : '#6B7280'}
+                        size={60}
+                        color={isSelected ? '#990F02' : '#4B5563'}
                       />
                     ) : (
                       <MaterialCommunityIcons
                         name={item.iconName}
-                        size={64}
-                        color={isSelected ? '#990F02' : '#6B7280'}
+                        size={60}
+                        color={isSelected ? '#990F02' : '#4B5563'}
                       />
                     )}
                   </View>
                   <Text
                     className="text-center text-sm font-semibold"
-                    style={{ color: isSelected ? '#990F02' : '#4B5563' }}
+                    style={{ color: isSelected ? '#990F02' : '#374151' }}
                   >
                     {item.label}
                   </Text>
+                  {badge && (
+                    <View
+                      className={`mt-2 px-2.5 py-1 rounded-full ${
+                        badge.needsAction ? 'bg-[#FEF2F2] border border-[#990F02]' : 'bg-[#990F02]'
+                      }`}
+                    >
+                      <Text
+                        numberOfLines={1}
+                        className={`text-[11px] font-bold ${
+                          badge.needsAction ? 'text-[#990F02]' : 'text-white'
+                        }`}
+                      >
+                        {badge.text}
+                      </Text>
+                    </View>
+                  )}
                 </TouchableOpacity>
               );
             })}
           </View>
 
           {selected.includes('Dumbbells') && (
-            <View className="mb-6 bg-white p-5 rounded-3xl border-2 border-[#E5E7EB] shadow-sm">
-              <Text className="text-gray-700 font-bold mb-1 text-center text-lg">Select Your Dumbbells ({localUnit})</Text>
-              <Text className="text-gray-400 font-medium mb-4 text-center text-xs">(Assuming you have pairs)</Text>
+            <View
+              onLayout={(e) => handleSectionLayout('Dumbbells', e.nativeEvent.layout.y)}
+              className={`mb-6 bg-white p-5 rounded-3xl border-2 shadow-sm ${
+                validationErrorFor === 'Dumbbells' ? 'border-[#990F02]' : 'border-[#E5E7EB]'
+              }`}
+            >
+              <Text className="text-gray-800 font-bold mb-1 text-center text-lg">Select Your Dumbbells ({localUnit})</Text>
+              <Text className="text-gray-600 font-medium mb-4 text-center text-xs">(Assuming you have pairs)</Text>
+
+              {validationErrorFor === 'Dumbbells' && (
+                <View className="mb-4 px-3 py-2.5 rounded-xl bg-[#FEF2F2] border border-[#990F02]">
+                  <Text className="text-[#991B1B] text-xs font-semibold text-center">
+                    Required: select at least one dumbbell pair weight before tapping Next.
+                  </Text>
+                </View>
+              )}
 
               <View className="flex-row flex-wrap justify-center">
                 {(localUnit === 'kg' ? DUMBBELL_SIZES_KG : DUMBBELL_SIZES_LBS).map(w => {
@@ -209,7 +436,7 @@ export default function EquipmentScreen() {
                       onPress={() => toggleDumbbell(w)}
                       className={`w-14 h-14 rounded-2xl m-1 items-center justify-center border-2 ${isActive ? 'bg-[#990F02] border-[#990F02]' : 'bg-gray-50 border-gray-200'}`}
                     >
-                      <Text className={`font-bold text-base ${isActive ? 'text-white' : 'text-gray-500'}`}>{w}</Text>
+                      <Text className={`font-bold text-base ${isActive ? 'text-white' : 'text-gray-700'}`}>{w}</Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -218,9 +445,24 @@ export default function EquipmentScreen() {
           )}
 
           {selected.includes('Kettlebells') && (
-            <View className="mb-6 bg-white p-5 rounded-3xl border-2 border-[#E5E7EB] shadow-sm">
-              <Text className="text-gray-700 font-bold mb-1 text-center text-lg">Select Your Kettlebells ({localUnit})</Text>
-              <Text className="text-gray-400 font-medium mb-4 text-center text-xs">Select the sizes you have</Text>
+            <View
+              onLayout={(e) => handleSectionLayout('Kettlebells', e.nativeEvent.layout.y)}
+              className={`mb-6 bg-white p-5 rounded-3xl border-2 shadow-sm ${
+                validationErrorFor === 'Kettlebells' ? 'border-[#990F02]' : 'border-[#E5E7EB]'
+              }`}
+            >
+              <Text className="text-gray-800 font-bold mb-1 text-center text-lg">Select Your Kettlebells ({localUnit})</Text>
+              <Text className="text-gray-600 font-medium mb-4 text-center text-xs">
+                Required: select the kettlebell size(s) you own
+              </Text>
+
+              {validationErrorFor === 'Kettlebells' && (
+                <View className="mb-4 px-3 py-2.5 rounded-xl bg-[#FEF2F2] border border-[#990F02]">
+                  <Text className="text-[#991B1B] text-xs font-semibold text-center">
+                    Please pick at least one kettlebell weight before tapping Next.
+                  </Text>
+                </View>
+              )}
 
               <View className="flex-row flex-wrap justify-center">
                 {(localUnit === 'kg' ? KETTLEBELL_SIZES_KG : KETTLEBELL_SIZES_LBS).map(w => {
@@ -231,7 +473,7 @@ export default function EquipmentScreen() {
                       onPress={() => toggleKettlebell(w)}
                       className={`w-14 h-14 rounded-2xl m-1 items-center justify-center border-2 ${isActive ? 'bg-[#990F02] border-[#990F02]' : 'bg-gray-50 border-gray-200'}`}
                     >
-                      <Text className={`font-bold text-base ${isActive ? 'text-white' : 'text-gray-500'}`}>{w}</Text>
+                      <Text className={`font-bold text-base ${isActive ? 'text-white' : 'text-gray-700'}`}>{w}</Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -240,16 +482,19 @@ export default function EquipmentScreen() {
           )}
 
           {selected.includes('Barbells') && (
-            <View className="mb-6 bg-white p-5 rounded-3xl border-2 border-[#E5E7EB] shadow-sm">
-              <View className="flex-row items-center justify-between mb-1 px-2">
-                <Text className="text-gray-700 font-bold text-lg text-center flex-1">Select Your Plates ({localUnit})</Text>
+            <View
+              onLayout={(e) => handleSectionLayout('Barbells', e.nativeEvent.layout.y)}
+              className="mb-6 bg-white p-5 rounded-3xl border-2 border-[#E5E7EB] shadow-sm"
+            >
+              <View className="flex-row items-center justify-between mb-1 px-2 min-h-[44px]">
+                <Text className="text-gray-800 font-bold text-lg text-center flex-1">Select Your Plates ({localUnit})</Text>
                 {Object.keys(plateCounts).length > 0 && (
-                  <Pressable onPress={() => setPlateCounts({})} className="absolute right-2">
+                  <Pressable onPress={() => setPlateCounts({})} className="absolute right-1 min-h-[44px] px-3 justify-center">
                     <Text className="text-[#990F02] font-semibold text-sm">Clear</Text>
                   </Pressable>
                 )}
               </View>
-              <Text className="text-gray-400 font-medium mb-4 text-center text-xs">Tap to add pairs (0x, 2x, 4x...)</Text>
+              <Text className="text-gray-600 font-medium mb-4 text-center text-xs">Tap to add pairs (0x, 2x, 4x...)</Text>
 
               <View className="flex-row flex-wrap justify-center">
                 {(localUnit === 'kg' ? BARBELL_PLATES_KG : BARBELL_PLATES_LBS).map(w => {
@@ -269,7 +514,7 @@ export default function EquipmentScreen() {
                       delayLongPress={400}
                       className={`w-14 h-14 rounded-2xl m-1 items-center justify-center border-2 ${isActive ? 'bg-[#990F02] border-[#990F02]' : 'bg-gray-50 border-gray-200'} relative`}
                     >
-                      <Text className={`font-bold text-base ${isActive ? 'text-white' : 'text-gray-500'}`}>{w}</Text>
+                      <Text className={`font-bold text-base ${isActive ? 'text-white' : 'text-gray-700'}`}>{w}</Text>
                       {isActive && (
                         <View className="absolute -top-2 -right-2 bg-black rounded-full w-5 h-5 items-center justify-center border-2 border-white">
                           <Text className="text-white text-[9px] font-black">{count}</Text>
@@ -284,18 +529,21 @@ export default function EquipmentScreen() {
 
           {/* Bench Selector */}
           {selected.includes('Bench') && (
-            <View className="mb-6 bg-white p-5 rounded-3xl border-2 border-[#E5E7EB] shadow-sm">
-              <Text className="text-gray-700 font-bold mb-1 text-center text-lg">Select Bench Types</Text>
-              <Text className="text-gray-400 font-medium mb-4 text-center text-xs">Select all benches you have available</Text>
+            <View
+              onLayout={(e) => handleSectionLayout('Bench', e.nativeEvent.layout.y)}
+              className="mb-6 bg-white p-5 rounded-3xl border-2 border-[#E5E7EB] shadow-sm"
+            >
+              <Text className="text-gray-800 font-bold mb-1 text-center text-lg">Select Bench Types</Text>
+              <Text className="text-gray-600 font-medium mb-4 text-center text-xs">Select all benches you have available</Text>
               <View className="flex-row flex-wrap justify-center">
                 {BENCH_TYPES.map(b => {
                   const sel = selectedBenches.includes(b);
                   return (
                     <TouchableOpacity
                       key={b} onPress={() => toggleBench(b)}
-                      className={`mr-2 mb-2 px-4 py-2 rounded-xl border-2 ${sel ? 'bg-[#990F02] border-[#990F02]' : 'bg-gray-50 border-gray-200'}`}
+                      className={`mr-2 mb-2 px-4 min-h-[44px] justify-center rounded-xl border-2 ${sel ? 'bg-[#990F02] border-[#990F02]' : 'bg-gray-50 border-gray-200'}`}
                     >
-                      <Text className={`font-bold text-sm ${sel ? 'text-white' : 'text-gray-600'}`}>{b}</Text>
+                      <Text className={`font-bold text-sm ${sel ? 'text-white' : 'text-gray-700'}`}>{b}</Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -309,7 +557,8 @@ export default function EquipmentScreen() {
           {/* Back Button */}
           <TouchableOpacity
             onPress={() => router.back()}
-            className="w-14 h-14 bg-[#A3A3A3] rounded-full items-center justify-center mr-auto"
+            accessibilityLabel="Go back"
+            className="w-14 h-14 bg-[#525252] rounded-full items-center justify-center mr-auto"
           >
             <Ionicons name="arrow-back" size={28} color="white" />
           </TouchableOpacity>

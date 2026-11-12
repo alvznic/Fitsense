@@ -2,7 +2,7 @@ import { View, Text, TouchableOpacity, Alert, ActivityIndicator, ImageBackground
 import React, { useState } from 'react';
 import { useRouter } from 'expo-router';
 import { api } from '../../services/api';
-import { saveAuthToken, saveUser, saveRefreshToken } from '../../services/auth';
+import { persistAuthenticatedSession } from '../../services/auth';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
@@ -33,11 +33,7 @@ export default function LoginScreen() {
 
       const response = await api.post(endpoint, payload);
 
-      await saveAuthToken(response.data.access_token);
-      if (response.data.refresh_token) {
-        await saveRefreshToken(response.data.refresh_token);
-      }
-      await saveUser(response.data.user);
+      await persistAuthenticatedSession(response.data);
 
       if (response.data.user.hasCompletedOnboarding) {
         router.replace('/(customers)/(tabs)');
@@ -72,11 +68,7 @@ export default function LoginScreen() {
 
       const response = await api.post('/auth/google', { idToken, intent: 'login' });
 
-      await saveAuthToken(response.data.access_token);
-      if (response.data.refresh_token) {
-        await saveRefreshToken(response.data.refresh_token);
-      }
-      await saveUser(response.data.user);
+      await persistAuthenticatedSession(response.data);
 
       if (response.data.user.hasCompletedOnboarding) {
         router.replace('/(customers)/(tabs)');

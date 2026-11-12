@@ -279,6 +279,14 @@ export default function EditProfileScreen() {
   };
 
   const handleSave = async () => {
+    if (formData.equipment.includes('Kettlebells') && selectedKettlebells.length === 0) {
+      Alert.alert(
+        'Kettlebell Weight Required',
+        'Please select at least one kettlebell weight you have available so your AI workout plan uses realistic loads.'
+      );
+      return;
+    }
+
     try {
       setIsSaving(true);
 

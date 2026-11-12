@@ -61,15 +61,35 @@ export const getExerciseSlug = (name: string | number = ''): string => {
   if (norm === 'squat' || norm === 'squats') return 'bodyweight_squats';
   if (norm === 'pushup' || norm === 'pushups') return 'bodyweight_push_ups';
   if (norm === 'calfraise' || norm === 'calfraises') return 'bodyweight_calf_raises';
-  if (norm === 'legraise' || norm === 'legraises') return 'hanging_leg_raises';
+  if (norm === 'legraise' || norm === 'legraises' || norm.includes('hanginglegraise')) return 'pull_up_bar_hanging_leg_raises';
+  if (norm === 'pullup' || norm === 'pullups' || norm.includes('pullupbarpullup')) return 'pull_up_bar_pull_ups';
   if (norm === 'russiantwist' || norm === 'russiantwists') return 'kettlebell_russian_twists';
   if (norm === 'glutebridge' || norm === 'glutebridges') return 'banded_glute_bridges';
+  if (norm === 'plank') return 'bodyweight_plank';
+  if (norm === 'burpee' || norm === 'burpees') return 'bodyweight_burpees';
+  if (norm === 'jumpingjack' || norm === 'jumpingjacks') return 'bodyweight_jumping_jacks';
+  if (norm === 'highknee' || norm === 'highknees') return 'bodyweight_high_knees';
+  if (norm === 'mountainclimber' || norm === 'mountainclimbers') return 'bodyweight_mountain_climbers';
+  if (norm === 'bicyclecrunch' || norm === 'bicyclecrunches') return 'bodyweight_bicycle_crunches';
+  if (norm === 'hollowbodyhold') return 'bodyweight_hollow_body_hold';
+  if (norm === 'superman') return 'bodyweight_superman';
+  if (norm === 'crunch' || norm === 'crunches') return 'bodyweight_crunches';
+  if (norm === 'pikepushup' || norm === 'pikepushups') return 'bodyweight_pike_push_ups';
+  if (norm === 'hammercurl' || norm === 'hammercurls') return 'dumbbell_hammer_curls';
+  if (norm === 'skullcrusher' || norm === 'skullcrushers') return 'dumbbell_skull_crushers';
+  if (norm === 'tricepextension' || norm === 'tricepextensions') return 'dumbbell_tricep_extensions';
+  if (norm === 'forwardlunge' || norm === 'forwardlunges') return 'bodyweight_forward_lunges';
+  if (norm === 'dumbbelllunge' || norm === 'dumbbelllunges') return 'dumbbell_forward_lunges';
+  if (norm === 'kettlebelllunge' || norm === 'kettlebelllunges') return 'kettlebell_forward_lunges';
+  if (norm === 'walkinglunge' || norm === 'walkinglunges') return 'bodyweight_walking_lunges';
+  if (norm === 'reverselunge' || norm === 'reverselunges') return 'bodyweight_reverse_lunges';
+  if (norm === 'bulgariansplitsquat' || norm === 'bulgariansplitsquats') return 'dumbbell_bulgarian_split_squats';
   if (norm.includes('gobletsquatkettlebell') || (norm.includes('gobletsquat') && norm.includes('kettlebell'))) return 'goblet_squats_kettlebell';
   if (norm.includes('dumbbellgobletsquat') || norm.includes('gobletsquatdumbbell') || norm.includes('gobletsquat')) return 'dumbbell_goblet_squats';
   if (norm.includes('dumbbellromaniandeadlift')) return 'dumbbell_romanian_deadlifts';
   if (norm.includes('kettlebellromaniandeadlift')) return 'kettlebell_romanian_deadlift';
   if (norm.includes('barbellromaniandeadlift') || norm === 'romaniandeadlift' || norm === 'romaniandeadlifts') return 'barbell_romanian_deadlift';
-  // triceps_dips slug mapping
+  // triceps_dips canonical slug mapping
   if (
     norm === 'dip' ||
     norm === 'dips' ||
@@ -77,13 +97,50 @@ export const getExerciseSlug = (name: string | number = ''): string => {
     norm.includes('chairbench') ||
     norm.includes('sturdychair')
   ) {
-    return 'triceps_dips';
+    return 'bodyweight_triceps_dips';
   }
   return String(name)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '');
 };
+
+const ALIAS_CLUSTER_LIST: string[][] = [
+  ['bodyweight_triceps_dips', 'triceps_dips', 'tricep_dips', 'triceps_dips_using_a_sturdy_chair_bench', 'tricepsdips', 'tricepdips', 'tricepsdip', 'tricepdip', 'dip', 'dips'],
+  ['bodyweight_pike_push_ups', 'pike_push_ups', 'pike_push_up', 'pike_pushups', 'bodyweightpikepushups', 'pikepushups', 'pikepushup'],
+  ['bodyweight_incline_push_ups', 'incline_push_ups', 'bodyweightinclinepushups', 'inclinepushups'],
+  ['bodyweight_diamond_push_ups', 'diamond_push_ups', 'bodyweightdiamondpushups', 'diamondpushups'],
+  ['bodyweight_push_ups', 'push_ups', 'pushup', 'pushups', 'bodyweightpushups'],
+  ['dumbbell_bulgarian_split_squats', 'bulgarian_split_squats', 'bulgarian_split_squats_dumbbell', 'dumbbellbulgariansplitsquats', 'bulgariansplitsquats'],
+  ['bodyweight_bulgarian_split_squats', 'bodyweightbulgariansplitsquats'],
+  ['kettlebell_bulgarian_split_squats', 'kettlebellbulgariansplitsquats'],
+  ['dumbbell_hammer_curls', 'hammer_curls', 'hammer_curl', 'dumbbellhammercurls', 'hammercurls'],
+  ['dumbbell_skull_crushers', 'skull_crushers', 'skull_crusher', 'dumbbellskullcrushers', 'skullcrushers'],
+  ['dumbbell_tricep_extensions', 'tricep_extensions', 'triceps_extensions', 'tricep_extension', 'dumbbelltricepextensions', 'tricepextensions'],
+  ['kettlebell_tricep_extensions', 'kettlebelltricepextensions'],
+  ['bodyweight_forward_lunges', 'forward_lunges', 'forward_lunge', 'bodyweight_lunges', 'lunges', 'bodyweightforwardlunges', 'forwardlunges'],
+  ['dumbbell_forward_lunges', 'dumbbell_lunges', 'dumbbell_lunge', 'dumbbellforwardlunges', 'dumbbelllunges'],
+  ['kettlebell_forward_lunges', 'kettlebell_lunges', 'kettlebell_lunge', 'kettlebellforwardlunges', 'kettlebelllunges'],
+  ['bodyweight_walking_lunges', 'walking_lunges', 'walking_lunge', 'bodyweightwalkinglunges', 'walkinglunges'],
+  ['bodyweight_reverse_lunges', 'reverse_lunges', 'reverse_lunge', 'reverse_lunges_alternating_legs', 'bodyweightreverselunges', 'reverselunges'],
+  ['bodyweight_burpees', 'burpees', 'burpee', 'burpees_no_push_up_if_preferred', 'bodyweightburpees'],
+  ['bodyweight_jumping_jacks', 'jumping_jacks', 'jumping_jack', 'bodyweightjumpingjacks', 'jumpingjacks'],
+  ['bodyweight_high_knees', 'high_knees', 'high_knee', 'bodyweighthighknees', 'highknees'],
+  ['bodyweight_mountain_climbers', 'mountain_climbers', 'mountain_climber', 'bodyweightmountainclimbers', 'mountainclimbers'],
+  ['bodyweight_bicycle_crunches', 'bicycle_crunches', 'bicycle_crunch', 'bodyweightbicyclecrunches', 'bicyclecrunches'],
+  ['pull_up_bar_hanging_leg_raises', 'hanging_leg_raises', 'leg_raises', 'leg_raise', 'pullupbarhanginglegraises', 'hanginglegraises', 'legraises'],
+  ['pull_up_bar_pull_ups', 'pull_ups', 'pull_up', 'pullup', 'pullups', 'pullupbarpullups'],
+  ['pull_up_bar_chin_ups', 'chin_ups', 'chin_up', 'pullupbarchinups', 'chinups'],
+  ['bodyweight_plank', 'plank', 'plank_hold', 'bodyweightplank'],
+  ['bodyweight_side_plank', 'side_plank', 'bodyweightsideplank', 'sideplank'],
+  ['bodyweight_crunches', 'crunches', 'crunch', 'bodyweightcrunches'],
+  ['bodyweight_hollow_body_hold', 'hollow_body_hold', 'hollow_hold', 'bodyweighthollowbodyhold', 'hollowbodyhold'],
+  ['bodyweight_superman', 'superman', 'bodyweightsuperman'],
+  ['bodyweight_calf_raises', 'calf_raises', 'calf_raise', 'calfraise', 'bodyweightcalfraises', 'calfraises'],
+  ['dumbbell_calf_raises', 'dumbbellcalfraises'],
+  ['kettlebell_calf_raises', 'kettlebellcalfraises'],
+  ['kettlebell_swings', 'kettlebellswings'],
+];
 
 export const getCanonicalExerciseAliases = (raw: string | number = ''): string[] => {
   const norm = normalizeExerciseKey(raw);
@@ -95,21 +152,11 @@ export const getCanonicalExerciseAliases = (raw: string | number = ''): string[]
   if (slug) aliases.add(slug);
   if (rawStr) aliases.add(rawStr);
 
-  if (
-        norm === 'dip' ||
-        norm === 'dips' ||
-        (norm.includes('tricep') && norm.includes('dip')) ||
-        norm.includes('chairbench') ||
-        norm.includes('sturdychair')
-      ) {
-        aliases.add('triceps_dips');
-        aliases.add('tricepsdips');
-        aliases.add('tricepdips');
-        aliases.add('tricepsdip');
-        aliases.add('tricepdip');
-        aliases.add('dip');
-        aliases.add('dips');
-      }
+  for (const cluster of ALIAS_CLUSTER_LIST) {
+    if (cluster.includes(slug) || cluster.includes(norm) || cluster.includes(rawStr)) {
+      cluster.forEach((entry) => aliases.add(entry));
+    }
+  }
 
   // Banded Resistance Exercises
   if (norm.includes('bandedpullapart') || slug.includes('banded_pull_apart')) {
@@ -862,16 +909,53 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
     const newCounts: Record<string, number> = {};
     const seenFp = new Set<string>();
 
+    const LEGACY_RECORD_SLUG_MAP: Record<string, string> = {
+      bicep_curl: 'dumbbell_bicep_curls',
+      bicep_curls: 'dumbbell_bicep_curls',
+      lateral_raise: 'dumbbell_lateral_raises',
+      lateral_raises: 'dumbbell_lateral_raises',
+      shoulder_press: 'dumbbell_shoulder_press',
+      deadlift: 'barbell_deadlift',
+      squat: 'bodyweight_squats',
+      squats: 'bodyweight_squats',
+      push_ups: 'bodyweight_push_ups',
+      pushup: 'bodyweight_push_ups',
+      pushups: 'bodyweight_push_ups',
+      calf_raises: 'bodyweight_calf_raises',
+      calfraise: 'bodyweight_calf_raises',
+      leg_raises: 'pull_up_bar_hanging_leg_raises',
+      legraise: 'pull_up_bar_hanging_leg_raises',
+      hanging_leg_raises: 'pull_up_bar_hanging_leg_raises',
+      forward_lunges: 'bodyweight_forward_lunges',
+      forward_lunge: 'bodyweight_forward_lunges',
+      dumbbell_lunges: 'dumbbell_forward_lunges',
+      kettlebell_lunges: 'kettlebell_forward_lunges',
+      bulgarian_split_squats: 'dumbbell_bulgarian_split_squats',
+      hammer_curls: 'dumbbell_hammer_curls',
+      skull_crushers: 'dumbbell_skull_crushers',
+      tricep_extensions: 'dumbbell_tricep_extensions',
+      pike_push_ups: 'bodyweight_pike_push_ups',
+      burpees: 'bodyweight_burpees',
+      jumping_jacks: 'bodyweight_jumping_jacks',
+      high_knees: 'bodyweight_high_knees',
+      mountain_climbers: 'bodyweight_mountain_climbers',
+      bicycle_crunches: 'bodyweight_bicycle_crunches',
+      plank: 'bodyweight_plank',
+      pull_up: 'pull_up_bar_pull_ups',
+      pull_ups: 'pull_up_bar_pull_ups',
+      triceps_dips: 'bodyweight_triceps_dips',
+      triceps_dips_using_a_sturdy_chair_bench: 'bodyweight_triceps_dips',
+      walking_lunges: 'bodyweight_walking_lunges',
+      reverse_lunges: 'bodyweight_reverse_lunges',
+      reverse_lunges_alternating_legs: 'bodyweight_reverse_lunges',
+      crunches: 'bodyweight_crunches',
+      hollow_body_hold: 'bodyweight_hollow_body_hold',
+      superman: 'bodyweight_superman',
+    };
+
     const record = (rawName: string, fpKey: string) => {
-      let ex = String(rawName || '');
-      if (ex === 'bicep_curl' || ex === 'bicep_curls') ex = 'dumbbell_bicep_curls';
-      if (ex === 'lateral_raise' || ex === 'lateral_raises') ex = 'dumbbell_lateral_raises';
-      if (ex === 'shoulder_press') ex = 'dumbbell_shoulder_press';
-      if (ex === 'deadlift') ex = 'barbell_deadlift';
-      if (ex === 'squat' || ex === 'squats') ex = 'bodyweight_squats';
-      if (ex === 'push_ups' || ex === 'pushup') ex = 'bodyweight_push_ups';
-      if (ex === 'calf_raises' || ex === 'calfraise') ex = 'bodyweight_calf_raises';
-      if (ex === 'leg_raises' || ex === 'legraise') ex = 'hanging_leg_raises';
+      const rawLower = String(rawName || '').trim().toLowerCase();
+      const ex = LEGACY_RECORD_SLUG_MAP[rawLower] || String(rawName || '');
 
       const slug = getExerciseSlug(ex);
       const norm = normalizeExerciseKey(ex);
@@ -991,14 +1075,54 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
           name = 'Bodyweight Push-Ups';
         } else if (norm === 'calfraise' || norm === 'calfraises') {
           name = 'Bodyweight Calf Raises';
-        } else if (norm === 'legraise' || norm === 'legraises') {
-          name = 'Hanging Leg Raises';
+        } else if (norm === 'legraise' || norm === 'legraises' || norm === 'hanginglegraise' || norm === 'hanginglegraises') {
+          name = 'Pull-Up Bar Hanging Leg Raises';
+        } else if (norm === 'pullup' || norm === 'pullups') {
+          name = 'Pull-Up Bar Pull-Ups';
+        } else if (norm === 'plank') {
+          name = 'Bodyweight Plank';
+        } else if (norm === 'bulgariansplitsquat' || norm === 'bulgariansplitsquats') {
+          name = 'Dumbbell Bulgarian Split Squats';
+        } else if (norm === 'hammercurl' || norm === 'hammercurls') {
+          name = 'Dumbbell Hammer Curls';
+        } else if (norm === 'skullcrusher' || norm === 'skullcrushers') {
+          name = 'Dumbbell Skull Crushers';
+        } else if (norm === 'tricepextension' || norm === 'tricepextensions') {
+          name = 'Dumbbell Tricep Extensions';
+        } else if (norm === 'forwardlunge' || norm === 'forwardlunges') {
+          name = 'Bodyweight Forward Lunges';
+        } else if (norm === 'dumbbelllunge' || norm === 'dumbbelllunges') {
+          name = 'Dumbbell Forward Lunges';
+        } else if (norm === 'kettlebelllunge' || norm === 'kettlebelllunges') {
+          name = 'Kettlebell Forward Lunges';
         } else if (norm === 'russiantwist' || norm === 'russiantwists') {
           name = 'Kettlebell Russian Twists';
         } else if (norm === 'glutebridge' || norm === 'glutebridges') {
           name = 'Banded Glute Bridges';
-        } else if (norm.includes('reverselunge')) {
-          name = 'Reverse Lunges';
+        } else if (norm === 'reverselunge' || norm === 'reverselunges') {
+          name = 'Bodyweight Reverse Lunges';
+        } else if (norm === 'walkinglunge' || norm === 'walkinglunges') {
+          name = 'Bodyweight Walking Lunges';
+        } else if (norm === 'pikepushup' || norm === 'pikepushups') {
+          name = 'Bodyweight Pike Push-Ups';
+        } else if (norm === 'burpee' || norm === 'burpees') {
+          name = 'Bodyweight Burpees';
+        } else if (norm === 'jumpingjack' || norm === 'jumpingjacks') {
+          name = 'Bodyweight Jumping Jacks';
+        } else if (norm === 'highknee' || norm === 'highknees') {
+          name = 'Bodyweight High Knees';
+        } else if (norm === 'mountainclimber' || norm === 'mountainclimbers') {
+          name = 'Bodyweight Mountain Climbers';
+        } else if (norm === 'bicyclecrunch' || norm === 'bicyclecrunches') {
+          name = 'Bodyweight Bicycle Crunches';
+        } else if (norm === 'tricepsdip' || norm === 'tricepsdips' || norm === 'tricepdip' || norm === 'tricepdips') {
+          name = 'Bodyweight Triceps Dips';
+        } else if (norm === 'crunch' || norm === 'crunches') {
+          name = 'Bodyweight Crunches';
+        } else if (norm === 'hollowbodyhold') {
+          name = 'Bodyweight Hollow Body Hold';
+        } else if (norm === 'superman') {
+          name = 'Bodyweight Superman';
         } else if (
           norm === 'gobletsquat' ||
           norm === 'gobletsquats' ||

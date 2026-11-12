@@ -14,8 +14,24 @@ export const DEFAULT_EXERCISE_IMAGES: Record<string, string> = {
     'https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?w=600&auto=format&fit=crop&q=80',
   resistance_band_bicep_curls:
     'https://images.unsplash.com/photo-1598289431512-b97b0917affc?w=600&auto=format&fit=crop&q=80',
+  dumbbell_hammer_curls:
+    'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=600&auto=format&fit=crop&q=80',
+  hammer_curls:
+    'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=600&auto=format&fit=crop&q=80',
+  dumbbell_skull_crushers:
+    'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=600&auto=format&fit=crop&q=80',
+  skull_crushers:
+    'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=600&auto=format&fit=crop&q=80',
+  dumbbell_tricep_extensions:
+    'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=600&auto=format&fit=crop&q=80',
+  kettlebell_tricep_extensions:
+    'https://images.unsplash.com/photo-1518611012118-696072aa579a?w=600&auto=format&fit=crop&q=80',
   tricep_extensions:
     'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=600&auto=format&fit=crop&q=80',
+  bodyweight_triceps_dips:
+    'https://images.unsplash.com/photo-1598971639058-fab3c3109a00?w=600&auto=format&fit=crop&q=80',
+  triceps_dips:
+    'https://images.unsplash.com/photo-1598971639058-fab3c3109a00?w=600&auto=format&fit=crop&q=80',
 
   // Shoulders & Chest
   dumbbell_lateral_raises:
@@ -38,6 +54,8 @@ export const DEFAULT_EXERCISE_IMAGES: Record<string, string> = {
     'https://images.unsplash.com/photo-1598971639058-fab3c3109a00?w=600&auto=format&fit=crop&q=80',
   push_ups:
     'https://images.unsplash.com/photo-1598971639058-fab3c3109a00?w=600&auto=format&fit=crop&q=80',
+  bodyweight_pike_push_ups:
+    'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=600&auto=format&fit=crop&q=80',
   pike_push_ups:
     'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=600&auto=format&fit=crop&q=80',
   barbell_bench_press:
@@ -56,6 +74,8 @@ export const DEFAULT_EXERCISE_IMAGES: Record<string, string> = {
     'https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?w=600&auto=format&fit=crop&q=80',
 
   // Back & Pull
+  pull_up_bar_pull_ups:
+    'https://images.unsplash.com/photo-1597452485669-2c7bb5fef90d?w=600&auto=format&fit=crop&q=80',
   pull_up:
     'https://images.unsplash.com/photo-1597452485669-2c7bb5fef90d?w=600&auto=format&fit=crop&q=80',
   pull_ups:
@@ -98,15 +118,45 @@ export const DEFAULT_EXERCISE_IMAGES: Record<string, string> = {
     'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=600&auto=format&fit=crop&q=80',
   goblet_squats_kettlebell:
     'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=600&auto=format&fit=crop&q=80',
+  dumbbell_bulgarian_split_squats:
+    'https://images.unsplash.com/photo-1434608519344-49d77a699e1d?w=600&auto=format&fit=crop&q=80',
+  bodyweight_bulgarian_split_squats:
+    'https://images.unsplash.com/photo-1566241142559-40e1dab266c6?w=600&auto=format&fit=crop&q=80',
+  kettlebell_bulgarian_split_squats:
+    'https://images.unsplash.com/photo-1518611012118-696072aa579a?w=600&auto=format&fit=crop&q=80',
   bulgarian_split_squats:
     'https://images.unsplash.com/photo-1434608519344-49d77a699e1d?w=600&auto=format&fit=crop&q=80',
   bodyweight_calf_raises:
     'https://images.unsplash.com/photo-1508215885820-4523e431397b?w=600&auto=format&fit=crop&q=80',
+  dumbbell_calf_raises:
+    'https://images.unsplash.com/photo-1508215885820-4523e431397b?w=600&auto=format&fit=crop&q=80',
+  kettlebell_calf_raises:
+    'https://images.unsplash.com/photo-1508215885820-4523e431397b?w=600&auto=format&fit=crop&q=80',
   calf_raises:
     'https://images.unsplash.com/photo-1508215885820-4523e431397b?w=600&auto=format&fit=crop&q=80',
+  bodyweight_forward_lunges:
+    'https://images.unsplash.com/photo-1434608519344-49d77a699e1d?w=600&auto=format&fit=crop&q=80',
+  forward_lunges:
+    'https://images.unsplash.com/photo-1434608519344-49d77a699e1d?w=600&auto=format&fit=crop&q=80',
+  dumbbell_forward_lunges:
+    'https://images.unsplash.com/photo-1434608519344-49d77a699e1d?w=600&auto=format&fit=crop&q=80',
   dumbbell_lunges:
     'https://images.unsplash.com/photo-1434608519344-49d77a699e1d?w=600&auto=format&fit=crop&q=80',
+  kettlebell_forward_lunges:
+    'https://images.unsplash.com/photo-1518611012118-696072aa579a?w=600&auto=format&fit=crop&q=80',
   kettlebell_lunges:
+    'https://images.unsplash.com/photo-1518611012118-696072aa579a?w=600&auto=format&fit=crop&q=80',
+  bodyweight_reverse_lunges:
+    'https://images.unsplash.com/photo-1434608519344-49d77a699e1d?w=600&auto=format&fit=crop&q=80',
+  dumbbell_reverse_lunges:
+    'https://images.unsplash.com/photo-1434608519344-49d77a699e1d?w=600&auto=format&fit=crop&q=80',
+  kettlebell_reverse_lunges:
+    'https://images.unsplash.com/photo-1518611012118-696072aa579a?w=600&auto=format&fit=crop&q=80',
+  bodyweight_walking_lunges:
+    'https://images.unsplash.com/photo-1434608519344-49d77a699e1d?w=600&auto=format&fit=crop&q=80',
+  dumbbell_walking_lunges:
+    'https://images.unsplash.com/photo-1434608519344-49d77a699e1d?w=600&auto=format&fit=crop&q=80',
+  kettlebell_walking_lunges:
     'https://images.unsplash.com/photo-1518611012118-696072aa579a?w=600&auto=format&fit=crop&q=80',
   lunges:
     'https://images.unsplash.com/photo-1434608519344-49d77a699e1d?w=600&auto=format&fit=crop&q=80',
@@ -118,12 +168,22 @@ export const DEFAULT_EXERCISE_IMAGES: Record<string, string> = {
     'https://images.unsplash.com/photo-1518310383802-640c2de311b2?w=600&auto=format&fit=crop&q=80',
 
   // Core & Cardio
+  pull_up_bar_hanging_leg_raises:
+    'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=600&auto=format&fit=crop&q=80',
   hanging_leg_raises:
     'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=600&auto=format&fit=crop&q=80',
   leg_raises:
     'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=600&auto=format&fit=crop&q=80',
+  bodyweight_bicycle_crunches:
+    'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=600&auto=format&fit=crop&q=80',
   bicycle_crunches:
     'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=600&auto=format&fit=crop&q=80',
+  bodyweight_crunches:
+    'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=600&auto=format&fit=crop&q=80',
+  bodyweight_hollow_body_hold:
+    'https://images.unsplash.com/photo-1566241142559-40e1dab266c6?w=600&auto=format&fit=crop&q=80',
+  bodyweight_superman:
+    'https://images.unsplash.com/photo-1566241142559-40e1dab266c6?w=600&auto=format&fit=crop&q=80',
   kettlebell_russian_twists:
     'https://images.unsplash.com/photo-1518611012118-696072aa579a?w=600&auto=format&fit=crop&q=80',
   russian_twists:
@@ -132,16 +192,26 @@ export const DEFAULT_EXERCISE_IMAGES: Record<string, string> = {
     'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=600&auto=format&fit=crop&q=80',
   dumbbell_pullover:
     'https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?w=600&auto=format&fit=crop&q=80',
+  bodyweight_plank:
+    'https://images.unsplash.com/photo-1566241142559-40e1dab266c6?w=600&auto=format&fit=crop&q=80',
   plank:
     'https://images.unsplash.com/photo-1566241142559-40e1dab266c6?w=600&auto=format&fit=crop&q=80',
   planks:
     'https://images.unsplash.com/photo-1566241142559-40e1dab266c6?w=600&auto=format&fit=crop&q=80',
+  bodyweight_mountain_climbers:
+    'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=600&auto=format&fit=crop&q=80',
   mountain_climbers:
     'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=600&auto=format&fit=crop&q=80',
+  bodyweight_burpees:
+    'https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?w=600&auto=format&fit=crop&q=80',
   burpees:
     'https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?w=600&auto=format&fit=crop&q=80',
+  bodyweight_high_knees:
+    'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=600&auto=format&fit=crop&q=80',
   high_knees:
     'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=600&auto=format&fit=crop&q=80',
+  bodyweight_jumping_jacks:
+    'https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?w=600&auto=format&fit=crop&q=80',
   jumping_jacks:
     'https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?w=600&auto=format&fit=crop&q=80',
 };
@@ -179,7 +249,9 @@ export const getCanonicalExerciseSlug = (nameOrId: string | number = ''): string
   if (norm.includes('barbellbacksquat') || norm.includes('barbellsquat')) return 'barbell_back_squat';
   if (norm.includes('gobletsquatkettlebell') || (norm.includes('gobletsquat') && norm.includes('kettlebell'))) return 'goblet_squats_kettlebell';
   if (norm.includes('dumbbellgobletsquat') || norm.includes('gobletsquatdumbbell') || norm.includes('gobletsquat')) return 'dumbbell_goblet_squats';
-  if (norm.includes('bulgariansplitsquat') || norm.includes('splitsquat')) return 'bulgarian_split_squats';
+  if (norm.includes('bodyweightbulgariansplitsquat')) return 'bodyweight_bulgarian_split_squats';
+  if (norm.includes('kettlebellbulgariansplitsquat')) return 'kettlebell_bulgarian_split_squats';
+  if (norm.includes('bulgariansplitsquat') || norm.includes('splitsquat')) return 'dumbbell_bulgarian_split_squats';
   if (norm.includes('bodyweightsquat') || norm === 'squat' || norm === 'squats') return 'bodyweight_squats';
 
   // Deadlifts
@@ -208,13 +280,19 @@ export const getCanonicalExerciseSlug = (nameOrId: string | number = ''): string
   if (norm === 'shoulderpress' || norm === 'shoulderpres' || norm === 'overheadpress') return 'dumbbell_shoulder_press';
 
   // Push-Ups
-  if (norm.includes('pikepushup') || norm.includes('pikepushups')) return 'pike_push_ups';
+  if (norm.includes('pikepushup') || norm.includes('pikepushups')) return 'bodyweight_pike_push_ups';
   if (norm.includes('bodyweightpushup') || norm === 'pushup' || norm === 'pushups') return 'bodyweight_push_ups';
 
   // Lunges
-  if (norm.includes('dumbbelllunge') || norm.includes('dumbbelllunges')) return 'dumbbell_lunges';
-  if (norm.includes('kettlebelllunge') || norm.includes('kettlebelllunges')) return 'kettlebell_lunges';
-  if (norm === 'lunge' || norm === 'lunges') return 'dumbbell_lunges';
+  if (norm.includes('dumbbellreverselunge')) return 'dumbbell_reverse_lunges';
+  if (norm.includes('kettlebellreverselunge')) return 'kettlebell_reverse_lunges';
+  if (norm.includes('reverselunge')) return 'bodyweight_reverse_lunges';
+  if (norm.includes('dumbbellwalkinglunge')) return 'dumbbell_walking_lunges';
+  if (norm.includes('kettlebellwalkinglunge')) return 'kettlebell_walking_lunges';
+  if (norm.includes('walkinglunge')) return 'bodyweight_walking_lunges';
+  if (norm.includes('dumbbellforwardlunge') || norm.includes('dumbbelllunge') || norm.includes('dumbbelllunges')) return 'dumbbell_forward_lunges';
+  if (norm.includes('kettlebellforwardlunge') || norm.includes('kettlebelllunge') || norm.includes('kettlebelllunges')) return 'kettlebell_forward_lunges';
+  if (norm.includes('forwardlunge') || norm === 'lunge' || norm === 'lunges') return 'bodyweight_forward_lunges';
 
   // Rows
   if (norm.includes('barbellbentoverrow') || norm.includes('barbellrow')) return 'barbell_bent_over_row';
@@ -228,19 +306,28 @@ export const getCanonicalExerciseSlug = (nameOrId: string | number = ''): string
   if (norm.includes('bandedpullapart') || norm.includes('bandpullapart')) return 'banded_pull_aparts';
 
   // Core, Calves & Conditioning
+  if (norm.includes('dumbbellcalfraise')) return 'dumbbell_calf_raises';
+  if (norm.includes('kettlebellcalfraise')) return 'kettlebell_calf_raises';
   if (norm.includes('calfraise')) return 'bodyweight_calf_raises';
-  if (norm.includes('legraise')) return 'hanging_leg_raises';
-  if (norm.includes('bicyclecrunch')) return 'bicycle_crunches';
+  if (norm.includes('legraise')) return 'pull_up_bar_hanging_leg_raises';
+  if (norm.includes('bicyclecrunch')) return 'bodyweight_bicycle_crunches';
+  if (norm.includes('hollowbody')) return 'bodyweight_hollow_body_hold';
+  if (norm.includes('superman')) return 'bodyweight_superman';
+  if (norm.includes('crunch')) return 'bodyweight_crunches';
   if (norm.includes('russiantwist')) return 'kettlebell_russian_twists';
   if (norm.includes('kettlebellswing')) return 'kettlebell_swings';
   if (norm.includes('dumbbellpullover')) return 'dumbbell_pullover';
-  if (norm.includes('pullup')) return 'pull_up';
-  if (norm.includes('plank')) return 'plank';
-  if (norm.includes('mountainclimber')) return 'mountain_climbers';
-  if (norm.includes('burpee')) return 'burpees';
-  if (norm.includes('highknee')) return 'high_knees';
-  if (norm.includes('jumpingjack')) return 'jumping_jacks';
-  if (norm.includes('tricep')) return 'tricep_extensions';
+  if (norm.includes('hammercurl')) return 'dumbbell_hammer_curls';
+  if (norm.includes('skullcrusher')) return 'dumbbell_skull_crushers';
+  if (norm.includes('kettlebelltricep')) return 'kettlebell_tricep_extensions';
+  if (norm.includes('tricepextension') || norm.includes('tricep')) return 'dumbbell_tricep_extensions';
+  if (norm.includes('pullup')) return 'pull_up_bar_pull_ups';
+  if (norm.includes('plank')) return 'bodyweight_plank';
+  if (norm.includes('mountainclimber')) return 'bodyweight_mountain_climbers';
+  if (norm.includes('burpee')) return 'bodyweight_burpees';
+  if (norm.includes('highknee')) return 'bodyweight_high_knees';
+  if (norm.includes('jumpingjack')) return 'bodyweight_jumping_jacks';
+  if (norm.includes('tricepsdip') || norm.includes('tricepdip')) return 'bodyweight_triceps_dips';
 
   return String(nameOrId)
     .toLowerCase()

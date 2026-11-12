@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { RecommendedWorkout } from '../../types/dashboard';
 import { getWorkoutImage } from '../../utils/exerciseImages';
+import { resolveTrackerModelId } from '../../services/exerciseCatalog';
 
 interface Props {
   workouts?: RecommendedWorkout[];
@@ -11,20 +12,12 @@ interface Props {
 
 const DEFAULT_WORKOUTS: RecommendedWorkout[] = [
   {
-    id: 'bicep_curl',
-    title: 'Dumbbell Bicep Curls',
-    focus: 'Biceps & Forearms',
+    id: 'bodyweight_push_ups',
+    title: 'Bodyweight Push-Ups',
+    focus: 'Chest, Shoulders & Triceps',
     level: 'BEGINNER',
     durationMins: 15,
     imageUrl: 'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?q=80&w=600&auto=format&fit=crop',
-  },
-  {
-    id: 'lateral_raise',
-    title: 'Dumbbell Lateral Raises',
-    focus: 'Side Delts & Shoulders',
-    level: 'INTERMEDIATE',
-    durationMins: 15,
-    imageUrl: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?q=80&w=600&auto=format&fit=crop',
   },
   {
     id: 'bodyweight_squats',
@@ -35,26 +28,17 @@ const DEFAULT_WORKOUTS: RecommendedWorkout[] = [
     imageUrl: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=600&auto=format&fit=crop',
   },
   {
-    id: 'dumbbell_shoulder_press',
-    title: 'Dumbbell Shoulder Press',
-    focus: 'Anterior Delts & Arms',
-    level: 'INTERMEDIATE',
-    durationMins: 18,
-    imageUrl: 'https://images.unsplash.com/photo-1574680096145-d05b474e2155?q=80&w=600&auto=format&fit=crop',
+    id: 'bodyweight_calf_raises',
+    title: 'Bodyweight Calf Raises',
+    focus: 'Calves & Ankle Stability',
+    level: 'BEGINNER',
+    durationMins: 12,
+    imageUrl: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?q=80&w=600&auto=format&fit=crop',
   },
 ];
 
 const resolveModelId = (workout: RecommendedWorkout) => {
-  const id = workout.id?.toLowerCase() || '';
-  const title = workout.title?.toLowerCase() || '';
-  if (id.includes('lateral')) return 'dumbbell_lateral_raises';
-  if (id.includes('squat')) return 'bodyweight_squats';
-  if (id.includes('shoulder') || title.includes('shoulder')) return 'dumbbell_shoulder_press';
-  if (id.includes('deadlift') || title.includes('deadlift')) return 'barbell_deadlift';
-  if (id.includes('push') || title.includes('push')) return 'bodyweight_push_ups';
-  if (id.includes('shrug') || title.includes('shrug')) return 'dumbbell_shrugs';
-  if (id.includes('calf') || title.includes('calf')) return 'bodyweight_calf_raises';
-  return 'dumbbell_bicep_curls';
+  return resolveTrackerModelId(`${workout.id || ''} ${workout.title || ''}`.trim());
 };
 
 export const RecommendedWorkoutList: React.FC<Props> = ({ workouts }) => {

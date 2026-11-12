@@ -16,6 +16,10 @@ import { PrismaService } from '../../../../database/prisma.service';
 import { GeneratePlanDto } from '../../application/dto/generate-plan.dto';
 import { SwapExerciseDto } from '../../application/dto/swap-exercise.dto';
 import { selectSwapAlternatives } from '../../application/utils/exercise-swap.util';
+import {
+  calibrateExerciseTargetWeight,
+  isExerciseCompatibleWithEquipment,
+} from '../../application/utils/equipment-constraints.util';
 import { AiGeneratorService } from '../../infrastructure/services/ai-generator.service';
 
 @Controller('workouts')
@@ -299,13 +303,23 @@ export class WorkoutController {
     }
 
     const canonicalName = dbExercise.name;
-    const calculatedWeight = this.aiGeneratorService.calculateTargetWeight(customer, canonicalName);
+    if (!isExerciseCompatibleWithEquipment(canonicalName, dbExercise.equipment, customer.equipment || [])) {
+      throw new BadRequestException(
+        `Exercise "${canonicalName}" requires equipment (${dbExercise.equipment}) not included in your profile.`,
+      );
+    }
+
+    const calibratedWeight = calibrateExerciseTargetWeight(
+      customer,
+      canonicalName,
+      body.targetWeight,
+    );
 
     await this.prisma.workoutExercise.update({
       where: { id: exerciseId },
       data: {
         name: canonicalName,
-        targetWeight: body.targetWeight || calculatedWeight,
+        targetWeight: calibratedWeight,
       },
     });
 

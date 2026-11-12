@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import React, { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../services/api';
-import { saveAuthToken, saveUser } from '../../services/auth';
+import { persistAuthenticatedSession } from '../../services/auth';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 
 export default function RegisterScreen() {
@@ -36,9 +36,8 @@ export default function RegisterScreen() {
         password,
       });
 
-      // Store token and user data locally
-      await saveAuthToken(response.data.access_token);
-      await saveUser(response.data.user);
+      // Store token and user data cleanly without stale shared caches
+      await persistAuthenticatedSession(response.data);
       
       if (response.data.user.hasCompletedOnboarding) {
         router.replace('/(customers)/(tabs)');
@@ -78,8 +77,7 @@ export default function RegisterScreen() {
 
       const response = await api.post('/auth/google', { idToken, intent: 'signup' });
 
-      await saveAuthToken(response.data.access_token);
-      await saveUser(response.data.user);
+      await persistAuthenticatedSession(response.data);
       
       if (response.data.user.hasCompletedOnboarding) {
         router.replace('/(customers)/(tabs)');

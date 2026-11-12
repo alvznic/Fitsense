@@ -22,6 +22,7 @@ import { ExerciseDetailModal } from '../../../components/workout/ExerciseDetailM
 import {
     getExerciseDetails,
     fetchReferenceVideos,
+    resolveTrackerModelId,
 } from '../../../services/exerciseCatalog';
 
 // Helper to get exercise details from ID
@@ -45,6 +46,7 @@ const getExerciseMeta = (id: string) => {
         'lateral_raises_resistance_band': { title: 'RESISTANCE BAND LATERAL RAISES', shadowColor: '#FF0055' },
         'shoulder_press': { title: 'DUMBBELL SHOULDER PRESS', shadowColor: '#7000FF' },
         'dumbbell_shoulder_press': { title: 'DUMBBELL SHOULDER PRESS', shadowColor: '#7000FF' },
+        'kettlebell_overhead_press': { title: 'KETTLEBELL OVERHEAD PRESS', shadowColor: '#F43F5E' },
         'resistance_band_shoulder_press': { title: 'RESISTANCE BAND SHOULDER PRESS', shadowColor: '#7000FF' },
         'resistance_band_shoulder_pres': { title: 'RESISTANCE BAND SHOULDER PRESS', shadowColor: '#7000FF' },
         'band_shoulder_press': { title: 'RESISTANCE BAND SHOULDER PRESS', shadowColor: '#7000FF' },
@@ -66,6 +68,8 @@ const getExerciseMeta = (id: string) => {
         'dumbbell_shrug': { title: 'DUMBBELL SHRUGS', shadowColor: '#10B981' },
         'shrug': { title: 'DUMBBELL SHRUGS', shadowColor: '#10B981' },
         'bodyweight_calf_raises': { title: 'BODYWEIGHT CALF RAISES', shadowColor: '#14B8A6' },
+        'dumbbell_calf_raises': { title: 'DUMBBELL CALF RAISES', shadowColor: '#14B8A6' },
+        'kettlebell_calf_raises': { title: 'KETTLEBELL CALF RAISES', shadowColor: '#14B8A6' },
         'calf_raises': { title: 'BODYWEIGHT CALF RAISES', shadowColor: '#14B8A6' },
         'calf_raise': { title: 'BODYWEIGHT CALF RAISES', shadowColor: '#14B8A6' },
     };
@@ -91,6 +95,7 @@ const defaultRepsMap: Record<string, number> = {
     'lateral_raises_resistance_band': 15,
     'shoulder_press': 10,
     'dumbbell_shoulder_press': 10,
+    'kettlebell_overhead_press': 10,
     'resistance_band_shoulder_press': 12,
     'resistance_band_shoulder_pres': 12,
     'band_shoulder_press': 12,
@@ -112,6 +117,8 @@ const defaultRepsMap: Record<string, number> = {
     'dumbbell_shrug': 12,
     'shrug': 12,
     'bodyweight_calf_raises': 15,
+    'dumbbell_calf_raises': 15,
+    'kettlebell_calf_raises': 15,
     'calf_raises': 15,
     'calf_raise': 15,
 };
@@ -171,22 +178,7 @@ export default function WorkoutTrackingScreen() {
     const resolvedModelId = useMemo(() => {
         const cleanId = String(id || '').toLowerCase().trim();
         const cleanName = String(exerciseName || '').toLowerCase().trim();
-        const combined = `${cleanId} ${cleanName}`;
-        if (combined.includes('calf')) return 'bodyweight_calf_raises';
-        if (combined.includes('shrug')) return 'dumbbell_shrugs';
-        if ((combined.includes('resistance') || combined.includes('band')) && (combined.includes('lateral') || combined.includes('raise'))) return 'resistance_band_lateral_raises';
-        if (combined.includes('lateral')) return 'dumbbell_lateral_raises';
-        if ((combined.includes('resistance') || combined.includes('band')) && (combined.includes('shoulder') || combined.includes('overhead')) && combined.includes('press')) return 'resistance_band_shoulder_press';
-        if ((combined.includes('shoulder') || combined.includes('overhead')) && combined.includes('press')) return 'dumbbell_shoulder_press';
-        if (combined.includes('deadlift')) return 'barbell_deadlift';
-        if (combined.includes('push') && combined.includes('up')) return 'bodyweight_push_ups';
-        if (combined.includes('goblet') && combined.includes('kettlebell')) return 'goblet_squats_kettlebell';
-        if (combined.includes('goblet')) return 'dumbbell_goblet_squats';
-        if (combined.includes('squat')) return 'bodyweight_squats';
-        if (combined.includes('barbell') && (combined.includes('bicep') || combined.includes('curl'))) return 'barbell_bicep_curls';
-        if ((combined.includes('resistance') || combined.includes('band')) && (combined.includes('bicep') || combined.includes('curl'))) return 'resistance_band_bicep_curls';
-        if (combined.includes('bicep') || combined.includes('curl')) return 'dumbbell_bicep_curls';
-        return cleanId || 'dumbbell_bicep_curls';
+        return resolveTrackerModelId(`${cleanId} ${cleanName}`.trim());
     }, [id, exerciseName]);
     const exercise = getExerciseMeta(resolvedModelId);
     const displayName = exerciseName || exercise.title;

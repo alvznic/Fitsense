@@ -187,7 +187,7 @@ function resolveExerciseFamily(exerciseNameOrId: string = ''): string {
   const norm = exerciseNameOrId.toLowerCase().replace(/[_-]+/g, ' ');
   if (norm.includes('curl')) return 'bicep_curl';
   if (norm.includes('lateral raise')) return 'lateral_raise';
-  if (norm.includes('shoulder press')) return 'shoulder_press';
+  if (norm.includes('shoulder press') || norm.includes('overhead press')) return 'shoulder_press';
   if (norm.includes('shrug')) return 'dumbbell_shrugs';
   if (norm.includes('calf raise')) return 'calf_raises';
   if (norm.includes('squat')) return 'squats';

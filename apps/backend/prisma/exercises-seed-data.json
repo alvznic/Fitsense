@@ -280,7 +280,7 @@
     "hasAiTracking": true
   },
   {
-    "name": "Dumbbell Lunges",
+    "name": "Dumbbell Forward Lunges",
     "category": "Lower Body",
     "primaryMuscles": "Quadriceps, Gluteus Maximus",
     "secondaryMuscles": "Hamstrings, Calves, Core",
@@ -294,7 +294,7 @@
     "hasAiTracking": true
   },
   {
-    "name": "Bulgarian Split Squats",
+    "name": "Dumbbell Bulgarian Split Squats",
     "category": "Lower Body",
     "primaryMuscles": "Quadriceps, Gluteus Maximus",
     "secondaryMuscles": "Hamstrings, Adductors, Core",
@@ -302,8 +302,8 @@
     "difficulty": "Intermediate",
     "movementType": "Compound",
     "aiStatus": "Active",
-    "description": "Rear-foot elevated split squat delivering maximum hypertrophy and joint-friendly unilateral loading.",
-    "instructions": "Place rear foot on bench behind you. Lower front hip down until front thigh is parallel to ground, maintaining vertical torso and balanced knee tracking.",
+    "description": "Rear-foot elevated split squat with dumbbells delivering hypertrophy and unilateral lower-body loading.",
+    "instructions": "Hold dumbbells at your sides and place rear foot on bench behind you. Lower front hip down until front thigh is parallel to ground, maintaining vertical torso and balanced knee tracking.",
     "formCues": [],
     "hasAiTracking": true
   },
@@ -322,7 +322,7 @@
     "hasAiTracking": true
   },
   {
-    "name": "Hammer Curls",
+    "name": "Dumbbell Hammer Curls",
     "category": "Upper Body",
     "primaryMuscles": "Brachialis, Brachioradialis",
     "secondaryMuscles": "Biceps Brachii",
@@ -406,7 +406,7 @@
     "hasAiTracking": true
   },
   {
-    "name": "Kettlebell Lunges",
+    "name": "Kettlebell Forward Lunges",
     "category": "Lower Body",
     "primaryMuscles": "Quadriceps, Glutes",
     "secondaryMuscles": "Hamstrings, Core",
@@ -448,7 +448,7 @@
     "hasAiTracking": true
   },
   {
-    "name": "Pike Push Ups",
+    "name": "Bodyweight Pike Push-Ups",
     "category": "Upper Body",
     "primaryMuscles": "Anterior Deltoids, Lateral Deltoids",
     "secondaryMuscles": "Triceps, Upper Chest, Serratus Anterior",
@@ -490,7 +490,7 @@
     "hasAiTracking": true
   },
   {
-    "name": "Burpees",
+    "name": "Bodyweight Burpees",
     "category": "Cardio",
     "primaryMuscles": "Full Body (Cardiovascular)",
     "secondaryMuscles": "Chest, Quads, Core, Shoulders",
@@ -504,7 +504,7 @@
     "hasAiTracking": true
   },
   {
-    "name": "Jumping Jacks",
+    "name": "Bodyweight Jumping Jacks",
     "category": "Cardio",
     "primaryMuscles": "Calves, Cardiovascular System",
     "secondaryMuscles": "Deltoids, Gluteus Medius, Core",
@@ -518,7 +518,7 @@
     "hasAiTracking": true
   },
   {
-    "name": "High Knees",
+    "name": "Bodyweight High Knees",
     "category": "Cardio",
     "primaryMuscles": "Hip Flexors, Quadriceps",
     "secondaryMuscles": "Calves, Core, Cardiovascular System",
@@ -532,7 +532,7 @@
     "hasAiTracking": true
   },
   {
-    "name": "Mountain Climbers",
+    "name": "Bodyweight Mountain Climbers",
     "category": "Core",
     "primaryMuscles": "Rectus Abdominis, Hip Flexors",
     "secondaryMuscles": "Anterior Deltoids, Quads, Cardiovascular",
@@ -546,7 +546,7 @@
     "hasAiTracking": true
   },
   {
-    "name": "Bicycle Crunches",
+    "name": "Bodyweight Bicycle Crunches",
     "category": "Core",
     "primaryMuscles": "Internal and External Obliques, Rectus Abdominis",
     "secondaryMuscles": "Hip Flexors, Transverse Abdominis",
@@ -560,11 +560,11 @@
     "hasAiTracking": true
   },
   {
-    "name": "Hanging Leg Raises",
+    "name": "Pull-Up Bar Hanging Leg Raises",
     "category": "Core",
     "primaryMuscles": "Lower Rectus Abdominis, Hip Flexors",
     "secondaryMuscles": "Forearms, Lats, Grip",
-    "equipment": "Bodyweight",
+    "equipment": "Pull-Up Bar",
     "difficulty": "Advanced",
     "movementType": "Compound",
     "aiStatus": "Active",
@@ -574,7 +574,7 @@
     "hasAiTracking": true
   },
   {
-    "name": "Plank",
+    "name": "Bodyweight Plank",
     "category": "Core",
     "primaryMuscles": "Transverse Abdominis, Rectus Abdominis",
     "secondaryMuscles": "Deltoids, Glutes, Lumbar Stabilizers",
@@ -588,11 +588,11 @@
     "hasAiTracking": true
   },
   {
-    "name": "Pull-Up",
+    "name": "Pull-Up Bar Pull-Ups",
     "category": "Upper Body",
     "primaryMuscles": "Latissimus Dorsi, Biceps Brachii",
     "secondaryMuscles": "Rhomboids, Teres Major, Forearms",
-    "equipment": "Bodyweight",
+    "equipment": "Pull-Up Bar",
     "difficulty": "Intermediate",
     "movementType": "Compound",
     "aiStatus": "Active",
@@ -602,7 +602,7 @@
     "hasAiTracking": true
   },
   {
-    "name": "Triceps Dips",
+    "name": "Bodyweight Triceps Dips",
     "category": "Upper Body",
     "primaryMuscles": "Triceps Brachii",
     "secondaryMuscles": "Anterior Deltoids, Pectorals",
@@ -616,7 +616,7 @@
     "hasAiTracking": true
   },
   {
-    "name": "Walking Lunges",
+    "name": "Bodyweight Walking Lunges",
     "category": "Lower Body",
     "primaryMuscles": "Quadriceps, Glutes",
     "secondaryMuscles": "Hamstrings, Calves, Core",
@@ -630,7 +630,7 @@
     "hasAiTracking": true
   },
   {
-    "name": "Reverse Lunges",
+    "name": "Bodyweight Reverse Lunges",
     "category": "Lower Body",
     "primaryMuscles": "Gluteus Maximus, Hamstrings",
     "secondaryMuscles": "Quadriceps, Core",
@@ -644,7 +644,7 @@
     "hasAiTracking": true
   },
   {
-    "name": "Crunches",
+    "name": "Bodyweight Crunches",
     "category": "Core",
     "primaryMuscles": "Upper Rectus Abdominis",
     "secondaryMuscles": "Transverse Abdominis",
@@ -658,7 +658,7 @@
     "hasAiTracking": true
   },
   {
-    "name": "Hollow Body Hold",
+    "name": "Bodyweight Hollow Body Hold",
     "category": "Core",
     "primaryMuscles": "Transverse Abdominis, Rectus Abdominis",
     "secondaryMuscles": "Hip Flexors, Serratus Anterior",
@@ -672,7 +672,7 @@
     "hasAiTracking": true
   },
   {
-    "name": "Superman",
+    "name": "Bodyweight Superman",
     "category": "Core",
     "primaryMuscles": "Spinal Erectors, Gluteus Maximus",
     "secondaryMuscles": "Hamstrings, Upper Back",
@@ -736,7 +736,7 @@
     "hasAiTracking": true
   },
   {
-    "name": "Forward Lunges",
+    "name": "Bodyweight Forward Lunges",
     "category": "Lower Body",
     "primaryMuscles": "Quadriceps, Gluteus Maximus",
     "secondaryMuscles": "Hamstrings, Calves, Core",
@@ -754,7 +754,7 @@
     "hasAiTracking": true
   },
   {
-    "name": "Skull Crushers",
+    "name": "Dumbbell Skull Crushers",
     "category": "Upper Body",
     "primaryMuscles": "Triceps Brachii",
     "secondaryMuscles": "Anconeus, Forearms",
@@ -772,7 +772,7 @@
     "hasAiTracking": true
   },
   {
-    "name": "Tricep Extensions",
+    "name": "Dumbbell Tricep Extensions",
     "category": "Upper Body",
     "primaryMuscles": "Triceps Brachii",
     "secondaryMuscles": "Shoulders, Core",
@@ -786,6 +786,177 @@
       "Keep elbows pointed straight ahead and close to ears",
       "Brace core to avoid arching lower back",
       "Use strict elbow flexion/extension without swinging"
+    ],
+    "hasAiTracking": true
+  },
+  {
+    "name": "Kettlebell Swings",
+    "category": "Lower Body",
+    "primaryMuscles": "Gluteus Maximus, Hamstrings",
+    "secondaryMuscles": "Spinal Erectors, Core, Shoulders",
+    "equipment": "Kettlebell",
+    "difficulty": "Intermediate",
+    "movementType": "Compound",
+    "aiStatus": "Active",
+    "description": "Explosive hip-hinge kettlebell movement developing posterior-chain power, conditioning, and grip endurance.",
+    "instructions": "Hinge at the hips and hike the kettlebell between your legs. Snap hips forward explosively to float the kettlebell to chest height while bracing your core.",
+    "formCues": [
+      "Drive the swing with crisp hip extension rather than arm lifting",
+      "Maintain a neutral spine at the bottom of each hinge",
+      "Lock out knees and squeeze glutes at the top"
+    ],
+    "hasAiTracking": true
+  },
+  {
+    "name": "Dumbbell Reverse Lunges",
+    "category": "Lower Body",
+    "primaryMuscles": "Gluteus Maximus, Quadriceps",
+    "secondaryMuscles": "Hamstrings, Core",
+    "equipment": "Dumbbells",
+    "difficulty": "Beginner",
+    "movementType": "Compound",
+    "aiStatus": "Active",
+    "description": "Weighted stepping-back lunge holding dumbbells at your sides to load the glutes and quads with lower knee shear.",
+    "instructions": "Hold dumbbells at your sides. Step one foot back into a lunge until both knees approach 90 degrees, then drive through the front heel to return.",
+    "formCues": [
+      "Keep torso upright and core braced throughout",
+      "Track front knee aligned over middle toes"
+    ],
+    "hasAiTracking": true
+  },
+  {
+    "name": "Kettlebell Reverse Lunges",
+    "category": "Lower Body",
+    "primaryMuscles": "Gluteus Maximus, Quadriceps",
+    "secondaryMuscles": "Hamstrings, Core",
+    "equipment": "Kettlebell",
+    "difficulty": "Beginner",
+    "movementType": "Compound",
+    "aiStatus": "Active",
+    "description": "Joint-friendly stepping-back lunge holding a kettlebell in goblet or suitcase position for unilateral leg strength.",
+    "instructions": "Hold a kettlebell at chest height or by your side. Step one foot backward, lower under control, and drive up through the front heel.",
+    "formCues": [
+      "Keep chest tall and ribcage stacked over pelvis",
+      "Maintain balanced weight over front midfoot"
+    ],
+    "hasAiTracking": true
+  },
+  {
+    "name": "Dumbbell Walking Lunges",
+    "category": "Lower Body",
+    "primaryMuscles": "Quadriceps, Gluteus Maximus",
+    "secondaryMuscles": "Hamstrings, Calves, Core",
+    "equipment": "Dumbbells",
+    "difficulty": "Intermediate",
+    "movementType": "Compound",
+    "aiStatus": "Active",
+    "description": "Continuous weighted forward-stepping lunges holding dumbbells to challenge lower-body strength and gait stability.",
+    "instructions": "Hold dumbbells at your sides. Step forward into a controlled lunge and press directly into the next alternating step.",
+    "formCues": [
+      "Avoid rushing transitions between steps",
+      "Keep hips square and knees tracking over toes"
+    ],
+    "hasAiTracking": true
+  },
+  {
+    "name": "Kettlebell Walking Lunges",
+    "category": "Lower Body",
+    "primaryMuscles": "Quadriceps, Gluteus Maximus",
+    "secondaryMuscles": "Hamstrings, Calves, Core",
+    "equipment": "Kettlebell",
+    "difficulty": "Intermediate",
+    "movementType": "Compound",
+    "aiStatus": "Active",
+    "description": "Dynamic weighted forward walking lunges carrying a kettlebell in goblet or farmer position.",
+    "instructions": "Hold a kettlebell securely at your chest or side. Step forward smoothly from lunge to lunge while maintaining tall posture.",
+    "formCues": [
+      "Brace core tightly against rotational sway",
+      "Push evenly through front heel on each stride"
+    ],
+    "hasAiTracking": true
+  },
+  {
+    "name": "Bodyweight Bulgarian Split Squats",
+    "category": "Lower Body",
+    "primaryMuscles": "Quadriceps, Gluteus Maximus",
+    "secondaryMuscles": "Hamstrings, Adductors, Core",
+    "equipment": "Bodyweight",
+    "difficulty": "Beginner",
+    "movementType": "Compound",
+    "aiStatus": "Active",
+    "description": "Bodyweight rear-foot elevated split squat building single-leg strength, balance, and hip mobility without weights.",
+    "instructions": "Place rear foot on a bench behind you with hands on hips or at chest. Lower until front thigh nears parallel, then drive up through front heel.",
+    "formCues": [
+      "Keep front knee tracking cleanly over toes",
+      "Control the descent for 2 seconds"
+    ],
+    "hasAiTracking": true
+  },
+  {
+    "name": "Kettlebell Bulgarian Split Squats",
+    "category": "Lower Body",
+    "primaryMuscles": "Quadriceps, Gluteus Maximus",
+    "secondaryMuscles": "Hamstrings, Adductors, Core",
+    "equipment": "Kettlebell",
+    "difficulty": "Intermediate",
+    "movementType": "Compound",
+    "aiStatus": "Active",
+    "description": "Rear-foot elevated split squat loaded with a kettlebell at chest or hanging hand for unilateral leg hypertrophy.",
+    "instructions": "Hold a kettlebell at your chest or in one hand with rear foot resting on a bench. Descend until front thigh nears parallel, then press up through front heel.",
+    "formCues": [
+      "Keep torso tall without collapsing at the waist",
+      "Load mostly through the working front leg"
+    ],
+    "hasAiTracking": true
+  },
+  {
+    "name": "Kettlebell Tricep Extensions",
+    "category": "Upper Body",
+    "primaryMuscles": "Triceps Brachii",
+    "secondaryMuscles": "Shoulders, Core",
+    "equipment": "Kettlebell",
+    "difficulty": "Beginner",
+    "movementType": "Isolation",
+    "aiStatus": "Active",
+    "description": "Overhead kettlebell triceps extension gripping the bell by its horns or body to isolate the long head of the triceps.",
+    "instructions": "Press a single kettlebell overhead holding the sides of the horns. Keep elbows pointed forward, lower the bell behind your head, then extend cleanly.",
+    "formCues": [
+      "Keep elbows tucked inward rather than flaring",
+      "Brace abs and glutes so lower back stays neutral"
+    ],
+    "hasAiTracking": true
+  },
+  {
+    "name": "Dumbbell Calf Raises",
+    "category": "Lower Body",
+    "primaryMuscles": "Gastrocnemius, Soleus",
+    "secondaryMuscles": "Tibialis Posterior, Forearms",
+    "equipment": "Dumbbells",
+    "difficulty": "Beginner",
+    "movementType": "Isolation",
+    "aiStatus": "Active",
+    "description": "Standing weighted calf raise holding dumbbells to increase ankle plantarflexion load and calf hypertrophy.",
+    "instructions": "Hold dumbbells at your sides with balls of feet grounded or on a raised step. Rise high onto your toes, pause 1 second, and lower slowly.",
+    "formCues": [
+      "Avoid bouncing out of the bottom stretch",
+      "Press evenly across the ball of the big toe"
+    ],
+    "hasAiTracking": true
+  },
+  {
+    "name": "Kettlebell Calf Raises",
+    "category": "Lower Body",
+    "primaryMuscles": "Gastrocnemius, Soleus",
+    "secondaryMuscles": "Tibialis Posterior, Forearms",
+    "equipment": "Kettlebell",
+    "difficulty": "Beginner",
+    "movementType": "Isolation",
+    "aiStatus": "Active",
+    "description": "Weighted standing calf raise holding a kettlebell at your chest or side to progressively overload lower-leg strength.",
+    "instructions": "Hold a kettlebell at your chest or suitcase side. Drive onto the balls of your feet to full heel height, pause briefly, and lower under control.",
+    "formCues": [
+      "Maintain full range from deep stretch to peak contraction",
+      "Keep knees softly locked without swinging"
     ],
     "hasAiTracking": true
   }

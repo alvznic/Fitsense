@@ -364,10 +364,36 @@ export function isExerciseCompatibleWithEquipment(
     compactName.includes('chinup') ||
     compactName.includes('hanginglegraise');
 
+  const isExplicitlyNonDumbbell =
+    eq.includes('bodyweight') ||
+    eq.includes('kettlebell') ||
+    eq.includes('barbell') ||
+    eq.includes('band') ||
+    eq.includes('pull-up') ||
+    eq.includes('pull up') ||
+    compactName.includes('bodyweight') ||
+    compactName.includes('kettlebell') ||
+    compactName.includes('barbell') ||
+    compactName.includes('band');
+
+  const needsDumbbell =
+    eq.includes('dumbbell') ||
+    compactName.includes('dumbbell') ||
+    (!isExplicitlyNonDumbbell &&
+      (compactName.includes('bulgariansplitsquat') ||
+        compactName.includes('hammercurl') ||
+        compactName.includes('skullcrusher') ||
+        compactName.includes('tricepextension') ||
+        compactName.includes('tricepsextension')));
+
+  const needsKettlebell =
+    eq.includes('kettlebell') ||
+    (!needsDumbbell && (compactName.includes('kettlebell') || compactName.includes('goblet')));
+
   if (needsPullUpBar && !hasPullUpBar) return false;
   if (eq.includes('barbell') && !hasBarbell) return false;
-  if (eq.includes('dumbbell') && !hasDumbbell) return false;
-  if (eq.includes('kettlebell') && !hasKettlebell) return false;
+  if (needsDumbbell && !hasDumbbell) return false;
+  if (needsKettlebell && !hasKettlebell) return false;
   if (eq.includes('band') && !hasBand) return false;
 
   return true;
@@ -384,10 +410,22 @@ function isInjuryContraindicated(exerciseName: string, activeInjuries: string[])
 function getEquipmentGroup(equipment: string, name: string): string {
   const eq = (equipment || '').toLowerCase();
   const n = (name || '').toLowerCase();
-  if (eq.includes('dumbbell') || n.includes('dumbbell')) return 'dumbbell';
+  if (eq.includes('pull-up') || eq.includes('pull up') || n.includes('pull-up') || n.includes('pull up') || n.includes('hanging leg')) {
+    return 'pull_up_bar';
+  }
   if (eq.includes('barbell') || n.includes('barbell')) return 'barbell';
   if (eq.includes('kettlebell') || n.includes('kettlebell')) return 'kettlebell';
   if (eq.includes('band') || n.includes('band')) return 'band';
+  if (eq.includes('dumbbell') || n.includes('dumbbell')) return 'dumbbell';
+  if (eq.includes('bodyweight') || n.includes('bodyweight')) return 'bodyweight';
+  if (
+    n.includes('bulgarian') ||
+    n.includes('hammer curl') ||
+    n.includes('skull crusher') ||
+    n.includes('tricep extension')
+  ) {
+    return 'dumbbell';
+  }
   return 'bodyweight';
 }
 
