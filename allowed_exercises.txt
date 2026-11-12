@@ -52,6 +52,7 @@ LOWER BODY
 - Goblet Squats
 - Dumbbell Lunges
 - Bulgarian Split Squats
+- Dumbbell Deadlift
 - Dumbbell Romanian Deadlifts
 
 [Barbell]
@@ -66,6 +67,7 @@ LOWER BODY
 [Kettlebell]
 - Kettlebell Swings
 - Goblet Squats (Kettlebell)
+- Kettlebell Deadlift
 - Kettlebell Romanian Deadlift
 - Kettlebell Lunges
 

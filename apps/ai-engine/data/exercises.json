@@ -164,6 +164,10 @@
     "name": "Dumbbell Reverse Lunges"
   },
   {
+    "id": "dumbbell_deadlift",
+    "name": "Dumbbell Deadlift"
+  },
+  {
     "id": "dumbbell_romanian_deadlifts",
     "name": "Dumbbell Romanian Deadlifts"
   },
@@ -214,6 +218,10 @@
   {
     "id": "kettlebell_reverse_lunges",
     "name": "Kettlebell Reverse Lunges"
+  },
+  {
+    "id": "kettlebell_deadlift",
+    "name": "Kettlebell Deadlift"
   },
   {
     "id": "kettlebell_romanian_deadlift",

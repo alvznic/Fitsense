@@ -601,12 +601,12 @@ ${formattedCatalog}
       The user weighs ${userWeightKg} kg (~${Math.round(userWeightKg * 2.2)} lbs), has a fitness level of ${fitnessLevel}/5, and gender is ${gender}.
       You MUST specify a physiologically calibrated 'targetWeight' for EVERY exercise:
       - ${hasCustomDb
-        ? `Dumbbell Movements (STRICT OWNED WEIGHTS): The user ONLY owns these Dumbbell pair sizes: [${dbOwnedText}]. Assign ONLY weights from [${dbOwnedText}] (lighter owned pair for isolation raises/curls, heavier owned pair for presses/rows/lunges). NEVER invent weights outside [${dbOwnedText}].`
-        : `Dumbbell Isolation (e.g. Dumbbell Lateral Raises, Dumbbell Bicep Curls, Dumbbell Hammer Curls, Dumbbell Skull Crushers, Dumbbell Tricep Extensions): '${dbIsoKg} kg (${dbIsoLbs} lbs)' per hand. (NEVER suggest heavy weight or bodyweight!).\n      - Dumbbell Compound (e.g. Dumbbell Shoulder Press, Dumbbell Bench Press, Dumbbell Forward Lunges, Dumbbell Rows, Dumbbell Pullover, Dumbbell Goblet Squats): '${dbCmpKg} kg (${dbCmpLbs} lbs)' per hand.`}
+        ? `Dumbbell Movements (STRICT OWNED WEIGHTS): The user ONLY owns these Dumbbell pair sizes: [${dbOwnedText}]. Assign ONLY weights from [${dbOwnedText}] (lighter owned pair for isolation raises/curls, heavier owned pair for presses/rows/lunges/deadlifts). NEVER invent weights outside [${dbOwnedText}].`
+        : `Dumbbell Isolation (e.g. Dumbbell Lateral Raises, Dumbbell Bicep Curls, Dumbbell Hammer Curls, Dumbbell Skull Crushers, Dumbbell Tricep Extensions): '${dbIsoKg} kg (${dbIsoLbs} lbs)' per hand. (NEVER suggest heavy weight or bodyweight!).\n      - Dumbbell Compound (e.g. Dumbbell Shoulder Press, Dumbbell Bench Press, Dumbbell Forward Lunges, Dumbbell Rows, Dumbbell Pullover, Dumbbell Goblet Squats, Dumbbell Deadlift, Dumbbell Romanian Deadlifts): '${dbCmpKg} kg (${dbCmpLbs} lbs)' per hand.`}
       - Barbell Compound (e.g. Barbell Back Squat, Barbell Bench Press, Barbell Deadlift, Barbell Bent Over Row, Barbell Overhead Press, Barbell Romanian Deadlift): '${bbCmpKg} kg (${bbCmpLbs} lbs)'.
       - ${hasCustomKb
-        ? `Kettlebell Movements (STRICT OWNED WEIGHTS): The user ONLY owns these Kettlebell sizes: [${kbOwnedText}]. You MUST pick 'targetWeight' STRICTLY from [${kbOwnedText}] (use heavier owned size for Goblet Squats Kettlebell, Kettlebell Swings, and Kettlebell Romanian Deadlift; moderate owned size for Kettlebell Rows, Kettlebell Forward Lunges, and Kettlebell Bulgarian Split Squats; lighter owned size for Kettlebell Overhead Press, Kettlebell Tricep Extensions, and Kettlebell Russian Twists). NEVER output unowned formula weights if they are not in [${kbOwnedText}].`
-        : `Kettlebell Movements (e.g. Goblet Squats Kettlebell, Kettlebell Overhead Press, Kettlebell Forward Lunges, Kettlebell Rows, Kettlebell Romanian Deadlift): '${kbCmpKg} kg (${kbCmpLbs} lbs)'. Core/twists: '${Math.max(4, Math.round(kbCmpKg * 0.6))} kg (${Math.max(10, Math.round(kbCmpKg * 0.6 * 2.2))} lbs)'.`}
+        ? `Kettlebell Movements (STRICT OWNED WEIGHTS): The user ONLY owns these Kettlebell sizes: [${kbOwnedText}]. You MUST pick 'targetWeight' STRICTLY from [${kbOwnedText}] (use heavier owned size for Goblet Squats Kettlebell, Kettlebell Swings, Kettlebell Deadlift, and Kettlebell Romanian Deadlift; moderate owned size for Kettlebell Rows, Kettlebell Forward Lunges, and Kettlebell Bulgarian Split Squats; lighter owned size for Kettlebell Overhead Press, Kettlebell Tricep Extensions, and Kettlebell Russian Twists). NEVER output unowned formula weights if they are not in [${kbOwnedText}].`
+        : `Kettlebell Movements (e.g. Goblet Squats Kettlebell, Kettlebell Overhead Press, Kettlebell Forward Lunges, Kettlebell Rows, Kettlebell Deadlift, Kettlebell Romanian Deadlift): '${kbCmpKg} kg (${kbCmpLbs} lbs)'. Core/twists: '${Math.max(4, Math.round(kbCmpKg * 0.6))} kg (${Math.max(10, Math.round(kbCmpKg * 0.6 * 2.2))} lbs)'.`}
       - Resistance Band Isolation: Output 'Light Band' or 'Medium Band'.
       - Resistance Band Compound: Output 'Medium Band' or 'Heavy Band'.
       - Bodyweight Movements: Output 'Bodyweight'.
@@ -826,13 +826,13 @@ ${formattedCatalog}
         ],
         deadlift: [
           ...(hasBarbells ? ['barbelldeadlift', 'barbellromaniandeadlift'] : []),
-          ...(hasKettlebells ? ['kettlebellromaniandeadlift'] : []),
-          ...(hasDumbbells ? ['dumbbellromaniandeadlift'] : []),
+          ...(hasDumbbells ? ['dumbbelldeadlift', 'dumbbellromaniandeadlift'] : []),
+          ...(hasKettlebells ? ['kettlebelldeadlift', 'kettlebellromaniandeadlift'] : []),
         ],
         romaniandeadlift: [
-          ...(hasKettlebells ? ['kettlebellromaniandeadlift'] : []),
-          ...(hasDumbbells ? ['dumbbellromaniandeadlift'] : []),
-          ...(hasBarbells ? ['barbellromaniandeadlift'] : []),
+          ...(hasKettlebells ? ['kettlebellromaniandeadlift', 'kettlebelldeadlift'] : []),
+          ...(hasDumbbells ? ['dumbbellromaniandeadlift', 'dumbbelldeadlift'] : []),
+          ...(hasBarbells ? ['barbellromaniandeadlift', 'barbelldeadlift'] : []),
         ],
         row: [
           ...(hasKettlebells ? ['kettlebellrow'] : []),

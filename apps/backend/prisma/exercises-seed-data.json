@@ -322,6 +322,20 @@
     "hasAiTracking": true
   },
   {
+    "name": "Dumbbell Deadlift",
+    "category": "Lower Body",
+    "primaryMuscles": "Gluteus Maximus, Hamstrings, Quadriceps, Spinal Erectors",
+    "secondaryMuscles": "Lats, Forearms, Traps, Core",
+    "equipment": "Dumbbells",
+    "difficulty": "Intermediate",
+    "movementType": "Compound",
+    "aiStatus": "Active",
+    "description": "Full-depth conventional deadlift using dual dumbbells at the sides or in front, targeting posterior chain with natural wrist freedom.",
+    "instructions": "Place dumbbells on the floor outside your feet or hold at your sides. Hinge at hips and bend knees until dumbbells touch or hover just above mid-shin. Keep chest tall and spine flat, then drive through heels to full standing lockout.",
+    "formCues": [],
+    "hasAiTracking": true
+  },
+  {
     "name": "Dumbbell Hammer Curls",
     "category": "Upper Body",
     "primaryMuscles": "Brachialis, Brachioradialis",
@@ -430,6 +444,20 @@
     "aiStatus": "Active",
     "description": "Hip hinge movement utilizing kettlebell center of mass to teach hamstring loading with low spinal torque.",
     "instructions": "Hold kettlebell handle between feet. Push hips back with straight spine, lowering bell below knees, then squeeze glutes to stand.",
+    "formCues": [],
+    "hasAiTracking": true
+  },
+  {
+    "name": "Kettlebell Deadlift",
+    "category": "Lower Body",
+    "primaryMuscles": "Gluteus Maximus, Hamstrings, Quadriceps, Spinal Erectors",
+    "secondaryMuscles": "Lats, Forearms, Core",
+    "equipment": "Kettlebell",
+    "difficulty": "Beginner",
+    "movementType": "Compound",
+    "aiStatus": "Active",
+    "description": "Essential foundational deadlift performed with a kettlebell directly between the feet, teaching strict hip-hinge mechanics and posterior chain engagement.",
+    "instructions": "Stand directly over the kettlebell with feet shoulder-width apart. Hinge deeply at hips with soft knees, reach down with straight arms, and grip the horn. Brace core, engage lats, and drive feet through floor to full standing lockout.",
     "formCues": [],
     "hasAiTracking": true
   },

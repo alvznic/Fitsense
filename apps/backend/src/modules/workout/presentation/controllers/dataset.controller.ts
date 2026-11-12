@@ -130,6 +130,12 @@ export class DatasetController {
     if (safeExercise === 'barbell_deadlift' || safeExercise === 'deadlift') {
       exerciseAliases.push('barbell_deadlift', 'deadlift');
     }
+    if (safeExercise === 'dumbbell_deadlift' || safeExercise === 'dumbbelldeadlift') {
+      exerciseAliases.push('dumbbell_deadlift', 'dumbbelldeadlift');
+    }
+    if (safeExercise === 'kettlebell_deadlift' || safeExercise === 'kettlebelldeadlift') {
+      exerciseAliases.push('kettlebell_deadlift', 'kettlebelldeadlift');
+    }
     if (safeExercise === 'barbell_romanian_deadlift' || safeExercise === 'romanian_deadlift') {
       exerciseAliases.push('barbell_romanian_deadlift', 'romanian_deadlift');
     }

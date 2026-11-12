@@ -42,6 +42,10 @@ LEGACY_EXERCISE_ID_MAP: Dict[str, str] = {
     "4": "barbell_deadlift",
     "deadlift": "barbell_deadlift",
     "deadlifts": "barbell_deadlift",
+    "dumbbelldeadlift": "dumbbell_deadlift",
+    "dumbbelldeadlifts": "dumbbell_deadlift",
+    "kettlebelldeadlift": "kettlebell_deadlift",
+    "kettlebelldeadlifts": "kettlebell_deadlift",
     "romanian_deadlift": "barbell_romanian_deadlift",
     "6": "bodyweight_push_ups",
     "push_up": "bodyweight_push_ups",
@@ -161,6 +165,10 @@ def canonicalize_exercise_id(exercise_id: str, exercise_name: str = "") -> str:
             return "kettlebell_romanian_deadlift"
         return "barbell_romanian_deadlift"
     if "deadlift" in combined:
+        if "dumbbell" in combined:
+            return "dumbbell_deadlift"
+        if "kettlebell" in combined:
+            return "kettlebell_deadlift"
         return "barbell_deadlift"
     if "bulgarian" in combined:
         return "dumbbell_bulgarian_split_squats"

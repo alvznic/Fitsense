@@ -499,6 +499,71 @@ export const EXERCISE_CATALOG: Record<string, ExerciseDetail> = {
     themeColor: '#10B981',
   },
 
+  dumbbell_deadlift: {
+    id: 'dumbbell_deadlift',
+    name: 'Dumbbell Deadlift',
+    category: 'Strength',
+    equipment: 'Dumbbells',
+    difficulty: 'Intermediate',
+    targetMuscle: 'Posterior Chain, Glutes, Hamstrings, Back',
+    primaryMuscles: 'Gluteus Maximus, Hamstrings, Spinal Erectors',
+    secondaryMuscles: 'Quadriceps, Latissimus Dorsi, Forearms, Core',
+    imageUrl: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=800&auto=format&fit=crop&q=80',
+    description: 'Full-depth conventional deadlift using dual dumbbells, targeting posterior chain horsepower with natural wrist freedom.',
+    instructions: [
+      'Stand tall with feet hip-to-shoulder width apart holding dumbbells alongside outer thighs.',
+      'Hinge hips backward with soft knees and a flat back, lowering dumbbells toward mid-shin.',
+      'Keep chest elevated and lats engaged throughout the descent.',
+      'Drive powerfully through your heels and squeeze glutes to return to full standing lockout.',
+    ],
+    formCues: [
+      'Keep dumbbells tracking close along the outer thighs and shins',
+      'Maintain a neutral flat spine without curving the lower back',
+      'Hinge at hips first before allowing knees to bend naturally',
+      'Lock hips fully at the peak without arching lower back',
+    ],
+    commonMistakes: [
+      { name: 'Lower Back Rounding', description: 'Allowing lumbar flexion under weight instead of hinging hips.', severity: 'High' },
+      { name: 'Weights Drifting Outward', description: 'Allowing dumbbells to drift away from the legs, increasing lumbar torque.', severity: 'High' },
+      { name: 'Hyperextending Spine', description: 'Over-leaning backward at the top of the repetition.', severity: 'Medium' },
+    ],
+    trackingPoints: 'Lumbar curvature, dumbbell distance from shins, hip hinge synchronization',
+    modelId: 'barbell_deadlift',
+    themeColor: '#10B981',
+  },
+
+  kettlebell_deadlift: {
+    id: 'kettlebell_deadlift',
+    name: 'Kettlebell Deadlift',
+    category: 'Strength',
+    equipment: 'Kettlebell',
+    difficulty: 'Beginner',
+    targetMuscle: 'Posterior Chain, Glutes, Hamstrings, Back',
+    primaryMuscles: 'Gluteus Maximus, Hamstrings, Spinal Erectors',
+    secondaryMuscles: 'Quadriceps, Latissimus Dorsi, Forearms, Core',
+    imageUrl: 'https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?w=800&auto=format&fit=crop&q=80',
+    description: 'Essential foundational deadlift performed with a kettlebell directly between the feet, teaching strict hip-hinge mechanics.',
+    instructions: [
+      'Stand directly straddling the kettlebell with feet shoulder-width apart.',
+      'Hinge deeply at hips with soft knees, reach down with straight arms, and grip the horn.',
+      'Brace core, pack lats back and down, and lock spine into neutral alignment.',
+      'Drive feet through the floor, extending knees and hips simultaneously to stand tall.',
+    ],
+    formCues: [
+      'Keep kettlebell centered directly under your center of mass',
+      'Pack lats into your back pockets before lifting the bell off the floor',
+      'Drive through the heels and finish tall with glute contraction',
+      'Lower under control by hinging hips back along the exact same path',
+    ],
+    commonMistakes: [
+      { name: 'Squatting Instead of Hinging', description: 'Dropping hips too low into a knee-dominant squat rather than a hip hinge.', severity: 'Medium' },
+      { name: 'Spinal Flexion', description: 'Curving the back when reaching for the handle from the floor.', severity: 'High' },
+    ],
+    trackingPoints: 'Hip hinge depth, spinal neutrality, knee-hip extension timing',
+    modelId: 'barbell_deadlift',
+    themeColor: '#10B981',
+  },
+
   barbell_bench_press: {
     id: 'barbell_bench_press',
     name: 'Barbell Bench Press',
@@ -1142,7 +1207,17 @@ export const getExerciseAliases = (nameOrId: string = ''): string[] => {
   }
   if (norm.includes('deadlift')) {
     if (norm.includes('kettlebell')) {
-      ['kettlebell_romanian_deadlift', 'kettlebellromaniandeadlift', 'Kettlebell Romanian Deadlift'].forEach((a) => aliases.add(a));
+      if (norm.includes('romanian')) {
+        ['kettlebell_romanian_deadlift', 'kettlebellromaniandeadlift', 'Kettlebell Romanian Deadlift'].forEach((a) => aliases.add(a));
+      } else {
+        ['kettlebell_deadlift', 'kettlebelldeadlift', 'Kettlebell Deadlift', 'kettlebell_romanian_deadlift', 'kettlebellromaniandeadlift'].forEach((a) => aliases.add(a));
+      }
+    } else if (norm.includes('dumbbell')) {
+      if (norm.includes('romanian')) {
+        ['dumbbell_romanian_deadlifts', 'dumbbellromaniandeadlift', 'Dumbbell Romanian Deadlifts'].forEach((a) => aliases.add(a));
+      } else {
+        ['dumbbell_deadlift', 'dumbbelldeadlift', 'Dumbbell Deadlift'].forEach((a) => aliases.add(a));
+      }
     } else {
       ['4', 'barbell_deadlift', 'deadlift', 'deadlifts', 'barbelldeadlift', 'Barbell Deadlift', 'Deadlift'].forEach((a) => aliases.add(a));
     }
@@ -1385,6 +1460,22 @@ const DATASET_DEFAULT_VIDEOS: Record<string, { url: string; label: string }> = {
     label: 'Good Form',
   },
   deadlift: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791880332/fitsense_datasets/deadlift/good_form/video_1791880331397.mp4',
+    label: 'Good Form',
+  },
+  dumbbelldeadlift: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791880332/fitsense_datasets/deadlift/good_form/video_1791880331397.mp4',
+    label: 'Good Form',
+  },
+  dumbbell_deadlift: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791880332/fitsense_datasets/deadlift/good_form/video_1791880331397.mp4',
+    label: 'Good Form',
+  },
+  kettlebelldeadlift: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791880332/fitsense_datasets/deadlift/good_form/video_1791880331397.mp4',
+    label: 'Good Form',
+  },
+  kettlebell_deadlift: {
     url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791880332/fitsense_datasets/deadlift/good_form/video_1791880331397.mp4',
     label: 'Good Form',
   },
@@ -1710,7 +1801,13 @@ function getBaseExerciseDetails(nameOrId: string = ''): ExerciseDetail {
   }
 
   if (norm.includes('kettlebell') && (norm.includes('deadlift') || norm.includes('romanian'))) {
-    return EXERCISE_CATALOG.kettlebell_romanian_deadlift;
+    if (norm.includes('romanian')) {
+      return EXERCISE_CATALOG.kettlebell_romanian_deadlift;
+    }
+    return EXERCISE_CATALOG.kettlebell_deadlift || EXERCISE_CATALOG.kettlebell_romanian_deadlift;
+  }
+  if (norm.includes('dumbbell') && norm.includes('deadlift')) {
+    return EXERCISE_CATALOG.dumbbell_deadlift;
   }
   if (norm.includes('deadlift')) {
     return EXERCISE_CATALOG.barbell_deadlift;

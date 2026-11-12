@@ -100,6 +100,10 @@ const EXERCISE_ALIASES: Record<string, string> = {
   barbelloverheadpress: 'Barbell Overhead Press',
   deadlift: 'Barbell Deadlift',
   barbelldeadlift: 'Barbell Deadlift',
+  dumbbelldeadlift: 'Dumbbell Deadlift',
+  dumbbelldeadlifts: 'Dumbbell Deadlift',
+  kettlebelldeadlift: 'Kettlebell Deadlift',
+  kettlebelldeadlifts: 'Kettlebell Deadlift',
   romaniandeadlift: 'Barbell Romanian Deadlift',
   barbellromaniandeadlift: 'Barbell Romanian Deadlift',
   dumbbellromaniandeadlift: 'Dumbbell Romanian Deadlifts',
@@ -280,6 +284,8 @@ function getCanonicalExerciseName(name: string): string {
   if (key.includes('dumbbellromaniandeadlift')) return 'Dumbbell Romanian Deadlifts';
   if (key.includes('kettlebellromaniandeadlift')) return 'Kettlebell Romanian Deadlift';
   if (key.includes('barbellromaniandeadlift') || key === 'romaniandeadlift' || key === 'romaniandeadlifts') return 'Barbell Romanian Deadlift';
+  if (key.includes('dumbbelldeadlift')) return 'Dumbbell Deadlift';
+  if (key.includes('kettlebelldeadlift')) return 'Kettlebell Deadlift';
   if (key.includes('barbelldeadlift') || key === 'deadlift' || key === 'deadlifts') return 'Barbell Deadlift';
 
   // Specific Squats

@@ -119,6 +119,8 @@ const FALLBACK_EXERCISES: ExerciseItem[] = [
   { id: 'barbell_romanian_deadlift', name: 'Barbell Romanian Deadlift', category: 'Strength', targetMuscle: 'Hamstrings & Glutes', equipment: 'Barbell', aiStatus: 'Active' },
   { id: 'dumbbell_romanian_deadlifts', name: 'Dumbbell Romanian Deadlifts', category: 'Strength', targetMuscle: 'Hamstrings & Glutes', equipment: 'Dumbbells', aiStatus: 'Active' },
   { id: 'kettlebell_romanian_deadlift', name: 'Kettlebell Romanian Deadlift', category: 'Strength', targetMuscle: 'Hamstrings & Glutes', equipment: 'Kettlebell', aiStatus: 'Active' },
+  { id: 'dumbbell_deadlift', name: 'Dumbbell Deadlift', category: 'Strength', targetMuscle: 'Hamstrings & Glutes', equipment: 'Dumbbells', aiStatus: 'Active' },
+  { id: 'kettlebell_deadlift', name: 'Kettlebell Deadlift', category: 'Strength', targetMuscle: 'Hamstrings & Glutes', equipment: 'Kettlebell', aiStatus: 'Active' },
 ];
 
 const INITIAL_DATASETS: DatasetItem[] = [];
@@ -200,6 +202,8 @@ export const getCanonicalExerciseName = (str: string = ''): string => {
   if (norm.includes('dumbbellromaniandeadlift')) return 'Dumbbell Romanian Deadlifts';
   if (norm.includes('kettlebellromaniandeadlift')) return 'Kettlebell Romanian Deadlift';
   if (norm.includes('barbellromaniandeadlift') || norm === 'romaniandeadlift' || norm === 'romaniandeadlifts') return 'Barbell Romanian Deadlift';
+  if (norm.includes('dumbbelldeadlift')) return 'Dumbbell Deadlift';
+  if (norm.includes('kettlebelldeadlift')) return 'Kettlebell Deadlift';
 
   // Specific Squats
   if (norm.includes('barbellbacksquat')) return 'Barbell Back Squat';
@@ -291,6 +295,8 @@ export const getCanonicalExerciseId = (str: string = ''): string => {
   if (norm.includes('dumbbellromaniandeadlift')) return 'dumbbell_romanian_deadlifts';
   if (norm.includes('kettlebellromaniandeadlift')) return 'kettlebell_romanian_deadlift';
   if (norm.includes('barbellromaniandeadlift') || norm === 'romaniandeadlift' || norm === 'romaniandeadlifts') return 'barbell_romanian_deadlift';
+  if (norm.includes('dumbbelldeadlift')) return 'dumbbell_deadlift';
+  if (norm.includes('kettlebelldeadlift')) return 'kettlebell_deadlift';
 
   // Specific Squats
   if (norm.includes('barbellbacksquat')) return 'barbell_back_squat';
@@ -369,6 +375,10 @@ const LEGACY_DATASET_EXERCISE_REMAP: Record<string, { id: string; name: string }
   lateral_raises: { id: 'dumbbell_lateral_raises', name: 'Dumbbell Lateral Raises' },
   shoulder_press: { id: 'dumbbell_shoulder_press', name: 'Dumbbell Shoulder Press' },
   deadlift: { id: 'barbell_deadlift', name: 'Barbell Deadlift' },
+  dumbbell_deadlift: { id: 'dumbbell_deadlift', name: 'Dumbbell Deadlift' },
+  dumbbelldeadlift: { id: 'dumbbell_deadlift', name: 'Dumbbell Deadlift' },
+  kettlebell_deadlift: { id: 'kettlebell_deadlift', name: 'Kettlebell Deadlift' },
+  kettlebelldeadlift: { id: 'kettlebell_deadlift', name: 'Kettlebell Deadlift' },
   squat: { id: 'bodyweight_squats', name: 'Bodyweight Squats' },
   squats: { id: 'bodyweight_squats', name: 'Bodyweight Squats' },
   push_ups: { id: 'bodyweight_push_ups', name: 'Bodyweight Push-Ups' },
