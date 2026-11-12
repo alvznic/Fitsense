@@ -126,6 +126,18 @@ export const TRAINED_VIOLATIONS_MAP: Record<string, TrainedViolationInfo> = {
     title: 'Form Breakdown',
     feedback: 'Bad form detected!',
   },
+  back_rounded: {
+    title: 'Rounded Lower Back',
+    feedback: 'Keep your chest up and back flat! Avoid rounding your spine.',
+  },
+  knees_locking: {
+    title: 'Hips Shooting Up Early',
+    feedback: "Extend your hips and knees together! Don't shoot hips up early.",
+  },
+  hyperextending_back: {
+    title: 'Hyperextending Lower Back',
+    feedback: 'Stand tall at lockout! Avoid leaning backwards at the top.',
+  },
 };
 
 // Shared labels (such as incomplete_rep, too_fast, swinging_body, bent_arms) vary per exercise module.
@@ -181,6 +193,13 @@ const EXERCISE_VIOLATION_CUES: Record<string, Record<string, string>> = {
     not_low_enough: 'Squat deeper! Try to break parallel.',
     dummy_bad_form: 'Bad form detected!',
   },
+  deadlift: {
+    back_rounded: 'Keep your chest up and back flat! Avoid rounding your spine.',
+    knees_locking: "Extend your hips and knees together! Don't shoot hips up early.",
+    hyperextending_back: 'Stand tall at lockout! Avoid leaning backwards at the top.',
+    too_fast: 'Control the descent! Do not bounce or drop the barbell.',
+    incomplete_rep: 'Stand all the way up to full hip and knee lockout!',
+  },
 };
 
 function resolveExerciseFamily(exerciseNameOrId: string = ''): string {
@@ -191,6 +210,7 @@ function resolveExerciseFamily(exerciseNameOrId: string = ''): string {
   if (norm.includes('shrug')) return 'dumbbell_shrugs';
   if (norm.includes('calf raise')) return 'calf_raises';
   if (norm.includes('squat')) return 'squats';
+  if (norm.includes('deadlift')) return 'deadlift';
   return '';
 }
 
