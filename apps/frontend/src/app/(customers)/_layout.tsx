@@ -1,6 +1,43 @@
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
+import * as Notifications from 'expo-notifications';
+import { useEffect } from 'react';
+import { AppState, DeviceEventEmitter, Platform } from 'react-native';
+import { syncWorkoutReminders } from '../../services/workoutReminders';
 
 export default function CustomersLayout() {
+  const router = useRouter();
+
+  // Keep device notifications aligned with the user's training days and logged sessions.
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+
+    syncWorkoutReminders();
+
+    const appStateSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') syncWorkoutReminders();
+    });
+    // A saved session cancels today's pending follow-up; a profile edit can change training days.
+    const sessionSub = DeviceEventEmitter.addListener('WORKOUTS_UPDATED', () => {
+      syncWorkoutReminders();
+    });
+    const profileSub = DeviceEventEmitter.addListener('profile_updated', () => {
+      syncWorkoutReminders();
+    });
+    const tapSub = Notifications.addNotificationResponseReceivedListener((response) => {
+      const route = response.notification.request.content.data?.route;
+      if (route === 'workouts') {
+        router.navigate('/(customers)/(tabs)/workouts');
+      }
+    });
+
+    return () => {
+      appStateSub.remove();
+      sessionSub.remove();
+      profileSub.remove();
+      tapSub.remove();
+    };
+  }, [router]);
+
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

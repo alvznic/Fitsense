@@ -9,6 +9,7 @@ const SHARED_UNSCOPED_CACHE_KEYS = [
   '@fitsense_body_scans_v1_guest',
   '@fitsense_onboarding_draft_v1',
   '@fitsense_workout_completed_sets_v1',
+  '@fitsense_workout_reminder_prefs_v1',
 ];
 
 export const saveAuthToken = async (token: string) => {

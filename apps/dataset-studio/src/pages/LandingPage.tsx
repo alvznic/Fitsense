@@ -712,11 +712,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       try {
         sessionStorage.setItem(
           'fitsense_active_plan_notice',
-          `Welcome back! You already have an active FitSense Pro ${
-            customerSub?.tier === 'YEARLY' ? 'Yearly' : 'Monthly'
+          `Welcome back! You already have an active FitSense Pro ${customerSub?.tier === 'YEARLY' ? 'Yearly' : 'Monthly'
           } plan (${customerSub?.daysRemaining || 30} days remaining). Redirected to your dashboard.`
         );
-      } catch {}
+      } catch { }
       if (onNavigateToCustomer) {
         onNavigateToCustomer();
       } else {
@@ -730,11 +729,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       try {
         sessionStorage.setItem(
           'fitsense_active_plan_notice',
-          `Welcome back! You already have an active FitSense Pro ${
-            existingSub.tier === 'YEARLY' ? 'Yearly' : 'Monthly'
+          `Welcome back! You already have an active FitSense Pro ${existingSub.tier === 'YEARLY' ? 'Yearly' : 'Monthly'
           } plan (${existingSub.daysRemaining} days remaining). Redirected to your dashboard.`
         );
-      } catch {}
+      } catch { }
       if (onNavigateToCustomer) {
         onNavigateToCustomer();
       } else {
@@ -912,18 +910,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   onClick={onNavigateToCustomer}
                   title="Go to Customer Dashboard"
                   aria-label="Go to Customer Dashboard"
-                  className={`flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border transition-all cursor-pointer select-none ${
-                    isDark
-                      ? 'bg-white/[0.08] hover:bg-white/[0.14] border-white/20 text-white shadow-sm'
-                      : 'bg-white hover:bg-slate-50 border-slate-300 text-slate-800 shadow-xs'
-                  }`}
+                  className={`flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full border transition-all cursor-pointer select-none ${isDark
+                    ? 'bg-white/[0.08] hover:bg-white/[0.14] border-white/20 text-white shadow-sm'
+                    : 'bg-white hover:bg-slate-50 border-slate-300 text-slate-800 shadow-xs'
+                    }`}
                 >
                   <div className="relative w-8 h-8 rounded-full bg-gradient-to-br from-[#8B0000] to-red-700 text-white font-extrabold text-xs flex items-center justify-center shrink-0 border border-white/30">
                     <span>{customerInitials}</span>
                     <span
-                      className={`absolute bottom-0 right-0 w-2 h-2 rounded-full border border-[#0F172A] ${
-                        customerIsPaid ? 'bg-emerald-400' : 'bg-blue-400'
-                      }`}
+                      className={`absolute bottom-0 right-0 w-2 h-2 rounded-full border border-[#0F172A] ${customerIsPaid ? 'bg-emerald-400' : 'bg-blue-400'
+                        }`}
                     />
                   </div>
                   <div className="text-left hidden sm:block">
@@ -937,16 +933,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 <a
                   href="#login"
                   onClick={handleLoginClick}
-                  className={`group min-h-[38px] px-3.5 py-1.5 rounded-xl font-semibold text-xs tracking-wide inline-flex items-center gap-1.5 border transition-all duration-200 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E] ${
-                    isDark
-                      ? 'bg-[#C8102E]/25 hover:bg-[#C8102E] text-white border-[#EF4444]/55 hover:border-[#C8102E] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.25),0_0_20px_-6px_rgba(200,16,46,0.45)]'
-                      : 'bg-[#C8102E] hover:bg-[#a80d26] text-white border-[#C8102E] shadow-sm'
-                  }`}
+                  className={`group min-h-[38px] px-3.5 py-1.5 rounded-xl font-semibold text-xs tracking-wide inline-flex items-center gap-1.5 border transition-all duration-200 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E] ${isDark
+                    ? 'bg-[#C8102E]/25 hover:bg-[#C8102E] text-white border-[#EF4444]/55 hover:border-[#C8102E] shadow-[inset_0_1px_0_0_rgba(255,255,255,0.25),0_0_20px_-6px_rgba(200,16,46,0.45)]'
+                    : 'bg-[#C8102E] hover:bg-[#a80d26] text-white border-[#C8102E] shadow-sm'
+                    }`}
                 >
                   <LogIn
-                    className={`w-3.5 h-3.5 transition-colors ${
-                      isDark ? 'text-[#F87171] group-hover:text-white' : 'text-white'
-                    }`}
+                    className={`w-3.5 h-3.5 transition-colors ${isDark ? 'text-[#F87171] group-hover:text-white' : 'text-white'
+                      }`}
                   />
                   <span>Log In</span>
                 </a>
@@ -1024,19 +1018,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       setMobileMenuOpen(false);
                       onNavigateToCustomer?.();
                     }}
-                    className={`min-h-[44px] w-full px-4 py-2 rounded-xl flex items-center justify-between border transition-all cursor-pointer ${
-                      isDark
-                        ? 'bg-white/10 hover:bg-white/15 border-white/20 text-white'
-                        : 'bg-white hover:bg-slate-50 border-slate-300 text-slate-900'
-                    }`}
+                    className={`min-h-[44px] w-full px-4 py-2 rounded-xl flex items-center justify-between border transition-all cursor-pointer ${isDark
+                      ? 'bg-white/10 hover:bg-white/15 border-white/20 text-white'
+                      : 'bg-white hover:bg-slate-50 border-slate-300 text-slate-900'
+                      }`}
                   >
                     <div className="flex items-center gap-2.5">
                       <div className="relative w-7 h-7 rounded-full bg-gradient-to-br from-[#8B0000] to-red-700 text-white font-extrabold text-xs flex items-center justify-center shrink-0 border border-white/30">
                         <span>{customerInitials}</span>
                         <span
-                          className={`absolute bottom-0 right-0 w-2 h-2 rounded-full border border-[#0F172A] ${
-                            customerIsPaid ? 'bg-emerald-400' : 'bg-blue-400'
-                          }`}
+                          className={`absolute bottom-0 right-0 w-2 h-2 rounded-full border border-[#0F172A] ${customerIsPaid ? 'bg-emerald-400' : 'bg-blue-400'
+                            }`}
                         />
                       </div>
                       <div className="text-left">
@@ -2415,15 +2407,22 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             : 'bg-white border-slate-200'
             }`}
         >
+          <div
+            className="pointer-events-none select-none absolute top-1/3 left-1/2 -translate-x-1/2 w-[620px] h-[420px] rounded-full blur-[140px] opacity-[0.14] bg-[#C8102E]"
+            aria-hidden="true"
+          />
+
           <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <RevealBlock className="text-center mb-12">
-              <div className="flex justify-center mb-2">
+            <RevealBlock className="text-center mb-12 lg:mb-14">
+              <div className="flex justify-center mb-3">
                 <span
-                  className={`inline-flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider ${isDark ? 'text-[#F87171]' : 'text-[#C8102E]'
+                  className={`inline-flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider px-3 py-1 rounded-full border ${isDark
+                    ? 'bg-[#C8102E]/15 text-[#F87171] border-[#C8102E]/30'
+                    : 'bg-red-50 text-[#C8102E] border-red-200'
                     }`}
                 >
                   <span className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse" />
-                  <span>Simple Transparent Pricing - All Access</span>
+                  <span>Choose Your Plan</span>
                 </span>
               </div>
               <h2
@@ -2433,7 +2432,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 Start Free. <span className={isDark ? 'text-[#EF4444]' : 'text-[#C8102E]'}>Unlock Everything.</span>
               </h2>
               <p
-                className={`text-sm sm:text-base mt-3 max-w-2xl mx-auto ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
+                className={`text-sm sm:text-base mt-3 max-w-2xl mx-auto leading-relaxed ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
                   }`}
               >
                 Every subscription and free trial grants 100% unrestricted access to real-time AI camera tracking, customized workout routines, and performance analytics. Choose the rhythm that fits your goals.
@@ -2442,23 +2441,30 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               {/* Active Subscription Banner for Logged-In Customers */}
               {currentUser && currentUser.role === 'CUSTOMER' && isAlreadySubscribed && customerSub && (
                 <div
-                  className={`mt-8 max-w-2xl mx-auto p-4 sm:p-5 rounded-2xl border text-left flex flex-col sm:flex-row items-center justify-between gap-4 transition-colors ${
-                    isDark
-                      ? 'bg-emerald-950/25 border-emerald-500/30 text-white'
-                      : 'bg-emerald-50/90 border-emerald-200 text-zinc-900 shadow-sm'
-                  }`}
+                  className={`mt-8 max-w-2xl mx-auto p-4 sm:p-5 rounded-2xl border text-left flex flex-col sm:flex-row items-center justify-between gap-4 transition-colors ${isDark
+                    ? 'bg-emerald-950/30 border-emerald-500/35 text-white'
+                    : 'bg-emerald-50 border-emerald-200 text-[#0F172A] shadow-sm'
+                    }`}
                 >
-                  <div className="flex items-center gap-3">
-                    <span className="p-2.5 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shrink-0">
+                  <div className="flex items-center gap-3.5">
+                    <span
+                      className={`p-2.5 rounded-xl border shrink-0 ${isDark
+                        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                        : 'bg-white text-emerald-700 border-emerald-200'
+                        }`}
+                    >
                       <Sparkles className="w-5 h-5" />
                     </span>
                     <div>
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400 block mb-0.5">
+                      <span
+                        className={`text-[11px] font-mono font-bold uppercase tracking-wider block mb-0.5 ${isDark ? 'text-emerald-300' : 'text-emerald-800'
+                          }`}
+                      >
                         Active Subscription
                       </span>
-                      <p className="text-sm font-semibold">
+                      <p className={`text-xs sm:text-sm font-medium ${isDark ? 'text-[#E4E4E7]' : 'text-[#334155]'}`}>
                         You are active on{' '}
-                        <span className="font-extrabold text-emerald-400">
+                        <span className={`font-bold ${isDark ? 'text-white' : 'text-[#0F172A]'}`}>
                           FitSense Pro {customerSub.tier === 'YEARLY' ? 'Yearly' : 'Monthly'}
                         </span>{' '}
                         ({customerSub.daysRemaining} days remaining). Duplicate subscriptions are disabled.
@@ -2469,7 +2475,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     <button
                       type="button"
                       onClick={onNavigateToCustomer}
-                      className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 hover:bg-emerald-400 text-zinc-950 shrink-0 transition-colors shadow-sm"
+                      className="min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold bg-[#C8102E] hover:bg-[#a80d26] text-white shrink-0 transition-colors shadow-sm cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E]"
                     >
                       View Profile
                     </button>
@@ -2479,285 +2485,318 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </RevealBlock>
 
             {/* Plans Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8 items-stretch">
-              {/* Card 1: 14-Day Free Trial */}
-              <RevealBlock delayMs={50} className="flex">
+            {(() => {
+              const cardBase = `group relative overflow-hidden w-full rounded-3xl border p-6 sm:p-8 flex flex-col transition-all duration-300 ease-out hover:-translate-y-2 ${isDark
+                ? 'bg-[#121217] hover:bg-[#16161E] border-white/10 hover:border-[#C8102E]/70 shadow-lg hover:shadow-[0_24px_50px_-16px_rgba(200,16,46,0.38)]'
+                : 'bg-white border-slate-200 hover:border-[#C8102E]/70 shadow-sm hover:shadow-[0_24px_50px_-16px_rgba(200,16,46,0.22)]'
+                }`;
+              const featuredBase = `group relative w-full rounded-3xl border-2 p-6 sm:p-8 flex flex-col transition-all duration-300 ease-out hover:-translate-y-2 ${isDark
+                ? 'bg-gradient-to-b from-[#1D1016] via-[#131318] to-[#121217] border-[#C8102E] hover:border-[#EF4444] shadow-[0_24px_56px_-16px_rgba(200,16,46,0.45)] hover:shadow-[0_30px_64px_-14px_rgba(200,16,46,0.6)]'
+                : 'bg-gradient-to-b from-red-50 via-white to-white border-[#C8102E] hover:border-[#a80d26] shadow-[0_22px_48px_-16px_rgba(200,16,46,0.25)] hover:shadow-[0_30px_60px_-14px_rgba(200,16,46,0.35)]'
+                }`;
+              const pillClass = `px-3 py-1 rounded-full text-xs font-semibold border inline-flex items-center gap-1.5 transition-colors duration-300 ${isDark
+                ? 'bg-white/[0.06] text-[#E4E4E7] border-white/15 group-hover:bg-[#C8102E]/15 group-hover:border-[#C8102E]/40'
+                : 'bg-slate-100 text-[#1E293B] border-slate-200 group-hover:bg-red-50 group-hover:text-[#C8102E] group-hover:border-red-200'
+                }`;
+              const tagClass = `text-xs font-mono font-semibold uppercase tracking-wider ${isDark ? 'text-[#A1A1AA]' : 'text-[#475569]'}`;
+              const titleClass = `text-xl sm:text-2xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-[#0F172A]'}`;
+              const descClass = `text-xs sm:text-[13px] mt-1.5 min-h-[40px] leading-relaxed ${isDark ? 'text-[#A1A1AA]' : 'text-[#475569]'}`;
+              const priceClass = `text-4xl sm:text-5xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-[#0F172A]'}`;
+              const unitClass = `text-xs font-medium ${isDark ? 'text-[#A1A1AA]' : 'text-[#475569]'}`;
+              const dividerClass = `pt-5 border-t ${isDark ? 'border-white/10' : 'border-slate-200'}`;
+              const headingClass = `text-[11px] font-mono font-bold uppercase tracking-wider mb-3.5 ${isDark ? 'text-[#F87171]' : 'text-[#C8102E]'}`;
+              const itemClass = `flex items-start gap-2.5 text-xs sm:text-[13px] leading-snug ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'}`;
+              const checkClass = `w-4 h-4 shrink-0 mt-0.5 ${isDark ? 'text-[#EF4444]' : 'text-[#C8102E]'}`;
+              const noteClass = `text-[11px] text-center mt-2.5 ${isDark ? 'text-[#A1A1AA]' : 'text-[#475569]'}`;
+              const secondaryBtn = `w-full min-h-[48px] py-3 px-4 rounded-xl text-xs sm:text-sm font-bold border transition-all duration-300 text-center block cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E] ${isDark
+                ? 'bg-white/[0.08] hover:!bg-[#a80d26] group-hover:bg-[#C8102E] text-white border-white/15 group-hover:border-[#C8102E]'
+                : 'bg-slate-900 hover:!bg-[#a80d26] group-hover:bg-[#C8102E] text-white border-slate-900 group-hover:border-[#C8102E]'
+                }`;
+              const ownedBtn = `w-full min-h-[48px] py-3 px-4 rounded-xl text-xs sm:text-sm font-bold border transition-colors text-center block cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E] ${isDark
+                ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border-emerald-500/40'
+                : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-300'
+                }`;
+              const goToDashboard = onNavigateToCustomer || (() => { window.location.hash = 'customer'; });
+
+              const paymentRow = (
                 <div
-                  className={`w-full rounded-2xl border p-7 sm:p-8 flex flex-col justify-between transition-all duration-300 hover:border-[#C8102E]/40 ${
-                    isDark
-                      ? 'bg-[#131318] border-white/10 shadow-lg'
-                      : 'bg-slate-50 border-slate-200 shadow-md'
-                  }`}
+                  className={`mt-4 pt-3.5 border-t flex flex-wrap items-center justify-between gap-2 text-[11px] min-h-[44px] ${isDark ? 'border-white/10' : 'border-slate-200'
+                    }`}
                 >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-4">
-                      <span className="px-3 py-1 rounded-full text-xs font-semibold bg-[#C8102E]/10 text-[#F87171] border border-[#C8102E]/30 flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5" />
-                        14-Day Free Trial
+                  <span className={`font-medium ${isDark ? 'text-[#A1A1AA]' : 'text-[#475569]'}`}>Pay with PayMongo</span>
+                  <div className="flex items-center gap-1">
+                    {['GCash', 'Maya', 'Cards', 'GrabPay'].map((method) => (
+                      <span
+                        key={method}
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border ${isDark
+                          ? 'bg-white/[0.05] text-[#D4D4D8] border-white/10'
+                          : 'bg-slate-100 text-[#334155] border-slate-200'
+                          }`}
+                      >
+                        {method}
                       </span>
-                      <span className="text-xs font-mono text-zinc-500">Zero Risk</span>
-                    </div>
-
-                    <h3 className={`text-xl font-bold ${isDark ? 'text-white' : 'text-zinc-900'}`}>
-                      Free Trial
-                    </h3>
-                    <p className={`text-xs mt-1.5 min-h-[34px] leading-relaxed ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
-                      Experience full access for 14 days. No upfront payment or credit card required.
-                    </p>
-
-                    <div className="mt-5 mb-6 flex items-baseline gap-1.5">
-                      <span className={`text-4xl font-extrabold ${isDark ? 'text-white' : 'text-zinc-900'}`}>
-                        ₱0
-                      </span>
-                      <span className="text-xs font-medium text-zinc-500">/ 14 days full access</span>
-                    </div>
-
-                    <div className="space-y-3 pt-5 border-t border-white/10">
-                      <p className="text-xs font-bold uppercase tracking-wider text-[#EF4444]">
-                        What You Get:
-                      </p>
-                      {[
-                        'Full Real-Time AI Camera Pose Tracking',
-                        'Real-time Rep Counting & Form Guidance',
-                        'Personalized Weekly AI Workout Plans',
-                        'Joint Angle Lockout & Posture Verification',
-                        'Workout Logging & Calorie Burn Analytics',
-                      ].map((item, idx) => (
-                        <div key={idx} className="flex items-start gap-2.5 text-xs text-zinc-300">
-                          <CheckCircle2 className="w-4 h-4 text-[#EF4444] shrink-0 mt-0.5" />
-                          <span>{item}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="mt-8">
-                    {isAlreadySubscribed ? (
-                      <button
-                        type="button"
-                        disabled
-                        aria-disabled="true"
-                        className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-zinc-800 text-zinc-500 border border-white/5 cursor-not-allowed text-center block"
-                      >
-                        Free Trial Completed
-                      </button>
-                    ) : currentUser && currentUser.role === 'CUSTOMER' ? (
-                      <button
-                        type="button"
-                        onClick={onNavigateToCustomer}
-                        className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-[#C8102E] hover:bg-[#a80d26] text-white transition-colors shadow-md text-center block cursor-pointer"
-                      >
-                        Go to Customer Portal
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => openLoginModal('customer')}
-                        className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-[#C8102E] hover:bg-[#a80d26] text-white transition-colors shadow-md text-center block cursor-pointer"
-                      >
-                        Start 14-Day Free Trial
-                      </button>
-                    )}
-                    <p className="text-[11px] text-center text-zinc-500 mt-2">
-                      Instant activation - No credit card needed
-                    </p>
+                    ))}
                   </div>
                 </div>
-              </RevealBlock>
+              );
 
-              {/* Card 2: Pro Monthly */}
-              <RevealBlock delayMs={100} className="flex">
-                <div
-                  className={`w-full rounded-2xl border p-7 sm:p-8 flex flex-col justify-between transition-all duration-300 hover:border-zinc-500/40 ${
-                    isDark
-                      ? 'bg-[#131318] border-white/10 shadow-lg'
-                      : 'bg-white border-slate-200 shadow-md'
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-4">
-                      <span className="px-3 py-1 rounded-full text-xs font-semibold bg-zinc-800 text-zinc-200 border border-white/10 flex items-center gap-1.5">
-                        <CreditCard className="w-3.5 h-3.5 text-zinc-400" />
-                        Monthly Plan
-                      </span>
-                      <span className="text-xs font-mono text-zinc-500">Flexible</span>
-                    </div>
-
-                    <h3 className={`text-xl font-bold ${isDark ? 'text-white' : 'text-zinc-900'}`}>
-                      Pro Monthly
-                    </h3>
-                    <p className={`text-xs mt-1.5 min-h-[34px] leading-relaxed ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
-                      Month-to-month freedom. Complete access with the flexibility to cancel anytime.
-                    </p>
-
-                    <div className="mt-5 mb-6 flex items-baseline gap-1.5">
-                      <span className={`text-4xl font-extrabold ${isDark ? 'text-white' : 'text-zinc-900'}`}>
-                        ₱299
-                      </span>
-                      <span className="text-xs font-medium text-zinc-500">/ month</span>
-                    </div>
-
-                    <div className="space-y-3 pt-5 border-t border-white/10">
-                      <p className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-                        All Features Included:
-                      </p>
-                      {[
-                        'Everything in 14-Day Free Trial',
-                        'Unlimited AI Workout Plan Generations',
-                        'Real-time Posture & Alignment Guidance',
-                        'Biometrics, Calorie & Rep Accuracy Analytics',
-                      ].map((item, idx) => (
-                        <div key={idx} className="flex items-start gap-2.5 text-xs text-zinc-300">
-                          <CheckCircle2 className="w-4 h-4 text-[#EF4444] shrink-0 mt-0.5" />
-                          <span>{item}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="mt-8">
-                    {isAlreadySubscribed ? (
-                      <button
-                        type="button"
-                        onClick={onNavigateToCustomer || (() => { window.location.hash = 'customer'; })}
-                        className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 transition-colors shadow-sm text-center block cursor-pointer"
-                      >
-                        {customerSub?.tier === 'MONTHLY' ? 'Current Plan ✓ (Go to Dashboard)' : 'Subscribed ✓ (Go to Dashboard)'}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => handlePlanSelection('MONTHLY')}
-                        className="w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold bg-zinc-800 hover:bg-zinc-700 text-white border border-white/10 transition-colors shadow-sm text-center block cursor-pointer"
-                      >
-                        Subscribe Monthly
-                      </button>
-                    )}
-                    <p className="text-[11px] text-center text-zinc-500 mt-2">
-                      Billed monthly (₱299/mo) - Cancel anytime
-                    </p>
-                    <div className="mt-3.5 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
-                      <span className="font-medium text-zinc-400">Accepted via PayMongo:</span>
-                      <div className="flex items-center gap-1">
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-500/15 text-blue-400 border border-blue-500/30">GCash</span>
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Maya</span>
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-violet-500/15 text-violet-400 border border-violet-500/30">Cards</span>
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">GrabPay</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </RevealBlock>
-
-              {/* Card 3: Pro Yearly (Featured) */}
-              <RevealBlock delayMs={150} className="flex">
-                <div
-                  className={`w-full rounded-2xl border border-emerald-500/50 ring-1 ring-emerald-500/30 p-7 sm:p-8 flex flex-col justify-between transition-all duration-300 relative overflow-hidden ${
-                    isDark
-                      ? 'bg-gradient-to-b from-[#181820] to-[#121216] shadow-xl'
-                      : 'bg-white border-emerald-300 shadow-xl'
-                  }`}
-                >
-                  {/* Top highlight banner */}
-                  <div className="absolute top-0 inset-x-0 bg-gradient-to-r from-emerald-500 via-[#EF4444] to-emerald-500 h-1.5" />
-
-                  <div>
-                    <div className="flex items-center justify-between gap-2 mb-4">
-                      <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 flex items-center gap-1.5 shadow-sm">
-                        <Sparkles className="w-3.5 h-3.5 text-emerald-400" />
-                        Best Value - 2 Months Free
-                      </span>
-                      <span className="text-xs font-bold text-emerald-400 uppercase tracking-wider">Save 33%</span>
-                    </div>
-
-                    <h3 className={`text-xl font-bold ${isDark ? 'text-white' : 'text-zinc-900'}`}>
-                      Pro Yearly
-                    </h3>
-                    <p className={`text-xs mt-1.5 min-h-[34px] leading-relaxed ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
-                      The ultimate fitness investment. Full access for an entire year at our lowest rate.
-                    </p>
-
-                    <div className="mt-5 mb-6">
-                      <div className="flex items-baseline gap-1.5">
-                        <span className={`text-4xl font-extrabold ${isDark ? 'text-white' : 'text-zinc-900'}`}>
-                          ₱2,399
+              return (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-7 items-stretch pt-3">
+                  {/* Card 1: 14-Day Free Trial */}
+                  <RevealBlock delayMs={50} className="flex">
+                    <article className={cardBase}>
+                      <div
+                        className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-[#C8102E] via-[#EF4444] to-[#C8102E] opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+                        aria-hidden="true"
+                      />
+                      <div className="flex items-center justify-between gap-2 mb-5 min-h-[30px]">
+                        <span className={pillClass}>
+                          <Clock className={`w-3.5 h-3.5 ${isDark ? 'text-[#F87171]' : 'text-[#C8102E]'}`} />
+                          <span>14-Day Free Trial</span>
                         </span>
-                        <span className="text-xs font-medium text-zinc-500">/ year</span>
+                        <span className={tagClass}>Zero Risk</span>
                       </div>
-                      <div className="text-[11px] text-emerald-400 font-semibold mt-1">
-                        Only ~₱199.90 / month - Saves ₱1,189 annually
-                      </div>
-                    </div>
 
-                    <div className="space-y-3 pt-5 border-t border-white/10">
-                      <p className="text-xs font-bold uppercase tracking-wider text-emerald-400">
-                        Everything Included, Unrestricted:
+                      <h3 className={titleClass}>Free Trial</h3>
+                      <p className={descClass}>
+                        Experience full access for 14 days. No upfront payment or credit card required.
                       </p>
-                      {[
-                        'All features in Monthly Plan included',
-                        '2 Full Months Free (Save 33%)',
-                      ].map((item, idx) => (
-                        <div key={idx} className="flex items-start gap-2.5 text-xs text-zinc-200">
-                          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                          <span className="font-medium">{item}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
 
-                  <div className="mt-8">
-                    {isAlreadySubscribed ? (
-                      <button
-                        type="button"
-                        onClick={onNavigateToCustomer || (() => { window.location.hash = 'customer'; })}
-                        className="w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/50 transition-all shadow-md text-center block cursor-pointer"
-                      >
-                        {customerSub?.tier === 'YEARLY' ? 'Current Plan ✓ (Go to Dashboard)' : 'Subscribed ✓ (Go to Dashboard)'}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => handlePlanSelection('YEARLY')}
-                        className="w-full py-3.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-zinc-950 transition-all shadow-lg shadow-emerald-500/20 text-center block cursor-pointer"
-                      >
-                        Subscribe Yearly - Save 33%
-                      </button>
-                    )}
-                    <p className="text-[11px] text-center text-zinc-500 mt-2">
-                      Billed annually (₱2,399/yr) - Cancel anytime
-                    </p>
-                    <div className="mt-3.5 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
-                      <span className="font-medium text-emerald-300">Accepted via PayMongo:</span>
-                      <div className="flex items-center gap-1">
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">GCash</span>
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Maya</span>
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-violet-500/20 text-violet-300 border border-violet-500/30">Cards</span>
-                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">GrabPay</span>
+                      <div className="mt-5 mb-6 min-h-[74px] flex flex-col justify-center">
+                        <div className="flex items-baseline gap-2">
+                          <span className={priceClass}>₱0</span>
+                          <span className={unitClass}>/ 14 days full access</span>
+                        </div>
                       </div>
-                    </div>
-                  </div>
+
+                      <div className={`${dividerClass} flex-1`}>
+                        <p className={headingClass}>What You Get</p>
+                        <ul className="space-y-2.5">
+                          {[
+                            'Full Real-Time AI Camera Pose Tracking',
+                            'Real-time Rep Counting & Form Guidance',
+                            'Personalized Weekly AI Workout Plans',
+                            'Joint Angle Lockout & Posture Verification',
+                            'Workout Logging & Calorie Burn Analytics',
+                          ].map((item) => (
+                            <li key={item} className={itemClass}>
+                              <CheckCircle2 className={checkClass} />
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div className="mt-8">
+                        {isAlreadySubscribed ? (
+                          <button
+                            type="button"
+                            disabled
+                            aria-disabled="true"
+                            className={`w-full min-h-[48px] py-3 px-4 rounded-xl text-xs sm:text-sm font-bold border cursor-not-allowed text-center block ${isDark
+                              ? 'bg-white/[0.04] text-[#71717A] border-white/10'
+                              : 'bg-slate-100 text-slate-400 border-slate-200'
+                              }`}
+                          >
+                            Free Trial Completed
+                          </button>
+                        ) : currentUser && currentUser.role === 'CUSTOMER' ? (
+                          <button type="button" onClick={onNavigateToCustomer} className={secondaryBtn}>
+                            Go to Customer Portal
+                          </button>
+                        ) : (
+                          <button type="button" onClick={() => openLoginModal('customer')} className={secondaryBtn}>
+                            Start 14-Day Free Trial
+                          </button>
+                        )}
+                        <p className={noteClass}>Instant activation, no credit card needed</p>
+                        <div
+                          className={`mt-4 pt-3.5 border-t flex items-center justify-between gap-2 text-[11px] min-h-[44px] ${isDark ? 'border-white/10 text-[#A1A1AA]' : 'border-slate-200 text-[#475569]'
+                            }`}
+                        >
+                          <span className="font-medium">Trial Access</span>
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border ${isDark
+                              ? 'bg-white/[0.05] text-[#D4D4D8] border-white/10'
+                              : 'bg-slate-100 text-[#334155] border-slate-200'
+                              }`}
+                          >
+                            14 Days Unrestricted
+                          </span>
+                        </div>
+                      </div>
+                    </article>
+                  </RevealBlock>
+
+                  {/* Card 2: Pro Monthly */}
+                  <RevealBlock delayMs={100} className="flex">
+                    <article className={cardBase}>
+                      <div
+                        className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-[#C8102E] via-[#EF4444] to-[#C8102E] opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+                        aria-hidden="true"
+                      />
+                      <div className="flex items-center justify-between gap-2 mb-5 min-h-[30px]">
+                        <span className={pillClass}>
+                          <CreditCard className={`w-3.5 h-3.5 ${isDark ? 'text-[#F87171]' : 'text-[#C8102E]'}`} />
+                          <span>Monthly Plan</span>
+                        </span>
+                        <span className={tagClass}>Flexible</span>
+                      </div>
+
+                      <h3 className={titleClass}>Pro Monthly</h3>
+                      <p className={descClass}>
+                        Month-to-month freedom. Complete access with the flexibility to cancel anytime.
+                      </p>
+
+                      <div className="mt-5 mb-6 min-h-[74px] flex flex-col justify-center">
+                        <div className="flex items-baseline gap-2">
+                          <span className={priceClass}>₱299</span>
+                          <span className={unitClass}>/ month</span>
+                        </div>
+                      </div>
+
+                      <div className={`${dividerClass} flex-1`}>
+                        <p className={headingClass}>All Features Included</p>
+                        <ul className="space-y-2.5">
+                          {[
+                            'Everything in 14-Day Free Trial',
+                            'Unlimited AI Workout Plan Generations',
+                            'Real-time Posture & Alignment Guidance',
+                            'Biometrics, Calorie & Rep Accuracy Analytics',
+                          ].map((item) => (
+                            <li key={item} className={itemClass}>
+                              <CheckCircle2 className={checkClass} />
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div className="mt-8">
+                        {isAlreadySubscribed ? (
+                          <button type="button" onClick={goToDashboard} className={ownedBtn}>
+                            {customerSub?.tier === 'MONTHLY' ? 'Current Plan ✓ (Go to Dashboard)' : 'Subscribed ✓ (Go to Dashboard)'}
+                          </button>
+                        ) : (
+                          <button type="button" onClick={() => handlePlanSelection('MONTHLY')} className={secondaryBtn}>
+                            Subscribe Monthly
+                          </button>
+                        )}
+                        <p className={noteClass}>Billed monthly (₱299/mo), cancel anytime</p>
+                        {paymentRow}
+                      </div>
+                    </article>
+                  </RevealBlock>
+
+                  {/* Card 3: Pro Yearly (Featured) */}
+                  <RevealBlock delayMs={150} className="flex">
+                    <article className={featuredBase}>
+                      <span className="absolute -top-3 left-1/2 -translate-x-1/2 inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#C8102E] text-white text-[11px] font-bold uppercase tracking-wider shadow-md whitespace-nowrap">
+                        <Sparkles className="w-3.5 h-3.5" />
+                        Best Value
+                      </span>
+
+                      <div className="flex items-center justify-between gap-2 mb-5 min-h-[30px]">
+                        <span
+                          className={`px-3 py-1 rounded-full text-xs font-semibold border inline-flex items-center gap-1.5 ${isDark
+                            ? 'bg-[#C8102E]/15 text-white border-[#C8102E]/40'
+                            : 'bg-red-50 text-[#C8102E] border-red-200'
+                            }`}
+                        >
+                          <CreditCard className={`w-3.5 h-3.5 ${isDark ? 'text-[#F87171]' : 'text-[#C8102E]'}`} />
+                          <span>2 Months Free</span>
+                        </span>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold uppercase tracking-wider border ${isDark
+                            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            }`}
+                        >
+                          Save 33%
+                        </span>
+                      </div>
+
+                      <h3 className={titleClass}>Pro Yearly</h3>
+                      <p className={`${descClass} ${isDark ? '!text-[#D4D4D8]' : '!text-[#334155]'}`}>
+                        The ultimate fitness investment. Full access for an entire year at our lowest rate.
+                      </p>
+
+                      <div className="mt-5 mb-6 min-h-[74px] flex flex-col justify-center">
+                        <div className="flex items-baseline gap-2">
+                          <span className={priceClass}>₱2,399</span>
+                          <span className={unitClass}>/ year</span>
+                        </div>
+                        <p className={`text-[11px] font-semibold mt-1.5 ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`}>
+                          Only ~₱199.90 / month, saves ₱1,189 annually
+                        </p>
+                      </div>
+
+                      <div className={`pt-5 border-t flex-1 ${isDark ? 'border-white/15' : 'border-red-100'}`}>
+                        <p className={headingClass}>Everything Included, Unrestricted</p>
+                        <ul className="space-y-2.5">
+                          {[
+                            'All features in Monthly Plan included',
+                            '2 Full Months Free (Save 33%)',
+                          ].map((item) => (
+                            <li
+                              key={item}
+                              className={`${itemClass} font-medium ${isDark ? '!text-white' : '!text-[#0F172A]'}`}
+                            >
+                              <CheckCircle2 className={checkClass} />
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+
+                      <div className="mt-8">
+                        {isAlreadySubscribed ? (
+                          <button type="button" onClick={goToDashboard} className={`${ownedBtn} font-extrabold`}>
+                            {customerSub?.tier === 'YEARLY' ? 'Current Plan ✓ (Go to Dashboard)' : 'Subscribed ✓ (Go to Dashboard)'}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handlePlanSelection('YEARLY')}
+                            className="w-full min-h-[48px] py-3.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold bg-[#C8102E] hover:bg-[#a80d26] active:scale-[0.99] text-white transition-all duration-300 shadow-[0_12px_28px_-8px_rgba(200,16,46,0.55)] group-hover:shadow-[0_16px_34px_-6px_rgba(200,16,46,0.7)] text-center block cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E]"
+                          >
+                            Subscribe Yearly - Save 33%
+                          </button>
+                        )}
+                        <p className={noteClass}>Billed annually (₱2,399/yr), cancel anytime</p>
+                        {paymentRow}
+                      </div>
+                    </article>
+                  </RevealBlock>
                 </div>
-              </RevealBlock>
-            </div>
+              );
+            })()}
 
             {/* Unrestricted Full Access Guarantee Banner */}
-            <RevealBlock delayMs={200} className="mt-12">
+            <RevealBlock delayMs={200} className="mt-10 lg:mt-12">
               <div
-                className={`p-6 sm:p-8 rounded-2xl border flex flex-col md:flex-row items-center justify-between gap-6 ${
-                  isDark
-                    ? 'bg-[#111116] border-white/10'
-                    : 'bg-emerald-50/50 border-emerald-200'
-                }`}
+                className={`p-6 sm:p-8 rounded-3xl border flex flex-col md:flex-row items-start md:items-center justify-between gap-6 transition-colors ${isDark
+                  ? 'bg-[#121217] border-white/10'
+                  : 'bg-slate-50 border-slate-200'
+                  }`}
               >
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+                <div className="flex items-start sm:items-center gap-4">
+                  <div
+                    className={`w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 ${isDark
+                      ? 'bg-[#C8102E]/15 border-[#C8102E]/35 text-[#F87171]'
+                      : 'bg-red-50 border-red-200 text-[#C8102E]'
+                      }`}
+                  >
                     <ShieldCheck className="w-6 h-6" />
                   </div>
                   <div>
-                    <h4 className={`text-base font-bold ${isDark ? 'text-white' : 'text-zinc-900'}`}>
+                    <h4 className={`text-base sm:text-lg font-extrabold ${isDark ? 'text-white' : 'text-[#0F172A]'}`}>
                       The FitSense All-Access Guarantee
                     </h4>
-                    <p className={`text-xs sm:text-sm mt-1 max-w-2xl leading-relaxed ${isDark ? 'text-zinc-400' : 'text-zinc-600'}`}>
+                    <p
+                      className={`text-xs sm:text-sm mt-1 max-w-2xl leading-relaxed ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
+                        }`}
+                    >
                       We believe in honest, straightforward fitness. Whether you are on the 14-day free trial, monthly, or yearly plan, you gain complete access to every guided workout, real-time AI tracking feature, and workout analytics with zero artificial paywalls.
                     </p>
                   </div>
@@ -2771,7 +2810,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       openLoginModal('customer');
                     }
                   }}
-                  className="px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-white text-zinc-950 hover:bg-zinc-100 transition-colors shrink-0 shadow-sm"
+                  className="min-h-[44px] px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-[#C8102E] hover:bg-[#a80d26] text-white transition-colors shrink-0 shadow-sm cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C8102E]"
                 >
                   {currentUser && currentUser.role === 'CUSTOMER' ? 'Go to Customer Portal' : 'Get Started'}
                 </button>

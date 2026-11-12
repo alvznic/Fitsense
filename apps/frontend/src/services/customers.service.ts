@@ -262,11 +262,17 @@ export const getDashboardData = async (): Promise<DashboardData> => {
       0
     );
 
+    const resolvedTrainingDays: string[] =
+      availableDays.length > 0
+        ? availableDays
+        : plans.map((p: any) => p?.day).filter((d: any) => typeof d === 'string' && d.length > 0);
+
     return {
       totalWeeklyBurn: burn.total,
       weeklyBurnPercentage: burn.percentage,
       weeklyBurnChart: burn.perDay,
       sessionsThisWeek: burn.sessionsThisWeek,
+      trainingDays: resolvedTrainingDays,
       nextSession: !isRestDay && todayPlan ? {
         id: todayPlan.id.toString(),
         title: todayPlan.name,

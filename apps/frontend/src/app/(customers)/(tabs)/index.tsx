@@ -1,23 +1,121 @@
-import React from 'react';
-import { ScrollView, View, Text, TouchableOpacity, Image, StatusBar, Alert } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ScrollView,
+  View,
+  Text,
+  TouchableOpacity,
+  Image,
+  StatusBar,
+  AppState,
+  DeviceEventEmitter,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useDashboard } from '../../../hooks/useDashboard';
 import { WeeklyBurnChart } from '../../../components/customers/WeeklyBurnChart';
 import { NextSessionCard } from '../../../components/customers/NextSessionCard';
 import { UpcomingExerciseList } from '../../../components/customers/UpcomingExerciseList';
 import { RecommendedWorkoutList } from '../../../components/customers/RecommendedWorkoutList';
+import { UserNotificationsModal } from '../../../components/customers/UserNotificationsModal';
+import {
+  UserNotificationItem,
+  deleteUserNotification,
+  fetchUserNotifications,
+  markAllUserNotificationsRead,
+  markUserNotificationRead,
+} from '../../../services/userNotifications';
 
 export default function DashboardScreen() {
   const router = useRouter();
   const { data, isLoading, error, reload } = useDashboard();
+  const [notifModalOpen, setNotifModalOpen] = useState(false);
+  const [notifications, setNotifications] = useState<UserNotificationItem[]>([]);
+  const [notifLoading, setNotifLoading] = useState(false);
+
+  const loadNotifications = useCallback(async (showSpinner = false) => {
+    if (showSpinner) setNotifLoading(true);
+    try {
+      const items = await fetchUserNotifications();
+      setNotifications(items);
+    } finally {
+      if (showSpinner) setNotifLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadNotifications(false);
+    }, [loadNotifications])
+  );
+
+  useEffect(() => {
+    const appStateSub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') loadNotifications(false);
+    });
+    const workoutsSub = DeviceEventEmitter.addListener('WORKOUTS_UPDATED', () => {
+      loadNotifications(false);
+    });
+    const profileSub = DeviceEventEmitter.addListener('profile_updated', () => {
+      loadNotifications(false);
+    });
+    const notifSub = DeviceEventEmitter.addListener('USER_NOTIFICATIONS_UPDATED', () => {
+      loadNotifications(false);
+    });
+    return () => {
+      appStateSub.remove();
+      workoutsSub.remove();
+      profileSub.remove();
+      notifSub.remove();
+    };
+  }, [loadNotifications]);
+
+  const unreadCount = useMemo(
+    () => notifications.filter((n) => !n.read).length,
+    [notifications]
+  );
+
+  const handleOpenNotifications = () => {
+    setNotifModalOpen(true);
+    loadNotifications(notifications.length === 0);
+  };
+
+  const handleMarkRead = async (id: string) => {
+    setNotifications((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, read: true } : item))
+    );
+    await markUserNotificationRead(id);
+  };
+
+  const handleMarkAllRead = async () => {
+    const ids = notifications.map((n) => n.id);
+    setNotifications((prev) => prev.map((item) => ({ ...item, read: true })));
+    await markAllUserNotificationsRead(ids);
+  };
+
+  const handleDeleteNotification = async (id: string) => {
+    setNotifications((prev) => prev.filter((item) => item.id !== id));
+    await deleteUserNotification(id);
+  };
+
+  const handlePressNotification = async (item: UserNotificationItem) => {
+    if (!item.read) {
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === item.id ? { ...n, read: true } : n))
+      );
+      markUserNotificationRead(item.id).catch(() => {});
+    }
+    setNotifModalOpen(false);
+    if (item.route) {
+      router.push(item.route as any);
+    }
+  };
 
   return (
     <SafeAreaView className="flex-1 bg-[#F8FAFC]" edges={['top']}>
       <StatusBar barStyle="dark-content" backgroundColor="#F8FAFC" />
 
-      {/* Top Header Bar: Centered FitSense Logo & Notification */}
+      {/* Top Header Bar: Centered FitSense Logo & User Notification Bell */}
       <View className="relative flex-row justify-between items-center px-6 pt-3 pb-3 bg-[#F8FAFC]">
         {/* Left balance spacer matching notification button width */}
         <View className="w-11 h-11" />
@@ -32,16 +130,43 @@ export default function DashboardScreen() {
           />
         </View>
 
-        {/* Right Notification Button */}
+        {/* Right Homepage Notification Bell (User & System Notifications) */}
         <TouchableOpacity
           activeOpacity={0.8}
-          onPress={() => Alert.alert('Notifications', 'Notifications are coming soon.')}
+          onPress={handleOpenNotifications}
           accessibilityRole="button"
-          accessibilityLabel="Notifications"
+          accessibilityLabel={
+            unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'
+          }
           className="w-11 h-11 bg-white rounded-2xl border border-slate-100 shadow-sm items-center justify-center relative z-10"
         >
-          <Ionicons name="notifications-outline" size={20} color="#0F172A" />
-          <View className="absolute top-2.5 right-2.5 w-2 h-2 bg-[#E61E4D] rounded-full border border-white" />
+          <Ionicons
+            name={unreadCount > 0 ? 'notifications' : 'notifications-outline'}
+            size={20}
+            color={unreadCount > 0 ? '#E61E4D' : '#0F172A'}
+          />
+          {unreadCount > 0 && (
+            <View
+              style={{
+                position: 'absolute',
+                top: 4,
+                right: 4,
+                minWidth: 16,
+                height: 16,
+                borderRadius: 999,
+                backgroundColor: '#E61E4D',
+                borderWidth: 1.5,
+                borderColor: '#FFFFFF',
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingHorizontal: 3,
+              }}
+            >
+              <Text style={{ color: '#FFFFFF', fontSize: 9, fontWeight: '900' }}>
+                {unreadCount > 9 ? '9+' : unreadCount}
+              </Text>
+            </View>
+          )}
         </TouchableOpacity>
       </View>
 
@@ -53,10 +178,10 @@ export default function DashboardScreen() {
         {error && !isLoading ? (
           <View className="bg-white rounded-2xl border border-slate-200 p-5 mb-6">
             <Text className="text-slate-900 font-extrabold text-base mb-1">
-              Couldn't load your plan
+              Couldn&apos;t load your plan
             </Text>
             <Text className="text-slate-600 text-sm leading-5 mb-4">
-              Check that you're online and the FitSense server is running, then try again.
+              Check that you&apos;re online and the FitSense server is running, then try again.
             </Text>
             <TouchableOpacity
               activeOpacity={0.85}
@@ -74,7 +199,7 @@ export default function DashboardScreen() {
               <Text className="text-slate-400 text-[11px] font-black tracking-widest uppercase">
                 OVERVIEW & METRICS
               </Text>
-              <TouchableOpacity 
+              <TouchableOpacity
                 activeOpacity={0.7}
                 onPress={() => router.push('/(customers)/(tabs)/history')}
                 className="flex-row items-center"
@@ -98,9 +223,9 @@ export default function DashboardScreen() {
             <NextSessionCard session={data?.nextSession} isLoading={isLoading} />
 
             {/* 3. Today's Exercises */}
-            <UpcomingExerciseList 
-              exercises={data?.upcomingExercises} 
-              isLoading={isLoading} 
+            <UpcomingExerciseList
+              exercises={data?.upcomingExercises}
+              isLoading={isLoading}
               isRestDay={data?.nextSession?.isRestDay}
             />
 
@@ -109,6 +234,22 @@ export default function DashboardScreen() {
           </>
         )}
       </ScrollView>
+
+      {/* Homepage Notification Bell Inbox (Account & System Notifications Only) */}
+      <UserNotificationsModal
+        visible={notifModalOpen}
+        notifications={notifications}
+        isLoading={notifLoading}
+        onClose={() => setNotifModalOpen(false)}
+        onMarkRead={handleMarkRead}
+        onMarkAllRead={handleMarkAllRead}
+        onDelete={handleDeleteNotification}
+        onPressNotification={handlePressNotification}
+        onOpenReminderSettings={() => {
+          setNotifModalOpen(false);
+          router.push('/(customers)/(tabs)/profile');
+        }}
+      />
     </SafeAreaView>
   );
 }

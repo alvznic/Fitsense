@@ -42,7 +42,13 @@
       ],
       "expo-secure-store",
       "@react-native-google-signin/google-signin",
-      "expo-video"
+      "expo-video",
+      [
+        "expo-notifications",
+        {
+          "color": "#E61E4D"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

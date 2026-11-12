@@ -46,6 +46,7 @@ export interface DashboardData {
   weeklyBurnPercentage: number | null;
   weeklyBurnChart: WeeklyBurnData[];
   sessionsThisWeek: number;
+  trainingDays: string[];
   nextSession: NextSession;
   upcomingExercises: UpcomingExercise[];
   recommendedWorkouts: RecommendedWorkout[];

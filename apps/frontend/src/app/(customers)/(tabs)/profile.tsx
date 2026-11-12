@@ -16,6 +16,8 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { api } from '../../../services/api';
 import { clearAuthSession } from '../../../services/auth';
 import { getLatestScan, ScanResult } from '../../../services/bodyScanner';
+import { clearWorkoutRemindersOnLogout } from '../../../services/workoutReminders';
+import WorkoutReminderCard from '../../../components/customers/WorkoutReminderCard';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -84,6 +86,7 @@ export default function ProfileScreen() {
         text: "Log Out", 
         style: "destructive",
         onPress: async () => {
+          await clearWorkoutRemindersOnLogout();
           await clearAuthSession();
           router.replace('/(auth)/login');
         }
@@ -699,6 +702,12 @@ export default function ProfileScreen() {
             </View>
           </View>
         </View>
+
+        {/* WORKOUT REMINDERS */}
+        <WorkoutReminderCard
+          trainingDays={Array.isArray(rawDays) ? rawDays : []}
+          onEditDays={() => router.push('/profile/edit')}
+        />
 
         {/* 4. TARGET FOCUS & GEAR CARD */}
         <View className="bg-white rounded-[28px] p-5 mb-5 shadow-sm border border-slate-100">

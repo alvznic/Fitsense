@@ -6,6 +6,7 @@ import { PrismaModule } from './database/prisma.module';
 import { WorkoutModule } from './modules/workout/workout.module';
 import { SubscriptionModule } from './modules/subscription/subscription.module';
 import { ScanModule } from './modules/scan/scan.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 
 @Module({
   imports: [
@@ -15,7 +16,8 @@ import { ScanModule } from './modules/scan/scan.module';
     WorkoutModule,
     SubscriptionModule,
     ScanModule,
+    NotificationsModule,
   ],
   controllers: [AppController],
 })
-export class AppModule {}
+export class AppModule { }
