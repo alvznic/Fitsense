@@ -223,10 +223,11 @@ export default function WorkoutTrackingScreen() {
         Speech.stop();
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
 
-        // Ensure completed sets or meaningful partial effort (>= 3 reps) are saved before leaving
-        const hasCompletedSets = setRecordsRef.current.length > 0;
-        const hasMeaningfulReps = repsInCurrentSet >= 3;
-        if (!hasSavedSessionRef.current && (hasCompletedSets || hasMeaningfulReps)) {
+        // Ensure completed sets meeting the 80% threshold are saved before leaving
+        const minSetReps = Math.max(1, Math.ceil(targetReps * 0.8));
+        const hasQualifyingPastSets = setRecordsRef.current.some(r => r.repsCompleted >= minSetReps);
+        const hasQualifyingCurrentReps = repsInCurrentSet >= minSetReps;
+        if (!hasSavedSessionRef.current && (hasQualifyingPastSets || hasQualifyingCurrentReps)) {
             await persistWorkoutSession();
         }
 
@@ -257,9 +258,10 @@ export default function WorkoutTrackingScreen() {
     // Safety unmount persistence: ensure completed sets are never lost if screen unmounts
     useEffect(() => {
         return () => {
-            const hasCompletedSets = setRecordsRef.current.length > 0;
-            const hasMeaningfulReps = repsInCurrentSet >= 3;
-            if (!hasSavedSessionRef.current && (hasCompletedSets || hasMeaningfulReps)) {
+            const minSetReps = Math.max(1, Math.ceil(targetReps * 0.8));
+            const hasQualifyingPastSets = setRecordsRef.current.some(r => r.repsCompleted >= minSetReps);
+            const hasQualifyingCurrentReps = repsInCurrentSet >= minSetReps;
+            if (!hasSavedSessionRef.current && (hasQualifyingPastSets || hasQualifyingCurrentReps)) {
                 persistWorkoutSession();
             }
         };
@@ -279,6 +281,15 @@ export default function WorkoutTrackingScreen() {
     const [setBaseReps, setSetBaseReps] = useState(0);
     const [isSetCompleted, setIsSetCompleted] = useState(false);
     const [totalSessionReps, setTotalSessionReps] = useState(0);
+
+    // Track completed checklist sets to accurately evaluate overall exercise progress
+    const [completedChecklistMap, setCompletedChecklistMap] = useState<Record<string, boolean>>({});
+
+    useEffect(() => {
+        getCompletedSets().then((map) => {
+            if (map) setCompletedChecklistMap(map);
+        }).catch(() => { });
+    }, [currentSetIndex, isSetCompleted]);
 
     // Per-Set Historical Telemetry Records
     const [setRecords, setSetRecords] = useState<SetResultRecord[]>([]);
@@ -342,7 +353,7 @@ export default function WorkoutTrackingScreen() {
     // Current reps in the active set
     const repsInCurrentSet = Math.max(0, (feedbackData?.reps || 0) - setBaseReps);
     const minSetRepsForCompletion = Math.max(1, Math.ceil(targetReps * 0.8));
-    const isCurrentSetFinished = isSetCompleted || repsInCurrentSet >= minSetRepsForCompletion;
+    const isCurrentSetFinished = repsInCurrentSet >= minSetRepsForCompletion || (isSetCompleted && setRecordsRef.current.some(r => r.setNumber === currentSetIndex + 1 && r.repsCompleted >= minSetRepsForCompletion));
 
     // Effective data for HUD (shows reps within this specific set)
     const effectiveFeedbackData = useMemo(() => {
@@ -355,6 +366,7 @@ export default function WorkoutTrackingScreen() {
 
     // Build Post-Tracking Summary strictly based on what was detected during this workout
     const buildPostTrackingSummary = (overrideRecords?: SetResultRecord[]): PostTrackingSummary => {
+        const minSetReps = Math.max(1, Math.ceil(targetReps * 0.8));
         const records = (overrideRecords && overrideRecords.length > 0)
             ? overrideRecords
             : (setRecordsRef.current.length > 0 ? setRecordsRef.current : setRecords);
@@ -362,6 +374,7 @@ export default function WorkoutTrackingScreen() {
             ? Math.max(1, Math.floor((Date.now() - workoutStartTimeRef.current) / 1000))
             : records.reduce((acc, r) => acc + r.durationSecs, 0);
 
+        const qualifyingRecords = records.filter(r => r.repsCompleted >= minSetReps);
         const totalReps = records.length > 0
             ? records.reduce((acc, r) => acc + r.repsCompleted, 0)
             : Math.max(feedbackData?.reps || 0, repsInCurrentSet);
@@ -391,7 +404,16 @@ export default function WorkoutTrackingScreen() {
         });
         detectedList.sort((a, b) => b.count - a.count);
 
-        const setsCompleted = records.length > 0 ? records.length : Math.min(totalSets, currentSetIndex + 1);
+        // Count all completed sets for this exercise across prior sets and current session
+        let totalCompletedSetsCount = 0;
+        for (let s = 0; s < totalSets; s++) {
+            const doneInSession = qualifyingRecords.some(r => r.setNumber === s + 1);
+            const donePrior = s < initialSetIndex || Boolean(completedChecklistMap[`${exerciseId}-${s}`]) || Boolean(completedChecklistMap[`${id}-${s}`]);
+            if (doneInSession || donePrior) {
+                totalCompletedSetsCount++;
+            }
+        }
+        const setsCompleted = Math.min(totalSets, Math.max(qualifyingRecords.length, totalCompletedSetsCount));
         const maxAllowedReps = (targetReps && setsCompleted) ? setsCompleted * targetReps : ((totalSets && targetReps) ? totalSets * targetReps : null);
         const cappedReps = maxAllowedReps ? Math.min(totalReps, maxAllowedReps) : totalReps;
         const burnEstimate = estimateCompletedBurn(displayName, setsCompleted, totalSets, targetReps);
@@ -412,14 +434,16 @@ export default function WorkoutTrackingScreen() {
 
     const hasSavedSessionRef = useRef(false);
 
-    // Guaranteed session persistence helper: saves all sets to backend database
+    // Guaranteed session persistence helper: saves all qualifying sets to backend database
     const persistWorkoutSession = async (overrideRecords?: SetResultRecord[]) => {
+        const minSetReps = Math.max(1, Math.ceil(targetReps * 0.8));
         const recordsToSave = (overrideRecords && overrideRecords.length > 0)
             ? overrideRecords
             : (setRecordsRef.current.length > 0 ? setRecordsRef.current : setRecords);
 
         let finalRecords = [...recordsToSave];
-        if (repsInCurrentSet > 0 && !finalRecords.some(r => r.setNumber === currentSetIndex + 1)) {
+        // Only include active current set if it reached at least 80% of target reps
+        if (repsInCurrentSet >= minSetReps && !finalRecords.some(r => r.setNumber === currentSetIndex + 1)) {
             const now = Date.now();
             const setDuration = currentSetStartTimeRef.current
                 ? Math.max(1, Math.round((now - currentSetStartTimeRef.current) / 1000))
@@ -439,31 +463,24 @@ export default function WorkoutTrackingScreen() {
             setSetRecords(finalRecords);
         }
 
-        // If user didn't complete even 1 set AND performed less than 3 reps (e.g. accidental launch and instant exit), discard phantom session
-        if (recordsToSave.length === 0 && repsInCurrentSet < 3) {
+        // STRICT 80% RULE: Discard any session that does not have at least one set meeting >= 80% reps
+        const qualifyingRecords = finalRecords.filter(r => r.repsCompleted >= minSetReps);
+        if (qualifyingRecords.length === 0) {
+            console.log('[TRACKER] Discarding session: no set reached 80% reps threshold.');
             return;
         }
 
-        if (finalRecords.length === 0) return;
         if (hasSavedSessionRef.current) return;
         hasSavedSessionRef.current = true;
 
-        // Consistent 80% rule: mark any set meeting >= 80% reps as completed in checklist
-        const minSetReps = Math.max(1, Math.ceil(targetReps * 0.8));
-        if (repsInCurrentSet >= minSetReps) {
-            const activeKey = exerciseId ? `${exerciseId}-${currentSetIndex}` : `${id}-${currentSetIndex}`;
-            markSetCompleted(activeKey);
-        }
-        for (const rec of finalRecords) {
-            if (rec.repsCompleted >= minSetReps) {
-                const sIdx = rec.setNumber - 1;
-                const recKey = exerciseId ? `${exerciseId}-${sIdx}` : `${id}-${sIdx}`;
-                markSetCompleted(recKey);
-            }
+        for (const rec of qualifyingRecords) {
+            const sIdx = rec.setNumber - 1;
+            const recKey = exerciseId ? `${exerciseId}-${sIdx}` : `${id}-${sIdx}`;
+            markSetCompleted(recKey);
         }
 
-        const summary = buildPostTrackingSummary(finalRecords);
-        const exercisesPayload = finalRecords.map((rec) => ({
+        const summary = buildPostTrackingSummary(qualifyingRecords);
+        const exercisesPayload = qualifyingRecords.map((rec) => ({
             workoutExerciseId: exerciseId ? parseInt(exerciseId) : undefined,
             exerciseName: displayName,
             repsCompleted: rec.repsCompleted,
@@ -481,7 +498,7 @@ export default function WorkoutTrackingScreen() {
                 averageAccuracy: summary.averageAccuracy,
                 exercises: exercisesPayload,
             });
-            console.log("Workout session saved to history with", exercisesPayload.length, "sets!");
+            console.log("Workout session saved to history with", exercisesPayload.length, "qualifying sets!");
             DeviceEventEmitter.emit('WORKOUTS_UPDATED');
         } catch (e) {
             console.error("Failed to save session:", e);
@@ -746,16 +763,14 @@ export default function WorkoutTrackingScreen() {
 
     // Safely end workout and show live tracking results if any exercise was tracked
     const handleEndWorkoutEarly = () => {
-        const reps = Math.max(feedbackData?.reps || 0, repsInCurrentSet);
-        const hasSessionData = reps > 0 || confidenceSamplesRef.current.length > 5 || setRecordsRef.current.length > 0;
+        const minSetReps = Math.max(1, Math.ceil(targetReps * 0.8));
+        const hasQualifyingCurrentSet = repsInCurrentSet >= minSetReps;
+        const hasQualifyingPastSets = setRecordsRef.current.some(r => r.repsCompleted >= minSetReps);
 
-        if (hasSessionData) {
-            if (repsInCurrentSet > 0 && !isSetCompleted) {
-                const minSetReps = Math.max(1, Math.ceil(targetReps * 0.8));
-                if (repsInCurrentSet >= minSetReps) {
-                    const activeKey = exerciseId ? `${exerciseId}-${currentSetIndex}` : `${id}-${currentSetIndex}`;
-                    markSetCompleted(activeKey);
-                }
+        if (hasQualifyingCurrentSet || hasQualifyingPastSets) {
+            if (hasQualifyingCurrentSet && !isSetCompleted) {
+                const activeKey = exerciseId ? `${exerciseId}-${currentSetIndex}` : `${id}-${currentSetIndex}`;
+                markSetCompleted(activeKey);
                 const now = Date.now();
                 const setDuration = currentSetStartTimeRef.current
                     ? Math.max(1, Math.round((now - currentSetStartTimeRef.current) / 1000))
@@ -782,6 +797,7 @@ export default function WorkoutTrackingScreen() {
                 handleShowTrackingResult(setRecordsRef.current);
             }
         } else {
+            // Strict 80% rule: do not record or save incomplete effort (< 80% reps)
             handleStopTracking();
             handleSafeBack();
         }
@@ -1623,7 +1639,10 @@ export default function WorkoutTrackingScreen() {
                             </View>
 
                             <Text className="text-slate-500 text-xs font-medium mt-2.5">
-                                Set {summaryData?.setsCompleted || currentSetIndex + 1} of {summaryData?.targetSets || totalSets} · Camera pose accuracy across tracked repetitions
+                                {summaryData && summaryData.setRecords && summaryData.setRecords.length > 1
+                                    ? `Sets ${summaryData.setRecords.map(r => r.setNumber).join(', ')} of ${summaryData.targetSets || totalSets} · Camera pose accuracy across tracked repetitions`
+                                    : `Set ${summaryData?.setRecords?.[0]?.setNumber || currentSetIndex + 1} of ${summaryData?.targetSets || totalSets} · Camera pose accuracy across tracked repetitions`
+                                }
                             </Text>
                         </View>
 

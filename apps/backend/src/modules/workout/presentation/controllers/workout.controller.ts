@@ -90,46 +90,60 @@ export class WorkoutController {
 
     const { workoutPlanId, name, durationSecs, energyKcal, averageAccuracy, completedAt, exercises } = body;
 
-    // Sanitize exercises to ensure no exceeding reps are recorded if workoutExercise target exists
-    const sanitizedExercises = await Promise.all(
-      (exercises || []).map(async (ex: any) => {
-        let cappedReps = ex.repsCompleted || 0;
-        if (ex.workoutExerciseId) {
-          const wEx = await this.prisma.workoutExercise.findUnique({
-            where: { id: ex.workoutExerciseId },
-          });
-          if (wEx && wEx.sets && wEx.reps) {
+    // Sanitize exercises and enforce strict 80% completion threshold
+    const sanitizedExercises: any[] = [];
+    for (const ex of (exercises || [])) {
+      let cappedReps = ex.repsCompleted || 0;
+      let minReps = 1;
+      if (ex.workoutExerciseId) {
+        const wEx = await this.prisma.workoutExercise.findUnique({
+          where: { id: ex.workoutExerciseId },
+        });
+        if (wEx && wEx.reps) {
+          minReps = Math.max(1, Math.ceil(wEx.reps * 0.8));
+          if (wEx.sets) {
             const maxReps = wEx.sets * wEx.reps;
             if (cappedReps > maxReps) {
               cappedReps = maxReps;
             }
           }
         }
-        const sanitizedViolations = Array.isArray(ex.violations)
-          ? ex.violations
-              .filter((v: any) => v && (v.key || v.title))
-              .slice(0, 20)
-              .map((v: any) => ({
-                key: String(v.key || '')
-                  .toLowerCase()
-                  .trim()
-                  .slice(0, 80),
-                title: String(v.title || v.key || 'Form Violation').slice(0, 120),
-                count: Math.max(1, Math.round(Number(v.count) || 1)),
-                feedback: String(v.feedback || '').slice(0, 240),
-              }))
-          : undefined;
+      }
 
-        return {
-          workoutExerciseId: ex.workoutExerciseId,
-          exerciseName: ex.exerciseName || 'Unknown Exercise',
-          repsCompleted: cappedReps,
-          accuracyScore: ex.accuracyScore || 0,
-          durationSecs: ex.durationSecs !== undefined && ex.durationSecs !== null ? Number(ex.durationSecs) : null,
-          ...(sanitizedViolations !== undefined ? { violations: sanitizedViolations } : {}),
-        };
-      })
-    );
+      // Do not record incomplete exercise sets (< 80% of target reps)
+      if (cappedReps < minReps) {
+        continue;
+      }
+
+      const sanitizedViolations = Array.isArray(ex.violations)
+        ? ex.violations
+            .filter((v: any) => v && (v.key || v.title))
+            .slice(0, 20)
+            .map((v: any) => ({
+              key: String(v.key || '')
+                .toLowerCase()
+                .trim()
+                .slice(0, 80),
+              title: String(v.title || v.key || 'Form Violation').slice(0, 120),
+              count: Math.max(1, Math.round(Number(v.count) || 1)),
+              feedback: String(v.feedback || '').slice(0, 240),
+            }))
+        : undefined;
+
+      sanitizedExercises.push({
+        workoutExerciseId: ex.workoutExerciseId,
+        exerciseName: ex.exerciseName || 'Unknown Exercise',
+        repsCompleted: cappedReps,
+        accuracyScore: ex.accuracyScore || 0,
+        durationSecs: ex.durationSecs !== undefined && ex.durationSecs !== null ? Number(ex.durationSecs) : null,
+        ...(sanitizedViolations !== undefined ? { violations: sanitizedViolations } : {}),
+      });
+    }
+
+    // Do NOT create empty sessions if no exercise reached the 80% threshold
+    if (sanitizedExercises.length === 0) {
+      return { message: 'Session skipped: no exercise reached 80% completion threshold', data: null };
+    }
 
     const session = await this.prisma.workoutSession.create({
       data: {
