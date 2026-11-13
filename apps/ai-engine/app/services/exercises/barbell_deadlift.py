@@ -136,16 +136,16 @@ def analyze_form(pose_landmarks, state, current_prediction):
 
     # --- DUAL PERSPECTIVE DEADLIFT STATE MACHINE ---
     if is_front_view:
-        # 1. Lockout (Top): Wrists near hips, torso upright
-        is_locked_out = (wrist_y < (hip_y + knee_y) / 2.0) and (hip_angle_3d > 115.0 or hip_angle > 158.0)
-        # 2. Descent initiated: wrists moving past hips into thigh territory
-        is_descending = (wrist_y > hip_y + 0.05) or (hip_angle_3d < 112.0 and hip_angle < 155.0)
+        # 1. Lockout (Top): Wrists at resting hip level, torso upright, full extension
+        is_locked_out = (wrist_y < hip_y + 0.04) and (torso_lean_angle < 18.0) and (hip_angle_3d > 115.0 or hip_angle > 158.0)
+        # 2. Descent initiated: wrists moving past hips into thigh territory or torso hinging
+        is_descending = (wrist_y > hip_y + 0.06) or (torso_lean_angle > 24.0) or (hip_angle < 155.0 and hip_angle_3d < 112.0)
     else:
         # In side/profile view:
-        # 1. Lockout (Top): Full hip and knee extension
-        is_locked_out = hip_angle > 160.0 and knee_angle > 158.0
+        # 1. Lockout (Top): Full hip and knee extension, torso upright
+        is_locked_out = hip_angle > 158.0 and knee_angle > 155.0 and torso_lean_angle < 18.0
         # 2. Descent initiated: hips or knees begin hinging downward
-        is_descending = hip_angle < 152.0 or knee_angle < 155.0
+        is_descending = hip_angle < 152.0 or knee_angle < 152.0 or torso_lean_angle > 24.0
 
     if state["stage"] in ("idle", "up"):
         if is_descending:
@@ -190,23 +190,29 @@ def analyze_form(pose_landmarks, state, current_prediction):
                 state["override_error"] = "knees_caving"
                 state["override_frames"] = 30
 
-        # Form Check 3: Severe Back Rounding (Spine rounded with locked knees)
+        # Form Check 3: Back Rounding (Hunching spine / bending from lower back with stiff knees)
         if not is_front_view:
-            if torso_lean_angle > 86.0 and knee_angle > 170.0 and hip_angle < 75.0:
+            # Side Profile: Severe torso lean (> 60°) with stiff knees (> 152°) OR excessive lean (> 68°) with acute hip fold (< 110°)
+            is_back_rounded = (torso_lean_angle > 60.0 and knee_angle > 152.0) or (torso_lean_angle > 68.0 and hip_angle < 110.0)
+            if is_back_rounded and wrist_y > hip_y + 0.08:
                 state["override_error"] = "back_rounded"
                 state["override_frames"] = 30
         else:
-            if hip_angle_3d < 45.0 and knee_angle > 170.0:
+            # Front View: Stiff knees (> 156°) while lowering bar past mid-thigh with forward lean
+            is_back_rounded_front = (knee_angle > 156.0 and wrist_y > (hip_y + knee_y) / 2.0 and torso_lean_angle > 30.0) or (knee_angle > 162.0 and wrist_y > knee_y - 0.05)
+            if is_back_rounded_front and wrist_y > hip_y + 0.08:
                 state["override_error"] = "back_rounded"
                 state["override_frames"] = 30
 
         # 3. Ascent to Lockout
         if is_locked_out:
-            # Check rep validity (Did the bar/hands reach knee level?)
+            # Check rep validity: did the bar/hands reach at least knee level?
             if is_front_view:
-                hinge_depth_ok = (state["max_wrist_y"] >= knee_y - 0.03) or (state["min_hip_3d"] <= 88.0) or (state["min_hip_angle"] <= 140.0)
+                # In front view: hands must clearly reach the knees (or below)
+                hinge_depth_ok = (state["max_wrist_y"] >= knee_y - 0.03)
             else:
-                hinge_depth_ok = state["min_hip_angle"] <= 135.0
+                # In profile view: hands reach knees OR deep hip hinge
+                hinge_depth_ok = (state["max_wrist_y"] >= knee_y - 0.03) or (state["min_hip_angle"] <= 125.0)
 
             rep_duration = now - (state.get("rep_start_time") or now)
 
