@@ -123,6 +123,8 @@ def analyze_form(pose_landmarks, state, current_prediction):
 
     # Knee Angle: Hip -> Knee -> Ankle (180° = straight leg)
     knee_angle = calculate_angle(hip, knee, ankle_pt)
+    knee_angle_3d = calculate_angle_3d(hip, knee, ankle_pt)
+    effective_knee_angle = min(knee_angle, knee_angle_3d)
 
     # Torso Lean: Vertical reference from Hip to Shoulder
     torso_dx = shoulder.x - hip.x
@@ -164,7 +166,7 @@ def analyze_form(pose_landmarks, state, current_prediction):
             else:
                 final_prediction = "idling"
 
-    elif state["stage"] == "down":
+    if state["stage"] == "down":
         state["min_hip_angle"] = min(state["min_hip_angle"], hip_angle)
         state["min_hip_3d"] = min(state["min_hip_3d"], hip_angle_3d)
         state["max_wrist_y"] = max(state["max_wrist_y"], wrist_y)
@@ -180,26 +182,38 @@ def analyze_form(pose_landmarks, state, current_prediction):
                 state["override_error"] = "knees_locking"
                 state["override_frames"] = 30
 
-        # Form Check 2: Knee Valgus (Knees caving inward - front view)
-        if is_front_view:
+        # Form Check 2: Knee Valgus (Knees caving inward)
+        # Evaluated in front or angled view when both legs are visible
+        is_front_or_angled = is_front_view or (abs(ls.x - rs.x) > 0.09 and abs(lk.x - rk.x) > 0.06)
+        if is_front_or_angled and (lk.visibility > 0.3 and rk.visibility > 0.3):
             knee_dist = abs(lk.x - rk.x)
-            ankle_dist = abs(la.x - ra.x)
-            hip_dist = abs(lh.x - rh.x)
+            ankle_dist = abs(la.x - ra.x) if (la.visibility > 0.25 and ra.visibility > 0.25) else 0.0
+            hip_dist = abs(lh.x - rh.x) if (lh.visibility > 0.3 and rh.visibility > 0.3) else 0.0
             ref_dist = max(ankle_dist, hip_dist)
-            if ref_dist > 0.09 and knee_dist < ref_dist * 0.65:
+
+            is_caving = False
+            if ankle_dist > 0.12 and knee_dist < (ankle_dist * 0.80):
+                is_caving = True
+            elif hip_dist > 0.12 and knee_dist < (hip_dist * 0.76):
+                is_caving = True
+            elif ref_dist > 0.12 and knee_dist < (ref_dist * 0.78):
+                is_caving = True
+
+            # Trigger when knees cave inward while under tension/load (descent or ascent)
+            if is_caving and (wrist_y > hip_y + 0.05 or effective_knee_angle < 168.0 or torso_lean_angle > 20.0):
                 state["override_error"] = "knees_caving"
-                state["override_frames"] = 30
+                state["override_frames"] = 35
 
         # Form Check 3: Back Rounding (Hunching spine / bending from lower back with stiff knees)
         if not is_front_view:
             # Side Profile: Severe torso lean (> 60°) with stiff knees (> 152°) OR excessive lean (> 68°) with acute hip fold (< 110°)
-            is_back_rounded = (torso_lean_angle > 60.0 and knee_angle > 152.0) or (torso_lean_angle > 68.0 and hip_angle < 110.0)
+            is_back_rounded = (torso_lean_angle > 60.0 and effective_knee_angle > 152.0) or (torso_lean_angle > 68.0 and hip_angle < 110.0)
             if is_back_rounded and wrist_y > hip_y + 0.08:
                 state["override_error"] = "back_rounded"
                 state["override_frames"] = 30
         else:
-            # Front View: Stiff knees (> 156°) while lowering bar past mid-thigh with forward lean
-            is_back_rounded_front = (knee_angle > 156.0 and wrist_y > (hip_y + knee_y) / 2.0 and torso_lean_angle > 30.0) or (knee_angle > 162.0 and wrist_y > knee_y - 0.05)
+            # Front View: Stiff knees (> 158°) while lowering bar past mid-thigh with forward lean
+            is_back_rounded_front = (effective_knee_angle > 158.0 and wrist_y > (hip_y + knee_y) / 2.0 and torso_lean_angle > 30.0) or (effective_knee_angle > 164.0 and wrist_y > knee_y - 0.04 and torso_lean_angle > 20.0)
             if is_back_rounded_front and wrist_y > hip_y + 0.08:
                 state["override_error"] = "back_rounded"
                 state["override_frames"] = 30
@@ -244,6 +258,9 @@ def analyze_form(pose_landmarks, state, current_prediction):
                         state["override_error"] = "hyperextending_back"
                         state["override_frames"] = 30
                         final_prediction = ["hyperextending_back"]
+                    elif state.get("override_error") in ("knees_caving", "back_rounded", "knees_locking") and state.get("override_frames", 0) > 0:
+                        # Rep completed but with active form violation! Keep the violation active!
+                        final_prediction = [state["override_error"]]
                     else:
                         # CLEAN GOOD REP! CLEAR ALL OVERRIDES AND ERRORS IMMEDIATELY
                         state["override_error"] = None
