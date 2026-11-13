@@ -199,7 +199,7 @@ const EXERCISE_VIOLATION_CUES: Record<string, Record<string, string>> = {
     knees_caving: 'Push your knees out! Keep your knees tracked over your toes.',
     hyperextending_back: 'Stand tall at lockout! Avoid leaning backwards at the top.',
     too_fast: 'Control the descent! Do not bounce or drop the barbell.',
-    incomplete_rep: 'Stand all the way up to full hip and knee lockout!',
+    incomplete_rep: 'Hinge deeper! Lower the bar down to your knees before standing up.',
   },
 };
 

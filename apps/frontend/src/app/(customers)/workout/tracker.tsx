@@ -216,7 +216,7 @@ export default function WorkoutTrackingScreen() {
             .then(() => {
                 setReferenceVideosVersion((v) => v + 1);
             })
-            .catch(() => {});
+            .catch(() => { });
     }, [displayName, resolvedModelId]);
 
     const handleSafeBack = async () => {
@@ -696,7 +696,7 @@ export default function WorkoutTrackingScreen() {
             .then(() => {
                 setReferenceVideosVersion((v) => v + 1);
             })
-            .catch(() => {});
+            .catch(() => { });
         setIsGuideVisible(true);
     };
 
@@ -904,7 +904,7 @@ export default function WorkoutTrackingScreen() {
                             });
                         });
                         // Immediate tactile haptic warning vibration so user feels bad form alerts
-                        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+                        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => { });
                     } else {
                         activeViolationStateRef.current.set(key, {
                             isActive: true,
