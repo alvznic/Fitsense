@@ -592,7 +592,7 @@ export const EXERCISE_CATALOG: Record<string, ExerciseDetail> = {
       { name: 'Wrists Rolling', description: 'Wrists rolling back under bar weight causing joint strain.', severity: 'Low' },
     ],
     trackingPoints: 'Bar touch depth, elbow tuck angle, bar horizontal travel, wrist verticality',
-    modelId: 'bodyweight_push_ups',
+    modelId: 'barbell_bench_press',
     themeColor: '#F59E0B',
   },
 
@@ -613,20 +613,21 @@ export const EXERCISE_CATALOG: Record<string, ExerciseDetail> = {
       'Press inward and upward along a natural arc until weights meet at the top.',
     ],
     formCues: [
-      'Keep elbows tucked 45 degrees relative to torso',
+      'Best View: 45° Diagonal or Side View',
+      'Keep elbows tucked 45 to 75 degrees relative to torso',
       'Feel deep chest stretch at bottom without over-dropping shoulders',
       'Press through chest contraction rather than flinging weights',
     ],
     commonMistakes: [
-      { name: 'Dumbbell Clanking', description: 'Banging weights together at peak and losing muscle tension.', severity: 'Low' },
-      { name: 'Flared Elbows', description: 'Elbows flared wide into a harsh 90 degree angle.', severity: 'High' },
+      { name: 'Flared Elbows', description: 'Elbows flared 90 degrees stressing shoulders.', severity: 'High' },
+      { name: 'Shortening ROM', description: 'Stopping way above chest.', severity: 'Medium' },
     ],
-    trackingPoints: 'Dumbbell symmetry, elbow angle, chest level depth',
-    modelId: 'bodyweight_push_ups',
-    themeColor: '#F97316',
+    trackingPoints: 'Elbow flexion depth, top lockout, elbow flare angle',
+    modelId: 'barbell_bench_press',
+    themeColor: '#F59E0B',
   },
 
-  bulgarian_split_squats: {
+  dumbbell_bulgarian_split_squats: {
     id: 'dumbbell_bulgarian_split_squats',
     name: 'Dumbbell Bulgarian Split Squats',
     category: 'Strength',
@@ -653,7 +654,7 @@ export const EXERCISE_CATALOG: Record<string, ExerciseDetail> = {
       { name: 'Front Heel Lift', description: 'Foot placed too close to bench causing heel to elevate.', severity: 'Medium' },
     ],
     trackingPoints: 'Front knee valgus, depth clearance, pelvic leveling',
-    modelId: 'bodyweight_squats',
+    modelId: 'bulgarian_split_squats',
     themeColor: '#059669',
   },
 
@@ -674,6 +675,7 @@ export const EXERCISE_CATALOG: Record<string, ExerciseDetail> = {
       'Push off front foot firmly to return to the starting position.',
     ],
     formCues: [
+      'Best View: 45° Diagonal Profile View',
       'Keep front knee directly above front ankle at bottom',
       'Torso stays tall and upright throughout the step',
       'Do not allow front heel to lift off the ground',
@@ -683,7 +685,7 @@ export const EXERCISE_CATALOG: Record<string, ExerciseDetail> = {
       { name: 'Lateral Wobble', description: 'Losing balance and letting knees cave inward.', severity: 'High' },
     ],
     trackingPoints: 'Lunge depth angle, torso verticality, knee tracking',
-    modelId: 'bodyweight_squats',
+    modelId: 'forward_lunges',
     themeColor: '#10B981',
   },
 
@@ -713,7 +715,7 @@ export const EXERCISE_CATALOG: Record<string, ExerciseDetail> = {
       { name: 'Arm Swinging', description: 'Swinging arms across body without actually rotating the torso.', severity: 'Medium' },
     ],
     trackingPoints: 'Torso lean angle, rotational excursion, chest openness',
-    modelId: 'bodyweight_squats',
+    modelId: 'russian_twists',
     themeColor: '#EC4899',
   },
 
@@ -865,7 +867,7 @@ export const EXERCISE_CATALOG: Record<string, ExerciseDetail> = {
       { name: 'Half Hang', description: 'Failing to reach full dead hang extension at bottom.', severity: 'Medium' },
     ],
     trackingPoints: 'Chin elevation over bar, dead hang extension, torso sway',
-    modelId: 'dumbbell_lateral_raises',
+    modelId: 'pull_ups',
     themeColor: '#3B82F6',
   },
 
@@ -1049,7 +1051,7 @@ export const EXERCISE_CATALOG: Record<string, ExerciseDetail> = {
       { name: 'Rounded Upper Back', description: 'Losing thoracic posture while fatigued.', severity: 'High' },
     ],
     trackingPoints: 'Spinal neutrality, elbow pull height, scapular retraction',
-    modelId: 'bodyweight_push_ups',
+    modelId: 'barbell_bent_over_row',
     themeColor: '#0284C7',
   },
 
@@ -1071,6 +1073,7 @@ export const EXERCISE_CATALOG: Record<string, ExerciseDetail> = {
       'Let the bell fall back into the hip hinge and repeat continuously.',
     ],
     formCues: [
+      'Best View: 90° Side Profile View',
       'Power comes from snapping hips through, not lifting with shoulders',
       'Stand into a tall plank with braced abs at the top of each swing',
       'Keep your lower back flat throughout every hinge',
@@ -1080,7 +1083,7 @@ export const EXERCISE_CATALOG: Record<string, ExerciseDetail> = {
       { name: 'Lumbar Hyperextension', description: 'Leaning backward past vertical at the top of the swing.', severity: 'High' },
     ],
     trackingPoints: 'Hip hinge timing, standing lockout alignment, float height',
-    modelId: 'goblet_squats_kettlebell',
+    modelId: 'kettlebell_swings',
     themeColor: '#F43F5E',
   },
 
@@ -1101,6 +1104,7 @@ export const EXERCISE_CATALOG: Record<string, ExerciseDetail> = {
       'Push cleanly through your front foot to return to standing and alternate sides.',
     ],
     formCues: [
+      'Best View: 45° Diagonal Profile View',
       'Keep your front knee tracking directly over your toes',
       'Keep chest upright and core braced through every stride',
       'Control the descent without slamming the back knee down',
@@ -1110,8 +1114,211 @@ export const EXERCISE_CATALOG: Record<string, ExerciseDetail> = {
       { name: 'Heel Lifting', description: 'Shifting weight onto toes instead of pushing through full foot.', severity: 'Medium' },
     ],
     trackingPoints: 'Knee flexion depth, torso verticality, stride symmetry',
-    modelId: 'bodyweight_squats',
+    modelId: 'forward_lunges',
     themeColor: '#059669',
+  },
+
+  barbell_bent_over_row: {
+    id: 'barbell_bent_over_row',
+    name: 'Barbell Bent-Over Row',
+    category: 'Strength',
+    equipment: 'Barbell',
+    difficulty: 'Intermediate',
+    targetMuscle: 'Upper Back, Lats, Rhomboids',
+    primaryMuscles: 'Latissimus Dorsi, Rhomboids, Middle Trapezius',
+    secondaryMuscles: 'Biceps Brachii, Posterior Deltoids, Erector Spinae',
+    imageUrl: 'https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?w=800&auto=format&fit=crop&q=80',
+    description: 'Premier compound horizontal pulling movement building dense back thickness, scapular stability, and postural pulling power.',
+    instructions: [
+      'Stand with feet hip-width apart, gripping the barbell with an overhand shoulder-width grip.',
+      'Hinge at hips to a 45 to 60-degree angle with knees slightly soft and spine completely flat.',
+      'Pull the bar upward toward your lower ribcage by driving your elbows up and back.',
+      'Squeeze shoulder blades firmly for 1 second at peak contraction, then lower with control.',
+    ],
+    formCues: [
+      'Best View: 90° Side Profile View (place phone at waist height 6-8 ft away)',
+      'Hinge torso to 45-60 degrees and maintain a flat rigid spine',
+      'Drive elbows up and back past your ribcage without jerking your torso',
+      'Lower smoothly to full arm hang on every rep',
+    ],
+    commonMistakes: [
+      { name: 'Rounded Back', description: 'Curving the lumbar spine under load, risking spinal injury.', severity: 'High' },
+      { name: 'Standing Too Upright', description: 'Using momentum and standing too high turns it into a shrug.', severity: 'Medium' },
+      { name: 'Elbow Flare', description: 'Flaring elbows 90 degrees wide instead of tucking back.', severity: 'Medium' },
+    ],
+    trackingPoints: 'Hip hinge angle, flat spinal alignment, elbow drive height, tempo',
+    modelId: 'barbell_bent_over_row',
+    themeColor: '#0284C7',
+  },
+
+  dumbbell_skull_crushers: {
+    id: 'dumbbell_skull_crushers',
+    name: 'Dumbbell Skull Crushers',
+    category: 'Strength',
+    equipment: 'Dumbbells',
+    difficulty: 'Intermediate',
+    targetMuscle: 'Triceps Brachii',
+    primaryMuscles: 'Triceps Brachii (Medial, Lateral & Long Heads)',
+    secondaryMuscles: 'Forearms, Anterior Deltoids',
+    imageUrl: 'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?w=800&auto=format&fit=crop&q=80',
+    description: 'Direct triceps isolation exercise building horseshoe tricep mass, elbow lockout strength, and tendon integrity.',
+    instructions: [
+      'Lie flat on a bench or mat holding dumbbells with arms extended straight up over your chest.',
+      'Fix your upper arms in place perpendicular to your torso or slightly angled back toward your head.',
+      'Bend at your elbows to slowly lower the dumbbells toward your temples or forehead.',
+      'Contract triceps forcefully to extend your arms back to full lockout at the top.',
+    ],
+    formCues: [
+      'Best View: 90° Side Profile View (perpendicular to your bench or mat)',
+      'Lock upper arms stationary in space with zero forward elbow drift',
+      'Keep elbows tucked narrow and parallel without flaring outward',
+      'Control the lowering phase to protect your elbows and forehead',
+      'Achieve complete tricep lockout at the top',
+    ],
+    commonMistakes: [
+      { name: 'Elbow Drift', description: 'Letting upper arms swing forward turns it into a chest press.', severity: 'Medium' },
+      { name: 'Flared Elbows', description: 'Elbows flaring wide strains the medial elbow tendon.', severity: 'High' },
+      { name: 'Incomplete Lockout', description: 'Cutting top extension short misses peak triceps contraction.', severity: 'Low' },
+    ],
+    trackingPoints: 'Elbow flexion angle, upper arm drift stability, full lockout extension',
+    modelId: 'dumbbell_skull_crushers',
+    themeColor: '#8B5CF6',
+  },
+
+  kettlebell_tricep_extensions: {
+    id: 'kettlebell_tricep_extensions',
+    name: 'Kettlebell Overhead Tricep Extensions',
+    category: 'Strength',
+    equipment: 'Kettlebell',
+    difficulty: 'Intermediate',
+    targetMuscle: 'Triceps Brachii (Long Head)',
+    primaryMuscles: 'Triceps Brachii Long Head',
+    secondaryMuscles: 'Shoulders, Core Stabilizers',
+    imageUrl: 'https://images.unsplash.com/photo-1571019613454-1cb2f99b2d8b?w=800&auto=format&fit=crop&q=80',
+    description: 'Overhead tricep extension maximizing long-head stretch for complete arm thickness and overhead stability.',
+    instructions: [
+      'Stand tall with core braced, holding the kettlebell overhead by the horns with both hands.',
+      'Keep upper arms close to your ears pointing straight up.',
+      'Inhale and lower the weight behind your head until your elbows reach approximately 90 degrees.',
+      'Exhale and extend your arms back overhead to a strong lockout without arching your spine.',
+    ],
+    formCues: [
+      'Best View: Side or 45° Profile View (phone at chest height 6-8 ft away)',
+      'Keep upper arms vertical and pinned close to your ears',
+      'Tuck elbows narrow without flaring wide',
+      'Brace core to prevent hyperextending your lower back',
+      'Press all the way to complete overhead lockout',
+    ],
+    commonMistakes: [
+      { name: 'Lower Back Arching', description: 'Flaring ribs and hyperextending lumbar spine.', severity: 'High' },
+      { name: 'Flared Elbows', description: 'Elbows drifting outward away from head.', severity: 'Medium' },
+      { name: 'Incomplete Extension', description: 'Stopping before arms are fully extended overhead.', severity: 'Low' },
+    ],
+    trackingPoints: 'Overhead arm angle, elbow flare distance, spine neutrality',
+    modelId: 'kettlebell_tricep_extensions',
+    themeColor: '#8B5CF6',
+  },
+
+  bulgarian_split_squats: {
+    id: 'bulgarian_split_squats',
+    name: 'Bulgarian Split Squats',
+    category: 'Strength',
+    equipment: 'Bodyweight / Dumbbells',
+    difficulty: 'Intermediate',
+    targetMuscle: 'Quadriceps, Glutes, Hamstrings',
+    primaryMuscles: 'Quadriceps, Gluteus Maximus & Medius',
+    secondaryMuscles: 'Hamstrings, Calves, Core Stabilizers',
+    imageUrl: 'https://images.unsplash.com/photo-1434608519344-49d77a699e1d?w=800&auto=format&fit=crop&q=80',
+    description: 'Unilateral squat variation that corrects strength imbalances, builds massive quad depth, and unlocks hip mobility.',
+    instructions: [
+      'Stand 2 to 3 feet in front of a bench or chair and place the top of one foot on the bench behind you.',
+      'Root 85% of your weight through your front foot and keep your torso tall with a proud chest.',
+      'Lower your hips straight down until your front thigh is parallel to the ground (front knee at ~90°).',
+      'Drive powerfully through your front heel and midfoot to return to full standing lockout.',
+    ],
+    formCues: [
+      'Best View: 45° Diagonal Profile View (so front knee and rear foot are both visible)',
+      'Descend until your front thigh is parallel to the ground',
+      'Keep your front knee tracking straight over your second toe (no caving in)',
+      'Maintain an upright torso with spine neutral throughout',
+      'Drive through front heel to stand tall at the top',
+    ],
+    commonMistakes: [
+      { name: 'Knee Valgus', description: 'Front knee collapsing inward upon driving upward.', severity: 'High' },
+      { name: 'Shallow Depth', description: 'Stopping halfway before front thigh reaches parallel.', severity: 'Medium' },
+      { name: 'Slouching Chest', description: 'Leaning excessively forward over front knee.', severity: 'Medium' },
+    ],
+    trackingPoints: 'Front knee depth angle, knee valgus alignment, torso posture',
+    modelId: 'bulgarian_split_squats',
+    themeColor: '#059669',
+  },
+
+  triceps_dips: {
+    id: 'triceps_dips',
+    name: 'Triceps Dips',
+    category: 'Bodyweight',
+    equipment: 'Chair / Bench / Parallel Bars',
+    difficulty: 'Intermediate',
+    targetMuscle: 'Triceps, Chest, Shoulders',
+    primaryMuscles: 'Triceps Brachii',
+    secondaryMuscles: 'Anterior Deltoids, Pectoralis Major',
+    imageUrl: 'https://images.unsplash.com/photo-1598971639058-fab3c3109a00?w=800&auto=format&fit=crop&q=80',
+    description: 'Classic vertical pushing bodyweight exercise building dense triceps, shoulder depression strength, and chest power.',
+    instructions: [
+      'Grip the edge of a bench or chair with hands shoulder-width apart beside your hips.',
+      'Extend legs forward and slide hips just slightly forward off the bench.',
+      'Lower hips by bending elbows straight backward until arms reach approximately 90 degrees.',
+      'Press through your palms to return to full arm extension at the top.',
+    ],
+    formCues: [
+      'Best View: 90° Side Profile View (phone at waist height 6-8 ft away)',
+      'Keep back close to the bench as you descend (avoid drifting forward)',
+      'Point elbows straight back, not flaring out to the sides',
+      'Lower until elbows reach 90 degrees, then press to full lockout',
+      'Depress shoulders away from ears throughout the rep',
+    ],
+    commonMistakes: [
+      { name: 'Shoulder Shrugging', description: 'Allowing shoulders to bunch up into ears under load.', severity: 'High' },
+      { name: 'Drifting From Bench', description: 'Hips sliding too far forward strains front shoulders.', severity: 'High' },
+      { name: 'Incomplete Depth', description: 'Bending elbows only a few degrees.', severity: 'Medium' },
+    ],
+    trackingPoints: 'Elbow flexion depth, hip-to-bench proximity, shoulder depression',
+    modelId: 'triceps_dips',
+    themeColor: '#8B5CF6',
+  },
+
+  barbell_romanian_deadlift: {
+    id: 'barbell_romanian_deadlift',
+    name: 'Barbell Romanian Deadlift',
+    category: 'Strength',
+    equipment: 'Barbell',
+    difficulty: 'Intermediate',
+    targetMuscle: 'Hamstrings, Glutes, Lower Back',
+    primaryMuscles: 'Hamstrings, Gluteus Maximus',
+    secondaryMuscles: 'Erector Spinae, Latissimus Dorsi, Forearms',
+    imageUrl: 'https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?w=800&auto=format&fit=crop&q=80',
+    description: 'Gold standard posterior chain hip hinge cultivating hamstring hypertrophy, glute power, and bulletproof spinal bracing.',
+    instructions: [
+      'Stand tall holding the barbell with an overhand grip in front of your thighs, feet hip-width apart.',
+      'Set a soft 15-20 degree knee bend and lock your shoulder blades back and down.',
+      'Hinge at hips by pushing glutes straight backward, sliding the bar along your thighs to mid-shin.',
+      'Drive hips forward forcefully through your heels to return to tall standing lockout.',
+    ],
+    formCues: [
+      'Best View: 90° Side Profile View (perpendicular to your hip hinge)',
+      'Keep shins nearly vertical with only a soft knee bend (do not squat)',
+      'Push hips back far with a flat, rigid spine and proud chest',
+      'Keep bar skimming close to thighs and shins throughout the hinge',
+      'Stand tall and squeeze glutes at the top without leaning backward',
+    ],
+    commonMistakes: [
+      { name: 'Spinal Rounding', description: 'Curving the lower back during the descent.', severity: 'High' },
+      { name: 'Turning Into a Squat', description: 'Bending knees excessively instead of hinging hips.', severity: 'Medium' },
+      { name: 'Hyperextension', description: 'Leaning backwards past vertical at lockout.', severity: 'Medium' },
+    ],
+    trackingPoints: 'Hip hinge angle, flat spinal alignment, shin verticality, lockout path',
+    modelId: 'barbell_romanian_deadlift',
+    themeColor: '#F43F5E',
   },
 };
 
@@ -1127,29 +1334,29 @@ function makeCatalogVariant(
 
 const EXTENDED_VARIANTS: ExerciseDetail[] = [
   makeCatalogVariant(EXERCISE_CATALOG.pike_push_ups, { id: 'bodyweight_pike_push_ups', name: 'Bodyweight Pike Push-Ups' }),
-  makeCatalogVariant(EXERCISE_CATALOG.bulgarian_split_squats, { id: 'dumbbell_bulgarian_split_squats', name: 'Dumbbell Bulgarian Split Squats', equipment: 'Dumbbells' }),
-  makeCatalogVariant(EXERCISE_CATALOG.bulgarian_split_squats, { id: 'bodyweight_bulgarian_split_squats', name: 'Bodyweight Bulgarian Split Squats', category: 'Bodyweight', equipment: 'Bodyweight' }),
-  makeCatalogVariant(EXERCISE_CATALOG.bulgarian_split_squats, { id: 'kettlebell_bulgarian_split_squats', name: 'Kettlebell Bulgarian Split Squats', equipment: 'Kettlebell' }),
-  makeCatalogVariant(EXERCISE_CATALOG.dumbbell_lunges, { id: 'dumbbell_forward_lunges', name: 'Dumbbell Forward Lunges' }),
-  makeCatalogVariant(EXERCISE_CATALOG.kettlebell_lunges, { id: 'kettlebell_forward_lunges', name: 'Kettlebell Forward Lunges' }),
-  makeCatalogVariant(EXERCISE_CATALOG.bodyweight_lunges, { id: 'bodyweight_forward_lunges', name: 'Bodyweight Forward Lunges' }),
-  makeCatalogVariant(EXERCISE_CATALOG.bodyweight_lunges, { id: 'bodyweight_reverse_lunges', name: 'Bodyweight Reverse Lunges' }),
-  makeCatalogVariant(EXERCISE_CATALOG.dumbbell_lunges, { id: 'dumbbell_reverse_lunges', name: 'Dumbbell Reverse Lunges' }),
-  makeCatalogVariant(EXERCISE_CATALOG.kettlebell_lunges, { id: 'kettlebell_reverse_lunges', name: 'Kettlebell Reverse Lunges' }),
-  makeCatalogVariant(EXERCISE_CATALOG.bodyweight_lunges, { id: 'bodyweight_walking_lunges', name: 'Bodyweight Walking Lunges' }),
-  makeCatalogVariant(EXERCISE_CATALOG.dumbbell_lunges, { id: 'dumbbell_walking_lunges', name: 'Dumbbell Walking Lunges' }),
-  makeCatalogVariant(EXERCISE_CATALOG.kettlebell_lunges, { id: 'kettlebell_walking_lunges', name: 'Kettlebell Walking Lunges' }),
+  makeCatalogVariant(EXERCISE_CATALOG.bulgarian_split_squats, { id: 'dumbbell_bulgarian_split_squats', name: 'Dumbbell Bulgarian Split Squats', equipment: 'Dumbbells', modelId: 'bulgarian_split_squats' }),
+  makeCatalogVariant(EXERCISE_CATALOG.bulgarian_split_squats, { id: 'bodyweight_bulgarian_split_squats', name: 'Bodyweight Bulgarian Split Squats', category: 'Bodyweight', equipment: 'Bodyweight', modelId: 'bulgarian_split_squats' }),
+  makeCatalogVariant(EXERCISE_CATALOG.bulgarian_split_squats, { id: 'kettlebell_bulgarian_split_squats', name: 'Kettlebell Bulgarian Split Squats', equipment: 'Kettlebell', modelId: 'bulgarian_split_squats' }),
+  makeCatalogVariant(EXERCISE_CATALOG.dumbbell_lunges, { id: 'dumbbell_forward_lunges', name: 'Dumbbell Forward Lunges', modelId: 'forward_lunges' }),
+  makeCatalogVariant(EXERCISE_CATALOG.kettlebell_lunges, { id: 'kettlebell_forward_lunges', name: 'Kettlebell Forward Lunges', modelId: 'forward_lunges' }),
+  makeCatalogVariant(EXERCISE_CATALOG.bodyweight_lunges, { id: 'bodyweight_forward_lunges', name: 'Bodyweight Forward Lunges', modelId: 'forward_lunges' }),
+  makeCatalogVariant(EXERCISE_CATALOG.bodyweight_lunges, { id: 'bodyweight_reverse_lunges', name: 'Bodyweight Reverse Lunges', modelId: 'forward_lunges' }),
+  makeCatalogVariant(EXERCISE_CATALOG.dumbbell_lunges, { id: 'dumbbell_reverse_lunges', name: 'Dumbbell Reverse Lunges', modelId: 'forward_lunges' }),
+  makeCatalogVariant(EXERCISE_CATALOG.kettlebell_lunges, { id: 'kettlebell_reverse_lunges', name: 'Kettlebell Reverse Lunges', modelId: 'forward_lunges' }),
+  makeCatalogVariant(EXERCISE_CATALOG.bodyweight_lunges, { id: 'bodyweight_walking_lunges', name: 'Bodyweight Walking Lunges', modelId: 'forward_lunges' }),
+  makeCatalogVariant(EXERCISE_CATALOG.dumbbell_lunges, { id: 'dumbbell_walking_lunges', name: 'Dumbbell Walking Lunges', modelId: 'forward_lunges' }),
+  makeCatalogVariant(EXERCISE_CATALOG.kettlebell_lunges, { id: 'kettlebell_walking_lunges', name: 'Kettlebell Walking Lunges', modelId: 'forward_lunges' }),
   makeCatalogVariant(EXERCISE_CATALOG.burpees, { id: 'bodyweight_burpees', name: 'Bodyweight Burpees' }),
   makeCatalogVariant(EXERCISE_CATALOG.mountain_climbers, { id: 'bodyweight_mountain_climbers', name: 'Bodyweight Mountain Climbers' }),
-  makeCatalogVariant(EXERCISE_CATALOG.pull_up, { id: 'pull_up_bar_pull_ups', name: 'Pull-Up Bar Pull-Ups', equipment: 'Pull-Up Bar' }),
+  makeCatalogVariant(EXERCISE_CATALOG.pull_up, { id: 'pull_up_bar_pull_ups', name: 'Pull-Up Bar Pull-Ups', equipment: 'Pull-Up Bar', modelId: 'pull_ups' }),
   makeCatalogVariant(EXERCISE_CATALOG.plank, { id: 'bodyweight_plank', name: 'Bodyweight Plank' }),
-  makeCatalogVariant(EXERCISE_CATALOG.bodyweight_calf_raises, { id: 'dumbbell_calf_raises', name: 'Dumbbell Calf Raises', category: 'Strength', equipment: 'Dumbbells' }),
-  makeCatalogVariant(EXERCISE_CATALOG.bodyweight_calf_raises, { id: 'kettlebell_calf_raises', name: 'Kettlebell Calf Raises', category: 'Strength', equipment: 'Kettlebell' }),
-  makeCatalogVariant(EXERCISE_CATALOG.dumbbell_bicep_curls, { id: 'dumbbell_hammer_curls', name: 'Dumbbell Hammer Curls', targetMuscle: 'Biceps, Brachialis, Forearms', primaryMuscles: 'Brachialis, Biceps Brachii' }),
-  makeCatalogVariant(EXERCISE_CATALOG.dumbbell_bicep_curls, { id: 'dumbbell_skull_crushers', name: 'Dumbbell Skull Crushers', targetMuscle: 'Triceps', primaryMuscles: 'Triceps Brachii', secondaryMuscles: 'Shoulders, Core', modelId: 'bodyweight_push_ups' }),
-  makeCatalogVariant(EXERCISE_CATALOG.dumbbell_bicep_curls, { id: 'dumbbell_tricep_extensions', name: 'Dumbbell Tricep Extensions', targetMuscle: 'Triceps', primaryMuscles: 'Triceps Brachii (Long Head)', secondaryMuscles: 'Core Stabilizers', modelId: 'bodyweight_push_ups' }),
-  makeCatalogVariant(EXERCISE_CATALOG.kettlebell_overhead_press, { id: 'kettlebell_tricep_extensions', name: 'Kettlebell Tricep Extensions', targetMuscle: 'Triceps', primaryMuscles: 'Triceps Brachii (Long Head)', secondaryMuscles: 'Core Stabilizers', modelId: 'bodyweight_push_ups' }),
-  makeCatalogVariant(EXERCISE_CATALOG.bodyweight_push_ups, { id: 'bodyweight_triceps_dips', name: 'Bodyweight Triceps Dips', targetMuscle: 'Triceps, Chest', primaryMuscles: 'Triceps Brachii', secondaryMuscles: 'Anterior Deltoids, Chest' }),
+  makeCatalogVariant(EXERCISE_CATALOG.bodyweight_calf_raises, { id: 'dumbbell_calf_raises', name: 'Dumbbell Calf Raises', category: 'Strength', equipment: 'Dumbbells', modelId: 'bodyweight_calf_raises' }),
+  makeCatalogVariant(EXERCISE_CATALOG.bodyweight_calf_raises, { id: 'kettlebell_calf_raises', name: 'Kettlebell Calf Raises', category: 'Strength', equipment: 'Kettlebell', modelId: 'bodyweight_calf_raises' }),
+  makeCatalogVariant(EXERCISE_CATALOG.dumbbell_bicep_curls, { id: 'dumbbell_hammer_curls', name: 'Dumbbell Hammer Curls', targetMuscle: 'Biceps, Brachialis, Forearms', primaryMuscles: 'Brachialis, Biceps Brachii', modelId: 'dumbbell_bicep_curls' }),
+  makeCatalogVariant(EXERCISE_CATALOG.dumbbell_skull_crushers, { id: 'dumbbell_skull_crushers', name: 'Dumbbell Skull Crushers', modelId: 'dumbbell_skull_crushers' }),
+  makeCatalogVariant(EXERCISE_CATALOG.kettlebell_tricep_extensions, { id: 'dumbbell_tricep_extensions', name: 'Dumbbell Tricep Extensions', modelId: 'kettlebell_tricep_extensions' }),
+  makeCatalogVariant(EXERCISE_CATALOG.kettlebell_tricep_extensions, { id: 'kettlebell_tricep_extensions', name: 'Kettlebell Tricep Extensions', modelId: 'kettlebell_tricep_extensions' }),
+  makeCatalogVariant(EXERCISE_CATALOG.triceps_dips, { id: 'bodyweight_triceps_dips', name: 'Bodyweight Triceps Dips', modelId: 'triceps_dips' }),
   makeCatalogVariant(EXERCISE_CATALOG.pull_up, { id: 'pull_up_bar_hanging_leg_raises', name: 'Pull-Up Bar Hanging Leg Raises', category: 'Core', equipment: 'Pull-Up Bar', targetMuscle: 'Core, Lower Abs', primaryMuscles: 'Rectus Abdominis, Hip Flexors', modelId: 'bodyweight_push_ups' }),
   makeCatalogVariant(EXERCISE_CATALOG.plank, { id: 'bodyweight_crunches', name: 'Bodyweight Crunches', targetMuscle: 'Core, Abs', primaryMuscles: 'Rectus Abdominis', secondaryMuscles: 'Obliques' }),
   makeCatalogVariant(EXERCISE_CATALOG.plank, { id: 'bodyweight_bicycle_crunches', name: 'Bodyweight Bicycle Crunches', targetMuscle: 'Core, Obliques', primaryMuscles: 'Obliques, Rectus Abdominis', secondaryMuscles: 'Hip Flexors' }),
@@ -1843,13 +2050,13 @@ function getBaseExerciseDetails(nameOrId: string = ''): ExerciseDetail {
         ? EXERCISE_CATALOG.dumbbell_forward_lunges
         : EXERCISE_CATALOG.bodyweight_forward_lunges;
   }
-  if (norm.includes('kettlebell') && norm.includes('row')) {
-    return EXERCISE_CATALOG.kettlebell_rows;
+  if (norm.includes('row')) {
+    return norm.includes('kettlebell') ? EXERCISE_CATALOG.kettlebell_rows : EXERCISE_CATALOG.barbell_bent_over_row;
   }
-  if (norm.includes('kettlebell') && norm.includes('swing')) {
+  if (norm.includes('swing')) {
     return EXERCISE_CATALOG.kettlebell_swings;
   }
-  if (norm.includes('russiantwist')) {
+  if (norm.includes('russiantwist') || norm.includes('twist')) {
     return EXERCISE_CATALOG.kettlebell_russian_twists;
   }
   if (norm.includes('glutebridge')) {
@@ -1942,7 +2149,18 @@ function getBaseExerciseDetails(nameOrId: string = ''): ExerciseDetail {
 
 export function resolveTrackerModelId(nameOrId: string = ''): string {
   const combined = String(nameOrId || '').toLowerCase().trim();
-  if (!combined) return 'bodyweight_push_ups';
+  if (!combined) return 'push_ups';
+  if (combined.includes('skull') || combined.includes('crusher')) return 'dumbbell_skull_crushers';
+  if (combined.includes('tricep') && combined.includes('extension')) return 'kettlebell_tricep_extensions';
+  if (combined.includes('swing')) return 'kettlebell_swings';
+  if (combined.includes('split') && combined.includes('squat')) return 'bulgarian_split_squats';
+  if (combined.includes('lunge')) return 'forward_lunges';
+  if (combined.includes('row') || combined.includes('bent_over') || combined.includes('bent over')) return 'barbell_bent_over_row';
+  if (combined.includes('bench') && combined.includes('press')) return 'barbell_bench_press';
+  if (combined.includes('dip')) return 'triceps_dips';
+  if (combined.includes('twist')) return 'russian_twists';
+  if (combined.includes('pull') && combined.includes('up')) return 'pull_ups';
+  if (combined.includes('romanian') || combined.includes('rdl')) return 'barbell_romanian_deadlift';
   if (combined.includes('calf')) return 'bodyweight_calf_raises';
   if (combined.includes('shrug')) return 'dumbbell_shrugs';
   if (combined.includes('lateral') && combined.includes('walk')) return 'bodyweight_squats';
@@ -1961,16 +2179,16 @@ export function resolveTrackerModelId(nameOrId: string = ''): string {
   }
   if (combined.includes('deadlift')) return 'barbell_deadlift';
   if (combined.includes('pike') && combined.includes('push')) return 'dumbbell_shoulder_press';
-  if (combined.includes('push') && combined.includes('up')) return 'bodyweight_push_ups';
+  if (combined.includes('push') && combined.includes('up')) return 'push_ups';
   if (combined.includes('goblet') && combined.includes('kettlebell')) return 'goblet_squats_kettlebell';
   if (combined.includes('goblet')) return 'dumbbell_goblet_squats';
-  if (combined.includes('squat') || combined.includes('lunge')) return 'bodyweight_squats';
+  if (combined.includes('squat')) return 'bodyweight_squats';
   if (combined.includes('barbell') && (combined.includes('bicep') || combined.includes('curl'))) return 'barbell_bicep_curls';
   if ((combined.includes('resistance') || combined.includes('band')) && (combined.includes('bicep') || combined.includes('curl'))) {
     return 'resistance_band_bicep_curls';
   }
   if (combined.includes('bicep') || combined.includes('curl')) return 'dumbbell_bicep_curls';
-  return 'bodyweight_push_ups';
+  return 'push_ups';
 }
 
 export function getExerciseDetails(nameOrId: string = ''): ExerciseDetail {

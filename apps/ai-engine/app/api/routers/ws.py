@@ -59,10 +59,32 @@ def load_exercise_model(exercise_name: str):
         internal_name = "goblet_squats_kettlebell"
     elif "goblet" in clean_exercise or clean_exercise in ["dumbbell_goblet_squats", "goblet_squats_dumbbell"]:
         internal_name = "dumbbell_goblet_squats"
+    elif "skull" in clean_exercise or "crusher" in clean_exercise:
+        internal_name = "dumbbell_skull_crushers"
+    elif "tricep" in clean_exercise and "extension" in clean_exercise:
+        internal_name = "kettlebell_tricep_extensions"
+    elif "swing" in clean_exercise:
+        internal_name = "kettlebell_swings"
+    elif "split" in clean_exercise and "squat" in clean_exercise:
+        internal_name = "bulgarian_split_squats"
+    elif "lunge" in clean_exercise:
+        internal_name = "forward_lunges"
+    elif "row" in clean_exercise or "bent_over" in clean_exercise:
+        internal_name = "barbell_bent_over_row"
+    elif "romanian" in clean_exercise or "rdl" in clean_exercise:
+        internal_name = "barbell_romanian_deadlift"
+    elif "bench" in clean_exercise and "press" in clean_exercise:
+        internal_name = "barbell_bench_press"
+    elif "dip" in clean_exercise:
+        internal_name = "triceps_dips"
+    elif "twist" in clean_exercise:
+        internal_name = "russian_twists"
+    elif "pull" in clean_exercise and "up" in clean_exercise:
+        internal_name = "pull_ups"
+    elif "push" in clean_exercise and "up" in clean_exercise:
+        internal_name = "push_ups"
     elif "squat" in clean_exercise:
         internal_name = "bodyweight_squats"
-    elif "push" in clean_exercise and "up" in clean_exercise:
-        internal_name = "bodyweight_push_ups"
     elif "shrug" in clean_exercise:
         internal_name = "dumbbell_shrugs"
     elif "calf" in clean_exercise:

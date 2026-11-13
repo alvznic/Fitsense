@@ -138,6 +138,106 @@ export const TRAINED_VIOLATIONS_MAP: Record<string, TrainedViolationInfo> = {
     title: 'Hyperextending Lower Back',
     feedback: 'Stand tall at lockout! Avoid leaning backwards at the top.',
   },
+  torso_too_upright: {
+    title: 'Torso Too Upright',
+    feedback: 'Hinge deeper at your hips! Keep your torso bent forward.',
+  },
+  jerking_momentum: {
+    title: 'Jerking Momentum',
+    feedback: 'Stop swinging your torso! Pull strictly with your back and arms.',
+  },
+  incomplete_rom: {
+    title: 'Incomplete Range of Motion',
+    feedback: 'Complete the full range of motion on every rep!',
+  },
+  elbows_drifting: {
+    title: 'Elbows Drifting',
+    feedback: "Lock your upper arms in place! Don't let elbows drift.",
+  },
+  incomplete_descent: {
+    title: 'Incomplete Descent',
+    feedback: 'Lower the weight deeper into the full stretch!',
+  },
+  upper_arms_drifting: {
+    title: 'Upper Arms Drifting',
+    feedback: 'Keep your upper arms stationary pointing straight up!',
+  },
+  incomplete_lockout: {
+    title: 'Incomplete Lockout',
+    feedback: 'Extend your arms fully at the top!',
+  },
+  knee_caving: {
+    title: 'Knee Caving In',
+    feedback: 'Push your front knee out! Keep it tracked over your toes.',
+  },
+  torso_leaning: {
+    title: 'Torso Leaning Forward',
+    feedback: 'Keep your chest proud and torso upright!',
+  },
+  knee_past_toes: {
+    title: 'Knee Past Toes',
+    feedback: 'Take a longer stride! Avoid jamming front knee too far forward.',
+  },
+  chest_collapsing: {
+    title: 'Chest Collapsing',
+    feedback: 'Keep your chest proud and spine neutral! Avoid slouching forward.',
+  },
+  squatting_swing: {
+    title: 'Squatting the Swing',
+    feedback: "Hinge at your hips! Don't bend your knees into a squat.",
+  },
+  lifting_with_arms: {
+    title: 'Lifting With Arms',
+    feedback: 'Drive power through your hips and glutes, not your arms!',
+  },
+  insufficient_hinge: {
+    title: 'Insufficient Hip Hinge',
+    feedback: 'Hinge deeper! Push your hips back as the bell descends.',
+  },
+  hips_sagging: {
+    title: 'Hips Sagging',
+    feedback: "Engage your core and glutes! Don't let your hips sag toward the floor.",
+  },
+  hips_piked: {
+    title: 'Hips Piked Too High',
+    feedback: 'Keep your body in a straight line! Lower your hips out of the pike.',
+  },
+  incomplete_depth: {
+    title: 'Insufficient Depth',
+    feedback: 'Lower deeper! Reach the full range of motion.',
+  },
+  kipping_swinging: {
+    title: 'Kipping / Body Swinging',
+    feedback: 'Stop kipping! Use strict pulling strength without swinging your legs.',
+  },
+  incomplete_pull: {
+    title: 'Incomplete Pull',
+    feedback: 'Pull higher! Get your chin clearly over the bar.',
+  },
+  rounded_back: {
+    title: 'Rounded Spine',
+    feedback: "Keep your chest lifted! Don't slouch or round your spine.",
+  },
+  moving_only_arms: {
+    title: 'Moving Only Arms',
+    feedback: 'Rotate your shoulders and ribcage, not just your hands!',
+  },
+  shoulders_shrugging: {
+    title: 'Shoulders Shrugging',
+    feedback: 'Depress your shoulders! Keep your neck long and shoulders down.',
+  },
+  insufficient_depth: {
+    title: 'Insufficient Depth',
+    feedback: 'Dip deeper! Lower until your elbows reach approximately 90 degrees.',
+  },
+  hips_drifting_away: {
+    title: 'Hips Drifting Away',
+    feedback: 'Keep your back close to the bench as you descend!',
+  },
+  bending_knees_too_much: {
+    title: 'Bending Knees Too Much',
+    feedback: "Keep shins nearly vertical! Don't bend your knees into a squat.",
+  },
 };
 
 // Shared labels (such as incomplete_rep, too_fast, swinging_body, bent_arms) vary per exercise module.
@@ -201,15 +301,111 @@ const EXERCISE_VIOLATION_CUES: Record<string, Record<string, string>> = {
     too_fast: 'Control the descent! Do not bounce or drop the barbell.',
     incomplete_rep: 'Hinge deeper! Lower the bar down to your knees before standing up.',
   },
+  rows: {
+    back_rounded: 'Keep your chest proud and spine flat! Do not round your back.',
+    torso_too_upright: 'Hinge deeper at your hips! Keep your torso bent forward.',
+    jerking_momentum: 'Stop swinging your torso! Pull strictly with your back and arms.',
+    incomplete_rom: 'Pull all the way to your torso, then extend arms fully!',
+    elbows_flaring: 'Tuck your elbows back alongside your ribcage!',
+    too_fast: "Control the lowering phase! Don't let the weight drop.",
+  },
+  skull_crushers: {
+    elbows_drifting: "Lock your upper arms in place! Don't let elbows drift.",
+    elbows_flaring: 'Keep your elbows narrow! Avoid flaring them outward.',
+    incomplete_extension: 'Extend your arms all the way up for full tricep lockout!',
+    incomplete_descent: 'Lower the weight with control to at least a 90 degree elbow bend!',
+    too_fast: 'Control the descent! Protect your joints and forehead.',
+  },
+  tricep_extensions: {
+    elbows_flaring: 'Keep your elbows tucked close to your ears!',
+    upper_arms_drifting: 'Keep your upper arms stationary pointing straight up!',
+    arching_back: 'Brace your core! Avoid hyperextending your lower back.',
+    incomplete_lockout: 'Extend your arms fully at the top!',
+    incomplete_descent: 'Lower the weight deeper behind your head!',
+    too_fast: "Control the descent behind your head! Don't rush.",
+  },
+  lunges: {
+    knee_caving: 'Push your front knee out! Keep it tracked over your toes.',
+    not_low_enough: 'Lunge deeper! Drop your back knee down close to the floor.',
+    torso_leaning: 'Keep your chest proud and torso upright!',
+    knee_past_toes: 'Take a longer stride! Avoid jamming your knee past your toes.',
+    too_fast: 'Control your descent! Step and lower smoothly.',
+  },
+  bulgarian_split_squats: {
+    knee_caving: 'Push your front knee out! Keep it aligned with your toes.',
+    not_low_enough: 'Descend deeper! Lower until your front thigh is parallel to the ground.',
+    chest_collapsing: 'Keep your chest proud and spine neutral! Avoid slouching forward.',
+    too_fast: 'Control your descent! Lower smoothly on your front leg.',
+  },
+  kettlebell_swings: {
+    squatting_swing: "Hinge at your hips! Don't bend your knees into a squat.",
+    back_rounded: 'Keep your back flat and chest proud! Avoid rounding your spine.',
+    hyperextending_back: 'Stand tall at the top! Do not lean backwards at lockout.',
+    lifting_with_arms: 'Drive power through your hips and glutes, not your arms!',
+    insufficient_hinge: 'Hinge deeper! Push your hips back as the bell descends.',
+    too_fast: 'Maintain rhythm! Snap hips with power and control the return.',
+  },
+  push_ups: {
+    hips_sagging: "Engage your core and glutes! Don't let your hips sag toward the floor.",
+    hips_piked: 'Keep your body in a straight line! Lower your hips out of the pike.',
+    elbows_flaring: 'Tuck your elbows to a 45-degree angle! Protect your shoulders.',
+    incomplete_depth: 'Lower deeper! Lower until your chest is close to the ground.',
+    incomplete_extension: 'Push all the way up to full arm extension!',
+    too_fast: "Control your tempo! Lower smoothly without bouncing off the floor.",
+  },
+  pull_ups: {
+    kipping_swinging: 'Stop kipping! Use strict pulling strength without swinging your legs.',
+    incomplete_pull: 'Pull higher! Get your chin clearly over the bar.',
+    incomplete_descent: 'Lower all the way down to a full arm dead hang!',
+    shoulder_shrugging: 'Depress your shoulder blades! Keep shoulders away from your ears.',
+    too_fast: "Control your descent! Don't drop abruptly from the bar.",
+  },
+  russian_twists: {
+    rounded_back: "Keep your chest lifted! Don't slouch or round your spine.",
+    moving_only_arms: 'Rotate your shoulders and ribcage, not just your hands!',
+    too_fast: "Control your rotation! Don't rush through your twists.",
+  },
+  triceps_dips: {
+    shoulders_shrugging: 'Depress your shoulders! Keep your neck long and shoulders down.',
+    insufficient_depth: 'Dip deeper! Lower until your elbows reach approximately 90 degrees.',
+    elbows_flaring: 'Keep your elbows pointing straight back, not flared out!',
+    hips_drifting_away: 'Keep your back close to the bench as you descend!',
+    too_fast: "Control your descent! Don't bounce at the bottom.",
+  },
+  romanian_deadlift: {
+    back_rounded: 'Keep your back flat and chest proud! Avoid rounding your lower spine.',
+    bending_knees_too_much: "Keep shins nearly vertical! Don't bend your knees into a squat.",
+    hyperextending_back: 'Stand tall at the top! Do not lean backwards at lockout.',
+    not_low_enough: 'Hinge deeper! Push your hips back until you feel a hamstring stretch.',
+    too_fast: 'Control the descent! Lower with a steady 2-3 second tempo.',
+  },
+  bench_press: {
+    elbows_flaring: 'Tuck your elbows to a 45 to 75 degree angle! Protect your shoulders.',
+    incomplete_depth: 'Lower the weight all the way down until it touches your chest!',
+    incomplete_lockout: 'Press all the way up to full arm extension!',
+    too_fast: "Control your descent! Don't bounce the weight off your chest.",
+  },
 };
 
 function resolveExerciseFamily(exerciseNameOrId: string = ''): string {
   const norm = exerciseNameOrId.toLowerCase().replace(/[_-]+/g, ' ');
+  if (norm.includes('skull crusher')) return 'skull_crushers';
+  if (norm.includes('tricep extension')) return 'tricep_extensions';
+  if (norm.includes('dip')) return 'triceps_dips';
   if (norm.includes('curl')) return 'bicep_curl';
   if (norm.includes('lateral raise')) return 'lateral_raise';
   if (norm.includes('shoulder press') || norm.includes('overhead press')) return 'shoulder_press';
   if (norm.includes('shrug')) return 'dumbbell_shrugs';
   if (norm.includes('calf raise')) return 'calf_raises';
+  if (norm.includes('split squat')) return 'bulgarian_split_squats';
+  if (norm.includes('lunge')) return 'lunges';
+  if (norm.includes('swing')) return 'kettlebell_swings';
+  if (norm.includes('pull up')) return 'pull_ups';
+  if (norm.includes('push up')) return 'push_ups';
+  if (norm.includes('bench press')) return 'bench_press';
+  if (norm.includes('row')) return 'rows';
+  if (norm.includes('romanian') || norm.includes('rdl')) return 'romanian_deadlift';
+  if (norm.includes('twist')) return 'russian_twists';
   if (norm.includes('squat')) return 'squats';
   if (norm.includes('deadlift')) return 'deadlift';
   return '';
