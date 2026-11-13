@@ -436,6 +436,13 @@ export default function HistoryScreen() {
       if (exList.length > 0) {
         for (const ex of exList) {
           const exName = ex.exerciseName;
+          const pex = findMatchingPrescribedExercise(workoutPlans.flatMap((p: any) => p.exercises || []), exName, ex.workoutExerciseId);
+          const tReps = pex?.reps || 10;
+          const minR = Math.max(1, Math.ceil(tReps * 0.8));
+          if ((ex.repsCompleted || 0) < minR) {
+            continue;
+          }
+
           if (!exerciseMap.has(exName)) {
             exerciseMap.set(exName, {
               totalSets: 0,
@@ -677,18 +684,20 @@ export default function HistoryScreen() {
           const exAgg = new Map<string, { sets: number; reps: number; accuracies: number[]; totalDurationSecs: number; lastDate?: string; workoutExerciseId?: number }>();
           for (const sess of sList) {
             for (const ex of sess.exercises) {
-              if (!exAgg.has(ex.exerciseName)) {
-                exAgg.set(ex.exerciseName, { sets: 0, reps: 0, accuracies: [], totalDurationSecs: 0, lastDate: sess.date, workoutExerciseId: ex.workoutExerciseId });
-              }
-              const val = exAgg.get(ex.exerciseName)!;
               const matchedPex = findMatchingPrescribedExercise(d.prescribedExercises, ex.exerciseName, ex.workoutExerciseId);
               const targetReps = matchedPex?.reps || 10;
               const minRepsForSet = Math.max(1, Math.ceil(targetReps * 0.8));
 
-              // Count set if it reached at least 80% of target reps
-              if ((ex.repsCompleted || 0) >= minRepsForSet) {
-                val.sets += 1;
+              // Strict 80% Rule: Only count set and reps if it reached at least 80% of target reps
+              if ((ex.repsCompleted || 0) < minRepsForSet) {
+                continue;
               }
+
+              if (!exAgg.has(ex.exerciseName)) {
+                exAgg.set(ex.exerciseName, { sets: 0, reps: 0, accuracies: [], totalDurationSecs: 0, lastDate: sess.date, workoutExerciseId: ex.workoutExerciseId });
+              }
+              const val = exAgg.get(ex.exerciseName)!;
+              val.sets += 1;
               val.reps += ex.repsCompleted || 0;
               val.accuracies.push(ex.accuracyScore || 85);
               val.totalDurationSecs += (ex.durationSecs || sess.durationSecs || 0);
@@ -1174,11 +1183,13 @@ export default function HistoryScreen() {
           const targetReps = matchedPex?.reps || 10;
           const minRepsForSet = Math.max(1, Math.ceil(targetReps * 0.8));
 
-          existing.reps += ex.repsCompleted || 0;
-          // Count set if it reached at least 80% of target reps
-          if ((ex.repsCompleted || 0) >= minRepsForSet) {
-            existing.sets += 1;
+          // Strict 80% Rule: Incomplete sets (< 80% target reps) are never counted or displayed in history reports
+          if ((ex.repsCompleted || 0) < minRepsForSet) {
+            return;
           }
+
+          existing.sets += 1;
+          existing.reps += ex.repsCompleted || 0;
           existing.totalAccuracy += ex.accuracyScore || 85;
           existing.totalDurationSecs += (ex.durationSecs || 0);
           existing.count += 1;
@@ -1207,7 +1218,9 @@ export default function HistoryScreen() {
 
       const averageAccuracy = daySessions.length > 0 ? Math.round(totalAccuracySum / daySessions.length) : 0;
 
-      const exercises = Array.from(exerciseMap.entries()).map(([exerciseName, stats]) => {
+      const exercises = Array.from(exerciseMap.entries())
+        .filter(([, stats]) => stats.setDetails.length > 0)
+        .map(([exerciseName, stats]) => {
         const accuracyScore = Math.round(stats.totalAccuracy / stats.count);
         const mapEntry = MOVEMENT_BIOMECHANICS_MAP[exerciseName.toLowerCase()];
         const aggregatedViolations = aggregateViolationList(
