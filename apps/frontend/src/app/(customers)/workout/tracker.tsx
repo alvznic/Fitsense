@@ -271,36 +271,11 @@ export default function WorkoutTrackingScreen() {
         if (paramSetIndex !== undefined) {
             const parsed = parseInt(paramSetIndex, 10);
             if (!isNaN(parsed)) {
-                if (parsed > 0) {
-                    getCompletedSets().then(checklist => {
-                        let allowedIndex = parsed;
-                        for (let i = 0; i < parsed; i++) {
-                            const key1 = exerciseId ? `${exerciseId}-${i}` : '';
-                            const key2 = id ? `${id}-${i}` : '';
-                            if ((key1 && !checklist[key1]) || (!key1 && key2 && !checklist[key2])) {
-                                allowedIndex = i;
-                                break;
-                            }
-                        }
-                        if (allowedIndex !== parsed) {
-                            Alert.alert(
-                                'Incomplete Preceding Set',
-                                `Set ${allowedIndex + 1} has not been completed yet. Redirecting to Set ${allowedIndex + 1}.`
-                            );
-                        }
-                        setCurrentSetIndex(allowedIndex);
-                        setIsSetCompleted(false);
-                    }).catch(() => {
-                        setCurrentSetIndex(parsed);
-                        setIsSetCompleted(false);
-                    });
-                } else if (parsed !== currentSetIndex) {
-                    setCurrentSetIndex(parsed);
-                    setIsSetCompleted(false);
-                }
+                setCurrentSetIndex(parsed);
+                setIsSetCompleted(false);
             }
         }
-    }, [paramSetIndex, exerciseId, id]);
+    }, [paramSetIndex]);
     const [setBaseReps, setSetBaseReps] = useState(0);
     const [isSetCompleted, setIsSetCompleted] = useState(false);
     const [totalSessionReps, setTotalSessionReps] = useState(0);

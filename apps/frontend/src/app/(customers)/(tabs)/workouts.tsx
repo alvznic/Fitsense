@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { api } from '../../../services/api';
-import { getCompletedSets, toggleSetCompleted } from '../../../services/workoutChecklist';
+import { getCompletedSets, toggleSetCompleted, markSetCompleted } from '../../../services/workoutChecklist';
 import { getExerciseDetails, fetchReferenceVideos, subscribeReferenceVideos, resolveTrackerModelId, ExerciseDetail } from '../../../services/exerciseCatalog';
 import { ExerciseDetailModal } from '../../../components/workout/ExerciseDetailModal';
 import { resolveExerciseWeight } from '../../../services/exerciseWeight';
@@ -106,12 +106,12 @@ export default function WorkoutsTabScreen() {
   const params = useLocalSearchParams<{ targetDay?: string; day?: string }>();
   const [weeklyPlans, setWeeklyPlans] = useState<any[]>([]);
   const [bannerImgError, setBannerImgError] = useState(false);
-  
+
   // Real-world day name (e.g. 'Thursday' or 'Sunday')
   const todayName = WEEKDAY_NAMES_TITLE[new Date().getDay()] || 'Thursday';
   const [selectedDay, setSelectedDay] = useState<string>(todayName);
   const ribbonScrollRef = useRef<ScrollView>(null);
-  
+
   const [isLoading, setIsLoading] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
 
@@ -133,10 +133,10 @@ export default function WorkoutsTabScreen() {
   const [selectedKettlebells, setSelectedKettlebells] = useState<number[]>([]);
   const [equipWeightUnit, setEquipWeightUnit] = useState<'kg' | 'lbs'>('kg');
   const [isSavingPreferences, setIsSavingPreferences] = useState(false);
-  
+
   // Exercise expansion state
   const [expandedIndex, setExpandedIndex] = useState<number>(0);
-  
+
   // Set checklist completed status (persisted in AsyncStorage)
   const [completedSets, setCompletedSets] = useState<Record<string, boolean>>({});
 
@@ -276,7 +276,7 @@ export default function WorkoutsTabScreen() {
   const showTrackingBlockedAlert = () => {
     try {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-    } catch {}
+    } catch { }
 
     if (selectedDayTiming.isPastDay) {
       Alert.alert(
@@ -319,7 +319,7 @@ export default function WorkoutsTabScreen() {
 
   // Real-time synchronization of admin-assigned reference videos
   useEffect(() => {
-    fetchReferenceVideos().catch(() => {});
+    fetchReferenceVideos().catch(() => { });
     const unsubscribe = subscribeReferenceVideos(() => {
       setRefVideosTick((t) => t + 1);
     });
@@ -344,7 +344,7 @@ export default function WorkoutsTabScreen() {
             };
           });
         }
-      }).catch(() => {});
+      }).catch(() => { });
     }, 2500);
     return () => clearInterval(interval);
   }, [isDetailModalVisible, selectedDetailExercise?.name, selectedDetailExercise?.id]);
@@ -393,8 +393,48 @@ export default function WorkoutsTabScreen() {
         }
       }
 
-      if (sessionsRes.data) {
+      if (sessionsRes.data && Array.isArray(sessionsRes.data)) {
         setWeekSessions(sessionsRes.data);
+
+        // Sync sets completed in database sessions to local checklist so tracker & checklist are always 100% in sync
+        const currentPlans = (plansRes.data && plansRes.data.length > 0)
+          ? plansRes.data
+          : (weeklyPlans || []);
+
+        const syncedSets: Record<string, boolean> = {};
+        for (const p of currentPlans) {
+          const pDayKey = (p.day || '').trim().toLowerCase();
+          const dayMatchingSessions = sessionsRes.data.filter((s: any) => {
+            if (!s.completedAt) return false;
+            if (s.workoutPlanId && p.id && s.workoutPlanId === p.id) return true;
+            if (s.workoutPlan?.day && s.workoutPlan.day.trim().toLowerCase() === pDayKey) return true;
+            const sDate = new Date(s.completedAt);
+            const WEEKDAY_NAMES = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+            return WEEKDAY_NAMES[sDate.getDay()] === pDayKey;
+          });
+
+          for (const ex of (p.exercises || [])) {
+            const exName = (ex.name || '').trim().toLowerCase();
+            const minReps = Math.max(1, Math.ceil((ex.reps || 10) * 0.8));
+            let doneCount = 0;
+            for (const sess of dayMatchingSessions) {
+              const matched = (sess.exercises || []).filter(
+                (e: any) => (e.exerciseName || '').trim().toLowerCase() === exName && (e.repsCompleted || 0) >= minReps
+              );
+              doneCount += matched.length;
+            }
+            for (let i = 0; i < doneCount; i++) {
+              syncedSets[`${ex.id}-${i}`] = true;
+              if (ex.name) syncedSets[`${ex.name}-${i}`] = true;
+              markSetCompleted(`${ex.id}-${i}`).catch(() => {});
+              if (ex.name) markSetCompleted(`${ex.name}-${i}`).catch(() => {});
+            }
+          }
+        }
+
+        if (Object.keys(syncedSets).length > 0) {
+          setCompletedSets(prev => ({ ...prev, ...syncedSets }));
+        }
       }
 
       if (profileRes.data) {
@@ -488,14 +528,14 @@ export default function WorkoutsTabScreen() {
   };
 
   const toggleDumbbellWeight = (w: number) => {
-    try { Haptics.selectionAsync(); } catch {}
+    try { Haptics.selectionAsync(); } catch { }
     setSelectedDumbbells((prev) =>
       prev.includes(w) ? prev.filter((x) => x !== w) : [...prev, w].sort((a, b) => a - b)
     );
   };
 
   const toggleKettlebellWeight = (w: number) => {
-    try { Haptics.selectionAsync(); } catch {}
+    try { Haptics.selectionAsync(); } catch { }
     setSelectedKettlebells((prev) =>
       prev.includes(w) ? prev.filter((x) => x !== w) : [...prev, w].sort((a, b) => a - b)
     );
@@ -510,7 +550,7 @@ export default function WorkoutsTabScreen() {
       setExpandedIndex(0);
       fetchPlans();
       // Fetch latest admin-assigned reference exercise videos
-      fetchReferenceVideos().catch(() => {});
+      fetchReferenceVideos().catch(() => { });
       // Sync completed sets checklist when returning from tracker or other screens
       getCompletedSets().then((sets) => {
         if (sets) setCompletedSets(sets);
@@ -524,8 +564,8 @@ export default function WorkoutsTabScreen() {
       "This will create fresh routines for today and remaining days this week based on your profile (injuries, equipment, available days). Completed days will be kept safe.",
       [
         { text: "Cancel", style: "cancel" },
-        { 
-          text: "Regenerate", 
+        {
+          text: "Regenerate",
           style: "destructive",
           onPress: async () => {
             try {
@@ -546,7 +586,7 @@ export default function WorkoutsTabScreen() {
   const handleOpenRoutineMenu = () => {
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    } catch {}
+    } catch { }
     setRoutineModalView('menu');
     setIsRoutineModalVisible(true);
   };
@@ -558,11 +598,11 @@ export default function WorkoutsTabScreen() {
     }
     try {
       setIsSavingPreferences(true);
-      try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch {}
+      try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch { }
 
       // Preserve all locked past and completed days to safeguard data integrity
       const todayIso = getTodayIsoWeekday();
-      
+
       const lockedDaysToKeep = availableDays.filter((d) => {
         const { isPastDay: isPast } = getDayTiming(d, todayIso);
         const isDone = dayCompletionStatus.completed.includes(d.toLowerCase());
@@ -614,7 +654,7 @@ export default function WorkoutsTabScreen() {
         targetDay: tempSelectedDays[0] || finalDays[0],
       });
 
-      try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch {}
+      try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch { }
       setIsRoutineModalVisible(false);
       setRoutineModalView('menu');
       await fetchPlans();
@@ -631,7 +671,7 @@ export default function WorkoutsTabScreen() {
   const handleSaveInjuries = async () => {
     try {
       setIsSavingPreferences(true);
-      try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch {}
+      try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch { }
 
       const finalInjuries = tempSelectedInjuries.length === 0 ? ['None'] : tempSelectedInjuries;
 
@@ -674,7 +714,7 @@ export default function WorkoutsTabScreen() {
         targetDay: selectedDay,
       });
 
-      try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch {}
+      try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch { }
       setIsRoutineModalVisible(false);
       setRoutineModalView('menu');
       await fetchPlans();
@@ -706,7 +746,7 @@ export default function WorkoutsTabScreen() {
 
     try {
       setIsSavingPreferences(true);
-      try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch {}
+      try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch { }
 
       const selectedBase = tempSelectedEquipment.length === 0 ? ['Bodyweight only'] : tempSelectedEquipment;
       const finalEquipment = selectedBase.map((eq: string) => {
@@ -743,8 +783,8 @@ export default function WorkoutsTabScreen() {
       const validDays = Array.isArray(availableDays) && availableDays.length > 0
         ? availableDays
         : (Array.isArray(userProfileData?.availableDays) && userProfileData.availableDays.length > 0
-            ? userProfileData.availableDays
-            : ['Monday', 'Wednesday', 'Friday']);
+          ? userProfileData.availableDays
+          : ['Monday', 'Wednesday', 'Friday']);
 
       const payload: Record<string, any> = {
         equipment: finalEquipment,
@@ -796,10 +836,10 @@ export default function WorkoutsTabScreen() {
       });
       DeviceEventEmitter.emit('profile_updated');
 
-      try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch {}
+      try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch { }
       setIsRoutineModalVisible(false);
       setRoutineModalView('menu');
-      fetchPlans().catch(() => {});
+      fetchPlans().catch(() => { });
 
       Alert.alert(
         "Equipment Updated",
@@ -822,7 +862,7 @@ export default function WorkoutsTabScreen() {
     }
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    } catch {}
+    } catch { }
     const newStatus = isCurrentlyDone !== undefined ? !isCurrentlyDone : !completedSets[key];
 
     if (newStatus && sIdx !== undefined && sIdx > 0 && exercise?.setList) {
@@ -869,7 +909,7 @@ export default function WorkoutsTabScreen() {
         const d = getExerciseDetails(nameOrId);
         if (d && d.name) return d;
       }
-    } catch {}
+    } catch { }
     const safeName = String(nameOrId || 'Exercise');
     return {
       id: safeName.toLowerCase().replace(/[^a-z0-9]/g, '_'),
@@ -901,7 +941,7 @@ export default function WorkoutsTabScreen() {
   const openExerciseDetails = (ex: any) => {
     try {
       Haptics.selectionAsync();
-    } catch {}
+    } catch { }
     const identifier = ex?.name || ex?.id || ex?.detail?.name || ex?.detail?.id;
     const detail = safeGetExerciseDetail(identifier);
     setSelectedDetailExercise(detail);
@@ -918,7 +958,7 @@ export default function WorkoutsTabScreen() {
           referenceVideo: refreshed.referenceVideo,
         };
       });
-    }).catch(() => {});
+    }).catch(() => { });
   };
 
   const launchTrackerForExercise = (
@@ -986,7 +1026,7 @@ export default function WorkoutsTabScreen() {
     }
     try {
       Haptics.selectionAsync();
-    } catch {}
+    } catch { }
     setSelectedExerciseForSwap(exercise);
     setIsSwapModalVisible(true);
     setIsLoadingAlternatives(true);
@@ -1071,7 +1111,7 @@ export default function WorkoutsTabScreen() {
       setIsSwappingExercise(true);
       try {
         Haptics.selectionAsync();
-      } catch {}
+      } catch { }
 
       const res = await api.post(`/workouts/exercises/${selectedExerciseForSwap.id}/swap`, {
         newExerciseName: alt.name,
@@ -1111,7 +1151,7 @@ export default function WorkoutsTabScreen() {
 
       try {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      } catch {}
+      } catch { }
       setIsSwapModalVisible(false);
       Alert.alert('Exercise Swapped', `Replaced with ${alt.name}. Your routine has been updated.`);
     } catch (err: any) {
@@ -1163,28 +1203,28 @@ export default function WorkoutsTabScreen() {
 
   const exercises = (!isRestDay && hasPlanForDay)
     ? currentPlan.exercises.map((ex: any, idx: number) => {
-        const detail = safeGetExerciseDetail(ex.name);
-        const resolvedWeight = resolveExerciseWeight(ex.name, ex.targetWeight || ex.weight, userEquipment, equipWeightUnit);
-        const burn = estimateExerciseBurn(ex.name, ex.sets || 4, ex.reps || 15);
-        const duration = estimateExerciseDuration(ex.name, ex.sets || 4, ex.reps || 15, ex.restSecs || ex.restTime || 60);
-        return {
-          id: ex.id || idx + 1,
-          name: ex.name,
-          sets: ex.sets || 4,
-          reps: ex.reps || 15,
-          restSecs: ex.restSecs || ex.restTime || 60,
-          weight: resolvedWeight,
-          modelId: detail.modelId || getModelId(ex.name),
-          detail,
-          burn,
-          duration,
-          setList: Array.from({ length: ex.sets || 4 }).map((_, i) => ({
-            setNumber: String(i + 1).padStart(2, '0'),
-            target: `${ex.reps || 15} reps`,
-            weight: resolvedWeight
-          }))
-        };
-      })
+      const detail = safeGetExerciseDetail(ex.name);
+      const resolvedWeight = resolveExerciseWeight(ex.name, ex.targetWeight || ex.weight, userEquipment, equipWeightUnit);
+      const burn = estimateExerciseBurn(ex.name, ex.sets || 4, ex.reps || 15);
+      const duration = estimateExerciseDuration(ex.name, ex.sets || 4, ex.reps || 15, ex.restSecs || ex.restTime || 60);
+      return {
+        id: ex.id || idx + 1,
+        name: ex.name,
+        sets: ex.sets || 4,
+        reps: ex.reps || 15,
+        restSecs: ex.restSecs || ex.restTime || 60,
+        weight: resolvedWeight,
+        modelId: detail.modelId || getModelId(ex.name),
+        detail,
+        burn,
+        duration,
+        setList: Array.from({ length: ex.sets || 4 }).map((_, i) => ({
+          setNumber: String(i + 1).padStart(2, '0'),
+          target: `${ex.reps || 15} reps`,
+          weight: resolvedWeight
+        }))
+      };
+    })
     : [];
 
   // Day Routine Metrics: Total Calories, Estimated Time Completion, Sets Done/Total, and Completed Exercises
@@ -1335,7 +1375,7 @@ export default function WorkoutsTabScreen() {
       <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
 
       {/* Option B: Edge-to-Edge Hero Header (Straight bottom, no rounded corners) */}
-      <View 
+      <View
         className="relative w-full overflow-hidden bg-slate-900 shadow-sm"
         style={{ paddingTop: headerTopPadding, paddingBottom: 16 }}
       >
@@ -1355,8 +1395,8 @@ export default function WorkoutsTabScreen() {
           <View className="flex-row items-center justify-between mb-3">
             <View className="h-8 bg-black/55 px-3.5 rounded-full flex-row items-center border border-white/20">
               <View className="w-2 h-2 rounded-full bg-[#E61E4D] mr-2" />
-              <Text 
-                style={{ includeFontPadding: false }} 
+              <Text
+                style={{ includeFontPadding: false }}
                 className="text-white text-[11px] font-black tracking-widest uppercase"
               >
                 AI WORKOUT PLAN
@@ -1364,7 +1404,7 @@ export default function WorkoutsTabScreen() {
             </View>
 
             {/* Glassmorphic 3-Dots Action Menu Button */}
-            <TouchableOpacity 
+            <TouchableOpacity
               activeOpacity={0.75}
               onPress={handleOpenRoutineMenu}
               disabled={isGenerating}
@@ -1450,15 +1490,15 @@ export default function WorkoutsTabScreen() {
         </View>
       </View>
 
-      <ScrollView 
-        className="flex-1" 
+      <ScrollView
+        className="flex-1"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 120 }}
       >
         {/* Full 7-Day Selector Ribbon with Spacious Boxes & Clean Gaps */}
-        <ScrollView 
+        <ScrollView
           ref={ribbonScrollRef}
-          horizontal 
+          horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ paddingHorizontal: 24, paddingVertical: 14 }}
           className="overflow-visible"
@@ -1472,7 +1512,7 @@ export default function WorkoutsTabScreen() {
               availableDays.length > 0
                 ? availableDays.some(d => d.toLowerCase() === item.key.toLowerCase())
                 : weeklyPlans.some(p => p.day?.toLowerCase() === item.key.toLowerCase());
-            
+
             const todayIso = getTodayIsoWeekday();
             const { isPastDay } = getDayTiming(item.key, todayIso);
 
@@ -1518,17 +1558,17 @@ export default function WorkoutsTabScreen() {
                   elevation: isSelected ? 5 : 1,
                 }}
               >
-                <Text 
+                <Text
                   style={{ color: isSelected ? '#FFFFFF' : '#1E293B' }}
                   className="text-xs font-black tracking-wide uppercase"
                 >
                   {item.label}
                 </Text>
-                
-                <Text 
-                  style={{ 
-                    color: isSelected 
-                      ? '#FFFFFF' 
+
+                <Text
+                  style={{
+                    color: isSelected
+                      ? '#FFFFFF'
                       : (isPastLockedTraining ? '#475569' : (isTrainingDay ? '#E61E4D' : '#64748B')),
                   }}
                   className="text-[10px] font-extrabold mt-1.5 tracking-tight"
@@ -1714,32 +1754,30 @@ export default function WorkoutsTabScreen() {
                     </Text>
                   </View>
 
-                  <View className={`px-2.5 py-1 rounded-full flex-row items-center ${
-                    dayRoutineSummary.completedExercisesCount === exercises.length && exercises.length > 0
+                  <View className={`px-2.5 py-1 rounded-full flex-row items-center ${dayRoutineSummary.completedExercisesCount === exercises.length && exercises.length > 0
                       ? 'bg-emerald-50 border border-emerald-200'
                       : dayRoutineSummary.completedExercisesCount > 0
                         ? 'bg-amber-50 border border-amber-200'
                         : 'bg-slate-100'
-                  }`}>
-                    <Ionicons 
-                      name={dayRoutineSummary.completedExercisesCount === exercises.length && exercises.length > 0 ? "checkmark-circle" : "layers-outline"} 
-                      size={11} 
+                    }`}>
+                    <Ionicons
+                      name={dayRoutineSummary.completedExercisesCount === exercises.length && exercises.length > 0 ? "checkmark-circle" : "layers-outline"}
+                      size={11}
                       color={
                         dayRoutineSummary.completedExercisesCount === exercises.length && exercises.length > 0
                           ? "#059669"
                           : dayRoutineSummary.completedExercisesCount > 0
                             ? "#D97706"
                             : "#64748B"
-                      } 
-                      style={{ marginRight: 3.5 }} 
+                      }
+                      style={{ marginRight: 3.5 }}
                     />
-                    <Text className={`text-[10px] font-extrabold ${
-                      dayRoutineSummary.completedExercisesCount === exercises.length && exercises.length > 0
+                    <Text className={`text-[10px] font-extrabold ${dayRoutineSummary.completedExercisesCount === exercises.length && exercises.length > 0
                         ? 'text-emerald-700'
                         : dayRoutineSummary.completedExercisesCount > 0
                           ? 'text-amber-800'
                           : 'text-slate-600'
-                    }`}>
+                      }`}>
                       {dayRoutineSummary.completedExercisesCount}/{exercises.length} Exercises Done
                     </Text>
                   </View>
@@ -1809,32 +1847,30 @@ export default function WorkoutsTabScreen() {
                   </View>
 
                   {/* Sets Completed / Total Sets (e.g. 1/18 Sets) */}
-                  <View className={`px-2.5 py-1 rounded-lg border flex-row items-center ${
-                    dayRoutineSummary.completedSetsCount === dayRoutineSummary.totalSets && dayRoutineSummary.totalSets > 0
+                  <View className={`px-2.5 py-1 rounded-lg border flex-row items-center ${dayRoutineSummary.completedSetsCount === dayRoutineSummary.totalSets && dayRoutineSummary.totalSets > 0
                       ? 'bg-emerald-50 border-emerald-200'
                       : dayRoutineSummary.completedSetsCount > 0
                         ? 'bg-amber-50 border-amber-200'
                         : 'bg-slate-50 border-slate-200/60'
-                  }`}>
-                    <Ionicons 
-                      name={dayRoutineSummary.completedSetsCount === dayRoutineSummary.totalSets && dayRoutineSummary.totalSets > 0 ? "checkmark-circle" : "barbell-outline"} 
-                      size={12} 
+                    }`}>
+                    <Ionicons
+                      name={dayRoutineSummary.completedSetsCount === dayRoutineSummary.totalSets && dayRoutineSummary.totalSets > 0 ? "checkmark-circle" : "barbell-outline"}
+                      size={12}
                       color={
                         dayRoutineSummary.completedSetsCount === dayRoutineSummary.totalSets && dayRoutineSummary.totalSets > 0
                           ? "#059669"
                           : dayRoutineSummary.completedSetsCount > 0
                             ? "#D97706"
                             : "#475569"
-                      } 
-                      style={{ marginRight: 4 }} 
+                      }
+                      style={{ marginRight: 4 }}
                     />
-                    <Text className={`text-[11px] font-extrabold ${
-                      dayRoutineSummary.completedSetsCount === dayRoutineSummary.totalSets && dayRoutineSummary.totalSets > 0
+                    <Text className={`text-[11px] font-extrabold ${dayRoutineSummary.completedSetsCount === dayRoutineSummary.totalSets && dayRoutineSummary.totalSets > 0
                         ? 'text-emerald-700'
                         : dayRoutineSummary.completedSetsCount > 0
                           ? 'text-amber-800'
                           : 'text-slate-700'
-                    }`}>
+                      }`}>
                       {dayRoutineSummary.completedSetsCount}/{dayRoutineSummary.totalSets} Sets
                     </Text>
                   </View>
@@ -1910,7 +1946,7 @@ export default function WorkoutsTabScreen() {
                 const details = safeGetExerciseDetail(exercise.name || exercise.id);
 
                 return (
-                  <View 
+                  <View
                     key={exercise.id}
                     className="bg-white rounded-2xl p-4 mb-3 border border-slate-100 shadow-xs overflow-hidden"
                   >
@@ -1939,14 +1975,13 @@ export default function WorkoutsTabScreen() {
                           </View>
 
                           {/* Completion or Step Order Badge */}
-                          <View 
-                            className={`absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full items-center justify-center border-2 border-white ${
-                              isExerciseFinished 
-                                ? 'bg-emerald-500' 
-                                : index === 0 
-                                  ? 'bg-[#E61E4D]' 
+                          <View
+                            className={`absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full items-center justify-center border-2 border-white ${isExerciseFinished
+                                ? 'bg-emerald-500'
+                                : index === 0
+                                  ? 'bg-[#E61E4D]'
                                   : 'bg-slate-900'
-                            }`}
+                              }`}
                           >
                             {isExerciseFinished ? (
                               <Ionicons name="checkmark" size={10} color="#FFFFFF" />
@@ -1963,7 +1998,7 @@ export default function WorkoutsTabScreen() {
                           <Text className="text-slate-900 font-extrabold text-[15px] sm:text-base leading-snug">
                             {exercise.name}
                           </Text>
-                          
+
                           <Text className="text-slate-600 font-bold text-xs mt-0.5" numberOfLines={1}>
                             {details.primaryMuscles}
                           </Text>
@@ -1977,10 +2012,10 @@ export default function WorkoutsTabScreen() {
                         hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                         className="w-9 h-9 rounded-full bg-slate-50 items-center justify-center border border-slate-200/80"
                       >
-                        <Ionicons 
-                          name={isExpanded ? 'chevron-up' : 'chevron-down'} 
-                          size={18} 
-                          color="#64748B" 
+                        <Ionicons
+                          name={isExpanded ? 'chevron-up' : 'chevron-down'}
+                          size={18}
+                          color="#64748B"
                         />
                       </TouchableOpacity>
                     </View>
@@ -2044,15 +2079,14 @@ export default function WorkoutsTabScreen() {
                         <Text className="text-slate-400 font-extrabold text-[10px] uppercase tracking-wider">
                           SET PROGRESS
                         </Text>
-                        <Text className={`font-extrabold text-[11px] ${
-                          isExerciseFinished 
-                            ? 'text-emerald-600' 
-                            : numCompleted > 0 
-                              ? 'text-amber-600' 
+                        <Text className={`font-extrabold text-[11px] ${isExerciseFinished
+                            ? 'text-emerald-600'
+                            : numCompleted > 0
+                              ? 'text-amber-600'
                               : 'text-slate-400'
-                        }`}>
-                          {isExerciseFinished 
-                            ? 'All Sets Completed ✓' 
+                          }`}>
+                          {isExerciseFinished
+                            ? 'All Sets Completed ✓'
                             : `${numCompleted}/${exercise.sets} Sets Done (${Math.round((numCompleted / (exercise.sets || 1)) * 100)}%)`}
                         </Text>
                       </View>
@@ -2069,12 +2103,11 @@ export default function WorkoutsTabScreen() {
                               hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
                               className="flex-1"
                             >
-                              <View 
-                                className={`h-2.5 rounded-full ${
-                                  isDone 
-                                    ? 'bg-emerald-500' 
+                              <View
+                                className={`h-2.5 rounded-full ${isDone
+                                    ? 'bg-emerald-500'
                                     : 'bg-slate-200'
-                                }`}
+                                  }`}
                               />
                             </TouchableOpacity>
                           );
@@ -2130,9 +2163,8 @@ export default function WorkoutsTabScreen() {
                           return (
                             <View
                               key={sIdx}
-                              className={`flex-row justify-between items-center py-3 px-3 rounded-xl mb-1.5 ${
-                                isDone ? 'bg-emerald-50 border border-emerald-100' : 'bg-slate-50'
-                              }`}
+                              className={`flex-row justify-between items-center py-3 px-3 rounded-xl mb-1.5 ${isDone ? 'bg-emerald-50 border border-emerald-100' : 'bg-slate-50'
+                                }`}
                             >
                               <TouchableOpacity
                                 activeOpacity={canTrackSelectedDay ? 0.7 : 0.9}
@@ -2171,12 +2203,11 @@ export default function WorkoutsTabScreen() {
                                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                                 className="w-12 items-end"
                               >
-                                <View 
-                                  className={`w-6 h-6 rounded-full items-center justify-center border ${
-                                    isDone 
-                                      ? 'bg-emerald-500 border-emerald-500' 
+                                <View
+                                  className={`w-6 h-6 rounded-full items-center justify-center border ${isDone
+                                      ? 'bg-emerald-500 border-emerald-500'
                                       : 'border-slate-300 bg-white'
-                                  }`}
+                                    }`}
                                 >
                                   {isDone && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
                                 </View>
@@ -2195,11 +2226,10 @@ export default function WorkoutsTabScreen() {
                         accessibilityState={{ disabled: isSelectedDayLocked }}
                         onPress={() => openSwapModal(exercise)}
                         hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                        className={`flex-1 py-2.5 px-3 rounded-xl flex-row items-center justify-center shadow-2xs border ${
-                          isSelectedDayLocked
+                        className={`flex-1 py-2.5 px-3 rounded-xl flex-row items-center justify-center shadow-2xs border ${isSelectedDayLocked
                             ? 'bg-slate-100 border-slate-200'
                             : 'bg-amber-50 border-amber-200/90'
-                        }`}
+                          }`}
                       >
                         <Ionicons
                           name={isSelectedDayLocked ? 'lock-closed' : 'swap-horizontal'}
@@ -2235,13 +2265,12 @@ export default function WorkoutsTabScreen() {
                         }
                         launchTrackerForExercise(exercise, isExerciseFinished ? 0 : activeSetIndex);
                       }}
-                      className={`w-full mt-2 py-3.5 px-4 rounded-xl flex-row items-center justify-center shadow-xs ${
-                        !canTrackSelectedDay
+                      className={`w-full mt-2 py-3.5 px-4 rounded-xl flex-row items-center justify-center shadow-xs ${!canTrackSelectedDay
                           ? 'bg-slate-100 border border-slate-200'
                           : isExerciseFinished
                             ? 'bg-emerald-50 border border-emerald-200'
                             : 'bg-[#E61E4D]'
-                      }`}
+                        }`}
                     >
                       <Ionicons
                         name={
@@ -2256,13 +2285,12 @@ export default function WorkoutsTabScreen() {
                       <Text
                         key={canTrackSelectedDay ? `track-${activeSetIndex}-${isExerciseFinished}` : `locked-${selectedDayKey}`}
                         style={{ flexShrink: 1 }}
-                        className={`font-extrabold text-xs text-center ${
-                          !canTrackSelectedDay
+                        className={`font-extrabold text-xs text-center ${!canTrackSelectedDay
                             ? 'text-slate-700'
                             : isExerciseFinished
                               ? 'text-emerald-800'
                               : 'text-white'
-                        }`}
+                          }`}
                       >
                         {!canTrackSelectedDay
                           ? trackingLockedLabel
@@ -2312,12 +2340,12 @@ export default function WorkoutsTabScreen() {
           }
         }}
       >
-        <KeyboardAvoidingView 
+        <KeyboardAvoidingView
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           className="flex-1 justify-end bg-slate-950/60"
         >
-          <TouchableOpacity 
-            activeOpacity={1} 
+          <TouchableOpacity
+            activeOpacity={1}
             onPress={() => setIsRoutineModalVisible(false)}
             className="flex-1"
           />
@@ -2336,7 +2364,7 @@ export default function WorkoutsTabScreen() {
                       Personalize schedule or protect joints
                     </Text>
                   </View>
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     activeOpacity={0.7}
                     onPress={() => setIsRoutineModalVisible(false)}
                     className="w-8 h-8 rounded-full bg-slate-100 items-center justify-center"
@@ -2444,14 +2472,14 @@ export default function WorkoutsTabScreen() {
             {routineModalView === 'schedule' && (
               <View>
                 <View className="flex-row items-center justify-between mb-2">
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     onPress={() => setRoutineModalView('menu')}
                     className="flex-row items-center py-1 pr-2"
                   >
                     <Ionicons name="chevron-back" size={18} color="#E61E4D" style={{ marginRight: 2 }} />
                     <Text className="text-[#E61E4D] font-extrabold text-xs">Back</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     onPress={() => setIsRoutineModalVisible(false)}
                     className="w-8 h-8 rounded-full bg-slate-100 items-center justify-center"
                   >
@@ -2474,7 +2502,7 @@ export default function WorkoutsTabScreen() {
 
                       const handlePressDay = () => {
                         if (isLocked) {
-                          try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning); } catch {}
+                          try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning); } catch { }
                           Alert.alert(
                             "Day Locked",
                             isCompletedDay
@@ -2484,7 +2512,7 @@ export default function WorkoutsTabScreen() {
                           return;
                         }
 
-                        try { Haptics.selectionAsync(); } catch {}
+                        try { Haptics.selectionAsync(); } catch { }
                         setTempSelectedDays(prev => {
                           const exists = prev.some(d => d.toLowerCase() === item.key.toLowerCase());
                           if (exists) {
@@ -2500,27 +2528,25 @@ export default function WorkoutsTabScreen() {
                           key={item.key}
                           activeOpacity={isLocked ? 0.9 : 0.8}
                           onPress={handlePressDay}
-                          className={`flex-row items-center justify-between p-3.5 rounded-2xl border ${
-                            isLocked
-                              ? isSelected 
-                                ? 'bg-slate-100/90 border-slate-200' 
+                          className={`flex-row items-center justify-between p-3.5 rounded-2xl border ${isLocked
+                              ? isSelected
+                                ? 'bg-slate-100/90 border-slate-200'
                                 : 'bg-slate-50 border-slate-200/60 opacity-60'
-                              : isSelected 
-                                ? 'bg-rose-50/80 border-[#E61E4D]' 
+                              : isSelected
+                                ? 'bg-rose-50/80 border-[#E61E4D]'
                                 : 'bg-slate-50 border-slate-200/80'
-                          }`}
+                            }`}
                         >
                           <View className="flex-row items-center flex-1 mr-2">
-                            <View 
-                              className={`w-6 h-6 rounded-full items-center justify-center mr-3 border ${
-                                isLocked
-                                  ? isSelected 
-                                    ? 'bg-slate-400 border-slate-400' 
+                            <View
+                              className={`w-6 h-6 rounded-full items-center justify-center mr-3 border ${isLocked
+                                  ? isSelected
+                                    ? 'bg-slate-400 border-slate-400'
                                     : 'bg-slate-200 border-slate-300'
-                                  : isSelected 
-                                    ? 'bg-[#E61E4D] border-[#E61E4D]' 
+                                  : isSelected
+                                    ? 'bg-[#E61E4D] border-[#E61E4D]'
                                     : 'bg-white border-slate-300'
-                              }`}
+                                }`}
                             >
                               {isLocked ? (
                                 <Ionicons name="lock-closed" size={11} color="#FFFFFF" />
@@ -2530,13 +2556,12 @@ export default function WorkoutsTabScreen() {
                             </View>
 
                             <View className="flex-1">
-                              <Text className={`font-extrabold text-sm ${
-                                isLocked 
-                                  ? 'text-slate-600' 
-                                  : isSelected 
-                                    ? 'text-slate-900' 
+                              <Text className={`font-extrabold text-sm ${isLocked
+                                  ? 'text-slate-600'
+                                  : isSelected
+                                    ? 'text-slate-900'
                                     : 'text-slate-600'
-                              }`}>
+                                }`}>
                                 {item.label}
                               </Text>
                               {isLocked && (
@@ -2547,27 +2572,25 @@ export default function WorkoutsTabScreen() {
                             </View>
                           </View>
 
-                          <View className={`px-2.5 py-0.5 rounded-full flex-row items-center ${
-                            isLocked
-                              ? isSelected 
-                                ? 'bg-slate-200/70' 
+                          <View className={`px-2.5 py-0.5 rounded-full flex-row items-center ${isLocked
+                              ? isSelected
+                                ? 'bg-slate-200/70'
                                 : 'bg-slate-200/40'
-                              : isSelected 
-                                ? 'bg-[#FFF1F2]' 
+                              : isSelected
+                                ? 'bg-[#FFF1F2]'
                                 : 'bg-slate-200/60'
-                          }`}>
+                            }`}>
                             {isLocked && (
                               <Ionicons name="lock-closed" size={9} color="#64748B" style={{ marginRight: 3 }} />
                             )}
-                            <Text className={`font-black text-[10px] uppercase tracking-wider ${
-                              isLocked
+                            <Text className={`font-black text-[10px] uppercase tracking-wider ${isLocked
                                 ? 'text-slate-500'
-                                : isSelected 
-                                  ? 'text-[#E61E4D]' 
+                                : isSelected
+                                  ? 'text-[#E61E4D]'
                                   : 'text-slate-500'
-                            }`}>
-                              {isLocked 
-                                ? (isSelected ? 'LOCKED' : 'PAST REST') 
+                              }`}>
+                              {isLocked
+                                ? (isSelected ? 'LOCKED' : 'PAST REST')
                                 : (isSelected ? 'TRAINING DAY' : 'REST')}
                             </Text>
                           </View>
@@ -2601,14 +2624,14 @@ export default function WorkoutsTabScreen() {
             {routineModalView === 'injuries' && (
               <View>
                 <View className="flex-row items-center justify-between mb-2">
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     onPress={() => setRoutineModalView('menu')}
                     className="flex-row items-center py-1 pr-2"
                   >
                     <Ionicons name="chevron-back" size={18} color="#E61E4D" style={{ marginRight: 2 }} />
                     <Text className="text-[#E61E4D] font-extrabold text-xs">Back</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     onPress={() => setIsRoutineModalVisible(false)}
                     className="w-8 h-8 rounded-full bg-slate-100 items-center justify-center"
                   >
@@ -2633,7 +2656,7 @@ export default function WorkoutsTabScreen() {
                           key={item.id}
                           activeOpacity={0.8}
                           onPress={() => {
-                            try { Haptics.selectionAsync(); } catch {}
+                            try { Haptics.selectionAsync(); } catch { }
                             if (item.id === 'None') {
                               setTempSelectedInjuries(['None']);
                             } else {
@@ -2647,18 +2670,16 @@ export default function WorkoutsTabScreen() {
                               });
                             }
                           }}
-                          className={`p-3.5 rounded-2xl border ${
-                            isSelected 
-                              ? 'bg-rose-50/80 border-[#E61E4D]' 
+                          className={`p-3.5 rounded-2xl border ${isSelected
+                              ? 'bg-rose-50/80 border-[#E61E4D]'
                               : 'bg-slate-50 border-slate-200/80'
-                          }`}
+                            }`}
                         >
                           <View className="flex-row items-center justify-between">
                             <View className="flex-row items-center flex-1 mr-2">
-                              <View 
-                                className={`w-6 h-6 rounded-full items-center justify-center mr-3 border ${
-                                  isSelected ? 'bg-[#E61E4D] border-[#E61E4D]' : 'bg-white border-slate-300'
-                                }`}
+                              <View
+                                className={`w-6 h-6 rounded-full items-center justify-center mr-3 border ${isSelected ? 'bg-[#E61E4D] border-[#E61E4D]' : 'bg-white border-slate-300'
+                                  }`}
                               >
                                 {isSelected && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
                               </View>
@@ -2708,7 +2729,7 @@ export default function WorkoutsTabScreen() {
             {routineModalView === 'equipment' && (
               <View>
                 <View className="flex-row items-center justify-between mb-2">
-                  <TouchableOpacity 
+                  <TouchableOpacity
                     onPress={() => setRoutineModalView('menu')}
                     className="flex-row items-center py-1 pr-2"
                   >
@@ -2722,7 +2743,7 @@ export default function WorkoutsTabScreen() {
                       <TouchableOpacity
                         activeOpacity={0.8}
                         onPress={() => {
-                          try { Haptics.selectionAsync(); } catch {}
+                          try { Haptics.selectionAsync(); } catch { }
                           setEquipWeightUnit('kg');
                         }}
                         style={{
@@ -2739,7 +2760,7 @@ export default function WorkoutsTabScreen() {
                       <TouchableOpacity
                         activeOpacity={0.8}
                         onPress={() => {
-                          try { Haptics.selectionAsync(); } catch {}
+                          try { Haptics.selectionAsync(); } catch { }
                           setEquipWeightUnit('lbs');
                         }}
                         style={{
@@ -2755,7 +2776,7 @@ export default function WorkoutsTabScreen() {
                       </TouchableOpacity>
                     </View>
 
-                    <TouchableOpacity 
+                    <TouchableOpacity
                       onPress={() => setIsRoutineModalVisible(false)}
                       className="w-8 h-8 rounded-full bg-slate-100 items-center justify-center"
                     >
@@ -2769,7 +2790,7 @@ export default function WorkoutsTabScreen() {
                   Select your available gear and weights. Remaining days this week will automatically adapt to your equipment.
                 </Text>
 
-                <ScrollView 
+                <ScrollView
                   style={{ maxHeight: 370 }}
                   showsVerticalScrollIndicator={true}
                   keyboardShouldPersistTaps="handled"
@@ -2783,16 +2804,15 @@ export default function WorkoutsTabScreen() {
                       return (
                         <View
                           key={item.id}
-                          className={`p-3.5 rounded-2xl border ${
-                            isSelected 
-                              ? 'bg-rose-50/70 border-[#E61E4D]' 
+                          className={`p-3.5 rounded-2xl border ${isSelected
+                              ? 'bg-rose-50/70 border-[#E61E4D]'
                               : 'bg-slate-50 border-slate-200/80'
-                          }`}
+                            }`}
                         >
                           <TouchableOpacity
                             activeOpacity={0.8}
                             onPress={() => {
-                              try { Haptics.selectionAsync(); } catch {}
+                              try { Haptics.selectionAsync(); } catch { }
                               setTempSelectedEquipment((prev) => {
                                 const exists = prev.some((e) => e.toLowerCase().includes(item.id.toLowerCase()));
                                 if (item.id === 'Bodyweight only') {
@@ -2816,10 +2836,9 @@ export default function WorkoutsTabScreen() {
                             className="flex-row items-center justify-between"
                           >
                             <View className="flex-row items-center flex-1 mr-2">
-                              <View 
-                                className={`w-6 h-6 rounded-full items-center justify-center mr-3 border ${
-                                  isSelected ? 'bg-[#E61E4D] border-[#E61E4D]' : 'bg-white border-slate-300'
-                                }`}
+                              <View
+                                className={`w-6 h-6 rounded-full items-center justify-center mr-3 border ${isSelected ? 'bg-[#E61E4D] border-[#E61E4D]' : 'bg-white border-slate-300'
+                                  }`}
                               >
                                 {isSelected && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
                               </View>
@@ -3117,16 +3136,14 @@ export default function WorkoutsTabScreen() {
                             </Text>
                             <View className="flex-row items-center gap-1.5 mt-1.5 flex-wrap">
                               <View
-                                className={`px-2 py-0.5 rounded-md border ${
-                                  isSynergy
+                                className={`px-2 py-0.5 rounded-md border ${isSynergy
                                     ? 'bg-amber-50 border-amber-200'
                                     : 'bg-emerald-50 border-emerald-200'
-                                }`}
+                                  }`}
                               >
                                 <Text
-                                  className={`font-bold text-[10px] ${
-                                    isSynergy ? 'text-amber-900' : 'text-emerald-800'
-                                  }`}
+                                  className={`font-bold text-[10px] ${isSynergy ? 'text-amber-900' : 'text-emerald-800'
+                                    }`}
                                 >
                                   {isSynergy
                                     ? `Related · ${alt.muscleGroupLabel}`
