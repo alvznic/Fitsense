@@ -69,6 +69,8 @@ def analyze_form(pose_landmarks, state, current_prediction):
         state["override_error"] = None
         state["override_frames"] = 0
         state["min_hip_angle"] = 180.0
+        state["min_hip_3d"] = 180.0
+        state["max_wrist_y"] = 0.0
         state["min_knee_angle"] = 180.0
         state["rep_start_time"] = None
         state["idling_start"] = None
@@ -84,15 +86,21 @@ def analyze_form(pose_landmarks, state, current_prediction):
     lh, rh = pose_landmarks[23], pose_landmarks[24]
     lk, rk = pose_landmarks[25], pose_landmarks[26]
     la, ra = pose_landmarks[27], pose_landmarks[28]
+    lw, rw = pose_landmarks[15], pose_landmarks[16]
+
+    # Detect camera perspective (Front View vs Side/Diagonal Profile)
+    shoulder_w = calculate_distance(ls, rs)
+    torso_h = calculate_distance(ls, lh)
+    is_front_view = (shoulder_w / (torso_h + 1e-5)) > 0.40 or abs(ls.x - rs.x) > 0.12
 
     # Select the profile facing the camera with highest overall visibility
     left_vis = (lh.visibility + lk.visibility + la.visibility) / 3.0
     right_vis = (rh.visibility + rk.visibility + ra.visibility) / 3.0
 
     if left_vis >= right_vis:
-        shoulder, hip, knee, ankle = ls, lh, lk, la
+        shoulder, hip, knee, ankle, wrist = ls, lh, lk, la, lw
     else:
-        shoulder, hip, knee, ankle = rs, rh, rk, ra
+        shoulder, hip, knee, ankle, wrist = rs, rh, rk, ra, rw
 
     # Guard: key joint visibility
     if hip.visibility < 0.25 or shoulder.visibility < 0.25:
@@ -106,11 +114,12 @@ def analyze_form(pose_landmarks, state, current_prediction):
     else:
         ankle_pt = ankle
 
-    # --- ANGLE MEASUREMENTS ---
-    # Hip Angle: Shoulder -> Hip -> Knee (180° = fully upright, <120° = hinged down)
+    # --- ANGLE & DISPLACEMENT MEASUREMENTS ---
+    # Hip Angle: Shoulder -> Hip -> Knee (2D and 3D)
     hip_angle = calculate_angle(shoulder, hip, knee)
+    hip_angle_3d = calculate_angle_3d(shoulder, hip, knee)
 
-    # Knee Angle: Hip -> Knee -> Ankle (180° = straight leg, ~110-135° = bent for pull)
+    # Knee Angle: Hip -> Knee -> Ankle (180° = straight leg)
     knee_angle = calculate_angle(hip, knee, ankle_pt)
 
     # Torso Lean: Vertical reference from Hip to Shoulder
@@ -118,17 +127,31 @@ def analyze_form(pose_landmarks, state, current_prediction):
     torso_dy = hip.y - shoulder.y
     torso_lean_angle = math.degrees(math.atan2(abs(torso_dx), max(0.01, torso_dy)))
 
-    # --- DEADLIFT STATE MACHINE ---
-    # 1. STANDING / LOCKOUT (Top of deadlift)
-    is_locked_out = hip_angle > 162.0 and knee_angle > 160.0
+    # Hand / Barbell vertical heights
+    wrist_y = (lw.y + rw.y) / 2.0 if (lw.visibility > 0.2 and rw.visibility > 0.2) else wrist.y
+    knee_y = (lk.y + rk.y) / 2.0
+    hip_y = (lh.y + rh.y) / 2.0
 
-    # 2. HINGED / BOTTOM (Setup or bar passing knees)
-    is_hinged_down = hip_angle < 135.0 and knee_angle < 162.0
+    # --- DUAL PERSPECTIVE DEADLIFT STATE MACHINE ---
+    if is_front_view:
+        # In front view:
+        # 1. Lockout (Top): Wrists near hips (above midway between hips and knees), torso upright
+        is_locked_out = (wrist_y < (hip_y + knee_y) / 2.0) and (hip_angle_3d > 115.0 or hip_angle > 158.0)
+        # 2. Bottom Hinge: Hands descend to/below knee level OR deep 3D hip hinge
+        is_hinged_down = (wrist_y >= knee_y - 0.04) or (hip_angle_3d < 85.0 and hip_angle < 155.0)
+    else:
+        # In side/profile view:
+        # 1. Lockout (Top): Full hip and knee extension
+        is_locked_out = hip_angle > 162.0 and knee_angle > 160.0
+        # 2. Bottom Hinge: Hip hinge depth < 135° and knees bent < 162°
+        is_hinged_down = hip_angle < 135.0 and knee_angle < 162.0
 
     if state["stage"] in ("idle", "up"):
         if is_hinged_down:
             state["stage"] = "down"
             state["min_hip_angle"] = hip_angle
+            state["min_hip_3d"] = hip_angle_3d
+            state["max_wrist_y"] = wrist_y
             state["min_knee_angle"] = knee_angle
             state["rep_start_time"] = now
             state["idling_start"] = None
@@ -142,24 +165,28 @@ def analyze_form(pose_landmarks, state, current_prediction):
 
     elif state["stage"] == "down":
         state["min_hip_angle"] = min(state["min_hip_angle"], hip_angle)
+        state["min_hip_3d"] = min(state["min_hip_3d"], hip_angle_3d)
+        state["max_wrist_y"] = max(state["max_wrist_y"], wrist_y)
         state["min_knee_angle"] = min(state["min_knee_angle"], knee_angle)
 
-        # Form Check 1: Premature Knee Lockout (Hips shooting up first)
-        # If knees have straightened (>162°) while hips are still bent (<125°)
-        if knee_angle > 162.0 and hip_angle < 125.0:
+        # Form Check 1: Premature Knee Lockout (Hips shooting up first - side view)
+        if not is_front_view and knee_angle > 162.0 and hip_angle < 125.0:
             state["override_error"] = "knees_locking"
             state["override_frames"] = 35
 
         # Form Check 2: Severe Back Rounding / Excessive Forward Torso Angle
-        # If torso is almost horizontal (>75° forward) while knees barely bent
-        if torso_lean_angle > 78.0 and knee_angle > 155.0:
+        if not is_front_view and torso_lean_angle > 78.0 and knee_angle > 155.0:
             state["override_error"] = "back_rounded"
             state["override_frames"] = 35
 
         # 3. Ascent to Lockout
         if is_locked_out:
             # Check rep validity
-            hinge_depth_ok = state["min_hip_angle"] <= 135.0
+            if is_front_view:
+                hinge_depth_ok = (state["max_wrist_y"] >= knee_y - 0.05) or (state["min_hip_3d"] <= 90.0) or (state["min_hip_angle"] <= 145.0)
+            else:
+                hinge_depth_ok = state["min_hip_angle"] <= 135.0
+
             rep_duration = now - (state.get("rep_start_time") or now)
 
             if hinge_depth_ok:
@@ -168,17 +195,17 @@ def analyze_form(pose_landmarks, state, current_prediction):
                     state["override_frames"] = 30
                 else:
                     # Check for lumbar hyperextension at lockout
-                    # (Shoulders leaning far behind hips)
-                    if shoulder.x < hip.x - 0.08 if left_vis >= right_vis else shoulder.x > hip.x + 0.08:
-                        state["override_error"] = "hyperextending_back"
-                        state["override_frames"] = 35
+                    if not is_front_view:
+                        if shoulder.x < hip.x - 0.08 if left_vis >= right_vis else shoulder.x > hip.x + 0.08:
+                            state["override_error"] = "hyperextending_back"
+                            state["override_frames"] = 35
 
                     state["reps"] += 1
                     state["rep_count"] = state["reps"]
                     state["last_rep_time"] = now
                     print(
                         f"[DEADLIFT] Rep counted! Total: {state['reps']} "
-                        f"(min_hip={state['min_hip_angle']:.1f}°, min_knee={state['min_knee_angle']:.1f}°)",
+                        f"(front={is_front_view}, min_hip2d={state['min_hip_angle']:.1f}°, min_hip3d={state['min_hip_3d']:.1f}°, max_wrist_y={state['max_wrist_y']:.2f})",
                         flush=True
                     )
             else:
@@ -188,6 +215,8 @@ def analyze_form(pose_landmarks, state, current_prediction):
             # Reset for next repetition
             state["stage"] = "up"
             state["min_hip_angle"] = 180.0
+            state["min_hip_3d"] = 180.0
+            state["max_wrist_y"] = 0.0
             state["min_knee_angle"] = 180.0
             state["rep_start_time"] = None
 
