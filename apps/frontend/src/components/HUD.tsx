@@ -161,7 +161,6 @@ export const HUD: React.FC<HUDProps> = ({
                     return; // Already spoken for this trigger event, do not loop/repeat
                 }
             }
-            prevEventLabelRef.current = rawLabel;
 
             let textToSpeak = "";
             if (data.feedbacks && data.feedbacks.length > 0) {
@@ -185,6 +184,17 @@ export const HUD: React.FC<HUDProps> = ({
             const now = Date.now();
             // Protect recent rep announcement (do not cut off "One", "Two", "Three"...)
             if (now - lastRepTime.current < 800) {
+                if (rawLabel === 'too_fast') {
+                    const lastSpokenForLabel = lastCorrectionTime.current[rawLabel] || 0;
+                    if (now - lastSpokenForLabel >= 2500) {
+                        lastCorrectionTime.current[rawLabel] = now;
+                        prevEventLabelRef.current = rawLabel;
+                        setTimeout(() => {
+                            Speech.speak(textToSpeak, { language: 'en-US', rate: 1.05, pitch: 1.0 });
+                        }, 750);
+                        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+                    }
+                }
                 return;
             }
 
@@ -206,6 +216,7 @@ export const HUD: React.FC<HUDProps> = ({
             }
 
             lastCorrectionTime.current[rawLabel] = now;
+            prevEventLabelRef.current = rawLabel;
             console.log('[HUD COACH VOICE]:', textToSpeak);
             Speech.speak(textToSpeak, { language: 'en-US', rate: 1.05, pitch: 1.0 });
 

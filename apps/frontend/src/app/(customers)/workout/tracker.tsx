@@ -903,6 +903,8 @@ export default function WorkoutTrackingScreen() {
                                 feedback: info.feedback,
                             });
                         });
+                        // Immediate tactile haptic warning vibration so user feels bad form alerts
+                        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
                     } else {
                         activeViolationStateRef.current.set(key, {
                             isActive: true,

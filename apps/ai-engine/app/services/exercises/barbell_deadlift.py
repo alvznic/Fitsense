@@ -26,6 +26,7 @@ FEEDBACK_MESSAGES = {
     "lazy_idling": "Grip the barbell and begin your deadlifts now!",
     "back_rounded": "Keep your back flat and chest proud! Avoid rounding your spine.",
     "knees_locking": "Drive your hips and knees together! Don't shoot your hips up early.",
+    "knees_caving": "Push your knees out! Keep your knees tracked over your toes.",
     "hyperextending_back": "Stand tall at lockout! Avoid leaning backwards at the top.",
     "incomplete_rep": "Stand all the way up to full hip and knee lockout!",
     "too_fast": "Control the descent! Do not bounce or drop the barbell.",
@@ -40,6 +41,7 @@ FEEDBACK_COLORS = {
     "lazy_idling": (150, 150, 150),       # Gray
     "back_rounded": (0, 0, 255),          # Red
     "knees_locking": (0, 165, 255),       # Orange
+    "knees_caving": (0, 165, 255),        # Orange
     "hyperextending_back": (0, 165, 255), # Orange
     "incomplete_rep": (0, 255, 255),      # Yellow
     "too_fast": (0, 0, 255),              # Red
@@ -169,15 +171,35 @@ def analyze_form(pose_landmarks, state, current_prediction):
         state["max_wrist_y"] = max(state["max_wrist_y"], wrist_y)
         state["min_knee_angle"] = min(state["min_knee_angle"], knee_angle)
 
-        # Form Check 1: Premature Knee Lockout (Hips shooting up first - side view)
-        if not is_front_view and knee_angle > 162.0 and hip_angle < 125.0:
-            state["override_error"] = "knees_locking"
-            state["override_frames"] = 35
+        # Form Check 1: Premature Knee Lockout (Hips shooting up early)
+        if not is_front_view:
+            if knee_angle > 162.0 and hip_angle < 125.0:
+                state["override_error"] = "knees_locking"
+                state["override_frames"] = 35
+        else:
+            if knee_angle > 165.0 and wrist_y > knee_y + 0.03:
+                state["override_error"] = "knees_locking"
+                state["override_frames"] = 35
 
-        # Form Check 2: Severe Back Rounding / Excessive Forward Torso Angle
-        if not is_front_view and torso_lean_angle > 78.0 and knee_angle > 155.0:
-            state["override_error"] = "back_rounded"
-            state["override_frames"] = 35
+        # Form Check 2: Knee Valgus (Knees caving inward - front view)
+        if is_front_view:
+            knee_dist = abs(lk.x - rk.x)
+            ankle_dist = abs(la.x - ra.x)
+            hip_dist = abs(lh.x - rh.x)
+            ref_dist = max(ankle_dist, hip_dist)
+            if ref_dist > 0.08 and knee_dist < ref_dist * 0.70:
+                state["override_error"] = "knees_caving"
+                state["override_frames"] = 35
+
+        # Form Check 3: Severe Back Rounding / Excessive Forward Torso Angle
+        if not is_front_view:
+            if torso_lean_angle > 78.0 and knee_angle > 155.0:
+                state["override_error"] = "back_rounded"
+                state["override_frames"] = 35
+        else:
+            if hip_angle_3d < 65.0 and knee_angle > 160.0:
+                state["override_error"] = "back_rounded"
+                state["override_frames"] = 35
 
         # 3. Ascent to Lockout
         if is_locked_out:
@@ -190,13 +212,17 @@ def analyze_form(pose_landmarks, state, current_prediction):
             rep_duration = now - (state.get("rep_start_time") or now)
 
             if hinge_depth_ok:
-                if rep_duration < 0.7:
+                if rep_duration < 0.85:
                     state["override_error"] = "too_fast"
-                    state["override_frames"] = 30
+                    state["override_frames"] = 35
                 else:
                     # Check for lumbar hyperextension at lockout
                     if not is_front_view:
                         if shoulder.x < hip.x - 0.08 if left_vis >= right_vis else shoulder.x > hip.x + 0.08:
+                            state["override_error"] = "hyperextending_back"
+                            state["override_frames"] = 35
+                    else:
+                        if (shoulder.z - hip.z) > 0.12:
                             state["override_error"] = "hyperextending_back"
                             state["override_frames"] = 35
 
