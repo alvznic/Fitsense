@@ -223,8 +223,10 @@ export default function WorkoutTrackingScreen() {
         Speech.stop();
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => { });
 
-        // Ensure any completed or in-progress sets are saved before leaving
-        if (!hasSavedSessionRef.current && (setRecordsRef.current.length > 0 || repsInCurrentSet > 0)) {
+        // Ensure completed sets or meaningful partial effort (>= 3 reps) are saved before leaving
+        const hasCompletedSets = setRecordsRef.current.length > 0;
+        const hasMeaningfulReps = repsInCurrentSet >= 3;
+        if (!hasSavedSessionRef.current && (hasCompletedSets || hasMeaningfulReps)) {
             await persistWorkoutSession();
         }
 
@@ -255,7 +257,9 @@ export default function WorkoutTrackingScreen() {
     // Safety unmount persistence: ensure completed sets are never lost if screen unmounts
     useEffect(() => {
         return () => {
-            if (!hasSavedSessionRef.current && (setRecordsRef.current.length > 0 || repsInCurrentSet > 0)) {
+            const hasCompletedSets = setRecordsRef.current.length > 0;
+            const hasMeaningfulReps = repsInCurrentSet >= 3;
+            if (!hasSavedSessionRef.current && (hasCompletedSets || hasMeaningfulReps)) {
                 persistWorkoutSession();
             }
         };
@@ -362,7 +366,8 @@ export default function WorkoutTrackingScreen() {
 
     // Current reps in the active set
     const repsInCurrentSet = Math.max(0, (feedbackData?.reps || 0) - setBaseReps);
-    const isCurrentSetFinished = isSetCompleted || repsInCurrentSet >= targetReps;
+    const minSetRepsForCompletion = Math.max(1, Math.ceil(targetReps * 0.8));
+    const isCurrentSetFinished = isSetCompleted || repsInCurrentSet >= minSetRepsForCompletion;
 
     // Effective data for HUD (shows reps within this specific set)
     const effectiveFeedbackData = useMemo(() => {
@@ -459,9 +464,28 @@ export default function WorkoutTrackingScreen() {
             setSetRecords(finalRecords);
         }
 
+        // If user didn't complete even 1 set AND performed less than 3 reps (e.g. accidental launch and instant exit), discard phantom session
+        if (recordsToSave.length === 0 && repsInCurrentSet < 3) {
+            return;
+        }
+
         if (finalRecords.length === 0) return;
         if (hasSavedSessionRef.current) return;
         hasSavedSessionRef.current = true;
+
+        // Consistent 80% rule: mark any set meeting >= 80% reps as completed in checklist
+        const minSetReps = Math.max(1, Math.ceil(targetReps * 0.8));
+        if (repsInCurrentSet >= minSetReps) {
+            const activeKey = exerciseId ? `${exerciseId}-${currentSetIndex}` : `${id}-${currentSetIndex}`;
+            markSetCompleted(activeKey);
+        }
+        for (const rec of finalRecords) {
+            if (rec.repsCompleted >= minSetReps) {
+                const sIdx = rec.setNumber - 1;
+                const recKey = exerciseId ? `${exerciseId}-${sIdx}` : `${id}-${sIdx}`;
+                markSetCompleted(recKey);
+            }
+        }
 
         const summary = buildPostTrackingSummary(finalRecords);
         const exercisesPayload = finalRecords.map((rec) => ({
@@ -598,10 +622,11 @@ export default function WorkoutTrackingScreen() {
 
     // Proceed to next set
     const handleNextSet = () => {
-        if (!isSetCompleted && repsInCurrentSet < targetReps) {
+        const minSetReps = Math.max(1, Math.ceil(targetReps * 0.8));
+        if (!isSetCompleted && repsInCurrentSet < minSetReps) {
             Alert.alert(
                 'Set Incomplete',
-                `Please finish all ${targetReps} reps of Set ${currentSetIndex + 1} before proceeding to the next set. (Current: ${repsInCurrentSet}/${targetReps} reps)`,
+                `Please complete at least ${minSetReps} reps (80% of target) of Set ${currentSetIndex + 1} before proceeding to the next set. (Current: ${repsInCurrentSet}/${targetReps} reps)`,
                 [{ text: 'OK' }]
             );
             return;
@@ -751,6 +776,11 @@ export default function WorkoutTrackingScreen() {
 
         if (hasSessionData) {
             if (repsInCurrentSet > 0 && !isSetCompleted) {
+                const minSetReps = Math.max(1, Math.ceil(targetReps * 0.8));
+                if (repsInCurrentSet >= minSetReps) {
+                    const activeKey = exerciseId ? `${exerciseId}-${currentSetIndex}` : `${id}-${currentSetIndex}`;
+                    markSetCompleted(activeKey);
+                }
                 const now = Date.now();
                 const setDuration = currentSetStartTimeRef.current
                     ? Math.max(1, Math.round((now - currentSetStartTimeRef.current) / 1000))
@@ -1829,7 +1859,7 @@ export default function WorkoutTrackingScreen() {
                                 <View className="flex-1">
                                     <Text className="text-amber-900 font-extrabold text-xs">Set {currentSetIndex + 1} Incomplete</Text>
                                     <Text className="text-amber-700 text-[11px] font-medium mt-0.5">
-                                        Completed {repsInCurrentSet} of {targetReps} reps. You must complete all reps before advancing to Set {currentSetIndex + 2}.
+                                        Completed {repsInCurrentSet} of {targetReps} reps. You must reach at least {minSetRepsForCompletion} reps (80%) before advancing to Set {currentSetIndex + 2}.
                                     </Text>
                                 </View>
                             </View>

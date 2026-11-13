@@ -211,21 +211,34 @@ export default function WorkoutsTabScreen() {
       prescribed.forEach((pex: any) => {
         const pexName = (pex.name || '').trim().toLowerCase();
         const setsRequired = pex.sets || 3;
+        const targetReps = pex.reps || 10;
+        const minRepsPerSet = Math.max(1, Math.ceil(targetReps * 0.8));
+        const targetTotalReps = setsRequired * targetReps;
+
+        const setsDoneInSessions = daySessions.reduce((count, s) => {
+          const matching = (s.exercises || []).filter(
+            (e: any) =>
+              (e.exerciseName || '').trim().toLowerCase() === pexName &&
+              (e.repsCompleted || 0) >= minRepsPerSet
+          );
+          return count + matching.length;
+        }, 0);
+
         const allSetsChecked = Array.from({ length: setsRequired }).every(
-          (_, sIdx) => Boolean(
-            completedSets[`${pex.id}-${sIdx}`] ||
-            completedSets[`${pex.name}-${sIdx}`] ||
-            (pex.modelId && completedSets[`${pex.modelId}-${sIdx}`])
-          )
+          (_, sIdx) => {
+            const explicit = completedSets[`${pex.id}-${sIdx}`] ?? completedSets[`${pex.name}-${sIdx}`] ?? (pex.modelId && completedSets[`${pex.modelId}-${sIdx}`]);
+            if (explicit === false) return false;
+            if (explicit === true) return true;
+            return sIdx < setsDoneInSessions;
+          }
         );
-        const targetTotalReps = setsRequired * (pex.reps || 10);
         const fullRepsInSession = daySessions.some((s) =>
           (s.exercises || []).some(
             (e: any) =>
               (e.exerciseName || '').trim().toLowerCase() === pexName &&
               (e.repsCompleted || 0) >= targetTotalReps * 0.8
           )
-        );
+        ) || setsDoneInSessions >= setsRequired;
 
         if (allSetsChecked || fullRepsInSession) {
           doneCount++;
@@ -1201,14 +1214,27 @@ export default function WorkoutsTabScreen() {
     for (const exercise of exercises) {
       const exName = (exercise.name || '').trim().toLowerCase();
       const totalSetsCount = exercise.setList ? exercise.setList.length : (exercise.sets || 4);
-      const targetTotalReps = totalSetsCount * (exercise.reps || 10);
+      const targetReps = exercise.reps || 10;
+      const minRepsPerSet = Math.max(1, Math.ceil(targetReps * 0.8));
+      const targetTotalReps = totalSetsCount * targetReps;
+
+      // Count sets completed in daySessions with >= 80% reps
+      const setsDoneInSessions = daySessions.reduce((count, s) => {
+        const matching = (s.exercises || []).filter(
+          (e: any) =>
+            (e.exerciseName || '').trim().toLowerCase() === exName &&
+            (e.repsCompleted || 0) >= minRepsPerSet
+        );
+        return count + matching.length;
+      }, 0);
+
       const fullRepsInSession = daySessions.some((s) =>
         (s.exercises || []).some(
           (e: any) =>
             (e.exerciseName || '').trim().toLowerCase() === exName &&
             (e.repsCompleted || 0) >= targetTotalReps * 0.8
         )
-      );
+      ) || setsDoneInSessions >= totalSetsCount;
 
       const checkIsSetDone = (sIdx: number): boolean => {
         const explicit = completedSets[`${exercise.id}-${sIdx}`];
@@ -1216,6 +1242,7 @@ export default function WorkoutsTabScreen() {
         if (explicit === true) return true;
         if (completedSets[`${exercise.name}-${sIdx}`] === true) return true;
         if (exercise.modelId && completedSets[`${exercise.modelId}-${sIdx}`] === true) return true;
+        if (sIdx < setsDoneInSessions) return true;
         return fullRepsInSession;
       };
 
@@ -1842,14 +1869,27 @@ export default function WorkoutsTabScreen() {
                 });
                 const exName = (exercise.name || '').trim().toLowerCase();
                 const totalSetsCount = exercise.setList.length;
-                const targetTotalReps = (exercise.sets || 4) * (exercise.reps || 10);
+                const targetReps = exercise.reps || 10;
+                const minRepsPerSet = Math.max(1, Math.ceil(targetReps * 0.8));
+                const targetTotalReps = (exercise.sets || 4) * targetReps;
+
+                // Count sets completed in daySessions with >= 80% reps
+                const setsDoneInSessions = daySessions.reduce((count, s) => {
+                  const matching = (s.exercises || []).filter(
+                    (e: any) =>
+                      (e.exerciseName || '').trim().toLowerCase() === exName &&
+                      (e.repsCompleted || 0) >= minRepsPerSet
+                  );
+                  return count + matching.length;
+                }, 0);
+
                 const fullRepsInSession = daySessions.some((s) =>
                   (s.exercises || []).some(
                     (e: any) =>
                       (e.exerciseName || '').trim().toLowerCase() === exName &&
                       (e.repsCompleted || 0) >= targetTotalReps * 0.8
                   )
-                );
+                ) || setsDoneInSessions >= totalSetsCount;
 
                 // Accurate check for each individual set
                 const checkIsSetDone = (sIdx: number): boolean => {
@@ -1858,6 +1898,7 @@ export default function WorkoutsTabScreen() {
                   if (explicit === true) return true;
                   if (completedSets[`${exercise.name}-${sIdx}`] === true) return true;
                   if (exercise.modelId && completedSets[`${exercise.modelId}-${sIdx}`] === true) return true;
+                  if (sIdx < setsDoneInSessions) return true;
                   return fullRepsInSession;
                 };
 

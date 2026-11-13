@@ -660,24 +660,6 @@ export default function HistoryScreen() {
             d.lastCompletedDate = dates[0];
           }
 
-          const exAgg = new Map<string, { sets: number; reps: number; accuracies: number[]; totalDurationSecs: number; lastDate?: string; workoutExerciseId?: number }>();
-          for (const sess of sList) {
-            for (const ex of sess.exercises) {
-              if (!exAgg.has(ex.exerciseName)) {
-                exAgg.set(ex.exerciseName, { sets: 0, reps: 0, accuracies: [], totalDurationSecs: 0, lastDate: sess.date, workoutExerciseId: ex.workoutExerciseId });
-              }
-              const val = exAgg.get(ex.exerciseName)!;
-              val.sets += 1;
-              val.reps += ex.repsCompleted || 0;
-              val.accuracies.push(ex.accuracyScore || 85);
-              val.totalDurationSecs += (ex.durationSecs || sess.durationSecs || 0);
-              if (sess.date) val.lastDate = sess.date;
-              if (ex.workoutExerciseId && !val.workoutExerciseId) {
-                val.workoutExerciseId = ex.workoutExerciseId;
-              }
-            }
-          }
-
           if (d.prescribedExercises.length === 0) {
             const sessionWithPlan = sList.find((s) => s.workoutPlan?.exercises && s.workoutPlan.exercises.length > 0);
             if (sessionWithPlan) {
@@ -692,6 +674,31 @@ export default function HistoryScreen() {
             }
           }
 
+          const exAgg = new Map<string, { sets: number; reps: number; accuracies: number[]; totalDurationSecs: number; lastDate?: string; workoutExerciseId?: number }>();
+          for (const sess of sList) {
+            for (const ex of sess.exercises) {
+              if (!exAgg.has(ex.exerciseName)) {
+                exAgg.set(ex.exerciseName, { sets: 0, reps: 0, accuracies: [], totalDurationSecs: 0, lastDate: sess.date, workoutExerciseId: ex.workoutExerciseId });
+              }
+              const val = exAgg.get(ex.exerciseName)!;
+              const matchedPex = findMatchingPrescribedExercise(d.prescribedExercises, ex.exerciseName, ex.workoutExerciseId);
+              const targetReps = matchedPex?.reps || 10;
+              const minRepsForSet = Math.max(1, Math.ceil(targetReps * 0.8));
+
+              // Count set if it reached at least 80% of target reps
+              if ((ex.repsCompleted || 0) >= minRepsForSet) {
+                val.sets += 1;
+              }
+              val.reps += ex.repsCompleted || 0;
+              val.accuracies.push(ex.accuracyScore || 85);
+              val.totalDurationSecs += (ex.durationSecs || sess.durationSecs || 0);
+              if (sess.date) val.lastDate = sess.date;
+              if (ex.workoutExerciseId && !val.workoutExerciseId) {
+                val.workoutExerciseId = ex.workoutExerciseId;
+              }
+            }
+          }
+
           d.exercisesDone = Array.from(exAgg.entries()).map(([name, val]) => {
             const matchedPex = findMatchingPrescribedExercise(d.prescribedExercises, name, val.workoutExerciseId);
             const targetSets = matchedPex?.sets || 3;
@@ -701,9 +708,10 @@ export default function HistoryScreen() {
             const inferredSets = targetReps > 0 ? Math.floor(val.reps / targetReps) : 0;
             const effectiveSets = Math.max(val.sets, inferredSets);
 
+            const minTotalReps = targetSets * Math.max(1, Math.ceil(targetReps * 0.8));
             const isTargetReached =
               val.reps >= targetTotalReps ||
-              (effectiveSets >= targetSets && val.reps >= targetSets * Math.max(1, targetReps - 1));
+              (effectiveSets >= targetSets && val.reps >= minTotalReps);
 
             let cappedSets: number;
             let cappedReps: number;
@@ -745,7 +753,7 @@ export default function HistoryScreen() {
             const matchedDone = d.exercisesDone.find((e) =>
               !!findMatchingPrescribedExercise([pex], e.name)
             );
-            pex.executed = !!matchedDone;
+            pex.executed = Boolean(matchedDone && matchedDone.isTargetReached);
             const targetSets = pex.sets || 3;
             const targetReps = pex.reps || 12;
             const burn = estimateCompletedBurn(
@@ -1162,8 +1170,15 @@ export default function HistoryScreen() {
               violations: ViolationSummaryItem[] | null;
             }[],
           };
+          const matchedPex = findMatchingPrescribedExercise(prescribedExercises, exName, ex.workoutExerciseId);
+          const targetReps = matchedPex?.reps || 10;
+          const minRepsForSet = Math.max(1, Math.ceil(targetReps * 0.8));
+
           existing.reps += ex.repsCompleted || 0;
-          existing.sets += 1;
+          // Count set if it reached at least 80% of target reps
+          if ((ex.repsCompleted || 0) >= minRepsForSet) {
+            existing.sets += 1;
+          }
           existing.totalAccuracy += ex.accuracyScore || 85;
           existing.totalDurationSecs += (ex.durationSecs || 0);
           existing.count += 1;
@@ -1216,9 +1231,10 @@ export default function HistoryScreen() {
         const inferredSets = targetReps > 0 ? Math.floor(stats.reps / targetReps) : 0;
         const effectiveSets = Math.max(stats.sets, inferredSets);
 
+        const minTotalReps = targetSets * Math.max(1, Math.ceil(targetReps * 0.8));
         const isTargetReached =
           stats.reps >= targetTotalReps ||
-          (effectiveSets >= targetSets && stats.reps >= targetSets * Math.max(1, targetReps - 1));
+          (effectiveSets >= targetSets && stats.reps >= minTotalReps);
 
         let sets: number;
         let repsCompleted: number;
@@ -1264,7 +1280,7 @@ export default function HistoryScreen() {
         const matchedDone = exercises.find((e) =>
           !!findMatchingPrescribedExercise([pex], e.exerciseName)
         );
-        pex.executed = !!matchedDone;
+        pex.executed = Boolean(matchedDone && matchedDone.isTargetReached);
         const targetSets = pex.sets || 3;
         const targetReps = pex.reps || 10;
         const burn = estimateCompletedBurn(
@@ -1311,7 +1327,9 @@ export default function HistoryScreen() {
       const prescribedCount = prescribedExercises.length;
       const completedCount = prescribedExercises.filter((pex: any) => pex.executed).length;
 
-      const isFullyCompleted = prescribedCount > 0 ? completedCount >= prescribedCount : exercises.length > 0;
+      const isFullyCompleted = prescribedCount > 0
+        ? completedCount >= prescribedCount
+        : exercises.length > 0 && exercises.every((e) => e.isTargetReached);
 
       items.push({
         dateStr,
@@ -1773,9 +1791,22 @@ export default function HistoryScreen() {
                               </Text>
                             </View>
 
-                            <View className="bg-emerald-50 px-2.5 py-1 rounded-xl border border-emerald-200 shrink-0">
-                              <Text className="text-emerald-800 text-xs font-bold">
-                                ✓ {card.totalCompletedSets} / {card.totalPrescribedSets} Sets
+                            <View
+                              className={`px-2.5 py-1 rounded-xl border shrink-0 ${
+                                (card.totalCompletedSets || 0) >= (card.totalPrescribedSets || 0) && (card.totalPrescribedSets || 0) > 0
+                                  ? 'bg-emerald-50 border-emerald-200'
+                                  : 'bg-amber-50 border-amber-200'
+                              }`}
+                            >
+                              <Text
+                                className={`text-xs font-bold ${
+                                  (card.totalCompletedSets || 0) >= (card.totalPrescribedSets || 0) && (card.totalPrescribedSets || 0) > 0
+                                    ? 'text-emerald-800'
+                                    : 'text-amber-800'
+                                }`}
+                              >
+                                {(card.totalCompletedSets || 0) >= (card.totalPrescribedSets || 0) && (card.totalPrescribedSets || 0) > 0 ? '✓ ' : ''}
+                                {card.totalCompletedSets} / {card.totalPrescribedSets} Sets
                               </Text>
                             </View>
 
@@ -2157,7 +2188,7 @@ export default function HistoryScreen() {
                                 {/* Row 4: Telemetry Subtitle */}
                                 <Text className="text-[11px] text-slate-400 font-medium">
                                   {hasSessionsInWeek
-                                    ? `Completed on ${d.lastCompletedDate} · ${formatDuration(d.totalDurationSecs || d.totalDurationMins * 60)} · ${d.totalEnergyKcal} kcal`
+                                    ? `${(d.completedSetsCount || 0) >= (d.totalPrescribedSetsCount || 0) && (d.totalPrescribedSetsCount || 0) > 0 ? 'Completed' : 'In progress'} on ${d.lastCompletedDate} · ${formatDuration(d.totalDurationSecs || d.totalDurationMins * 60)} · ${d.totalEnergyKcal} kcal`
                                     : 'Scheduled weekly split routine · Awaiting session'}
                                 </Text>
                               </View>
@@ -2166,7 +2197,12 @@ export default function HistoryScreen() {
                               <View className="mt-3 pt-1">
                                 <View className="flex-row items-center justify-between mb-2">
                                   <View className="flex-row items-center flex-1 min-w-0 mr-2">
-                                    <Ionicons name="checkmark-circle" size={14} color="#10B981" style={{ marginRight: 5 }} />
+                                    <Ionicons 
+                                      name={(d.completedSetsCount || 0) >= (d.totalPrescribedSetsCount || 0) && (d.totalPrescribedSetsCount || 0) > 0 ? "checkmark-circle" : "barbell"} 
+                                      size={14} 
+                                      color={(d.completedSetsCount || 0) >= (d.totalPrescribedSetsCount || 0) && (d.totalPrescribedSetsCount || 0) > 0 ? "#10B981" : "#D97706"} 
+                                      style={{ marginRight: 5 }} 
+                                    />
                                     <Text numberOfLines={1} className="text-[11px] font-black uppercase tracking-wider text-slate-800 flex-1">
                                       Workouts Performed ({d.exercisesDone.length})
                                     </Text>
@@ -2248,21 +2284,21 @@ export default function HistoryScreen() {
                                             className={`px-2 py-0.5 rounded-md flex-row items-center shrink-0 ${
                                               ex.isTargetReached
                                                 ? 'bg-emerald-50 border border-emerald-200'
-                                                : 'bg-slate-50 border border-slate-200'
+                                                : 'bg-amber-50 border border-amber-200'
                                             }`}
                                           >
                                             <Ionicons
-                                              name={ex.isTargetReached ? 'checkmark-circle' : 'checkmark-circle-outline'}
+                                              name={ex.isTargetReached ? 'checkmark-circle' : 'time-outline'}
                                               size={12}
-                                              color={ex.isTargetReached ? '#059669' : '#64748B'}
+                                              color={ex.isTargetReached ? '#059669' : '#D97706'}
                                               style={{ marginRight: 3 }}
                                             />
                                             <Text
                                               className={`text-[10px] font-bold ${
-                                                ex.isTargetReached ? 'text-emerald-800' : 'text-slate-600'
+                                                ex.isTargetReached ? 'text-emerald-800' : 'text-amber-800'
                                               }`}
                                             >
-                                              {ex.isTargetReached ? 'Target Reached' : 'Executed'}
+                                              {ex.isTargetReached ? 'Target Reached' : 'In Progress'}
                                             </Text>
                                           </View>
                                         </View>
@@ -2885,10 +2921,12 @@ export default function HistoryScreen() {
                               <View className="flex-row items-center flex-1 mr-2">
                                 <View
                                   className={`w-5 h-5 rounded-full items-center justify-center mr-2 ${
-                                    ex.isTargetReached ? 'bg-emerald-600' : 'bg-slate-500'
+                                    ex.isTargetReached ? 'bg-emerald-600' : 'bg-amber-500'
                                   }`}
                                 >
-                                  <Text className="text-white text-[10px] font-black">✓</Text>
+                                  <Text className="text-white text-[10px] font-black">
+                                    {ex.isTargetReached ? '✓' : '•'}
+                                  </Text>
                                 </View>
                                 <Text className="text-slate-900 font-extrabold text-xs flex-1 leading-snug">
                                   {ex.exerciseName}
@@ -2950,10 +2988,10 @@ export default function HistoryScreen() {
                                   </Text>
                                 </View>
                               ) : (
-                                <View className="bg-slate-50 border border-slate-200 px-2.5 py-1 rounded-lg flex-row items-center shrink-0">
-                                  <Ionicons name="checkmark-circle-outline" size={12} color="#64748B" style={{ marginRight: 3 }} />
-                                  <Text className="text-slate-600 font-bold text-[10px]">
-                                    Executed
+                                <View className="bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg flex-row items-center shrink-0">
+                                  <Ionicons name="time-outline" size={12} color="#D97706" style={{ marginRight: 3 }} />
+                                  <Text className="text-amber-800 font-bold text-[10px]">
+                                    In Progress
                                   </Text>
                                 </View>
                               )}
