@@ -158,3 +158,4 @@ def analyze_form(pose_landmarks, state, current_prediction):
             return state, "idling"
 
     return state, "good_form"
+

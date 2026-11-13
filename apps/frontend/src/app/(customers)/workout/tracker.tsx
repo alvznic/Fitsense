@@ -151,6 +151,21 @@ const defaultRepsMap: Record<string, number> = {
     'kettlebell_romanian_deadlift': 10,
     'barbell_bench_press': 10,
     'dumbbell_bench_press': 10,
+    'banded_face_pulls': 15,
+    'banded_pull_aparts': 15,
+    'banded_push_downs': 12,
+    'banded_glute_bridges': 15,
+    'dumbbell_pullover': 10,
+    'bodyweight_plank': 6,
+    'plank': 6,
+    'bodyweight_crunches': 15,
+    'crunches': 15,
+    'bicycle_crunches': 20,
+    'bodyweight_bicycle_crunches': 20,
+    'mountain_climbers': 20,
+    'bodyweight_mountain_climbers': 20,
+    'bodyweight_jumping_jacks': 25,
+    'jumping_jacks': 25,
 };
 
 export type { ViolationSummaryItem };

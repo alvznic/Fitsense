@@ -775,7 +775,7 @@ export const EXERCISE_CATALOG: Record<string, ExerciseDetail> = {
       { name: 'Shoulders Shifting', description: 'Drifting body backward off wrists.', severity: 'Medium' },
     ],
     trackingPoints: 'Knee drive distance, hip level consistency, cadence',
-    modelId: 'bodyweight_push_ups',
+    modelId: 'mountain_climbers',
     themeColor: '#F59E0B',
   },
 
@@ -836,7 +836,7 @@ export const EXERCISE_CATALOG: Record<string, ExerciseDetail> = {
       { name: 'Knee Collapse', description: 'Letting band drag knees inward.', severity: 'Medium' },
     ],
     trackingPoints: 'Hip elevation plane, knee outward angle, hold duration',
-    modelId: 'bodyweight_squats',
+    modelId: 'banded_glute_bridges',
     themeColor: '#D946EF',
   },
 
@@ -898,7 +898,7 @@ export const EXERCISE_CATALOG: Record<string, ExerciseDetail> = {
       { name: 'Piked Glutes', description: 'Hiking hips into air to unload abdominal core.', severity: 'Medium' },
     ],
     trackingPoints: 'Spinal line deviation, hip sag detection, duration timer',
-    modelId: 'bodyweight_push_ups',
+    modelId: 'bodyweight_plank',
     themeColor: '#0284C7',
   },
 
@@ -1347,9 +1347,9 @@ const EXTENDED_VARIANTS: ExerciseDetail[] = [
   makeCatalogVariant(EXERCISE_CATALOG.dumbbell_lunges, { id: 'dumbbell_walking_lunges', name: 'Dumbbell Walking Lunges', modelId: 'forward_lunges' }),
   makeCatalogVariant(EXERCISE_CATALOG.kettlebell_lunges, { id: 'kettlebell_walking_lunges', name: 'Kettlebell Walking Lunges', modelId: 'forward_lunges' }),
   makeCatalogVariant(EXERCISE_CATALOG.burpees, { id: 'bodyweight_burpees', name: 'Bodyweight Burpees' }),
-  makeCatalogVariant(EXERCISE_CATALOG.mountain_climbers, { id: 'bodyweight_mountain_climbers', name: 'Bodyweight Mountain Climbers' }),
+  makeCatalogVariant(EXERCISE_CATALOG.mountain_climbers, { id: 'bodyweight_mountain_climbers', name: 'Bodyweight Mountain Climbers', modelId: 'mountain_climbers' }),
   makeCatalogVariant(EXERCISE_CATALOG.pull_up, { id: 'pull_up_bar_pull_ups', name: 'Pull-Up Bar Pull-Ups', equipment: 'Pull-Up Bar', modelId: 'pull_ups' }),
-  makeCatalogVariant(EXERCISE_CATALOG.plank, { id: 'bodyweight_plank', name: 'Bodyweight Plank' }),
+  makeCatalogVariant(EXERCISE_CATALOG.plank, { id: 'bodyweight_plank', name: 'Bodyweight Plank', modelId: 'bodyweight_plank' }),
   makeCatalogVariant(EXERCISE_CATALOG.bodyweight_calf_raises, { id: 'dumbbell_calf_raises', name: 'Dumbbell Calf Raises', category: 'Strength', equipment: 'Dumbbells', modelId: 'bodyweight_calf_raises' }),
   makeCatalogVariant(EXERCISE_CATALOG.bodyweight_calf_raises, { id: 'kettlebell_calf_raises', name: 'Kettlebell Calf Raises', category: 'Strength', equipment: 'Kettlebell', modelId: 'bodyweight_calf_raises' }),
   makeCatalogVariant(EXERCISE_CATALOG.dumbbell_bicep_curls, { id: 'dumbbell_hammer_curls', name: 'Dumbbell Hammer Curls', targetMuscle: 'Biceps, Brachialis, Forearms', primaryMuscles: 'Brachialis, Biceps Brachii', modelId: 'dumbbell_bicep_curls' }),
@@ -1357,11 +1357,11 @@ const EXTENDED_VARIANTS: ExerciseDetail[] = [
   makeCatalogVariant(EXERCISE_CATALOG.kettlebell_tricep_extensions, { id: 'dumbbell_tricep_extensions', name: 'Dumbbell Tricep Extensions', modelId: 'kettlebell_tricep_extensions' }),
   makeCatalogVariant(EXERCISE_CATALOG.kettlebell_tricep_extensions, { id: 'kettlebell_tricep_extensions', name: 'Kettlebell Tricep Extensions', modelId: 'kettlebell_tricep_extensions' }),
   makeCatalogVariant(EXERCISE_CATALOG.triceps_dips, { id: 'bodyweight_triceps_dips', name: 'Bodyweight Triceps Dips', modelId: 'triceps_dips' }),
-  makeCatalogVariant(EXERCISE_CATALOG.pull_up, { id: 'pull_up_bar_hanging_leg_raises', name: 'Pull-Up Bar Hanging Leg Raises', category: 'Core', equipment: 'Pull-Up Bar', targetMuscle: 'Core, Lower Abs', primaryMuscles: 'Rectus Abdominis, Hip Flexors', modelId: 'bodyweight_push_ups' }),
-  makeCatalogVariant(EXERCISE_CATALOG.plank, { id: 'bodyweight_crunches', name: 'Bodyweight Crunches', targetMuscle: 'Core, Abs', primaryMuscles: 'Rectus Abdominis', secondaryMuscles: 'Obliques' }),
-  makeCatalogVariant(EXERCISE_CATALOG.plank, { id: 'bodyweight_bicycle_crunches', name: 'Bodyweight Bicycle Crunches', targetMuscle: 'Core, Obliques', primaryMuscles: 'Obliques, Rectus Abdominis', secondaryMuscles: 'Hip Flexors' }),
-  makeCatalogVariant(EXERCISE_CATALOG.plank, { id: 'bodyweight_hollow_body_hold', name: 'Bodyweight Hollow Body Hold', targetMuscle: 'Core Stabilizers', primaryMuscles: 'Transverse Abdominis, Rectus Abdominis', secondaryMuscles: 'Hip Flexors' }),
-  makeCatalogVariant(EXERCISE_CATALOG.plank, { id: 'bodyweight_superman', name: 'Bodyweight Superman', targetMuscle: 'Lower Back, Glutes', primaryMuscles: 'Erector Spinae, Gluteus Maximus', secondaryMuscles: 'Posterior Deltoids' }),
+  makeCatalogVariant(EXERCISE_CATALOG.pull_up, { id: 'pull_up_bar_hanging_leg_raises', name: 'Pull-Up Bar Hanging Leg Raises', category: 'Core', equipment: 'Pull-Up Bar', targetMuscle: 'Core, Lower Abs', primaryMuscles: 'Rectus Abdominis, Hip Flexors', modelId: 'pull_ups' }),
+  makeCatalogVariant(EXERCISE_CATALOG.plank, { id: 'bodyweight_crunches', name: 'Bodyweight Crunches', targetMuscle: 'Core, Abs', primaryMuscles: 'Rectus Abdominis', secondaryMuscles: 'Obliques', modelId: 'bodyweight_crunches' }),
+  makeCatalogVariant(EXERCISE_CATALOG.plank, { id: 'bodyweight_bicycle_crunches', name: 'Bodyweight Bicycle Crunches', targetMuscle: 'Core, Obliques', primaryMuscles: 'Obliques, Rectus Abdominis', secondaryMuscles: 'Hip Flexors', modelId: 'bicycle_crunches' }),
+  makeCatalogVariant(EXERCISE_CATALOG.plank, { id: 'bodyweight_hollow_body_hold', name: 'Bodyweight Hollow Body Hold', targetMuscle: 'Core Stabilizers', primaryMuscles: 'Transverse Abdominis, Rectus Abdominis', secondaryMuscles: 'Hip Flexors', modelId: 'bodyweight_plank' }),
+  makeCatalogVariant(EXERCISE_CATALOG.plank, { id: 'bodyweight_superman', name: 'Bodyweight Superman', targetMuscle: 'Lower Back, Glutes', primaryMuscles: 'Erector Spinae, Gluteus Maximus', secondaryMuscles: 'Posterior Deltoids', modelId: 'bodyweight_plank' }),
   makeCatalogVariant(EXERCISE_CATALOG.goblet_squats_kettlebell, { id: 'dumbbell_goblet_squats', name: 'Dumbbell Goblet Squats', equipment: 'Dumbbells', modelId: 'dumbbell_goblet_squats' }),
 ];
 
@@ -1373,6 +1373,7 @@ EXERCISE_CATALOG.bodyweight_jumping_jacks = makeCatalogVariant(EXERCISE_CATALOG.
   name: 'Bodyweight Jumping Jacks',
   targetMuscle: 'Full Body Conditioning',
   primaryMuscles: 'Calves, Shoulders, Core',
+  modelId: 'bodyweight_jumping_jacks',
 });
 EXERCISE_CATALOG.bodyweight_high_knees = makeCatalogVariant(EXERCISE_CATALOG.mountain_climbers, {
   id: 'bodyweight_high_knees',
@@ -2157,6 +2158,16 @@ export function resolveTrackerModelId(nameOrId: string = ''): string {
   if (combined.includes('lunge')) return 'forward_lunges';
   if (combined.includes('row') || combined.includes('bent_over') || combined.includes('bent over')) return 'barbell_bent_over_row';
   if (combined.includes('bench') && combined.includes('press')) return 'barbell_bench_press';
+  if (combined.includes('face') && combined.includes('pull')) return 'banded_face_pulls';
+  if (combined.includes('pull') && combined.includes('apart')) return 'banded_pull_aparts';
+  if (combined.includes('push') && (combined.includes('down') || combined.includes('pushdown'))) return 'banded_push_downs';
+  if (combined.includes('bridge')) return 'banded_glute_bridges';
+  if (combined.includes('pullover')) return 'dumbbell_pullover';
+  if (combined.includes('plank')) return 'bodyweight_plank';
+  if (combined.includes('bicycle')) return 'bicycle_crunches';
+  if (combined.includes('crunch')) return 'bodyweight_crunches';
+  if (combined.includes('climber')) return 'mountain_climbers';
+  if (combined.includes('jumping') || combined.includes('jack')) return 'bodyweight_jumping_jacks';
   if (combined.includes('dip')) return 'triceps_dips';
   if (combined.includes('twist')) return 'russian_twists';
   if (combined.includes('pull') && combined.includes('up')) return 'pull_ups';

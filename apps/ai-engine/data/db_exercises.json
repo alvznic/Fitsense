@@ -1,0 +1,415 @@
+[
+  {
+    "id": 1,
+    "name": "Banded Face Pulls",
+    "category": "Upper Body",
+    "difficulty": "Beginner",
+    "equipment": "Resistance Bands"
+  },
+  {
+    "id": 2,
+    "name": "Banded Glute Bridges",
+    "category": "Lower Body",
+    "difficulty": "Beginner",
+    "equipment": "Resistance Bands"
+  },
+  {
+    "id": 4,
+    "name": "Banded Pull Aparts",
+    "category": "Upper Body",
+    "difficulty": "Beginner",
+    "equipment": "Resistance Bands"
+  },
+  {
+    "id": 7,
+    "name": "Banded Push-downs",
+    "category": "Upper Body",
+    "difficulty": "Beginner",
+    "equipment": "Resistance Bands"
+  },
+  {
+    "id": 8,
+    "name": "Barbell Back Squat",
+    "category": "Lower Body",
+    "difficulty": "Intermediate",
+    "equipment": "Barbell"
+  },
+  {
+    "id": 9,
+    "name": "Barbell Bench Press",
+    "category": "Upper Body",
+    "difficulty": "Intermediate",
+    "equipment": "Barbell"
+  },
+  {
+    "id": 10,
+    "name": "Barbell Bent Over Row",
+    "category": "Upper Body",
+    "difficulty": "Intermediate",
+    "equipment": "Barbell"
+  },
+  {
+    "id": 16,
+    "name": "Barbell Bicep Curls",
+    "category": "Upper Body",
+    "difficulty": "Beginner",
+    "equipment": "Barbell"
+  },
+  {
+    "id": 11,
+    "name": "Barbell Deadlift",
+    "category": "Lower Body",
+    "difficulty": "Advanced",
+    "equipment": "Barbell"
+  },
+  {
+    "id": 12,
+    "name": "Barbell Overhead Press",
+    "category": "Upper Body",
+    "difficulty": "Intermediate",
+    "equipment": "Barbell"
+  },
+  {
+    "id": 13,
+    "name": "Barbell Romanian Deadlift",
+    "category": "Lower Body",
+    "difficulty": "Intermediate",
+    "equipment": "Barbell"
+  },
+  {
+    "id": 45,
+    "name": "Bodyweight Bicycle Crunches",
+    "category": "Core",
+    "difficulty": "Beginner",
+    "equipment": "Bodyweight"
+  },
+  {
+    "id": 258,
+    "name": "Bodyweight Bulgarian Split Squats",
+    "category": "Lower Body",
+    "difficulty": "Beginner",
+    "equipment": "Bodyweight"
+  },
+  {
+    "id": 40,
+    "name": "Bodyweight Calf Raises",
+    "category": "Lower Body",
+    "difficulty": "Beginner",
+    "equipment": "Bodyweight"
+  },
+  {
+    "id": 58,
+    "name": "Bodyweight Crunches",
+    "category": "Core",
+    "difficulty": "Beginner",
+    "equipment": "Bodyweight"
+  },
+  {
+    "id": 195,
+    "name": "Bodyweight Forward Lunges",
+    "category": "Lower Body",
+    "difficulty": "Beginner",
+    "equipment": "Bodyweight"
+  },
+  {
+    "id": 42,
+    "name": "Bodyweight Jumping Jacks",
+    "category": "Cardio",
+    "difficulty": "Beginner",
+    "equipment": "Bodyweight"
+  },
+  {
+    "id": 44,
+    "name": "Bodyweight Mountain Climbers",
+    "category": "Core",
+    "difficulty": "Beginner",
+    "equipment": "Bodyweight"
+  },
+  {
+    "id": 297,
+    "name": "Bodyweight Pike Push-Ups",
+    "category": "Upper Body",
+    "difficulty": "Intermediate",
+    "equipment": "Bodyweight"
+  },
+  {
+    "id": 47,
+    "name": "Bodyweight Plank",
+    "category": "Core",
+    "difficulty": "Beginner",
+    "equipment": "Bodyweight"
+  },
+  {
+    "id": 37,
+    "name": "Bodyweight Push-Ups",
+    "category": "Upper Body",
+    "difficulty": "Beginner",
+    "equipment": "Bodyweight"
+  },
+  {
+    "id": 56,
+    "name": "Bodyweight Reverse Lunges",
+    "category": "Lower Body",
+    "difficulty": "Beginner",
+    "equipment": "Bodyweight"
+  },
+  {
+    "id": 39,
+    "name": "Bodyweight Squats",
+    "category": "Lower Body",
+    "difficulty": "Beginner",
+    "equipment": "Bodyweight"
+  },
+  {
+    "id": 51,
+    "name": "Bodyweight Triceps Dips",
+    "category": "Upper Body",
+    "difficulty": "Beginner",
+    "equipment": "Bodyweight"
+  },
+  {
+    "id": 20,
+    "name": "Dumbbell Bench Press",
+    "category": "Upper Body",
+    "difficulty": "Beginner",
+    "equipment": "Dumbbells"
+  },
+  {
+    "id": 193,
+    "name": "Dumbbell Bent-Over Row",
+    "category": "Upper Body",
+    "difficulty": "Beginner",
+    "equipment": "Dumbbells"
+  },
+  {
+    "id": 17,
+    "name": "Dumbbell Bicep Curls",
+    "category": "Upper Body",
+    "difficulty": "Beginner",
+    "equipment": "Dumbbells"
+  },
+  {
+    "id": 26,
+    "name": "Dumbbell Bulgarian Split Squats",
+    "category": "Lower Body",
+    "difficulty": "Intermediate",
+    "equipment": "Dumbbells"
+  },
+  {
+    "id": 261,
+    "name": "Dumbbell Calf Raises",
+    "category": "Lower Body",
+    "difficulty": "Beginner",
+    "equipment": "Dumbbells"
+  },
+  {
+    "id": 286,
+    "name": "Dumbbell Deadlift",
+    "category": "Lower Body",
+    "difficulty": "Intermediate",
+    "equipment": "Dumbbells"
+  },
+  {
+    "id": 25,
+    "name": "Dumbbell Forward Lunges",
+    "category": "Lower Body",
+    "difficulty": "Beginner",
+    "equipment": "Dumbbells"
+  },
+  {
+    "id": 194,
+    "name": "Dumbbell Goblet Squats",
+    "category": "Lower Body",
+    "difficulty": "Beginner",
+    "equipment": "Dumbbells"
+  },
+  {
+    "id": 28,
+    "name": "Dumbbell Hammer Curls",
+    "category": "Upper Body",
+    "difficulty": "Beginner",
+    "equipment": "Dumbbells"
+  },
+  {
+    "id": 18,
+    "name": "Dumbbell Lateral Raises",
+    "category": "Upper Body",
+    "difficulty": "Beginner",
+    "equipment": "Dumbbells"
+  },
+  {
+    "id": 24,
+    "name": "Dumbbell Pullover",
+    "category": "Upper Body",
+    "difficulty": "Intermediate",
+    "equipment": "Dumbbells"
+  },
+  {
+    "id": 254,
+    "name": "Dumbbell Reverse Lunges",
+    "category": "Lower Body",
+    "difficulty": "Beginner",
+    "equipment": "Dumbbells"
+  },
+  {
+    "id": 27,
+    "name": "Dumbbell Romanian Deadlifts",
+    "category": "Lower Body",
+    "difficulty": "Intermediate",
+    "equipment": "Dumbbells"
+  },
+  {
+    "id": 23,
+    "name": "Dumbbell Rows",
+    "category": "Upper Body",
+    "difficulty": "Beginner",
+    "equipment": "Dumbbells"
+  },
+  {
+    "id": 19,
+    "name": "Dumbbell Shoulder Press",
+    "category": "Upper Body",
+    "difficulty": "Beginner",
+    "equipment": "Dumbbells"
+  },
+  {
+    "id": 29,
+    "name": "Dumbbell Shrugs",
+    "category": "Upper Body",
+    "difficulty": "Beginner",
+    "equipment": "Dumbbells"
+  },
+  {
+    "id": 196,
+    "name": "Dumbbell Skull Crushers",
+    "category": "Upper Body",
+    "difficulty": "Intermediate",
+    "equipment": "Dumbbells"
+  },
+  {
+    "id": 197,
+    "name": "Dumbbell Tricep Extensions",
+    "category": "Upper Body",
+    "difficulty": "Beginner",
+    "equipment": "Dumbbells"
+  },
+  {
+    "id": 30,
+    "name": "Goblet Squats Kettlebell",
+    "category": "Lower Body",
+    "difficulty": "Beginner",
+    "equipment": "Kettlebell"
+  },
+  {
+    "id": 259,
+    "name": "Kettlebell Bulgarian Split Squats",
+    "category": "Lower Body",
+    "difficulty": "Intermediate",
+    "equipment": "Kettlebell"
+  },
+  {
+    "id": 262,
+    "name": "Kettlebell Calf Raises",
+    "category": "Lower Body",
+    "difficulty": "Beginner",
+    "equipment": "Kettlebell"
+  },
+  {
+    "id": 295,
+    "name": "Kettlebell Deadlift",
+    "category": "Lower Body",
+    "difficulty": "Beginner",
+    "equipment": "Kettlebell"
+  },
+  {
+    "id": 35,
+    "name": "Kettlebell Forward Lunges",
+    "category": "Lower Body",
+    "difficulty": "Beginner",
+    "equipment": "Kettlebell"
+  },
+  {
+    "id": 33,
+    "name": "Kettlebell Overhead Press",
+    "category": "Upper Body",
+    "difficulty": "Intermediate",
+    "equipment": "Kettlebell"
+  },
+  {
+    "id": 255,
+    "name": "Kettlebell Reverse Lunges",
+    "category": "Lower Body",
+    "difficulty": "Beginner",
+    "equipment": "Kettlebell"
+  },
+  {
+    "id": 36,
+    "name": "Kettlebell Romanian Deadlift",
+    "category": "Lower Body",
+    "difficulty": "Beginner",
+    "equipment": "Kettlebell"
+  },
+  {
+    "id": 34,
+    "name": "Kettlebell Rows",
+    "category": "Upper Body",
+    "difficulty": "Beginner",
+    "equipment": "Kettlebell"
+  },
+  {
+    "id": 32,
+    "name": "Kettlebell Russian Twists",
+    "category": "Core",
+    "difficulty": "Beginner",
+    "equipment": "Kettlebell"
+  },
+  {
+    "id": 253,
+    "name": "Kettlebell Swings",
+    "category": "Lower Body",
+    "difficulty": "Intermediate",
+    "equipment": "Kettlebell"
+  },
+  {
+    "id": 260,
+    "name": "Kettlebell Tricep Extensions",
+    "category": "Upper Body",
+    "difficulty": "Beginner",
+    "equipment": "Kettlebell"
+  },
+  {
+    "id": 305,
+    "name": "Pull-Up Bar Hanging Leg Raises",
+    "category": "Core",
+    "difficulty": "Advanced",
+    "equipment": "Pull-Up Bar"
+  },
+  {
+    "id": 48,
+    "name": "Pull-Up Bar Pull-Ups",
+    "category": "Upper Body",
+    "difficulty": "Intermediate",
+    "equipment": "Pull-Up Bar"
+  },
+  {
+    "id": 5,
+    "name": "Resistance Band Bicep Curls",
+    "category": "Upper Body",
+    "difficulty": "Beginner",
+    "equipment": "Resistance Bands"
+  },
+  {
+    "id": 6,
+    "name": "Resistance Band Lateral Raises",
+    "category": "Upper Body",
+    "difficulty": "Beginner",
+    "equipment": "Resistance Bands"
+  },
+  {
+    "id": 128,
+    "name": "Resistance Band Shoulder Press",
+    "category": "Upper Body",
+    "difficulty": "Beginner",
+    "equipment": "Resistance Bands"
+  }
+]

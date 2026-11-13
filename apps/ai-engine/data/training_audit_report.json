@@ -1,0 +1,719 @@
+{
+  "total_database_exercises": 59,
+  "trained_count": 59,
+  "all_trained": true,
+  "exercises": [
+    {
+      "num": 1,
+      "name": "Banded Face Pulls",
+      "module": "banded_face_pulls",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 2,
+      "name": "Banded Glute Bridges",
+      "module": "banded_glute_bridges",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 3,
+      "name": "Banded Pull Aparts",
+      "module": "banded_pull_aparts",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 4,
+      "name": "Banded Push-downs",
+      "module": "banded_push_downs",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 5,
+      "name": "Barbell Back Squat",
+      "module": "bodyweight_squats",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "dummy_bad_form",
+        "good_form"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 6,
+      "name": "Barbell Bench Press",
+      "module": "barbell_bench_press",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 7,
+      "name": "Barbell Bent Over Row",
+      "module": "barbell_bent_over_row",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 8,
+      "name": "Barbell Bicep Curls",
+      "module": "bicep_curl",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 3,
+      "classes": [
+        "elbows_moving",
+        "good_form",
+        "swinging_body"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 9,
+      "name": "Barbell Deadlift",
+      "module": "barbell_deadlift",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 10,
+      "name": "Barbell Overhead Press",
+      "module": "shoulder_press",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 11,
+      "name": "Barbell Romanian Deadlift",
+      "module": "barbell_romanian_deadlift",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 12,
+      "name": "Bodyweight Bicycle Crunches",
+      "module": "bicycle_crunches",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 13,
+      "name": "Bodyweight Bulgarian Split Squats",
+      "module": "bulgarian_split_squats",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 14,
+      "name": "Bodyweight Calf Raises",
+      "module": "bodyweight_calf_raises",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 15,
+      "name": "Bodyweight Crunches",
+      "module": "bodyweight_crunches",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 16,
+      "name": "Bodyweight Forward Lunges",
+      "module": "forward_lunges",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 17,
+      "name": "Bodyweight Jumping Jacks",
+      "module": "bodyweight_jumping_jacks",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 18,
+      "name": "Bodyweight Mountain Climbers",
+      "module": "mountain_climbers",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 19,
+      "name": "Bodyweight Pike Push-Ups",
+      "module": "push_ups",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 20,
+      "name": "Bodyweight Plank",
+      "module": "bodyweight_plank",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 21,
+      "name": "Bodyweight Push-Ups",
+      "module": "push_ups",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 22,
+      "name": "Bodyweight Reverse Lunges",
+      "module": "forward_lunges",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 23,
+      "name": "Bodyweight Squats",
+      "module": "bodyweight_squats",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "dummy_bad_form",
+        "good_form"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 24,
+      "name": "Bodyweight Triceps Dips",
+      "module": "triceps_dips",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 25,
+      "name": "Dumbbell Bench Press",
+      "module": "barbell_bench_press",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 26,
+      "name": "Dumbbell Bent-Over Row",
+      "module": "barbell_bent_over_row",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 27,
+      "name": "Dumbbell Bicep Curls",
+      "module": "bicep_curl",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 3,
+      "classes": [
+        "elbows_moving",
+        "good_form",
+        "swinging_body"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 28,
+      "name": "Dumbbell Bulgarian Split Squats",
+      "module": "bulgarian_split_squats",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 29,
+      "name": "Dumbbell Calf Raises",
+      "module": "bodyweight_calf_raises",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 30,
+      "name": "Dumbbell Deadlift",
+      "module": "barbell_deadlift",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 31,
+      "name": "Dumbbell Forward Lunges",
+      "module": "forward_lunges",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 32,
+      "name": "Dumbbell Goblet Squats",
+      "module": "dumbbell_goblet_squats",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "dummy_bad_form",
+        "good_form"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 33,
+      "name": "Dumbbell Hammer Curls",
+      "module": "bicep_curl",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 3,
+      "classes": [
+        "elbows_moving",
+        "good_form",
+        "swinging_body"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 34,
+      "name": "Dumbbell Lateral Raises",
+      "module": "lateral_raise",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 35,
+      "name": "Dumbbell Pullover",
+      "module": "dumbbell_pullover",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 36,
+      "name": "Dumbbell Reverse Lunges",
+      "module": "forward_lunges",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 37,
+      "name": "Dumbbell Romanian Deadlifts",
+      "module": "barbell_romanian_deadlift",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 38,
+      "name": "Dumbbell Rows",
+      "module": "barbell_bent_over_row",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 39,
+      "name": "Dumbbell Shoulder Press",
+      "module": "shoulder_press",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 40,
+      "name": "Dumbbell Shrugs",
+      "module": "dumbbell_shrugs",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 41,
+      "name": "Dumbbell Skull Crushers",
+      "module": "dumbbell_skull_crushers",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 42,
+      "name": "Dumbbell Tricep Extensions",
+      "module": "kettlebell_tricep_extensions",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 43,
+      "name": "Goblet Squats Kettlebell",
+      "module": "goblet_squats_kettlebell",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "dummy_bad_form",
+        "good_form"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 44,
+      "name": "Kettlebell Bulgarian Split Squats",
+      "module": "bulgarian_split_squats",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 45,
+      "name": "Kettlebell Calf Raises",
+      "module": "bodyweight_calf_raises",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 46,
+      "name": "Kettlebell Deadlift",
+      "module": "barbell_deadlift",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 47,
+      "name": "Kettlebell Forward Lunges",
+      "module": "forward_lunges",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 48,
+      "name": "Kettlebell Overhead Press",
+      "module": "shoulder_press",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 49,
+      "name": "Kettlebell Reverse Lunges",
+      "module": "forward_lunges",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 50,
+      "name": "Kettlebell Romanian Deadlift",
+      "module": "barbell_romanian_deadlift",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 51,
+      "name": "Kettlebell Rows",
+      "module": "barbell_bent_over_row",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 52,
+      "name": "Kettlebell Russian Twists",
+      "module": "russian_twists",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 53,
+      "name": "Kettlebell Swings",
+      "module": "kettlebell_swings",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 54,
+      "name": "Kettlebell Tricep Extensions",
+      "module": "kettlebell_tricep_extensions",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 55,
+      "name": "Pull-Up Bar Hanging Leg Raises",
+      "module": "pull_ups",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 56,
+      "name": "Pull-Up Bar Pull-Ups",
+      "module": "pull_ups",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 57,
+      "name": "Resistance Band Bicep Curls",
+      "module": "bicep_curl",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 3,
+      "classes": [
+        "elbows_moving",
+        "good_form",
+        "swinging_body"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 58,
+      "name": "Resistance Band Lateral Raises",
+      "module": "lateral_raise",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    },
+    {
+      "num": 59,
+      "name": "Resistance Band Shoulder Press",
+      "module": "shoulder_press",
+      "model_type": "RandomForestClassifier",
+      "num_classes": 2,
+      "classes": [
+        "good_form",
+        "idling"
+      ],
+      "status": "OK"
+    }
+  ]
+}

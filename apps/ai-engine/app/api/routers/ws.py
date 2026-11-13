@@ -41,7 +41,7 @@ def load_exercise_model(exercise_name: str):
     
     # Internal module/model aliases
     clean_exercise = str(exercise_name or '').lower().strip().replace(" ", "_").replace("-", "_")
-    if ("bicep" in clean_exercise and "curl" in clean_exercise) or \
+    if "curl" in clean_exercise or \
        "barbell_bicep" in clean_exercise or "resistance_band_bicep" in clean_exercise or \
        "dumbbell_bicep" in clean_exercise or clean_exercise in ["barbell_curl", "barbell_curls", "band_bicep_curl", "band_bicep_curls", "band_curl"]:
         internal_name = "bicep_curl"
@@ -91,6 +91,26 @@ def load_exercise_model(exercise_name: str):
         internal_name = "bodyweight_calf_raises"
     elif "deadlift" in clean_exercise:
         internal_name = "barbell_deadlift"
+    elif "face_pull" in clean_exercise:
+        internal_name = "banded_face_pulls"
+    elif "pull_apart" in clean_exercise:
+        internal_name = "banded_pull_aparts"
+    elif "push_down" in clean_exercise or "pushdown" in clean_exercise:
+        internal_name = "banded_push_downs"
+    elif "glute_bridge" in clean_exercise or "bridge" in clean_exercise:
+        internal_name = "banded_glute_bridges"
+    elif "pullover" in clean_exercise:
+        internal_name = "dumbbell_pullover"
+    elif "plank" in clean_exercise:
+        internal_name = "bodyweight_plank"
+    elif "bicycle" in clean_exercise:
+        internal_name = "bicycle_crunches"
+    elif "crunch" in clean_exercise:
+        internal_name = "bodyweight_crunches"
+    elif "climber" in clean_exercise:
+        internal_name = "mountain_climbers"
+    elif "jumping_jack" in clean_exercise or "jack" in clean_exercise:
+        internal_name = "bodyweight_jumping_jacks"
     else:
         internal_name = clean_exercise
 
@@ -106,32 +126,41 @@ def load_exercise_model(exercise_name: str):
         
     # Load ML Model
     MODELS_DIR = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "data", "models"))
-    model_path = os.path.join(MODELS_DIR, internal_name, "model.pkl")
-    
-    if not os.path.exists(model_path):
-        fallback_path = os.path.join(MODELS_DIR, exercise_name, "model.pkl")
-        if os.path.exists(fallback_path):
-            model_path = fallback_path
-        else:
-            print(f"[WS] Notice: {model_path} not found. Initializing rule-based fallback.", flush=True)
-            class RuleBasedFallbackModel:
-                def predict(self, features):
-                    return [0]
-                def predict_proba(self, features):
-                    return [[0.95, 0.05]]
-            class RuleBasedFallbackScaler:
-                def transform(self, features):
-                    return features
+    candidate_names = [
+        internal_name, 
+        exercise_name,
+        internal_name.replace("bodyweight_", ""),
+        f"bodyweight_{internal_name}",
+        clean_exercise,
+        clean_exercise.replace("bodyweight_", "")
+    ]
+    model_path = None
+    for cand in candidate_names:
+        cp = os.path.join(MODELS_DIR, cand, "model.pkl")
+        if os.path.exists(cp):
+            model_path = cp
+            break
+            
+    if not model_path:
+        print(f"[WS] Notice: Model for {internal_name} not found. Initializing rule-based fallback.", flush=True)
+        class RuleBasedFallbackModel:
+            def predict(self, features):
+                return [0]
+            def predict_proba(self, features):
+                return [[0.95, 0.05]]
+        class RuleBasedFallbackScaler:
+            def transform(self, features):
+                return features
 
-            model_data = {
-                "model": RuleBasedFallbackModel(),
-                "scaler": RuleBasedFallbackScaler(),
-                "label_to_idx": {"good_form": 0, "idling": 1},
-                "idx_to_label": {0: "good_form", 1: "idling"}
-            }
-            loaded_models[exercise_name] = model_data
-            loaded_exercises[exercise_name] = exercise_module
-            return model_data, exercise_module
+        model_data = {
+            "model": RuleBasedFallbackModel(),
+            "scaler": RuleBasedFallbackScaler(),
+            "label_to_idx": {"good_form": 0, "idling": 1},
+            "idx_to_label": {0: "good_form", 1: "idling"}
+        }
+        loaded_models[exercise_name] = model_data
+        loaded_exercises[exercise_name] = exercise_module
+        return model_data, exercise_module
         
     with open(model_path, "rb") as f:
         model_data = pickle.load(f)

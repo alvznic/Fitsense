@@ -238,6 +238,58 @@ export const TRAINED_VIOLATIONS_MAP: Record<string, TrainedViolationInfo> = {
     title: 'Bending Knees Too Much',
     feedback: "Keep shins nearly vertical! Don't bend your knees into a squat.",
   },
+  leaning_back: {
+    title: 'Leaning Back',
+    feedback: "Stay upright with braced core! Don't lean back to yank the resistance.",
+  },
+  bending_arms: {
+    title: 'Bending Arms',
+    feedback: "Keep your arms straight! Don't bend elbows into a row.",
+  },
+  incomplete_spread: {
+    title: 'Incomplete Band Spread',
+    feedback: 'Open arms wider until the band touches your chest!',
+  },
+  bending_elbows_too_much: {
+    title: 'Bending Elbows Too Much',
+    feedback: "Keep elbows fixed with a soft bend! Don't turn this into a skull crusher.",
+  },
+  incomplete_stretch: {
+    title: 'Incomplete Overhead Stretch',
+    feedback: 'Lower the weight deeper behind head to feel the lat stretch!',
+  },
+  hips_lifting: {
+    title: 'Hips Lifting Off Bench',
+    feedback: 'Keep your hips grounded on the bench!',
+  },
+  head_dropping: {
+    title: 'Head Dropping',
+    feedback: "Keep neck neutral! Don't drop your chin to your chest.",
+  },
+  pulling_neck: {
+    title: 'Pulling on Neck',
+    feedback: "Don't yank your neck! Keep space between your chin and chest.",
+  },
+  incomplete_crunch: {
+    title: 'Incomplete Crunch',
+    feedback: 'Lift shoulder blades fully off the floor!',
+  },
+  incomplete_rotation: {
+    title: 'Incomplete Torso Rotation',
+    feedback: 'Rotate your shoulders across toward the opposite knee!',
+  },
+  short_stride: {
+    title: 'Short Knee Drive',
+    feedback: 'Drive knees further forward toward your elbows!',
+  },
+  arms_not_overhead: {
+    title: 'Arms Not Overhead',
+    feedback: 'Bring arms fully overhead to touch at the top!',
+  },
+  narrow_stance: {
+    title: 'Stance Too Narrow',
+    feedback: 'Jump feet wider into a shoulder-width stance!',
+  },
 };
 
 // Shared labels (such as incomplete_rep, too_fast, swinging_body, bent_arms) vary per exercise module.
@@ -403,6 +455,16 @@ function resolveExerciseFamily(exerciseNameOrId: string = ''): string {
   if (norm.includes('pull up')) return 'pull_ups';
   if (norm.includes('push up')) return 'push_ups';
   if (norm.includes('bench press')) return 'bench_press';
+  if (norm.includes('face pull')) return 'banded_face_pulls';
+  if (norm.includes('pull apart')) return 'banded_pull_aparts';
+  if (norm.includes('push down') || norm.includes('pushdown')) return 'banded_push_downs';
+  if (norm.includes('bridge')) return 'banded_glute_bridges';
+  if (norm.includes('pullover')) return 'dumbbell_pullover';
+  if (norm.includes('plank')) return 'plank';
+  if (norm.includes('bicycle')) return 'bicycle_crunches';
+  if (norm.includes('crunch')) return 'crunches';
+  if (norm.includes('climber')) return 'mountain_climbers';
+  if (norm.includes('jumping jack') || norm.includes('jack')) return 'jumping_jacks';
   if (norm.includes('row')) return 'rows';
   if (norm.includes('romanian') || norm.includes('rdl')) return 'romanian_deadlift';
   if (norm.includes('twist')) return 'russian_twists';
