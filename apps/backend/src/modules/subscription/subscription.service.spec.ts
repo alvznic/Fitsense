@@ -217,5 +217,36 @@ describe('SubscriptionService (Cancellation & Refund)', () => {
     expect(declineRes.refund.adminNote).toBe('Outside refund window');
     expect(customerRecord.subscriptionStatus).toBe('ACTIVE');
   });
+
+  it('sanitizes malformed PAYMONGO_SECRET_KEY values with quotes, spaces, and trailing backslashes', async () => {
+    const prevKey = process.env.PAYMONGO_SECRET_KEY;
+    process.env.PAYMONGO_SECRET_KEY = '" sk_test_clean_key_123\\';
+
+    try {
+      mockedAxios.get.mockResolvedValueOnce({ data: { data: [] } } as any);
+      await service.requestRefund(501, { reason: 'requested_by_customer' });
+
+      const expectedHeader = `Basic ${Buffer.from('sk_test_clean_key_123:').toString('base64')}`;
+      expect(mockedAxios.get).toHaveBeenCalledWith(
+        'https://api.paymongo.com/v1/payments?limit=50',
+        expect.objectContaining({
+          headers: { Authorization: expectedHeader },
+        }),
+      );
+    } finally {
+      if (prevKey === undefined) delete process.env.PAYMONGO_SECRET_KEY;
+      else process.env.PAYMONGO_SECRET_KEY = prevKey;
+    }
+  });
+
+  it('throws an explicit error when PayMongo returns 401 instead of silently marking a manual refund', async () => {
+    mockedAxios.get.mockRejectedValueOnce({
+      response: { status: 401 },
+      message: 'Request failed with status code 401',
+    } as any);
+
+    await expect(service.processAdminRefund(101, {})).rejects.toThrow(BadRequestException);
+    expect(customerRecord.subscriptionStatus).toBe('ACTIVE');
+  });
 });
 

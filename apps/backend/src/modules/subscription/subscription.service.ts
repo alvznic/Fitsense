@@ -533,6 +533,7 @@ export class SubscriptionService {
     customer: any,
     preferredPaymentId?: string,
     includeRefunded = false,
+    failOnAuthError = false,
   ): Promise<any | null> {
     this.loadPersistence();
     const secretKey = this.getPaymongoSecretKey();
@@ -559,10 +560,14 @@ export class SubscriptionService {
               return p;
             }
           }
-        } catch {}
+        } catch (singleErr: any) {
+          if (failOnAuthError && (singleErr?.response?.status === 401 || singleErr?.response?.status === 403)) {
+            throw singleErr;
+          }
+        }
       }
 
-      const res = await axios.get('https://api.paymongo.com/v1/payments?limit=25', {
+      const res = await axios.get('https://api.paymongo.com/v1/payments?limit=50', {
         headers: { Authorization: authHeader },
         timeout: 10000,
       });
@@ -602,6 +607,11 @@ export class SubscriptionService {
         }) || null
       );
     } catch (err: any) {
+      if (failOnAuthError && (err?.response?.status === 401 || err?.response?.status === 403)) {
+        throw new BadRequestException(
+          'PayMongo API key authentication failed. Please check PAYMONGO_SECRET_KEY on the server.',
+        );
+      }
       this.logger.warn(`Failed to query PayMongo payments for customer ${customer?.id}: ${err?.message || err}`);
       return null;
     }
@@ -789,7 +799,12 @@ export class SubscriptionService {
       : this.refundRecords.find((r) => r.customerId === customer.id && r.status === 'PENDING');
 
     const preferredPayId = dto.paymentId || pendingReq?.paymongoPaymentId || lastPayment?.paymentId;
-    const paymongoPayment = await this.findLatestPaymongoPaymentForCustomer(customer, preferredPayId);
+    const paymongoPayment = await this.findLatestPaymongoPaymentForCustomer(
+      customer,
+      preferredPayId,
+      false,
+      true,
+    );
 
     const reason: PaymongoRefundReason = dto.reason || pendingReq?.reason || 'requested_by_customer';
     const notes =
@@ -946,8 +961,8 @@ export class SubscriptionService {
     if (raw.startsWith('PAYMONGO_SECRET_KEY=')) {
       raw = raw.substring('PAYMONGO_SECRET_KEY='.length).trim();
     }
-    // Remove enclosing double or single quotes and whitespace
-    raw = raw.replace(/^["']+|["']+$/g, '').trim();
+    // Remove enclosing quotes, whitespace, or accidental trailing backslashes from .env values
+    raw = raw.replace(/^["'\\\s]+|["'\\\s]+$/g, '').trim();
     return raw || 'sk_test_bpM25J2nrV9J27o55mXgS3kW';
   }
 
