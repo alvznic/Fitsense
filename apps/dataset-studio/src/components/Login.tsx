@@ -39,7 +39,12 @@ export function getCustomerActiveSubscription(user?: any): CustomerSubscriptionI
     const tier: 'FREE_TRIAL' | 'MONTHLY' | 'YEARLY' =
       rawTier === 'YEARLY' ? 'YEARLY' : rawTier === 'MONTHLY' ? 'MONTHLY' : 'FREE_TRIAL';
     const status = (sub.subscriptionStatus || user.subscriptionStatus || (tier !== 'FREE_TRIAL' ? 'ACTIVE' : 'INACTIVE')).toUpperCase();
-    const isPaid = (tier === 'MONTHLY' || tier === 'YEARLY') && (status === 'ACTIVE' || !sub.subscriptionStatus);
+    const isPaid =
+      (rawTier === 'MONTHLY' || rawTier === 'YEARLY') &&
+      status !== 'CANCELLED' &&
+      status !== 'REFUNDED' &&
+      status !== 'EXPIRED' &&
+      (status === 'ACTIVE' || !sub.subscriptionStatus);
     const daysRemaining =
       typeof sub.daysRemaining === 'number'
         ? sub.daysRemaining
@@ -126,6 +131,30 @@ export async function checkUserSubscriptionStatus(
             isSubscribed: true,
             tier,
             daysRemaining,
+          };
+        }
+
+        if (rawStatus === 'REFUNDED' || rawStatus === 'CANCELLED' || rawStatus === 'EXPIRED') {
+          try {
+            const subs = JSON.parse(localStorage.getItem('fitsense_user_subscriptions') || '{}');
+            const email = (user?.email || '').toLowerCase();
+            const subData = {
+              subscriptionTier: rawTier === 'NONE' ? 'NONE' : tier,
+              subscriptionStatus: rawStatus,
+              isSubscribed: false,
+              daysRemaining: rawStatus === 'CANCELLED' ? Number(res.data.daysRemaining || 0) : 0,
+              subscriptionStartDate: res.data.subscriptionStartDate,
+              subscriptionEndDate: res.data.subscriptionEndDate,
+            };
+            if (email) subs[email] = subData;
+            if (user?.id) subs[String(user.id)] = subData;
+            localStorage.setItem('fitsense_user_subscriptions', JSON.stringify(subs));
+          } catch {}
+
+          return {
+            isSubscribed: false,
+            tier,
+            daysRemaining: 0,
           };
         }
       }

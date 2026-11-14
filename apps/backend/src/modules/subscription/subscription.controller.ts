@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Patch,
+  Delete,
   Body,
   Param,
   UseGuards,
@@ -11,7 +12,16 @@ import {
 } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { SubscriptionService } from './subscription.service';
-import { SubscribeDto, UpdateSubscriptionStatusDto, CreateCheckoutSessionDto } from './dto/subscribe.dto';
+import {
+  SubscribeDto,
+  UpdateSubscriptionStatusDto,
+  CreateCheckoutSessionDto,
+  CancelSubscriptionDto,
+  RequestRefundDto,
+  WithdrawRefundDto,
+  ProcessRefundDto,
+  ResolveRefundRequestDto,
+} from './dto/subscribe.dto';
 import { PrismaService } from '../../database/prisma.service';
 
 @Controller('subscription')
@@ -121,8 +131,28 @@ export class SubscriptionController {
   // ── Customer: Cancel subscription ──────────────────────────────────────────
   @UseGuards(AuthGuard('jwt'))
   @Post('cancel')
-  async cancel(@Request() req: any) {
-    return this.subscriptionService.cancelSubscription(req.user.userId);
+  async cancel(@Request() req: any, @Body() dto: CancelSubscriptionDto = {}) {
+    return this.subscriptionService.cancelSubscription(req.user.userId, dto);
+  }
+
+  // ── Customer: Request subscription refund ──────────────────────────────────
+  @UseGuards(AuthGuard('jwt'))
+  @Post('refund/request')
+  async requestRefund(@Request() req: any, @Body() dto: RequestRefundDto = {}) {
+    return this.subscriptionService.requestRefund(req.user.userId, dto);
+  }
+
+  // ── Customer: Withdraw pending refund request ──────────────────────────────
+  @UseGuards(AuthGuard('jwt'))
+  @Delete('refund/request')
+  async withdrawRefundDelete(@Request() req: any) {
+    return this.subscriptionService.withdrawRefundRequest(req.user.userId);
+  }
+
+  @UseGuards(AuthGuard('jwt'))
+  @Post('refund/withdraw')
+  async withdrawRefundPost(@Request() req: any, @Body() body: WithdrawRefundDto = {}) {
+    return this.subscriptionService.withdrawRefundRequest(req.user.userId, body?.refundId);
   }
 
   // ── Admin: Get subscription stats and metrics ──────────────────────────────
@@ -131,6 +161,30 @@ export class SubscriptionController {
   async getAdminStats(@Request() req: any) {
     await this.assertAdmin(req);
     return this.subscriptionService.getAdminSubscriptionMetrics();
+  }
+
+  // ── Admin: Issue refund directly via PayMongo (or record manual refund) ────
+  @UseGuards(AuthGuard('jwt'))
+  @Post('admin/refund/:customerId')
+  async processAdminRefund(
+    @Request() req: any,
+    @Param('customerId') customerIdStr: string,
+    @Body() dto: ProcessRefundDto = {},
+  ) {
+    await this.assertAdmin(req);
+    return this.subscriptionService.processAdminRefund(Number(customerIdStr), dto);
+  }
+
+  // ── Admin: Approve or decline a customer refund request ────────────────────
+  @UseGuards(AuthGuard('jwt'))
+  @Patch('admin/refund-requests/:refundId')
+  async resolveRefundRequest(
+    @Request() req: any,
+    @Param('refundId') refundId: string,
+    @Body() dto: ResolveRefundRequestDto,
+  ) {
+    await this.assertAdmin(req);
+    return this.subscriptionService.resolveRefundRequest(refundId, dto);
   }
 
   // ── Admin: Modify customer subscription status or tier ─────────────────────

@@ -29,6 +29,9 @@ import {
   Menu,
   Lock,
   Loader2,
+  RotateCcw,
+  Ban,
+  Receipt,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import logoImage from '../assets/logo-fitsense-light.png';
@@ -537,6 +540,278 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [selectedUpgradePlan, setSelectedUpgradePlan] = useState<'MONTHLY' | 'YEARLY'>('YEARLY');
 
+  // Subscription cancellation & refund modals
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [cancelReason, setCancelReason] = useState('Too expensive');
+  const [cancelCustomNote, setCancelCustomNote] = useState('');
+  const [cancelImmediately, setCancelImmediately] = useState(true);
+  const [cancelLoading, setCancelLoading] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+
+  const [showRefundModal, setShowRefundModal] = useState(false);
+  const [refundReason, setRefundReason] = useState<'requested_by_customer' | 'duplicate' | 'fraudulent' | 'others'>('requested_by_customer');
+  const [refundNotes, setRefundNotes] = useState('');
+  const [refundLoading, setRefundLoading] = useState(false);
+  const [refundError, setRefundError] = useState<string | null>(null);
+  const [withdrawLoading, setWithdrawLoading] = useState(false);
+
+  const getCandidateApiUrls = useCallback(() => {
+    const isLocalhost = typeof window !== 'undefined' && window.location.hostname === 'localhost';
+    return Array.from(
+      new Set([
+        isLocalhost ? 'http://localhost:3000' : null,
+        apiBaseUrl,
+        import.meta.env.VITE_API_URL,
+        'https://api.178.128.124.121.sslip.io',
+        'https://fit-sense-mobile-app-vsvn.onrender.com',
+      ])
+    ).filter(Boolean) as string[];
+  }, [apiBaseUrl]);
+
+  const syncLocalSubscriptionCache = useCallback(
+    (subData: any) => {
+      try {
+        const subs = JSON.parse(localStorage.getItem('fitsense_user_subscriptions') || '{}');
+        const userEmail = (user?.email || profile?.User?.email || '').toLowerCase();
+        const userId = user?.id || profile?.id;
+        const userName =
+          `${profile?.firstName || user?.firstName || ''} ${profile?.lastName || user?.lastName || ''}`.trim() ||
+          'FitSense Customer';
+
+        const record = {
+          id: userId,
+          email: userEmail,
+          name: userName,
+          subscriptionTier: subData?.subscriptionTier || 'FREE_TRIAL',
+          previousPaidTier: subData?.previousPaidTier || null,
+          cancelledImmediately: Boolean(subData?.cancelledImmediately),
+          subscriptionStatus: subData?.subscriptionStatus || 'TRIALING',
+          hasFullAccess: Boolean(subData?.hasFullAccess),
+          daysRemaining: Number(subData?.daysRemaining ?? 0),
+          isSubscribed: Boolean(subData?.isSubscribed),
+          subscriptionStartDate: subData?.subscriptionStartDate || null,
+          subscriptionEndDate: subData?.subscriptionEndDate || null,
+          latestRefund: subData?.latestRefund || null,
+          latestCancellation: subData?.latestCancellation || null,
+        };
+
+        if (userEmail) subs[userEmail] = record;
+        if (userId) subs[String(userId)] = record;
+        localStorage.setItem('fitsense_user_subscriptions', JSON.stringify(subs));
+      } catch {}
+    },
+    [user, profile]
+  );
+
+  useEffect(() => {
+    if (!showCancelModal && !showRefundModal) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (!cancelLoading) setShowCancelModal(false);
+        if (!refundLoading) setShowRefundModal(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showCancelModal, showRefundModal, cancelLoading, refundLoading]);
+
+  const postSubscriptionAction = useCallback(
+    async (endpointPath: string, payload: Record<string, any>) => {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'Bypass-Tunnel-Reminder': 'true',
+      };
+      if (token && token.trim()) {
+        headers['Authorization'] = `Bearer ${token.trim()}`;
+      }
+
+      const baseUrls = getCandidateApiUrls();
+      let lastErrMsg = '';
+      let saw404 = false;
+      let sawNetworkErr = false;
+
+      for (const bUrl of baseUrls) {
+        try {
+          const res = await axios.post(`${bUrl}${endpointPath}`, payload, {
+            headers,
+            timeout: 15000,
+          });
+          return { ok: true as const, data: res.data, errorMessage: '' };
+        } catch (err: any) {
+          const status = err.response?.status;
+          const rawMsg = err.response?.data?.message || err.message;
+          lastErrMsg = Array.isArray(rawMsg) ? rawMsg.join(', ') : String(rawMsg || '');
+          if (status === 404) {
+            saw404 = true;
+            continue;
+          }
+          if (!err.response) {
+            sawNetworkErr = true;
+            continue;
+          }
+          if (status === 401) {
+            lastErrMsg = 'Session expired or signed for a different server. Please log out and sign back in.';
+          }
+          break;
+        }
+      }
+
+      if (sawNetworkErr && saw404) {
+        lastErrMsg =
+          'Local backend (http://localhost:3000) is not running and the live server does not have this endpoint deployed yet.';
+      } else if (sawNetworkErr && !lastErrMsg.includes('localhost')) {
+        lastErrMsg =
+          'Cannot reach the backend server. Ensure apps/backend is running on http://localhost:3000.';
+      }
+
+      return { ok: false as const, data: null, errorMessage: lastErrMsg };
+    },
+    [token, getCandidateApiUrls]
+  );
+
+  const handleConfirmCancelSubscription = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCancelLoading(true);
+    setCancelError(null);
+
+    const reasonText =
+      cancelReason === 'Other' && cancelCustomNote.trim()
+        ? cancelCustomNote.trim()
+        : cancelCustomNote.trim()
+        ? `${cancelReason}: ${cancelCustomNote.trim()}`
+        : cancelReason;
+
+    const { ok: succeeded, data: resultData, errorMessage: lastErrMsg } = await postSubscriptionAction(
+      '/subscription/cancel',
+      { reason: reasonText, cancelImmediately }
+    );
+
+    const prevTier = subscription?.subscriptionTier || subscription?.previousPaidTier || 'FREE_TRIAL';
+    const prevWasPaid = prevTier === 'MONTHLY' || prevTier === 'YEARLY';
+
+    if (succeeded && resultData) {
+      const serverSub = resultData.subscription || {};
+      const updatedSub = cancelImmediately
+        ? {
+            ...subscription,
+            ...serverSub,
+            subscriptionTier: 'NONE',
+            previousPaidTier: prevWasPaid ? prevTier : subscription?.previousPaidTier || null,
+            cancelledImmediately: true,
+            subscriptionStatus: 'CANCELLED',
+            isSubscribed: false,
+            hasFullAccess: false,
+            daysRemaining: 0,
+            refundEligible: serverSub.refundEligible ?? prevWasPaid,
+            latestCancellation: resultData.cancellation ||
+              serverSub.latestCancellation || {
+                previousTier: prevTier,
+                reason: reasonText,
+                cancelImmediately: true,
+                cancelledAt: new Date().toISOString(),
+              },
+          }
+        : {
+            ...subscription,
+            ...serverSub,
+            previousPaidTier: prevWasPaid ? prevTier : subscription?.previousPaidTier || null,
+            cancelledImmediately: false,
+            subscriptionStatus: 'CANCELLED',
+            isSubscribed: false,
+            hasFullAccess: serverSub.hasFullAccess ?? true,
+            daysRemaining: serverSub.daysRemaining ?? (subscription?.daysRemaining ?? 0),
+            latestCancellation: resultData.cancellation || serverSub.latestCancellation,
+          };
+      setSubscription(updatedSub);
+      syncLocalSubscriptionCache(updatedSub);
+      setPaymentSuccessNotice(
+        cancelImmediately
+          ? 'Your subscription has been cancelled and removed immediately.'
+          : resultData.message ||
+              'Subscription renewal cancelled. You retain access until the end of your current billing period.'
+      );
+      setShowCancelModal(false);
+      setCancelCustomNote('');
+    } else if (!token || token.startsWith('demo_')) {
+      const updatedSub = {
+        ...subscription,
+        subscriptionTier: cancelImmediately ? 'NONE' : prevTier,
+        previousPaidTier: prevWasPaid ? prevTier : subscription?.previousPaidTier || null,
+        cancelledImmediately: cancelImmediately,
+        subscriptionStatus: 'CANCELLED',
+        isSubscribed: false,
+        hasFullAccess: !cancelImmediately,
+        daysRemaining: cancelImmediately ? 0 : subscription?.daysRemaining ?? 0,
+        refundEligible: prevWasPaid,
+        latestCancellation: {
+          previousTier: prevTier,
+          reason: reasonText,
+          cancelImmediately,
+          cancelledAt: new Date().toISOString(),
+        },
+      };
+      setSubscription(updatedSub);
+      syncLocalSubscriptionCache(updatedSub);
+      setPaymentSuccessNotice(
+        cancelImmediately
+          ? 'Your subscription has been cancelled and removed immediately.'
+          : 'Subscription renewal cancelled. You retain access until the end of your billing period.'
+      );
+      setShowCancelModal(false);
+    } else {
+      setCancelError(lastErrMsg || 'Unable to cancel subscription right now. Please try again.');
+    }
+
+    setCancelLoading(false);
+  };
+
+  const handleSubmitRefundRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRefundLoading(true);
+    setRefundError(null);
+
+    const { ok: succeeded, data: resultData, errorMessage: lastErrMsg } = await postSubscriptionAction(
+      '/subscription/refund/request',
+      { reason: refundReason, notes: refundNotes.trim() || undefined }
+    );
+
+    if (succeeded && resultData) {
+      const updatedSub = resultData.subscription || {
+        ...subscription,
+        latestRefund: resultData.refundRequest,
+        refundEligible: false,
+      };
+      setSubscription(updatedSub);
+      syncLocalSubscriptionCache(updatedSub);
+      setPaymentSuccessNotice(
+        resultData.message || 'Refund request submitted for review. Approved PayMongo refunds return to your original payment method.'
+      );
+      setShowRefundModal(false);
+      setRefundNotes('');
+    } else {
+      setRefundError(lastErrMsg || 'Unable to submit refund request. Please verify you have a paid plan.');
+    }
+
+    setRefundLoading(false);
+  };
+
+  const handleWithdrawRefundRequest = async () => {
+    setWithdrawLoading(true);
+    const { ok, data } = await postSubscriptionAction('/subscription/refund/withdraw', {
+      refundId: subscription?.latestRefund?.id,
+    });
+    if (ok) {
+      if (data?.subscription) {
+        setSubscription(data.subscription);
+        syncLocalSubscriptionCache(data.subscription);
+      } else {
+        setSubscription((prev: any) => ({ ...prev, latestRefund: null, refundEligible: true }));
+      }
+      setPaymentSuccessNotice('Pending refund request withdrawn.');
+    }
+    setWithdrawLoading(false);
+  };
+
   const handleInitiatePaymongoCheckout = async (plan: 'MONTHLY' | 'YEARLY') => {
     try {
       setCheckoutLoading(true);
@@ -660,13 +935,33 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
       } catch {}
 
       try {
-        const subRes = await axios.get(`${apiBaseUrl}/subscription/status`, { headers, timeout: 15000 });
+        let subRes: any = null;
+        for (const subBaseUrl of getCandidateApiUrls()) {
+          try {
+            subRes = await axios.get(`${subBaseUrl}/subscription/status`, { headers, timeout: 10000 });
+            if (subRes?.data) break;
+          } catch {
+            // Try next candidate backend
+          }
+        }
+        if (!subRes) {
+          throw new Error('Could not reach subscription status endpoint');
+        }
         const remoteTier = subRes.data?.subscriptionTier;
+        const remoteStatus = (subRes.data?.subscriptionStatus || '').toUpperCase();
+        const remoteTerminalOrCancelled =
+          remoteStatus === 'REFUNDED' ||
+          remoteStatus === 'CANCELLED' ||
+          remoteStatus === 'EXPIRED' ||
+          subRes.data?.latestRefund?.status === 'REFUNDED';
         const localIsPaid =
           localSub &&
-          (localSub.subscriptionTier === 'MONTHLY' || localSub.subscriptionTier === 'YEARLY');
+          (localSub.subscriptionTier === 'MONTHLY' || localSub.subscriptionTier === 'YEARLY') &&
+          localSub.subscriptionStatus !== 'REFUNDED' &&
+          localSub.subscriptionStatus !== 'CANCELLED' &&
+          localSub.subscriptionStatus !== 'EXPIRED';
 
-        if (localIsPaid && remoteTier !== 'MONTHLY' && remoteTier !== 'YEARLY') {
+        if (!remoteTerminalOrCancelled && localIsPaid && remoteTier !== 'MONTHLY' && remoteTier !== 'YEARLY') {
           setSubscription({
             subscriptionTier: localSub.subscriptionTier,
             subscriptionStatus: localSub.subscriptionStatus || 'ACTIVE',
@@ -677,19 +972,52 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
             subscriptionEndDate: localSub.subscriptionEndDate,
           });
         } else if (subRes.data) {
-          setSubscription(subRes.data);
+          const remoteTierUpper = String(subRes.data.subscriptionTier || '').toUpperCase();
+          const legacyRemoteCancel =
+            remoteStatus === 'CANCELLED' &&
+            (localSub?.cancelledImmediately ||
+              subRes.data?.latestCancellation?.cancelImmediately !== false ||
+              remoteTierUpper === 'NONE');
+          const resolvedSub = legacyRemoteCancel
+            ? {
+                ...subRes.data,
+                subscriptionTier: 'NONE',
+                previousPaidTier:
+                  remoteTierUpper === 'MONTHLY' || remoteTierUpper === 'YEARLY'
+                    ? remoteTierUpper
+                    : localSub?.previousPaidTier || null,
+                cancelledImmediately: true,
+                hasFullAccess: false,
+                daysRemaining: 0,
+                refundEligible:
+                  subRes.data.refundEligible ??
+                  (remoteTierUpper === 'MONTHLY' ||
+                    remoteTierUpper === 'YEARLY' ||
+                    localSub?.previousPaidTier === 'MONTHLY' ||
+                    localSub?.previousPaidTier === 'YEARLY'),
+              }
+            : subRes.data;
+          setSubscription(resolvedSub);
+          if (remoteTerminalOrCancelled) {
+            syncLocalSubscriptionCache(resolvedSub);
+          }
         }
       } catch {
-        if (localSub) {
+        if (localSub && localSub.subscriptionStatus !== 'REFUNDED') {
+          const localCancelled = localSub.subscriptionStatus === 'CANCELLED';
           setSubscription({
             subscriptionTier: localSub.subscriptionTier || 'MONTHLY',
             subscriptionStatus: localSub.subscriptionStatus || 'ACTIVE',
-            hasFullAccess: true,
-            daysRemaining: localSub.daysRemaining || 30,
-            isSubscribed: true,
+            hasFullAccess: localSub.hasFullAccess !== undefined ? Boolean(localSub.hasFullAccess) : !localCancelled,
+            daysRemaining: localSub.daysRemaining ?? (localCancelled ? 0 : 30),
+            isSubscribed: !localCancelled,
             subscriptionStartDate: localSub.subscriptionStartDate,
             subscriptionEndDate: localSub.subscriptionEndDate,
+            latestRefund: localSub.latestRefund || null,
+            latestCancellation: localSub.latestCancellation || null,
           });
+        } else if (localSub?.subscriptionStatus === 'REFUNDED') {
+          setSubscription(localSub);
         } else {
           setSubscription({
             subscriptionTier: 'FREE_TRIAL',
@@ -1154,8 +1482,35 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
 
   const userInitials = (displayName.charAt(0) + (profile?.lastName?.charAt(0) || '')).toUpperCase() || 'FA';
   const tier = subscription?.subscriptionTier || 'FREE_TRIAL';
-  const isPaidActive = tier === 'MONTHLY' || tier === 'YEARLY';
-  const daysRemaining = subscription?.daysRemaining ?? 14;
+  const subStatus = (subscription?.subscriptionStatus || (tier === 'FREE_TRIAL' ? 'TRIALING' : 'ACTIVE')).toUpperCase();
+  const isRefunded = subStatus === 'REFUNDED';
+  const isCancelled = subStatus === 'CANCELLED';
+  const isPaidTier = tier === 'MONTHLY' || tier === 'YEARLY';
+  const previousPaidTier =
+    subscription?.previousPaidTier ||
+    subscription?.latestCancellation?.previousTier ||
+    (isPaidTier ? tier : null);
+  const hadPaidPlan = previousPaidTier === 'MONTHLY' || previousPaidTier === 'YEARLY';
+  const isPaidActive = isPaidTier && subStatus === 'ACTIVE';
+  const keepAccessAfterCancel =
+    isCancelled &&
+    subscription?.cancelledImmediately === false &&
+    subscription?.latestCancellation?.cancelImmediately === false &&
+    Boolean(subscription?.hasFullAccess);
+  const effectivePlanCleared = isRefunded || tier === 'NONE' || (isCancelled && !keepAccessAfterCancel);
+  const hasFullAccess = effectivePlanCleared
+    ? false
+    : subscription?.hasFullAccess !== undefined
+    ? Boolean(subscription.hasFullAccess)
+    : isPaidTier || tier === 'FREE_TRIAL';
+  const daysRemaining = effectivePlanCleared ? 0 : (subscription?.daysRemaining ?? 14);
+  const latestRefund = subscription?.latestRefund || null;
+  const latestCancellation = subscription?.latestCancellation || null;
+  const canCancelPlan = (subStatus === 'ACTIVE' || subStatus === 'TRIALING') && !isRefunded && !isCancelled;
+  const canRequestRefund =
+    !isRefunded &&
+    latestRefund?.status !== 'PENDING' &&
+    (Boolean(subscription?.refundEligible) || isPaidTier || hadPaidPlan);
 
   const trainingDays = profile?.availableDays && Array.isArray(profile.availableDays) && profile.availableDays.length > 0
     ? profile.availableDays
@@ -1710,7 +2065,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
           {/* Center: Landing Page Nav Links (Matching Landing Page) */}
           <nav className="hidden md:flex items-center gap-1 xl:gap-2" aria-label="Primary Navigation">
             {[
-              { label: 'Home', id: 'home' },
               { label: 'About', id: 'about' },
               { label: 'Features', id: 'features' },
               { label: 'How It Works', id: 'how-it-works' },
@@ -1931,7 +2285,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
             </div>
 
             {[
-              { label: 'Home', id: 'home' },
               { label: 'About', id: 'about' },
               { label: 'Features', id: 'features' },
               { label: 'How It Works', id: 'how-it-works' },
@@ -2155,13 +2508,35 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                       <h2 className="text-xl font-bold text-zinc-900 tracking-tight">My Subscription Plan</h2>
                       <span
                         className={cn(
-                          'text-[10px] font-bold px-2.5 py-0.5 rounded-full border uppercase tracking-wider',
-                          isPaidActive
+                          'text-[10px] font-bold px-2.5 py-0.5 rounded-full border uppercase tracking-wider inline-flex items-center gap-1',
+                          isRefunded
+                            ? 'bg-rose-50 text-rose-800 border-rose-200'
+                            : isCancelled
+                            ? 'bg-amber-50 text-amber-800 border-amber-200'
+                            : subStatus === 'EXPIRED'
+                            ? 'bg-zinc-100 text-zinc-700 border-zinc-300'
+                            : isPaidActive
                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                             : 'bg-blue-50 text-blue-700 border-blue-200'
                         )}
                       >
-                        {isPaidActive ? 'Active Paid Plan' : 'Active Free Trial'}
+                        {isRefunded ? (
+                          <>
+                            <RotateCcw className="w-3 h-3" />
+                            Refunded
+                          </>
+                        ) : isCancelled ? (
+                          <>
+                            <Ban className="w-3 h-3" />
+                            {hasFullAccess ? 'Cancelled · Access Active' : 'Cancelled'}
+                          </>
+                        ) : subStatus === 'EXPIRED' ? (
+                          'Plan Expired'
+                        ) : isPaidActive ? (
+                          'Active Paid Plan'
+                        ) : (
+                          'Active Free Trial'
+                        )}
                       </span>
                     </div>
                     <p className="text-xs sm:text-sm text-zinc-600">
@@ -2172,14 +2547,99 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                   {/* Current Status Pill */}
                   <div className="flex items-center gap-2 self-start md:self-auto">
                     <div className="px-3.5 py-1.5 rounded-xl bg-zinc-50 border border-zinc-200 flex items-center gap-2 text-xs">
-                      <span className={`w-2 h-2 rounded-full ${isPaidActive ? 'bg-emerald-500' : 'bg-blue-500'}`} />
-                      <span className="text-zinc-500 font-medium">Status:</span>
+                      <span
+                        className={cn(
+                          'w-2 h-2 rounded-full',
+                          isRefunded
+                            ? 'bg-rose-500'
+                            : isCancelled
+                            ? 'bg-amber-500'
+                            : subStatus === 'EXPIRED'
+                            ? 'bg-zinc-400'
+                            : isPaidActive
+                            ? 'bg-emerald-500'
+                            : 'bg-blue-500'
+                        )}
+                      />
+                      <span className="text-zinc-600 font-medium">Status:</span>
                       <span className="text-zinc-900 font-bold uppercase tracking-wider">
-                        {isPaidActive ? `PRO ${tier}` : '14-Day Free Trial'}
+                        {isRefunded
+                          ? 'REFUNDED'
+                          : isCancelled
+                          ? 'CANCELLED'
+                          : subStatus === 'EXPIRED'
+                          ? 'EXPIRED'
+                          : isPaidActive
+                          ? `PRO ${tier}`
+                          : '14-Day Free Trial'}
                       </span>
                     </div>
                   </div>
                 </div>
+
+                {/* Cancellation / Refund Live Notice */}
+                {(latestRefund || isCancelled) && (
+                  <div className="pt-5 space-y-3">
+                    {latestRefund && (
+                      <div
+                        className={cn(
+                          'rounded-2xl p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs',
+                          latestRefund.status === 'PENDING'
+                            ? 'bg-amber-50 border-amber-200 text-amber-900'
+                            : latestRefund.status === 'REFUNDED'
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                            : 'bg-zinc-50 border-zinc-200 text-zinc-800'
+                        )}
+                      >
+                        <div className="flex items-start gap-2.5">
+                          <Receipt className="w-4 h-4 shrink-0 mt-0.5" />
+                          <div>
+                            <p className="font-bold">
+                              {latestRefund.status === 'PENDING'
+                                ? `Refund Request Pending Review (₱${Number(latestRefund.amountPhp || 0).toLocaleString('en-PH')})`
+                                : latestRefund.status === 'REFUNDED'
+                                ? `Refund Processed (₱${Number(latestRefund.amountPhp || 0).toLocaleString('en-PH')})`
+                                : `Refund Request Declined`}
+                            </p>
+                            <p className="mt-0.5 leading-relaxed opacity-90">
+                              {latestRefund.status === 'PENDING'
+                                ? 'Submitted for admin approval. Approved refunds return to your original PayMongo payment method within 5 to 10 business days.'
+                                : latestRefund.status === 'REFUNDED'
+                                ? `Returned via ${latestRefund.paymongoRefundId ? `PayMongo (${latestRefund.paymongoRefundId})` : 'PayMongo / billing adjustment'}. Subscribe below whenever you want to resume Pro access.`
+                                : latestRefund.adminNote || 'This refund request did not qualify under the billing policy.'}
+                            </p>
+                          </div>
+                        </div>
+
+                        {latestRefund.status === 'PENDING' && (
+                          <button
+                            type="button"
+                            disabled={withdrawLoading}
+                            onClick={handleWithdrawRefundRequest}
+                            className="shrink-0 min-h-[40px] px-3.5 py-2 rounded-xl bg-white border border-amber-300 text-amber-900 font-bold hover:bg-amber-100/70 transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700"
+                          >
+                            {withdrawLoading ? 'Withdrawing...' : 'Withdraw Request'}
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    {isCancelled && !isRefunded && (
+                      <div className="rounded-2xl p-4 bg-amber-50/80 border border-amber-200 text-amber-900 text-xs flex items-start gap-2.5">
+                        <Ban className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
+                        <div>
+                          <p className="font-bold">Subscription Renewal Cancelled</p>
+                          <p className="mt-0.5 leading-relaxed">
+                            {hasFullAccess && subscription?.subscriptionEndDate
+                              ? `Auto-renewal is off. You keep full FitSense access until ${new Date(subscription.subscriptionEndDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}.`
+                              : 'This subscription has been cancelled and will not renew. You can subscribe again anytime below.'}
+                            {latestCancellation?.reason ? ` Reason: ${latestCancellation.reason}` : ''}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 <div className="grid grid-cols-1 md:grid-cols-12 gap-5 pt-6 items-stretch">
                   {/* Left Stacked Column: Subscribed Plan + Time Remaining */}
@@ -2191,14 +2651,22 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                           Subscribed Plan
                         </span>
                         <p className="text-xl font-extrabold text-zinc-900 leading-tight">
-                          {tier === 'YEARLY'
+                          {effectivePlanCleared
+                            ? 'No Active Plan'
+                            : tier === 'YEARLY'
                             ? 'FitSense Pro Yearly'
                             : tier === 'MONTHLY'
                             ? 'FitSense Pro Monthly'
                             : '14-Day Free Trial'}
                         </p>
                         <p className="text-xs text-zinc-600 mt-1 font-medium">
-                          {tier === 'YEARLY'
+                          {isRefunded
+                            ? 'Latest payment refunded · Resubscribe anytime'
+                            : isCancelled && effectivePlanCleared
+                            ? 'Subscription cancelled · Select a plan below'
+                            : tier === 'NONE'
+                            ? 'Select Monthly or Yearly below to activate'
+                            : tier === 'YEARLY'
                             ? '₱2,399 / year · Annual Billing'
                             : tier === 'MONTHLY'
                             ? '₱299 / month · Monthly Billing'
@@ -2222,7 +2690,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                               {daysRemaining} <span className="text-sm font-bold text-zinc-600">days left</span>
                             </p>
                             <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                              of {tier === 'YEARLY' ? '365' : tier === 'MONTHLY' ? '30' : '14'} days
+                              of {effectivePlanCleared ? '0' : tier === 'YEARLY' ? '365' : tier === 'MONTHLY' ? '30' : '14'} days
                             </span>
                           </div>
                         </div>
@@ -2234,15 +2702,17 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                         <div
                           className="h-full bg-[#8B0000] rounded-full transition-all"
                           style={{
-                            width: `${Math.min(
-                              100,
-                              Math.max(
-                                8,
-                                Math.round(
-                                  (daysRemaining / (tier === 'YEARLY' ? 365 : tier === 'MONTHLY' ? 30 : 14)) * 100
-                                )
-                              )
-                            )}%`,
+                            width: `${daysRemaining <= 0
+                              ? 0
+                              : Math.min(
+                                  100,
+                                  Math.max(
+                                    8,
+                                    Math.round(
+                                      (daysRemaining / (tier === 'YEARLY' ? 365 : tier === 'MONTHLY' ? 30 : 14)) * 100
+                                    )
+                                  )
+                                )}%`,
                           }}
                         />
                       </div>
@@ -2257,7 +2727,9 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                           Plan Entitlements
                         </span>
                         <p className="text-base font-extrabold text-zinc-900">
-                          {tier === 'YEARLY'
+                          {isRefunded || !hasFullAccess
+                            ? 'Pro Features Paused'
+                            : tier === 'YEARLY'
                             ? 'Pro Yearly Benefits Included'
                             : tier === 'MONTHLY'
                             ? 'Pro Monthly Benefits Included'
@@ -2298,6 +2770,47 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                     </div>
                   </div>
                 </div>
+
+                {/* Cancellation & Refund Actions Bar */}
+                {(canCancelPlan || canRequestRefund) && (
+                  <div className="mt-5 p-4 sm:p-5 rounded-2xl bg-zinc-50 border border-zinc-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-bold text-zinc-900">Manage Subscription &amp; Billing</p>
+                      <p className="text-[11px] text-zinc-600 mt-0.5">
+                        Cancel auto-renewal anytime or request a refund for your recent paid charge via PayMongo.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                      {canRequestRefund && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRefundError(null);
+                            setShowRefundModal(true);
+                          }}
+                          className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-white border border-zinc-300 hover:border-zinc-400 hover:bg-zinc-100 text-zinc-800 text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5 text-zinc-700" />
+                          <span>Request Refund</span>
+                        </button>
+                      )}
+                      {canCancelPlan && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCancelError(null);
+                            setCancelImmediately(true);
+                            setShowCancelModal(true);
+                          }}
+                          className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-800 text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-700"
+                        >
+                          <Ban className="w-3.5 h-3.5 text-rose-700" />
+                          <span>Cancel Subscription</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
 
                 {/* Upgrade / Subscribe via PayMongo Action Card */}
                 <div className="mt-6 pt-6 border-t border-zinc-100">
@@ -3828,6 +4341,253 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
           )}
         </div>
       </main>
+
+      {/* Cancel Subscription Modal */}
+      {showCancelModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cancel-subscription-title"
+          onClick={() => !cancelLoading && setShowCancelModal(false)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-zinc-200 shadow-2xl max-w-md w-full overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-5 border-b border-zinc-100 flex items-start justify-between gap-4">
+              <div>
+                <h3 id="cancel-subscription-title" className="text-lg font-bold text-zinc-900">
+                  Cancel Subscription
+                </h3>
+                <p className="text-xs text-zinc-600 mt-1">
+                  {isPaidActive
+                    ? `Current plan: FitSense Pro ${tier === 'YEARLY' ? 'Yearly (₱2,399)' : 'Monthly (₱299)'} · ${daysRemaining} days left`
+                    : 'Current plan: 14-Day Free Trial'}
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close cancel modal"
+                disabled={cancelLoading}
+                onClick={() => setShowCancelModal(false)}
+                className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleConfirmCancelSubscription} className="p-6 space-y-4">
+              {cancelError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-700" />
+                  <span>{cancelError}</span>
+                </div>
+              )}
+
+              <div>
+                <label htmlFor="cancel-reason-select" className="block text-xs font-bold text-zinc-800 mb-1.5">
+                  Reason for cancelling
+                </label>
+                <select
+                  id="cancel-reason-select"
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  className="w-full px-3.5 py-2.5 text-xs font-medium text-zinc-900 bg-zinc-50 border border-zinc-300 rounded-xl focus:outline-none focus:border-[#8B0000] focus:ring-2 focus:ring-[#8B0000]/20"
+                >
+                  <option value="Too expensive">Too expensive</option>
+                  <option value="Not using enough">Not using enough</option>
+                  <option value="Switching plans">Switching plans</option>
+                  <option value="Technical issues">Technical issues</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="cancel-note-input" className="block text-xs font-bold text-zinc-800 mb-1.5">
+                  Additional details (optional)
+                </label>
+                <textarea
+                  id="cancel-note-input"
+                  rows={2}
+                  maxLength={255}
+                  value={cancelCustomNote}
+                  onChange={(e) => setCancelCustomNote(e.target.value)}
+                  placeholder="Share anything we could improve..."
+                  className="w-full px-3.5 py-2.5 text-xs text-zinc-900 bg-zinc-50 border border-zinc-300 rounded-xl focus:outline-none focus:border-[#8B0000] focus:ring-2 focus:ring-[#8B0000]/20 resize-none"
+                />
+              </div>
+
+              {isPaidActive && (
+                <div className="space-y-2">
+                  <span className="block text-xs font-bold text-zinc-800">Cancellation timing</span>
+                  <label className="flex items-start gap-2.5 p-3 rounded-xl border border-zinc-200 bg-zinc-50 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="cancelTiming"
+                      checked={!cancelImmediately}
+                      onChange={() => setCancelImmediately(false)}
+                      className="mt-0.5 accent-[#8B0000]"
+                    />
+                    <span className="text-xs text-zinc-800">
+                      <strong className="block font-bold">Keep access until billing period ends</strong>
+                      <span className="text-[11px] text-zinc-600">
+                        You keep Pro access for {daysRemaining} remaining days; auto-renewal stops.
+                      </span>
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-2.5 p-3 rounded-xl border border-zinc-200 bg-zinc-50 cursor-pointer">
+                    <input
+                      type="radio"
+                      name="cancelTiming"
+                      checked={cancelImmediately}
+                      onChange={() => setCancelImmediately(true)}
+                      className="mt-0.5 accent-[#8B0000]"
+                    />
+                    <span className="text-xs text-zinc-800">
+                      <strong className="block font-bold">Cancel immediately</strong>
+                      <span className="text-[11px] text-zinc-600">
+                        Ends Pro access right away. Need money back? Use Request Refund instead.
+                      </span>
+                    </span>
+                  </label>
+                </div>
+              )}
+
+              <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  disabled={cancelLoading}
+                  onClick={() => setShowCancelModal(false)}
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-bold transition-colors cursor-pointer"
+                >
+                  Keep My Plan
+                </button>
+                <button
+                  type="submit"
+                  disabled={cancelLoading}
+                  className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  {cancelLoading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Cancelling...</span>
+                    </>
+                  ) : (
+                    <span>Confirm Cancellation</span>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Request Refund Modal */}
+      {showRefundModal && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="request-refund-title"
+          onClick={() => !refundLoading && setShowRefundModal(false)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-zinc-200 shadow-2xl max-w-md w-full overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-6 py-5 border-b border-zinc-100 flex items-start justify-between gap-4">
+              <div>
+                <h3 id="request-refund-title" className="text-lg font-bold text-zinc-900">
+                  Request Subscription Refund
+                </h3>
+                <p className="text-xs text-zinc-600 mt-1">
+                  Eligible refund amount: ₱{(previousPaidTier || tier) === 'YEARLY' ? '2,399' : '299'} via PayMongo
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close refund modal"
+                disabled={refundLoading}
+                onClick={() => setShowRefundModal(false)}
+                className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitRefundRequest} className="p-6 space-y-4">
+              {refundError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-start gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-700" />
+                  <span>{refundError}</span>
+                </div>
+              )}
+
+              <div className="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200 text-xs text-zinc-700 leading-relaxed">
+                Approved refunds are sent back to your original PayMongo payment method (GCash, Maya, GrabPay, or Card) and immediately end Pro subscription access.
+              </div>
+
+              <div>
+                <label htmlFor="refund-reason-select" className="block text-xs font-bold text-zinc-800 mb-1.5">
+                  Refund reason
+                </label>
+                <select
+                  id="refund-reason-select"
+                  value={refundReason}
+                  onChange={(e) => setRefundReason(e.target.value as any)}
+                  className="w-full px-3.5 py-2.5 text-xs font-medium text-zinc-900 bg-zinc-50 border border-zinc-300 rounded-xl focus:outline-none focus:border-[#8B0000] focus:ring-2 focus:ring-[#8B0000]/20"
+                >
+                  <option value="requested_by_customer">No longer needed / Requested by customer</option>
+                  <option value="duplicate">Duplicate charge</option>
+                  <option value="fraudulent">Unauthorized or fraudulent charge</option>
+                  <option value="others">Technical issue or other</option>
+                </select>
+              </div>
+
+              <div>
+                <label htmlFor="refund-notes-input" className="block text-xs font-bold text-zinc-800 mb-1.5">
+                  Notes for reviewer (optional)
+                </label>
+                <textarea
+                  id="refund-notes-input"
+                  rows={3}
+                  maxLength={255}
+                  value={refundNotes}
+                  onChange={(e) => setRefundNotes(e.target.value)}
+                  placeholder="Describe why you are requesting a refund..."
+                  className="w-full px-3.5 py-2.5 text-xs text-zinc-900 bg-zinc-50 border border-zinc-300 rounded-xl focus:outline-none focus:border-[#8B0000] focus:ring-2 focus:ring-[#8B0000]/20 resize-none"
+                />
+              </div>
+
+              <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-2.5 pt-2">
+                <button
+                  type="button"
+                  disabled={refundLoading}
+                  onClick={() => setShowRefundModal(false)}
+                  className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-bold transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={refundLoading}
+                  className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-[#8B0000] hover:bg-[#a00000] text-white text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-60"
+                >
+                  {refundLoading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Submitting...</span>
+                    </>
+                  ) : (
+                    <span>Submit Refund Request</span>
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

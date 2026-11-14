@@ -286,7 +286,30 @@ export class NotificationsController {
         ? 30
         : 14;
 
-    if (status === 'EXPIRED' || (endDate && daysLeft <= 0)) {
+    if (status === 'REFUNDED') {
+      items.push({
+        id: `subscription-refunded-${customer.id}-${tier}`,
+        category: 'subscription',
+        title: 'Subscription Refunded',
+        message: 'Your FitSense Pro refund has been processed and paid access has ended. Resubscribe anytime to resume.',
+        createdAt: new Date(customer.updatedAt).toISOString(),
+        route: '/(customers)/membership',
+        read: false,
+      });
+    } else if (status === 'CANCELLED') {
+      items.push({
+        id: `subscription-cancelled-${customer.id}-${tier}`,
+        category: 'subscription',
+        title: 'Subscription Renewal Cancelled',
+        message:
+          isPaid && daysLeft > 0
+            ? `Your ${tier === 'YEARLY' ? 'Pro Yearly' : 'Pro Monthly'} renewal is cancelled. You retain access for ${daysLeft} more ${daysLeft === 1 ? 'day' : 'days'}.`
+            : 'Your subscription has been cancelled. Resubscribe anytime to regain full access.',
+        createdAt: new Date(customer.updatedAt).toISOString(),
+        route: '/(customers)/membership',
+        read: false,
+      });
+    } else if (status === 'EXPIRED' || (endDate && daysLeft <= 0)) {
       items.push({
         id: `subscription-expired-${customer.id}-${tier}`,
         category: 'subscription',

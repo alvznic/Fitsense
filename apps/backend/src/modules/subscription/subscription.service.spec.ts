@@ -1,0 +1,221 @@
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import axios from 'axios';
+import { BadRequestException } from '@nestjs/common';
+import { SubscriptionService } from './subscription.service';
+
+jest.mock('axios');
+const mockedAxios = axios as jest.Mocked<typeof axios>;
+
+describe('SubscriptionService (Cancellation & Refund)', () => {
+  let service: SubscriptionService;
+  let prismaMock: any;
+  let tempDir: string;
+  let customerRecord: any;
+
+  beforeEach(() => {
+    jest.resetAllMocks();
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'fitsense-sub-test-'));
+    jest.spyOn(process, 'cwd').mockReturnValue(tempDir);
+
+    const futureDate = new Date(Date.now() + 20 * 24 * 60 * 60 * 1000);
+    customerRecord = {
+      id: 101,
+      userid: 501,
+      firstName: 'Kristine',
+      lastName: 'Hernandez',
+      createdAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000),
+      subscriptionTier: 'MONTHLY',
+      subscriptionStatus: 'ACTIVE',
+      isSubscribed: true,
+      subscriptionStartDate: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000),
+      subscriptionEndDate: futureDate,
+      trialStartDate: new Date(Date.now() - 25 * 24 * 60 * 60 * 1000),
+      trialEndDate: new Date(Date.now() - 11 * 24 * 60 * 60 * 1000),
+      User: { email: 'kristine@fitsense.com', createdAt: new Date() },
+    };
+
+    prismaMock = {
+      customers: {
+        findFirst: jest.fn().mockImplementation(async () => ({ ...customerRecord })),
+        findUnique: jest.fn().mockImplementation(async () => ({ ...customerRecord })),
+        findMany: jest.fn().mockImplementation(async () => [{ ...customerRecord }]),
+        update: jest.fn().mockImplementation(async ({ data }: any) => {
+          customerRecord = { ...customerRecord, ...data };
+          return { ...customerRecord };
+        }),
+      },
+      $executeRawUnsafe: jest.fn(),
+    };
+
+    service = new SubscriptionService(prismaMock);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  it('cancels subscription at period end while retaining access until cycle end', async () => {
+    const res = await service.cancelSubscription(501, {
+      reason: 'Too expensive',
+      cancelImmediately: false,
+    });
+
+    expect(customerRecord.subscriptionStatus).toBe('CANCELLED');
+    expect(customerRecord.isSubscribed).toBe(false);
+    expect(res.subscription.subscriptionStatus).toBe('CANCELLED');
+    expect(res.subscription.hasFullAccess).toBe(true);
+    expect(res.subscription.daysRemaining).toBeGreaterThan(0);
+    expect(res.cancellation.reason).toBe('Too expensive');
+  });
+
+  it('cancels subscription immediately by default and removes active plan while preserving refund eligibility', async () => {
+    const res = await service.cancelSubscription(501, {
+      reason: 'Switching plans',
+    });
+
+    expect(customerRecord.subscriptionStatus).toBe('CANCELLED');
+    expect(customerRecord.subscriptionTier).toBe('NONE');
+    expect(customerRecord.isSubscribed).toBe(false);
+    expect(res.subscription.subscriptionTier).toBe('NONE');
+    expect(res.subscription.hasFullAccess).toBe(false);
+    expect(res.subscription.daysRemaining).toBe(0);
+    expect(res.subscription.refundEligible).toBe(true);
+  });
+
+  it('submits and withdraws a refund request for a paid customer', async () => {
+    mockedAxios.get.mockResolvedValueOnce({
+      data: {
+        data: [
+          {
+            id: 'pay_test_123',
+            attributes: {
+              status: 'paid',
+              amount: 29900,
+              amount_refunded: 0,
+              billing: { email: 'kristine@fitsense.com', name: 'Kristine Hernandez' },
+              metadata: { userId: '501', customerId: '101' },
+            },
+          },
+        ],
+      },
+    } as any);
+
+    const created = await service.requestRefund(501, {
+      reason: 'requested_by_customer',
+      notes: 'Changed my mind within billing period',
+    });
+
+    expect(created.refundRequest.status).toBe('PENDING');
+    expect(created.refundRequest.amountPhp).toBe(299);
+    expect(created.refundRequest.paymongoPaymentId).toBe('pay_test_123');
+
+    await expect(
+      service.requestRefund(501, { reason: 'requested_by_customer' }),
+    ).rejects.toThrow(BadRequestException);
+
+    const withdrawn = await service.withdrawRefundRequest(501);
+    expect(withdrawn.withdrawnRequest.id).toBe(created.refundRequest.id);
+    expect(withdrawn.subscription.latestRefund).toBeNull();
+  });
+
+  it('rejects refund requests from a free trial user with no paid payment', async () => {
+    customerRecord.subscriptionTier = 'FREE_TRIAL';
+    customerRecord.subscriptionStatus = 'TRIALING';
+    customerRecord.isSubscribed = false;
+    mockedAxios.get.mockResolvedValueOnce({ data: { data: [] } } as any);
+
+    await expect(
+      service.requestRefund(501, { reason: 'requested_by_customer' }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('processes an approved PayMongo refund and guards sync against re-activating it', async () => {
+    mockedAxios.get.mockResolvedValue({
+      data: {
+        data: [
+          {
+            id: 'pay_pm_999',
+            attributes: {
+              status: 'paid',
+              amount: 29900,
+              amount_refunded: 0,
+              billing: { email: 'kristine@fitsense.com' },
+              metadata: { userId: '501' },
+            },
+          },
+        ],
+      },
+    } as any);
+
+    mockedAxios.post.mockResolvedValueOnce({
+      data: {
+        data: {
+          id: 'ref_pm_777',
+          attributes: {
+            amount: 29900,
+            status: 'succeeded',
+            payment_id: 'pay_pm_999',
+          },
+        },
+      },
+    } as any);
+
+    const reqRes = await service.requestRefund(501, {
+      reason: 'requested_by_customer',
+      notes: 'Please refund',
+    });
+
+    const approveRes: any = await service.resolveRefundRequest(reqRes.refundRequest.id, {
+      action: 'APPROVE',
+      adminNote: 'Approved within policy',
+    });
+
+    expect(mockedAxios.post).toHaveBeenCalledWith(
+      'https://api.paymongo.com/v1/refunds',
+      {
+        data: {
+          attributes: {
+            amount: 29900,
+            payment_id: 'pay_pm_999',
+            reason: 'requested_by_customer',
+            notes: 'Approved within policy',
+          },
+        },
+      },
+      expect.any(Object),
+    );
+
+    expect(customerRecord.subscriptionStatus).toBe('REFUNDED');
+    expect(customerRecord.subscriptionTier).toBe('NONE');
+    expect(customerRecord.isSubscribed).toBe(false);
+    expect(approveRes.refund.paymongoRefundId).toBe('ref_pm_777');
+    expect(approveRes.refund.status).toBe('REFUNDED');
+
+    // Sync guard: should NOT re-activate pay_pm_999 after refund
+    const synced = await service.syncRecentPaymongoPaymentForCustomer(501);
+    expect(synced).toBe(false);
+    expect(customerRecord.subscriptionStatus).toBe('REFUNDED');
+  });
+
+  it('declines a refund request cleanly without revoking subscription', async () => {
+    mockedAxios.get.mockResolvedValueOnce({ data: { data: [] } } as any);
+
+    const reqRes = await service.requestRefund(501, {
+      reason: 'others',
+      notes: 'Testing decline',
+    });
+
+    const declineRes: any = await service.resolveRefundRequest(reqRes.refundRequest.id, {
+      action: 'DECLINE',
+      adminNote: 'Outside refund window',
+    });
+
+    expect(declineRes.refund.status).toBe('DECLINED');
+    expect(declineRes.refund.adminNote).toBe('Outside refund window');
+    expect(customerRecord.subscriptionStatus).toBe('ACTIVE');
+  });
+});
+

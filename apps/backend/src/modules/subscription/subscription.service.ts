@@ -1,7 +1,56 @@
 import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
 import axios from 'axios';
+import * as fs from 'fs';
+import * as path from 'path';
 import { PrismaService } from '../../database/prisma.service';
-import { SubscriptionPlanType, SubscribeDto, UpdateSubscriptionStatusDto, CreateCheckoutSessionDto } from './dto/subscribe.dto';
+import {
+  SubscriptionPlanType,
+  SubscribeDto,
+  UpdateSubscriptionStatusDto,
+  CreateCheckoutSessionDto,
+  CancelSubscriptionDto,
+  RequestRefundDto,
+  ProcessRefundDto,
+  ResolveRefundRequestDto,
+  PaymongoRefundReason,
+} from './dto/subscribe.dto';
+
+export interface RefundRecord {
+  id: string;
+  customerId: number;
+  userId: number;
+  customerName: string;
+  customerEmail: string;
+  plan: string;
+  amountPhp: number;
+  reason: PaymongoRefundReason;
+  notes?: string;
+  status: 'PENDING' | 'REFUNDED' | 'DECLINED';
+  paymongoPaymentId?: string;
+  paymongoRefundId?: string;
+  gatewayStatus?: string;
+  requestedAt: string;
+  processedAt?: string;
+  adminNote?: string;
+}
+
+export interface CancellationRecord {
+  id: string;
+  customerId: number;
+  userId: number;
+  previousTier: string;
+  reason?: string;
+  cancelImmediately: boolean;
+  accessUntil?: string | null;
+  cancelledAt: string;
+}
+
+export interface LastPaymentRecord {
+  paymentId: string;
+  plan: string;
+  amountPhp: number;
+  paidAt: string;
+}
 
 export interface PlanBenefit {
   title: string;
@@ -69,8 +118,97 @@ const SUBSCRIPTION_PLANS: PlanDefinition[] = [
 @Injectable()
 export class SubscriptionService {
   private readonly logger = new Logger(SubscriptionService.name);
+  private persistenceLoaded = false;
+  private refundRecords: RefundRecord[] = [];
+  private cancellationRecords: CancellationRecord[] = [];
+  private refundedPaymentIds: Set<string> = new Set();
+  private customerLastPaymentMap: Map<number, LastPaymentRecord> = new Map();
 
   constructor(private readonly prisma: PrismaService) {}
+
+  private getPersistencePath(): string {
+    const dir = path.resolve(process.cwd(), 'data');
+    if (!fs.existsSync(dir)) {
+      try {
+        fs.mkdirSync(dir, { recursive: true });
+      } catch {}
+    }
+    return path.join(dir, 'subscription_persistence.json');
+  }
+
+  private loadPersistence(): void {
+    if (this.persistenceLoaded) return;
+    this.persistenceLoaded = true;
+    try {
+      const p = this.getPersistencePath();
+      if (fs.existsSync(p)) {
+        const raw = fs.readFileSync(p, 'utf-8');
+        const data = JSON.parse(raw);
+        if (Array.isArray(data.refundRecords)) {
+          this.refundRecords = data.refundRecords;
+        }
+        if (Array.isArray(data.cancellationRecords)) {
+          this.cancellationRecords = data.cancellationRecords;
+        }
+        if (Array.isArray(data.refundedPaymentIds)) {
+          this.refundedPaymentIds = new Set(data.refundedPaymentIds);
+        }
+        if (data.customerLastPaymentMap && typeof data.customerLastPaymentMap === 'object') {
+          Object.entries(data.customerLastPaymentMap).forEach(([k, v]) => {
+            const id = Number(k);
+            if (!Number.isNaN(id) && v && typeof v === 'object') {
+              this.customerLastPaymentMap.set(id, v as LastPaymentRecord);
+            }
+          });
+        }
+      }
+    } catch (e: any) {
+      this.logger.warn(`Could not load subscription persistence: ${e?.message || e}`);
+    }
+  }
+
+  private savePersistence(): void {
+    try {
+      const p = this.getPersistencePath();
+      const mapObj: Record<string, LastPaymentRecord> = {};
+      this.customerLastPaymentMap.forEach((val, key) => {
+        mapObj[String(key)] = val;
+      });
+      fs.writeFileSync(
+        p,
+        JSON.stringify(
+          {
+            refundRecords: this.refundRecords,
+            cancellationRecords: this.cancellationRecords,
+            refundedPaymentIds: Array.from(this.refundedPaymentIds),
+            customerLastPaymentMap: mapObj,
+          },
+          null,
+          2,
+        ),
+        'utf-8',
+      );
+    } catch (e: any) {
+      this.logger.warn(`Could not save subscription persistence: ${e?.message || e}`);
+    }
+  }
+
+  private getPlanPricePhp(tier?: string | null): number {
+    const normalized = (tier || '').toUpperCase();
+    if (normalized === SubscriptionPlanType.YEARLY) return 2399;
+    if (normalized === SubscriptionPlanType.MONTHLY) return 299;
+    return 0;
+  }
+
+  private getLatestCustomerRefund(customerId: number): RefundRecord | null {
+    this.loadPersistence();
+    return this.refundRecords.find((r) => r.customerId === customerId) || null;
+  }
+
+  private getLatestCustomerCancellation(customerId: number): CancellationRecord | null {
+    this.loadPersistence();
+    return this.cancellationRecords.find((c) => c.customerId === customerId) || null;
+  }
 
   getAvailablePlans(): { plans: PlanDefinition[]; allBenefits: string[] } {
     return {
@@ -80,6 +218,7 @@ export class SubscriptionService {
   }
 
   async getCustomerSubscription(userId: number) {
+    this.loadPersistence();
     let customer = await this.prisma.customers.findFirst({
       where: { userid: userId },
     });
@@ -91,8 +230,8 @@ export class SubscriptionService {
     let tier = (customer as any).subscriptionTier || 'FREE_TRIAL';
     let status = (customer as any).subscriptionStatus || 'TRIALING';
 
-    // If on Free Trial or Expired, dynamically check for any recent successful PayMongo payment
-    if (tier === 'FREE_TRIAL' || status === 'EXPIRED') {
+    // If on Free Trial or Expired (and not explicitly Cancelled or Refunded), dynamically check for any recent successful PayMongo payment
+    if (status !== 'CANCELLED' && status !== 'REFUNDED' && (tier === 'FREE_TRIAL' || status === 'EXPIRED')) {
       try {
         const synced = await this.syncRecentPaymongoPaymentForCustomer(userId);
         if (synced) {
@@ -122,8 +261,15 @@ export class SubscriptionService {
     let hasFullAccess = false;
     let daysRemaining = 0;
 
-    if (tier === 'FREE_TRIAL') {
-      if (now <= trialEnd) {
+    if (status === 'REFUNDED' || tier === 'NONE') {
+      status = status === 'REFUNDED' ? 'REFUNDED' : status === 'CANCELLED' ? 'CANCELLED' : 'EXPIRED';
+      hasFullAccess = false;
+      daysRemaining = 0;
+    } else if (tier === 'FREE_TRIAL') {
+      if (status === 'CANCELLED') {
+        hasFullAccess = false;
+        daysRemaining = 0;
+      } else if (now <= trialEnd) {
         status = 'TRIALING';
         hasFullAccess = true;
         daysRemaining = Math.max(0, Math.ceil((trialEnd.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
@@ -133,20 +279,34 @@ export class SubscriptionService {
         daysRemaining = 0;
       }
     } else if (tier === 'MONTHLY' || tier === 'YEARLY') {
-      if (subEnd && now <= subEnd) {
+      if (subEnd && now < subEnd) {
         status = status === 'CANCELLED' ? 'CANCELLED' : 'ACTIVE';
         hasFullAccess = true;
         daysRemaining = Math.max(0, Math.ceil((subEnd.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
-      } else if (subEnd && now > subEnd) {
-        status = 'EXPIRED';
+      } else if (subEnd && now >= subEnd) {
+        status = status === 'CANCELLED' ? 'CANCELLED' : 'EXPIRED';
         hasFullAccess = false;
         daysRemaining = 0;
       } else {
-        status = 'ACTIVE';
-        hasFullAccess = true;
-        daysRemaining = 30;
+        status = status === 'CANCELLED' ? 'CANCELLED' : 'ACTIVE';
+        hasFullAccess = status !== 'CANCELLED';
+        daysRemaining = status === 'CANCELLED' ? 0 : (tier === 'YEARLY' ? 365 : 30);
       }
     }
+
+    const latestRefund = this.getLatestCustomerRefund(customer.id);
+    const latestCancellation = this.getLatestCustomerCancellation(customer.id);
+    const lastPayment = this.customerLastPaymentMap.get(customer.id) || null;
+    const isPaidTier = tier === 'MONTHLY' || tier === 'YEARLY';
+    const cancelledPaidPlan =
+      latestCancellation?.previousTier === 'MONTHLY' || latestCancellation?.previousTier === 'YEARLY';
+    const hasPendingRefund = latestRefund?.status === 'PENDING';
+    const refundEligible =
+      status !== 'REFUNDED' &&
+      !hasPendingRefund &&
+      (isPaidTier ||
+        cancelledPaidPlan ||
+        Boolean(lastPayment && !this.refundedPaymentIds.has(lastPayment.paymentId)));
 
     return {
       customerId: customer.id,
@@ -160,6 +320,10 @@ export class SubscriptionService {
       trialEndDate: trialEnd,
       subscriptionStartDate: subStart,
       subscriptionEndDate: subEnd,
+      latestRefund,
+      latestCancellation,
+      refundEligible,
+      lastPaymentId: lastPayment?.paymentId || null,
       unlockedFeatures: ALL_BENEFITS,
       allBenefits: ALL_BENEFITS,
     };
@@ -279,7 +443,8 @@ export class SubscriptionService {
     };
   }
 
-  async cancelSubscription(userId: number) {
+  async cancelSubscription(userId: number, dto: CancelSubscriptionDto = {}) {
+    this.loadPersistence();
     const customer = await this.prisma.customers.findFirst({
       where: { userid: userId },
     });
@@ -288,16 +453,483 @@ export class SubscriptionService {
       throw new NotFoundException('Customer profile not found');
     }
 
-    await this.prisma.customers.update({
-      where: { id: customer.id },
-      data: {
-        subscriptionStatus: 'CANCELLED',
-      } as any,
-    });
+    const currentStatus = ((customer as any).subscriptionStatus || '').toUpperCase();
+    const currentTier = ((customer as any).subscriptionTier || 'FREE_TRIAL').toUpperCase();
+
+    if (currentStatus === 'REFUNDED') {
+      throw new BadRequestException('Refunded subscriptions cannot be cancelled.');
+    }
+
+    const cancelImmediately = dto.cancelImmediately ?? true;
+
+    if (currentStatus === 'CANCELLED' && (!cancelImmediately || currentTier === 'NONE')) {
+      throw new BadRequestException('Your subscription renewal is already cancelled.');
+    }
+
+    const now = new Date();
+    const effectiveImmediate = cancelImmediately || currentTier === 'FREE_TRIAL';
+    const immediateEnd = new Date(now.getTime() - 1000);
+    const updateData: any = {
+      subscriptionStatus: 'CANCELLED',
+      isSubscribed: false,
+    };
+
+    if (effectiveImmediate) {
+      updateData.subscriptionTier = 'NONE';
+      if (currentTier === 'FREE_TRIAL') {
+        updateData.trialEndDate = immediateEnd;
+      } else {
+        updateData.subscriptionEndDate = immediateEnd;
+      }
+    }
+
+    try {
+      await this.prisma.customers.update({
+        where: { id: customer.id },
+        data: updateData,
+      });
+    } catch (err: any) {
+      this.logger.warn(`Prisma update fallback for cancelSubscription: ${err.message}`);
+      await this.prisma.$executeRawUnsafe(
+        effectiveImmediate
+          ? `UPDATE "customers" SET "subscriptionTier" = 'NONE', "subscriptionStatus" = 'CANCELLED', "isSubscribed" = false, "subscriptionEndDate" = NOW() - INTERVAL '1 second' WHERE "id" = $1;`
+          : `UPDATE "customers" SET "subscriptionStatus" = 'CANCELLED', "isSubscribed" = false WHERE "id" = $1;`,
+        customer.id,
+      );
+    }
+
+    const accessUntil = effectiveImmediate
+      ? now.toISOString()
+      : (customer as any).subscriptionEndDate
+        ? new Date((customer as any).subscriptionEndDate).toISOString()
+        : null;
+
+    const record: CancellationRecord = {
+      id: `can_${Date.now()}_${customer.id}`,
+      customerId: customer.id,
+      userId,
+      previousTier: currentTier,
+      reason: dto.reason?.trim() || 'Cancelled by customer',
+      cancelImmediately: effectiveImmediate,
+      accessUntil,
+      cancelledAt: now.toISOString(),
+    };
+
+    this.cancellationRecords.unshift(record);
+    this.savePersistence();
+
+    const message = effectiveImmediate
+      ? 'Your subscription has been cancelled and removed immediately.'
+      : 'Your subscription renewal has been cancelled. You retain full access until the end of your billing cycle.';
 
     return {
-      message: 'Your subscription renewal has been cancelled. You retain access until the end of your billing cycle.',
+      message,
+      cancellation: record,
       subscription: await this.getCustomerSubscription(userId),
+    };
+  }
+
+  private async findLatestPaymongoPaymentForCustomer(
+    customer: any,
+    preferredPaymentId?: string,
+    includeRefunded = false,
+  ): Promise<any | null> {
+    this.loadPersistence();
+    const secretKey = this.getPaymongoSecretKey();
+    if (!secretKey) return null;
+
+    try {
+      const authHeader = `Basic ${Buffer.from(secretKey + ':').toString('base64')}`;
+
+      if (preferredPaymentId) {
+        try {
+          const singleRes = await axios.get(`https://api.paymongo.com/v1/payments/${preferredPaymentId}`, {
+            headers: { Authorization: authHeader },
+            timeout: 10000,
+          });
+          const p = singleRes.data?.data;
+          if (p) {
+            const amount = p.attributes?.amount || 0;
+            const amountRefunded = p.attributes?.amount_refunded || 0;
+            const alreadyRefunded =
+              p.attributes?.status === 'refunded' ||
+              amountRefunded >= amount ||
+              this.refundedPaymentIds.has(p.id);
+            if (includeRefunded || !alreadyRefunded) {
+              return p;
+            }
+          }
+        } catch {}
+      }
+
+      const res = await axios.get('https://api.paymongo.com/v1/payments?limit=25', {
+        headers: { Authorization: authHeader },
+        timeout: 10000,
+      });
+
+      const payments = res.data?.data || [];
+      const userEmail = (customer.User?.email || '').toLowerCase().trim();
+      const customerName = `${customer.firstName || ''} ${customer.lastName || ''}`.toLowerCase().trim();
+      const userIdStr = String(customer.userid || '');
+      const customerIdStr = String(customer.id || '');
+
+      return (
+        payments.find((p: any) => {
+          if (p.attributes?.status !== 'paid') return false;
+
+          const amount = p.attributes?.amount || 0;
+          const amountRefunded = p.attributes?.amount_refunded || 0;
+          const isRefunded = amountRefunded >= amount || this.refundedPaymentIds.has(p.id);
+          if (!includeRefunded && isRefunded) return false;
+
+          const billingEmail = (p.attributes?.billing?.email || '').toLowerCase().trim();
+          const billingName = (p.attributes?.billing?.name || '').toLowerCase().trim();
+          const metaUserId = String(p.attributes?.metadata?.userId || '');
+          const metaCustomerId = String(p.attributes?.metadata?.customerId || '');
+
+          if (metaUserId && metaUserId === userIdStr) return true;
+          if (metaCustomerId && metaCustomerId === customerIdStr) return true;
+          if (userEmail && billingEmail && userEmail === billingEmail) return true;
+          if (
+            customerName &&
+            billingName &&
+            (customerName === billingName || billingName.includes(customerName) || customerName.includes(billingName))
+          ) {
+            return true;
+          }
+
+          return false;
+        }) || null
+      );
+    } catch (err: any) {
+      this.logger.warn(`Failed to query PayMongo payments for customer ${customer?.id}: ${err?.message || err}`);
+      return null;
+    }
+  }
+
+  private async executePaymongoRefund(
+    paymentId: string,
+    amountCentavos: number,
+    reason: PaymongoRefundReason,
+    notes: string,
+  ): Promise<{ refundId: string; status: string; amountPhp: number; alreadyRefunded?: boolean }> {
+    const secretKey = this.getPaymongoSecretKey();
+    if (!secretKey) {
+      throw new BadRequestException('PAYMONGO_SECRET_KEY is not configured on the server.');
+    }
+
+    const authHeader = `Basic ${Buffer.from(secretKey + ':').toString('base64')}`;
+
+    try {
+      const response = await axios.post(
+        'https://api.paymongo.com/v1/refunds',
+        {
+          data: {
+            attributes: {
+              amount: amountCentavos,
+              payment_id: paymentId,
+              reason,
+              notes: notes.slice(0, 255),
+            },
+          },
+        },
+        {
+          headers: {
+            Authorization: authHeader,
+            'Content-Type': 'application/json',
+          },
+          timeout: 20000,
+        },
+      );
+
+      const refundData = response.data?.data;
+      return {
+        refundId: refundData?.id || `ref_pm_${Date.now()}`,
+        status: refundData?.attributes?.status || 'succeeded',
+        amountPhp: Math.round((refundData?.attributes?.amount ?? amountCentavos) / 100),
+      };
+    } catch (err: any) {
+      const detail = err.response?.data?.errors?.[0]?.detail || err.message || 'PayMongo refund failed';
+      if (String(detail).toLowerCase().includes('already been fully refunded')) {
+        return {
+          refundId: `ref_already_${Date.now()}`,
+          status: 'already_refunded',
+          amountPhp: Math.round(amountCentavos / 100),
+          alreadyRefunded: true,
+        };
+      }
+      throw new BadRequestException(`PayMongo Refund Error: ${detail}`);
+    }
+  }
+
+  async requestRefund(userId: number, dto: RequestRefundDto = {}) {
+    this.loadPersistence();
+    const customer = await this.prisma.customers.findFirst({
+      where: { userid: userId },
+      include: { User: { select: { email: true } } },
+    });
+
+    if (!customer) {
+      throw new NotFoundException('Customer profile not found');
+    }
+
+    const currentStatus = ((customer as any).subscriptionStatus || '').toUpperCase();
+    const currentTier = ((customer as any).subscriptionTier || 'FREE_TRIAL').toUpperCase();
+    const existingPending = this.refundRecords.find(
+      (r) => r.customerId === customer.id && r.status === 'PENDING',
+    );
+
+    if (existingPending) {
+      throw new BadRequestException('You already have a refund request pending admin review.');
+    }
+
+    if (currentStatus === 'REFUNDED') {
+      throw new BadRequestException('Your latest subscription payment has already been refunded.');
+    }
+
+    const latestCancellation = this.getLatestCustomerCancellation(customer.id);
+    const lastPayment = this.customerLastPaymentMap.get(customer.id);
+    const livePayment = await this.findLatestPaymongoPaymentForCustomer(
+      customer,
+      lastPayment?.paymentId,
+    );
+
+    const hasPaidTier = currentTier === 'MONTHLY' || currentTier === 'YEARLY';
+    const cancelledPaidTier =
+      latestCancellation?.previousTier === 'MONTHLY' || latestCancellation?.previousTier === 'YEARLY'
+        ? latestCancellation.previousTier
+        : null;
+    const resolvedPaidPlan = hasPaidTier ? currentTier : cancelledPaidTier || lastPayment?.plan;
+
+    if (!resolvedPaidPlan && !livePayment && (!lastPayment || this.refundedPaymentIds.has(lastPayment.paymentId))) {
+      throw new BadRequestException('Refund requests are only available for paid FitSense Pro subscriptions.');
+    }
+
+    const amountPhp = livePayment?.attributes?.amount
+      ? Math.round((livePayment.attributes.amount - (livePayment.attributes.amount_refunded || 0)) / 100)
+      : lastPayment?.amountPhp || this.getPlanPricePhp(resolvedPaidPlan) || 299;
+
+    const record: RefundRecord = {
+      id: `ref_req_${Date.now()}_${customer.id}`,
+      customerId: customer.id,
+      userId,
+      customerName: `${customer.firstName || ''} ${customer.lastName || ''}`.trim() || 'FitSense Customer',
+      customerEmail: customer.User?.email || '-',
+      plan: resolvedPaidPlan || 'MONTHLY',
+      amountPhp,
+      reason: dto.reason || 'requested_by_customer',
+      notes: dto.notes?.trim() || undefined,
+      status: 'PENDING',
+      paymongoPaymentId: livePayment?.id || lastPayment?.paymentId,
+      requestedAt: new Date().toISOString(),
+    };
+
+    this.refundRecords.unshift(record);
+    this.savePersistence();
+
+    return {
+      message: 'Refund request submitted. An admin will review and process it back to your original payment method.',
+      refundRequest: record,
+      subscription: await this.getCustomerSubscription(userId),
+    };
+  }
+
+  async withdrawRefundRequest(userId: number, refundId?: string) {
+    this.loadPersistence();
+    const customer = await this.prisma.customers.findFirst({
+      where: { userid: userId },
+    });
+
+    if (!customer) {
+      throw new NotFoundException('Customer profile not found');
+    }
+
+    const idx = this.refundRecords.findIndex(
+      (r) =>
+        r.customerId === customer.id &&
+        r.status === 'PENDING' &&
+        (!refundId || r.id === refundId),
+    );
+
+    if (idx === -1) {
+      throw new NotFoundException('No pending refund request found to withdraw.');
+    }
+
+    const [removed] = this.refundRecords.splice(idx, 1);
+    this.savePersistence();
+
+    return {
+      message: 'Pending refund request withdrawn.',
+      withdrawnRequest: removed,
+      subscription: await this.getCustomerSubscription(userId),
+    };
+  }
+
+  async processAdminRefund(customerId: number, dto: ProcessRefundDto = {}, existingRefundId?: string) {
+    this.loadPersistence();
+    const customer = await this.prisma.customers.findUnique({
+      where: { id: customerId },
+      include: { User: { select: { email: true } } },
+    });
+
+    if (!customer) {
+      throw new NotFoundException(`Customer with ID ${customerId} not found`);
+    }
+
+    const currentStatus = ((customer as any).subscriptionStatus || '').toUpperCase();
+    const currentTier = ((customer as any).subscriptionTier || 'FREE_TRIAL').toUpperCase();
+
+    if (currentStatus === 'REFUNDED' && !dto.paymentId) {
+      throw new BadRequestException('Customer subscription has already been refunded.');
+    }
+
+    const lastPayment = this.customerLastPaymentMap.get(customer.id);
+    const pendingReq = existingRefundId
+      ? this.refundRecords.find((r) => r.id === existingRefundId)
+      : this.refundRecords.find((r) => r.customerId === customer.id && r.status === 'PENDING');
+
+    const preferredPayId = dto.paymentId || pendingReq?.paymongoPaymentId || lastPayment?.paymentId;
+    const paymongoPayment = await this.findLatestPaymongoPaymentForCustomer(customer, preferredPayId);
+
+    const reason: PaymongoRefundReason = dto.reason || pendingReq?.reason || 'requested_by_customer';
+    const notes =
+      dto.notes?.trim() ||
+      pendingReq?.notes ||
+      `FitSense subscription refund processed for customer #${customer.id}`;
+
+    let paymongoRefundId: string | undefined;
+    let gatewayStatus = 'manual';
+    let refundedAmountPhp =
+      dto.amountPhp ?? pendingReq?.amountPhp ?? (this.getPlanPricePhp(currentTier) || lastPayment?.amountPhp || 299);
+    const resolvedPaymentId = paymongoPayment?.id || preferredPayId;
+
+    if (paymongoPayment?.id) {
+      const paymentAmountCentavos = paymongoPayment.attributes?.amount || refundedAmountPhp * 100;
+      const alreadyRefundedCentavos = paymongoPayment.attributes?.amount_refunded || 0;
+      const remainingCentavos = Math.max(0, paymentAmountCentavos - alreadyRefundedCentavos);
+
+      if (remainingCentavos <= 0) {
+        gatewayStatus = 'already_refunded';
+        refundedAmountPhp = Math.round(paymentAmountCentavos / 100);
+        this.refundedPaymentIds.add(paymongoPayment.id);
+      } else {
+        const requestedCentavos = dto.amountPhp
+          ? Math.min(Math.round(dto.amountPhp * 100), remainingCentavos)
+          : remainingCentavos;
+        const pmResult = await this.executePaymongoRefund(
+          paymongoPayment.id,
+          requestedCentavos,
+          reason,
+          notes,
+        );
+        paymongoRefundId = pmResult.refundId;
+        gatewayStatus = pmResult.status;
+        refundedAmountPhp = pmResult.amountPhp;
+        this.refundedPaymentIds.add(paymongoPayment.id);
+      }
+    } else if (preferredPayId) {
+      this.refundedPaymentIds.add(preferredPayId);
+    }
+
+    const now = new Date();
+    try {
+      await this.prisma.customers.update({
+        where: { id: customer.id },
+        data: {
+          subscriptionTier: 'NONE',
+          subscriptionStatus: 'REFUNDED',
+          isSubscribed: false,
+          subscriptionEndDate: now,
+        } as any,
+      });
+    } catch (err: any) {
+      this.logger.warn(`Prisma update fallback for processAdminRefund: ${err.message}`);
+      await this.prisma.$executeRawUnsafe(
+        `UPDATE "customers" SET "subscriptionTier" = 'NONE', "subscriptionStatus" = 'REFUNDED', "isSubscribed" = false, "subscriptionEndDate" = NOW() WHERE "id" = $1;`,
+        customer.id,
+      );
+    }
+
+    const planLabel =
+      currentTier === 'MONTHLY' || currentTier === 'YEARLY'
+        ? currentTier
+        : pendingReq?.plan || lastPayment?.plan || 'MONTHLY';
+
+    let finalRecord: RefundRecord;
+    if (pendingReq) {
+      pendingReq.status = 'REFUNDED';
+      pendingReq.amountPhp = refundedAmountPhp;
+      pendingReq.reason = reason;
+      pendingReq.paymongoPaymentId = resolvedPaymentId;
+      pendingReq.paymongoRefundId = paymongoRefundId;
+      pendingReq.gatewayStatus = gatewayStatus;
+      pendingReq.processedAt = now.toISOString();
+      pendingReq.adminNote = dto.notes?.trim() || pendingReq.adminNote;
+      finalRecord = pendingReq;
+    } else {
+      finalRecord = {
+        id: `ref_${Date.now()}_${customer.id}`,
+        customerId: customer.id,
+        userId: customer.userid,
+        customerName: `${customer.firstName || ''} ${customer.lastName || ''}`.trim() || 'FitSense Customer',
+        customerEmail: customer.User?.email || '-',
+        plan: planLabel,
+        amountPhp: refundedAmountPhp,
+        reason,
+        notes,
+        status: 'REFUNDED',
+        paymongoPaymentId: resolvedPaymentId,
+        paymongoRefundId,
+        gatewayStatus,
+        requestedAt: now.toISOString(),
+        processedAt: now.toISOString(),
+        adminNote: dto.notes?.trim() || undefined,
+      };
+      this.refundRecords.unshift(finalRecord);
+    }
+
+    this.savePersistence();
+
+    return {
+      message: paymongoRefundId
+        ? `Refund of ₱${refundedAmountPhp.toLocaleString('en-PH')} processed via PayMongo (${paymongoRefundId}).`
+        : `Refund of ₱${refundedAmountPhp.toLocaleString('en-PH')} recorded and subscription access revoked.`,
+      refund: finalRecord,
+      subscription: await this.getCustomerSubscription(customer.userid),
+    };
+  }
+
+  async resolveRefundRequest(refundId: string, dto: ResolveRefundRequestDto) {
+    this.loadPersistence();
+    const req = this.refundRecords.find((r) => r.id === refundId);
+    if (!req) {
+      throw new NotFoundException(`Refund request ${refundId} not found.`);
+    }
+    if (req.status !== 'PENDING') {
+      throw new BadRequestException(`Refund request has already been ${req.status.toLowerCase()}.`);
+    }
+
+    if (dto.action === 'APPROVE') {
+      return this.processAdminRefund(
+        req.customerId,
+        {
+          amountPhp: dto.amountPhp ?? req.amountPhp,
+          reason: req.reason,
+          notes: dto.adminNote?.trim() || req.notes,
+          paymentId: req.paymongoPaymentId,
+        },
+        req.id,
+      );
+    }
+
+    req.status = 'DECLINED';
+    req.processedAt = new Date().toISOString();
+    req.adminNote = dto.adminNote?.trim() || 'Declined by administrator';
+    this.savePersistence();
+
+    return {
+      message: 'Refund request declined.',
+      refund: req,
     };
   }
 
@@ -468,16 +1100,36 @@ export class SubscriptionService {
       const attributes = session?.attributes;
       const metadata = attributes?.metadata || {};
       const payments = attributes?.payments || [];
-      const isPaid = payments.some((p: any) => p.attributes?.status === 'paid') || attributes?.status === 'paid';
+      const paidPayment = payments.find(
+        (p: any) =>
+          p.attributes?.status === 'paid' &&
+          (p.attributes?.amount_refunded || 0) < (p.attributes?.amount || 1) &&
+          !this.refundedPaymentIds.has(p.id),
+      );
+      const isPaid = Boolean(paidPayment) || attributes?.status === 'paid';
 
       if (isPaid && metadata.userId) {
         const userId = Number(metadata.userId);
         const plan = metadata.plan as SubscriptionPlanType;
+        if (paidPayment?.id) {
+          const customer = await this.prisma.customers.findFirst({ where: { userid: userId } });
+          if (customer) {
+            this.loadPersistence();
+            this.customerLastPaymentMap.set(customer.id, {
+              paymentId: paidPayment.id,
+              plan,
+              amountPhp: Math.round((paidPayment.attributes?.amount || this.getPlanPricePhp(plan) * 100) / 100),
+              paidAt: new Date().toISOString(),
+            });
+            this.savePersistence();
+          }
+        }
         await this.subscribe(userId, { plan });
       }
 
       return {
         sessionId,
+        paymentId: paidPayment?.id || payments[0]?.id || null,
         status: isPaid ? 'paid' : attributes?.status || 'unpaid',
         paymentsCount: payments.length,
         metadata,
@@ -490,11 +1142,17 @@ export class SubscriptionService {
 
   async syncRecentPaymongoPaymentForCustomer(userId: number): Promise<boolean> {
     try {
+      this.loadPersistence();
       const customer = await this.prisma.customers.findFirst({
         where: { userid: userId },
         include: { User: true },
       });
       if (!customer) return false;
+
+      const currentStatus = ((customer as any).subscriptionStatus || '').toUpperCase();
+      if (currentStatus === 'CANCELLED' || currentStatus === 'REFUNDED') {
+        return false;
+      }
 
       const secretKey = this.getPaymongoSecretKey();
       if (!secretKey) return false;
@@ -511,6 +1169,13 @@ export class SubscriptionService {
 
       const matchingPayment = payments.find((p: any) => {
         if (p.attributes?.status !== 'paid') return false;
+
+        // Never re-activate payments that have been refunded
+        const amount = p.attributes?.amount || 0;
+        const amountRefunded = p.attributes?.amount_refunded || 0;
+        if (amountRefunded >= amount || this.refundedPaymentIds.has(p.id)) {
+          return false;
+        }
 
         const billingEmail = (p.attributes?.billing?.email || '').toLowerCase().trim();
         const billingName = (p.attributes?.billing?.name || '').toLowerCase().trim();
@@ -533,6 +1198,14 @@ export class SubscriptionService {
         const isYearly = amount >= 200000 || (matchingPayment.attributes?.description || '').toLowerCase().includes('yearly');
         const plan = isYearly ? SubscriptionPlanType.YEARLY : SubscriptionPlanType.MONTHLY;
         const durationDays = isYearly ? 365 : 30;
+
+        this.customerLastPaymentMap.set(customer.id, {
+          paymentId: matchingPayment.id,
+          plan,
+          amountPhp: Math.round(amount / 100) || this.getPlanPricePhp(plan),
+          paidAt: paidDate.toISOString(),
+        });
+        this.savePersistence();
 
         const currentEnd = (customer as any).subscriptionEndDate ? new Date((customer as any).subscriptionEndDate) : null;
         const isActive = (customer as any).subscriptionStatus === 'ACTIVE';
@@ -587,6 +1260,22 @@ export class SubscriptionService {
       const metadata = eventData?.attributes?.metadata || {};
       const userId = Number(metadata.userId);
       const plan = metadata.plan as SubscriptionPlanType;
+      const payments = eventData?.attributes?.payments || [];
+      const paidPayment = payments[0];
+
+      if (userId && paidPayment?.id) {
+        const customer = await this.prisma.customers.findFirst({ where: { userid: userId } });
+        if (customer) {
+          this.loadPersistence();
+          this.customerLastPaymentMap.set(customer.id, {
+            paymentId: paidPayment.id,
+            plan: plan || SubscriptionPlanType.MONTHLY,
+            amountPhp: Math.round((paidPayment.attributes?.amount || this.getPlanPricePhp(plan) * 100) / 100),
+            paidAt: new Date().toISOString(),
+          });
+          this.savePersistence();
+        }
+      }
 
       if (userId && (plan === SubscriptionPlanType.MONTHLY || plan === SubscriptionPlanType.YEARLY)) {
         await this.subscribe(userId, { plan });
@@ -597,6 +1286,7 @@ export class SubscriptionService {
   }
 
   async updateCustomerSubscriptionByAdmin(customerId: number, dto: UpdateSubscriptionStatusDto) {
+    this.loadPersistence();
     const customer = await this.prisma.customers.findUnique({
       where: { id: customerId },
     });
@@ -625,11 +1315,21 @@ export class SubscriptionService {
         updateData.subscriptionEndDate = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
         updateData.isSubscribed = true;
         updateData.subscriptionStatus = dto.subscriptionStatus || 'ACTIVE';
+      } else if (dto.subscriptionTier === 'NONE') {
+        updateData.isSubscribed = false;
+        updateData.subscriptionEndDate = now;
+        updateData.subscriptionStatus = dto.subscriptionStatus || 'EXPIRED';
       }
     }
 
     if (dto.subscriptionStatus) {
       updateData.subscriptionStatus = dto.subscriptionStatus;
+      if (dto.subscriptionStatus === 'CANCELLED' || dto.subscriptionStatus === 'REFUNDED' || dto.subscriptionStatus === 'EXPIRED') {
+        updateData.isSubscribed = false;
+      }
+      if (dto.subscriptionStatus === 'REFUNDED') {
+        updateData.subscriptionEndDate = now;
+      }
     }
 
     if (dto.trialDaysToAdd && dto.trialDaysToAdd > 0) {
@@ -650,6 +1350,7 @@ export class SubscriptionService {
   }
 
   async getAdminSubscriptionMetrics() {
+    this.loadPersistence();
     const customers = await this.prisma.customers.findMany({
       include: {
         User: { select: { email: true, createdAt: true } },
@@ -663,10 +1364,12 @@ export class SubscriptionService {
     let monthlySubscribers = 0;
     let yearlySubscribers = 0;
     let expiredUsers = 0;
+    let cancelledCount = 0;
+    let refundedCount = 0;
 
     const list = customers.map((c: any) => {
       const tier = c.subscriptionTier || 'FREE_TRIAL';
-      let status = c.subscriptionStatus || 'TRIALING';
+      let status = (c.subscriptionStatus || 'TRIALING').toUpperCase();
       const trialEnd = c.trialEndDate
         ? new Date(c.trialEndDate)
         : new Date(new Date(c.trialStartDate || c.createdAt).getTime() + 14 * 24 * 60 * 60 * 1000);
@@ -675,8 +1378,23 @@ export class SubscriptionService {
       let hasFullAccess = false;
       let daysRemaining = 0;
 
-      if (tier === 'FREE_TRIAL') {
-        if (now <= trialEnd) {
+      if (status === 'REFUNDED' || tier === 'NONE') {
+        status = status === 'REFUNDED' ? 'REFUNDED' : status === 'CANCELLED' ? 'CANCELLED' : 'EXPIRED';
+        hasFullAccess = false;
+        daysRemaining = 0;
+        if (status === 'REFUNDED') {
+          refundedCount++;
+        } else if (status === 'CANCELLED') {
+          cancelledCount++;
+        } else {
+          expiredUsers++;
+        }
+      } else if (tier === 'FREE_TRIAL') {
+        if (status === 'CANCELLED') {
+          hasFullAccess = false;
+          daysRemaining = 0;
+          cancelledCount++;
+        } else if (now <= trialEnd) {
           status = 'TRIALING';
           hasFullAccess = true;
           activeTrials++;
@@ -685,40 +1403,46 @@ export class SubscriptionService {
           status = 'EXPIRED';
           expiredUsers++;
         }
-      } else if (tier === 'MONTHLY') {
+      } else if (tier === 'MONTHLY' || tier === 'YEARLY') {
+        const isCancelled = status === 'CANCELLED';
         if (subEnd && now <= subEnd) {
           hasFullAccess = true;
-          monthlySubscribers++;
-          totalSubscribers++;
           daysRemaining = Math.max(0, Math.ceil((subEnd.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
-        } else if (!subEnd) {
+          if (isCancelled) {
+            cancelledCount++;
+          } else {
+            if (tier === 'MONTHLY') monthlySubscribers++;
+            else yearlySubscribers++;
+            totalSubscribers++;
+          }
+        } else if (!subEnd && !isCancelled) {
           hasFullAccess = true;
-          monthlySubscribers++;
+          daysRemaining = tier === 'YEARLY' ? 365 : 30;
+          if (tier === 'MONTHLY') monthlySubscribers++;
+          else yearlySubscribers++;
           totalSubscribers++;
-          daysRemaining = 30;
         } else {
-          status = 'EXPIRED';
-          expiredUsers++;
-        }
-      } else if (tier === 'YEARLY') {
-        if (subEnd && now <= subEnd) {
-          hasFullAccess = true;
-          yearlySubscribers++;
-          totalSubscribers++;
-          daysRemaining = Math.max(0, Math.ceil((subEnd.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)));
-        } else if (!subEnd) {
-          hasFullAccess = true;
-          yearlySubscribers++;
-          totalSubscribers++;
-          daysRemaining = 365;
-        } else {
-          status = 'EXPIRED';
-          expiredUsers++;
+          status = isCancelled ? 'CANCELLED' : 'EXPIRED';
+          if (isCancelled) cancelledCount++;
+          else expiredUsers++;
         }
       }
 
+      const latestRefund = this.getLatestCustomerRefund(c.id);
+      const latestCancellation = this.getLatestCustomerCancellation(c.id);
+      const lastPayment = this.customerLastPaymentMap.get(c.id) || null;
+      const isPaidTier = tier === 'MONTHLY' || tier === 'YEARLY';
+      const cancelledPaidPlan =
+        latestCancellation?.previousTier === 'MONTHLY' || latestCancellation?.previousTier === 'YEARLY';
+      const refundEligible =
+        status !== 'REFUNDED' &&
+        (isPaidTier ||
+          cancelledPaidPlan ||
+          Boolean(lastPayment && !this.refundedPaymentIds.has(lastPayment.paymentId)));
+
       return {
         id: c.id,
+        userId: c.userid,
         name: `${c.firstName} ${c.lastName}`.trim(),
         email: c.User?.email ?? '-',
         subscriptionTier: tier,
@@ -728,10 +1452,18 @@ export class SubscriptionService {
         trialEndDate: trialEnd.toISOString(),
         subscriptionEndDate: subEnd ? subEnd.toISOString() : null,
         registered: c.User?.createdAt ? c.User.createdAt.toISOString().split('T')[0] : '-',
+        latestRefund,
+        latestCancellation,
+        refundEligible,
+        lastPaymentId: lastPayment?.paymentId || null,
       };
     });
 
     const mrr = monthlySubscribers * 299 + (yearlySubscribers * 2399) / 12;
+    const pendingRefundsCount = this.refundRecords.filter((r) => r.status === 'PENDING').length;
+    const totalRefundedPhp = this.refundRecords
+      .filter((r) => r.status === 'REFUNDED')
+      .reduce((acc, r) => acc + (r.amountPhp || 0), 0);
 
     return {
       totalCustomers: customers.length,
@@ -740,8 +1472,14 @@ export class SubscriptionService {
       monthlySubscribers,
       yearlySubscribers,
       expiredUsers,
+      cancelledCount,
+      refundedCount,
+      pendingRefundsCount,
+      totalRefundedPhp,
       estimatedMrr: Math.round(mrr * 100) / 100,
       subscribers: list,
+      refundRequests: this.refundRecords,
+      cancellations: this.cancellationRecords,
     };
   }
 }
