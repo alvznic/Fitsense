@@ -18,6 +18,11 @@ import {
   Ban,
   RotateCcw,
   Receipt,
+  Copy,
+  ChevronDown,
+  ChevronUp,
+  ArrowRight,
+  Eye,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import axios from 'axios';
@@ -36,6 +41,15 @@ const getAdminCandidateUrls = (): string[] => {
   ).filter(Boolean) as string[];
 };
 
+export type RefundLifecycleStatus =
+  | 'REQUESTED'
+  | 'PENDING'
+  | 'APPROVED'
+  | 'PROCESSING'
+  | 'REFUNDED'
+  | 'FAILED'
+  | 'DECLINED';
+
 export interface RefundRequestItem {
   id: string;
   customerId: number;
@@ -46,14 +60,77 @@ export interface RefundRequestItem {
   amountPhp: number;
   reason: 'requested_by_customer' | 'duplicate' | 'fraudulent' | 'others' | string;
   notes?: string;
-  status: 'PENDING' | 'REFUNDED' | 'DECLINED';
+  status: RefundLifecycleStatus;
   paymongoPaymentId?: string;
   paymongoRefundId?: string;
   gatewayStatus?: string;
+  failureReason?: string;
   requestedAt: string;
+  approvedAt?: string;
   processedAt?: string;
   adminNote?: string;
 }
+
+const isPendingRefundStatus = (status?: string | null): boolean => {
+  const s = String(status || '').toUpperCase();
+  return s === 'REQUESTED' || s === 'PENDING';
+};
+
+const formatShortRefundDate = (iso?: string): string => {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+};
+
+const formatShortRefId = (id?: string): string => {
+  if (!id) return '';
+  if (id.length <= 14) return id;
+  return `${id.slice(0, 8)}…${id.slice(-3)}`;
+};
+
+const formatPlanShort = (plan?: string): string => {
+  const upper = String(plan || '').toUpperCase();
+  if (upper === 'YEARLY') return 'Yearly';
+  if (upper === 'MONTHLY') return 'Monthly';
+  return plan || 'Pro';
+};
+
+const getRefundStatusBadge = (status?: string) => {
+  const s = String(status || '').toUpperCase();
+  if (s === 'REFUNDED') {
+    return { label: 'Refunded', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' };
+  }
+  if (s === 'FAILED') {
+    return { label: 'Failed', cls: 'bg-rose-50 text-rose-800 border-rose-200' };
+  }
+  if (s === 'PROCESSING') {
+    return { label: 'Processing', cls: 'bg-blue-50 text-blue-800 border-blue-200' };
+  }
+  if (s === 'APPROVED') {
+    return { label: 'Approved', cls: 'bg-indigo-50 text-indigo-800 border-indigo-200' };
+  }
+  if (s === 'DECLINED') {
+    return { label: 'Declined', cls: 'bg-zinc-100 text-zinc-700 border-zinc-300' };
+  }
+  return { label: 'Requested', cls: 'bg-amber-50 text-amber-900 border-amber-200' };
+};
+
+const dedupeRefundRecords = (items: RefundRequestItem[]): RefundRequestItem[] => {
+  const seen = new Set<string>();
+  const merged: RefundRequestItem[] = [];
+  for (const item of items) {
+    const key = item.paymongoRefundId
+      ? `pm_ref_${item.paymongoRefundId}`
+      : item.paymongoPaymentId
+      ? `pm_pay_${item.customerId}_${item.paymongoPaymentId}`
+      : `cust_${item.customerId}_${item.status === 'DECLINED' ? item.id : 'latest'}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(item);
+  }
+  return merged;
+};
 
 export interface SubscriberItem {
   id: number;
@@ -89,13 +166,24 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
   const [search, setSearch] = useState('');
   const [filterTab, setFilterTab] = useState<'all' | 'trial' | 'monthly' | 'yearly' | 'cancelled' | 'refunded' | 'expired'>('all');
 
-  // Admin Issue / Approve Refund Modal
-  const [refundTarget, setRefundTarget] = useState<{ subscriber: SubscriberItem; existingRequest?: RefundRequestItem } | null>(null);
+  // Admin Issue / Approve / View Refund Drawer
+  const [refundDrawer, setRefundDrawer] = useState<{
+    mode: 'refund' | 'view';
+    subscriber: SubscriberItem;
+    existingRequest?: RefundRequestItem;
+    paidAmountPhp: number;
+  } | null>(null);
+  const [refundType, setRefundType] = useState<'full' | 'partial'>('full');
   const [refundAmountPhp, setRefundAmountPhp] = useState('');
   const [refundReason, setRefundReason] = useState<'requested_by_customer' | 'duplicate' | 'fraudulent' | 'others'>('requested_by_customer');
   const [refundNotes, setRefundNotes] = useState('');
   const [refundPaymentId, setRefundPaymentId] = useState('');
   const [refundBusy, setRefundBusy] = useState(false);
+
+  // Pending banner review & Refund history disclosure
+  const [showPendingReview, setShowPendingReview] = useState(false);
+  const [showRefundHistory, setShowRefundHistory] = useState(false);
+  const [copiedRefId, setCopiedRefId] = useState<string | null>(null);
 
   // Admin Decline Refund Request Modal
   const [declineTarget, setDeclineTarget] = useState<RefundRequestItem | null>(null);
@@ -103,16 +191,16 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
   const [declineBusy, setDeclineBusy] = useState(false);
 
   useEffect(() => {
-    if (!refundTarget && !declineTarget) return;
+    if (!refundDrawer && !declineTarget) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (!refundBusy) setRefundTarget(null);
+        if (!refundBusy) setRefundDrawer(null);
         if (!declineBusy) setDeclineTarget(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [refundTarget, declineTarget, refundBusy, declineBusy]);
+  }, [refundDrawer, declineTarget, refundBusy, declineBusy]);
 
   const fetchSubscriptions = async () => {
     setLoading(true);
@@ -313,34 +401,57 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
     } catch {}
   };
 
-  const openIssueRefundModal = (sub: SubscriberItem, existingRequest?: RefundRequestItem) => {
+  const handleCopyRefId = async (id: string) => {
+    try {
+      await navigator.clipboard.writeText(id);
+      setCopiedRefId(id);
+      setTimeout(() => setCopiedRefId((prev) => (prev === id ? null : prev)), 1800);
+    } catch {}
+  };
+
+  const resolvePaidAmountPhp = (sub: SubscriberItem, existing?: RefundRequestItem): number => {
+    if (existing?.amountPhp && existing.amountPhp > 0) return existing.amountPhp;
+    const tierUpper = String(sub.subscriptionTier || sub.latestCancellation?.previousTier || '').toUpperCase();
+    return tierUpper === 'YEARLY' ? 2399 : 299;
+  };
+
+  const openIssueRefundDrawer = (sub: SubscriberItem, existingRequest?: RefundRequestItem) => {
     setActionError(null);
-    const defaultAmt =
-      existingRequest?.amountPhp ??
-      (sub.subscriptionTier === 'YEARLY' ? 2399 : 299);
-    setRefundAmountPhp(String(defaultAmt));
+    const paidAmountPhp = resolvePaidAmountPhp(sub, existingRequest);
+    setRefundType('full');
+    setRefundAmountPhp(String(paidAmountPhp));
     setRefundReason((existingRequest?.reason as any) || 'requested_by_customer');
     setRefundNotes(existingRequest?.notes || '');
     setRefundPaymentId(existingRequest?.paymongoPaymentId || sub.lastPaymentId || '');
-    setRefundTarget({ subscriber: sub, existingRequest });
+    setRefundDrawer({ mode: 'refund', subscriber: sub, existingRequest, paidAmountPhp });
+  };
+
+  const openViewRefundDrawer = (sub: SubscriberItem, record: RefundRequestItem) => {
+    setActionError(null);
+    setRefundDrawer({
+      mode: 'view',
+      subscriber: sub,
+      existingRequest: record,
+      paidAmountPhp: resolvePaidAmountPhp(sub, record),
+    });
   };
 
   const handleConfirmAdminRefund = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!refundTarget) return;
+    if (!refundDrawer || refundDrawer.mode !== 'refund') return;
     setRefundBusy(true);
     setActionError(null);
     setActionNotice(null);
 
-    const parsedAmount = Number(refundAmountPhp);
-    const amountPhp = !Number.isNaN(parsedAmount) && parsedAmount > 0 ? parsedAmount : undefined;
+    const parsedAmount = refundType === 'full' ? refundDrawer.paidAmountPhp : Number(refundAmountPhp);
+    const amountPhp = !Number.isNaN(parsedAmount) && parsedAmount > 0 ? parsedAmount : refundDrawer.paidAmountPhp;
 
     try {
       const token = localStorage.getItem('fitsense_admin_token');
       let res: any;
-      if (refundTarget.existingRequest) {
+      if (refundDrawer.existingRequest && isPendingRefundStatus(refundDrawer.existingRequest.status)) {
         res = await axios.patch(
-          `${activeBackendUrl}/subscription/admin/refund-requests/${refundTarget.existingRequest.id}`,
+          `${activeBackendUrl}/subscription/admin/refund-requests/${refundDrawer.existingRequest.id}`,
           {
             action: 'APPROVE',
             amountPhp,
@@ -353,7 +464,7 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
         );
       } else {
         res = await axios.post(
-          `${activeBackendUrl}/subscription/admin/refund/${refundTarget.subscriber.id}`,
+          `${activeBackendUrl}/subscription/admin/refund/${refundDrawer.subscriber.id}`,
           {
             amountPhp,
             reason: refundReason,
@@ -367,13 +478,15 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
         );
       }
 
-      syncLocalCacheStatus(refundTarget.subscriber, 'NONE', 'REFUNDED', 0);
-      setActionNotice(res.data?.message || `Refund processed for ${refundTarget.subscriber.name}.`);
-      setRefundTarget(null);
+      syncLocalCacheStatus(refundDrawer.subscriber, 'NONE', 'REFUNDED', 0);
+      setActionNotice(res.data?.message || `Refund of ₱${amountPhp.toLocaleString('en-PH')} processed for ${refundDrawer.subscriber.name}.`);
+      setRefundDrawer(null);
       await fetchSubscriptions();
     } catch (err: any) {
       const msg = err.response?.data?.message || err.message || 'Failed to process refund';
       setActionError(Array.isArray(msg) ? msg.join(', ') : msg);
+      // Reload records so any FAILED status persisted by backend is visible for retry
+      await fetchSubscriptions();
     } finally {
       setRefundBusy(false);
     }
@@ -449,7 +562,6 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
 
     const totalPaid = monthlyCount + yearlyCount;
     const estMrr = monthlyCount * 299 + (yearlyCount * 2399) / 12;
-    const pendingRefunds = refundRequests.filter((r) => r.status === 'PENDING').length;
 
     return {
       totalPaid,
@@ -459,11 +571,17 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
       cancelledCount,
       refundedCount,
       expiredCount,
-      pendingRefunds,
       totalUsers: subscribers.length,
       estMrr: Math.round(estMrr * 100) / 100,
     };
-  }, [subscribers, refundRequests]);
+  }, [subscribers]);
+
+  const mergedRefunds = useMemo(() => dedupeRefundRecords(refundRequests), [refundRequests]);
+
+  const pendingRefundItems = useMemo(
+    () => mergedRefunds.filter((r) => isPendingRefundStatus(r.status)),
+    [mergedRefunds]
+  );
 
   const filteredSubscribers = useMemo(() => {
     return subscribers.filter((s) => {
@@ -735,78 +853,76 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
         </div>
       </div>
 
-      {/* Refund Requests Queue */}
-      {refundRequests.length > 0 && (
-        <section className="bg-white rounded-2xl shadow-sm border border-zinc-200/80 overflow-hidden">
-          <div className="px-5 py-4 border-b border-zinc-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-zinc-50/70">
-            <div className="flex items-center gap-2.5">
-              <Receipt className="w-4 h-4 text-[#8B0000]" />
-              <h2 className="text-sm font-bold text-zinc-900">Refund Requests &amp; PayMongo Refunds</h2>
-              {stats.pendingRefunds > 0 && (
-                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
-                  {stats.pendingRefunds} Pending Review
-                </span>
-              )}
+      {/* Pending-Only Refund Requests Banner (takes zero space when nothing is pending) */}
+      {pendingRefundItems.length > 0 && (
+        <div className="bg-amber-50/90 border border-amber-200 rounded-2xl overflow-hidden">
+          <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 text-xs font-semibold text-amber-950">
+              <Receipt className="w-4 h-4 text-amber-800 shrink-0" />
+              <span>
+                {pendingRefundItems.length}{' '}
+                {pendingRefundItems.length === 1 ? 'pending refund request' : 'pending refund requests'}
+              </span>
             </div>
-            <p className="text-[11px] text-zinc-600">
-              Approved requests execute via PayMongo Refunds API and immediately revoke paid Pro access.
-            </p>
+            <button
+              type="button"
+              onClick={() => {
+                if (pendingRefundItems.length === 1) {
+                  const req = pendingRefundItems[0];
+                  const linkedSub = subscribers.find((s) => s.id === req.customerId) || {
+                    id: req.customerId,
+                    userId: req.userId,
+                    name: req.customerName,
+                    email: req.customerEmail,
+                    subscriptionTier: req.plan,
+                    subscriptionStatus: 'ACTIVE',
+                    hasFullAccess: true,
+                    daysRemaining: 0,
+                  };
+                  openIssueRefundDrawer(linkedSub, req);
+                } else {
+                  setShowPendingReview((prev) => !prev);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#8B0000] hover:underline cursor-pointer"
+            >
+              <span>{showPendingReview && pendingRefundItems.length > 1 ? 'Hide' : 'Review'}</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
           </div>
-          <div className="divide-y divide-zinc-100">
-            {refundRequests.map((req) => {
-              const linkedSub = subscribers.find((s) => s.id === req.customerId) || {
-                id: req.customerId,
-                userId: req.userId,
-                name: req.customerName,
-                email: req.customerEmail,
-                subscriptionTier: req.plan,
-                subscriptionStatus: 'ACTIVE',
-                hasFullAccess: true,
-                daysRemaining: 0,
-              };
 
-              return (
-                <div
-                  key={req.id}
-                  className="px-5 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs"
-                >
-                  <div className="space-y-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-bold text-zinc-900 text-sm">{req.customerName}</span>
-                      <span className="text-zinc-500">{req.customerEmail}</span>
-                      <span className="font-mono font-bold text-zinc-900 bg-zinc-100 px-2 py-0.5 rounded border border-zinc-200">
-                        ₱{Number(req.amountPhp || 0).toLocaleString('en-PH')} · {req.plan}
-                      </span>
-                      <span
-                        className={cn(
-                          'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border',
-                          req.status === 'PENDING'
-                            ? 'bg-amber-50 text-amber-900 border-amber-200'
-                            : req.status === 'REFUNDED'
-                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                            : 'bg-zinc-100 text-zinc-700 border-zinc-300'
-                        )}
-                      >
-                        {req.status === 'PENDING' ? 'Pending Review' : req.status === 'REFUNDED' ? 'Refunded' : 'Declined'}
-                      </span>
-                    </div>
-                    <p className="text-zinc-600">
-                      Reason: <strong className="text-zinc-800">{req.reason}</strong>
+          {showPendingReview && pendingRefundItems.length > 0 && (
+            <div className="border-t border-amber-200 bg-white divide-y divide-zinc-100">
+              {pendingRefundItems.map((req) => {
+                const linkedSub = subscribers.find((s) => s.id === req.customerId) || {
+                  id: req.customerId,
+                  userId: req.userId,
+                  name: req.customerName,
+                  email: req.customerEmail,
+                  subscriptionTier: req.plan,
+                  subscriptionStatus: 'ACTIVE',
+                  hasFullAccess: true,
+                  daysRemaining: 0,
+                };
+                return (
+                  <div
+                    key={req.id}
+                    className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs"
+                  >
+                    <div className="text-zinc-700">
+                      <span className="font-bold text-zinc-900">{req.customerName}</span>
+                      {' · '}₱{Number(req.amountPhp || 0).toLocaleString('en-PH')} {formatPlanShort(req.plan)}
+                      {' · '}{formatShortRefundDate(req.requestedAt)}
+                      {' · '}<span className="font-mono text-[11px]">{req.reason}</span>
                       {req.notes ? ` · "${req.notes}"` : ''}
-                      {req.paymongoRefundId ? ` · PayMongo ID: ${req.paymongoRefundId}` : ''}
-                      {req.adminNote && req.status !== 'PENDING' ? ` · Note: ${req.adminNote}` : ''}
-                    </p>
-                  </div>
-
-                  {req.status === 'PENDING' && (
+                    </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <button
                         type="button"
-                        onClick={() => openIssueRefundModal(linkedSub, req)}
-                        className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#8B0000] hover:bg-[#a00000] text-white font-bold transition-colors cursor-pointer"
+                        onClick={() => openIssueRefundDrawer(linkedSub, req)}
+                        className="px-3 py-1.5 rounded-lg bg-[#8B0000] hover:bg-[#a00000] text-white font-bold cursor-pointer"
                       >
-                        <RotateCcw className="w-3.5 h-3.5" />
-                        <span>Approve &amp; Refund</span>
+                        Review &amp; Refund
                       </button>
                       <button
                         type="button"
@@ -814,18 +930,17 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
                           setDeclineNote('');
                           setDeclineTarget(req);
                         }}
-                        className="min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-800 font-bold border border-zinc-200 transition-colors cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-800 font-semibold border border-zinc-200 cursor-pointer"
                       >
-                        <X className="w-3.5 h-3.5" />
-                        <span>Decline</span>
+                        Decline
                       </button>
                     </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </section>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
       )}
 
       {/* Subscribers Table */}
@@ -870,10 +985,15 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
                   const isYearly = sub.subscriptionTier === 'YEARLY';
                   const isRefunded = sub.subscriptionStatus === 'REFUNDED';
                   const isCancelled = sub.subscriptionStatus === 'CANCELLED';
-                  const pendingReq = refundRequests.find(
-                    (r) => r.customerId === sub.id && r.status === 'PENDING'
-                  );
-                  const canRefund = !isRefunded && (Boolean(sub.refundEligible) || isMonthly || isYearly);
+                  const customerRefund = mergedRefunds.find((r) => r.customerId === sub.id) || sub.latestRefund || null;
+                  const pendingReq =
+                    customerRefund && isPendingRefundStatus(customerRefund.status) ? customerRefund : undefined;
+                  const failedReq =
+                    customerRefund && customerRefund.status === 'FAILED' ? customerRefund : undefined;
+                  const isProEligible =
+                    !isRefunded &&
+                    !isTrial &&
+                    (isMonthly || isYearly || Boolean(sub.refundEligible) || Boolean(pendingReq) || Boolean(failedReq));
 
                   return (
                     <tr key={sub.id} className="hover:bg-zinc-50/80 transition-colors">
@@ -911,9 +1031,8 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
                       {/* Platform Access Status */}
                       <td className="py-3.5 px-4">
                         {isRefunded ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-800 border border-rose-200">
-                            <RotateCcw className="w-3 h-3 text-rose-700" />
-                            Refunded
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-zinc-100 text-zinc-700 border border-zinc-200">
+                            Free
                           </span>
                         ) : isCancelled ? (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-900 border border-amber-200">
@@ -962,14 +1081,35 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
                       {/* Row Actions */}
                       <td className="py-3.5 px-4 text-right">
                         <div className="inline-flex items-center justify-end gap-2">
-                          {canRefund ? (
+                          {isRefunded ? (
+                            <>
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                Refunded
+                              </span>
+                              {customerRefund && (
+                                <button
+                                  type="button"
+                                  onClick={() => openViewRefundDrawer(sub, customerRefund)}
+                                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#8B0000] hover:underline cursor-pointer"
+                                >
+                                  <Eye className="w-3 h-3" />
+                                  <span>View</span>
+                                </button>
+                              )}
+                            </>
+                          ) : isProEligible ? (
                             <button
                               type="button"
-                              onClick={() => openIssueRefundModal(sub, pendingReq)}
-                              className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-800 font-semibold border border-zinc-200 transition-colors cursor-pointer"
+                              onClick={() => openIssueRefundDrawer(sub, pendingReq || failedReq)}
+                              className={cn(
+                                'min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg font-semibold border transition-colors cursor-pointer',
+                                failedReq
+                                  ? 'bg-rose-50 hover:bg-rose-100 text-rose-800 border-rose-200'
+                                  : 'bg-zinc-100 hover:bg-zinc-200 text-zinc-800 border-zinc-200'
+                              )}
                             >
                               <RotateCcw className="w-3 h-3" />
-                              <span>{pendingReq ? 'Review Refund' : 'Refund'}</span>
+                              <span>{failedReq ? 'Retry Refund' : pendingReq ? 'Review' : 'Refund'}</span>
                             </button>
                           ) : (
                             <span className="text-[11px] text-zinc-400">No actions</span>
@@ -985,63 +1125,355 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
         )}
       </div>
 
-      {/* Admin Issue / Approve PayMongo Refund Modal */}
-      {refundTarget && (
+      {/* Collapsible Refund History Panel (expanded automatically when Refunded chip is active) */}
+      {mergedRefunds.length > 0 && (
+        <section className="bg-white rounded-2xl shadow-sm border border-zinc-200/80 overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setShowRefundHistory((prev) => !prev)}
+            className="w-full px-5 py-3.5 flex items-center justify-between text-left hover:bg-zinc-50/70 transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5">
+              <Receipt className="w-4 h-4 text-zinc-600" />
+              <span className="text-sm font-bold text-zinc-900">Refund History</span>
+              <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-zinc-100 text-zinc-700 border border-zinc-200">
+                {mergedRefunds.length}
+              </span>
+            </div>
+            <span className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-600">
+              {showRefundHistory || filterTab === 'refunded' ? (
+                <>
+                  <span>Hide</span>
+                  <ChevronUp className="w-4 h-4" />
+                </>
+              ) : (
+                <>
+                  <span>Show</span>
+                  <ChevronDown className="w-4 h-4" />
+                </>
+              )}
+            </span>
+          </button>
+
+          {(showRefundHistory || filterTab === 'refunded') && (
+            <div className="border-t border-zinc-100 divide-y divide-zinc-100">
+              {mergedRefunds.map((req) => {
+                const badge = getRefundStatusBadge(req.status);
+                const refToken = req.paymongoRefundId || req.id;
+                const linkedSub = subscribers.find((s) => s.id === req.customerId) || {
+                  id: req.customerId,
+                  userId: req.userId,
+                  name: req.customerName,
+                  email: req.customerEmail,
+                  subscriptionTier: req.plan,
+                  subscriptionStatus: req.status === 'REFUNDED' ? 'REFUNDED' : 'ACTIVE',
+                  hasFullAccess: req.status !== 'REFUNDED',
+                  daysRemaining: 0,
+                };
+
+                return (
+                  <div
+                    key={req.id}
+                    className="px-5 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 text-xs"
+                  >
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-zinc-700 min-w-0">
+                      <span className="font-bold text-zinc-900">{req.customerName}</span>
+                      <span className="text-zinc-400">·</span>
+                      <span className="font-mono font-semibold text-zinc-900">
+                        ₱{Number(req.amountPhp || 0).toLocaleString('en-PH')} {formatPlanShort(req.plan)}
+                      </span>
+                      <span className="text-zinc-400">·</span>
+                      <span
+                        className={cn(
+                          'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold border',
+                          badge.cls
+                        )}
+                      >
+                        {badge.label}
+                      </span>
+                      <span className="text-zinc-400">·</span>
+                      <span className="text-zinc-600">
+                        {formatShortRefundDate(req.processedAt || req.requestedAt)}
+                      </span>
+                      <span className="text-zinc-400">·</span>
+                      <span className="font-mono text-[11px] text-zinc-600">{req.reason}</span>
+                      <span className="text-zinc-400">·</span>
+                      <span className="font-mono text-[11px] text-zinc-700">{formatShortRefId(refToken)}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyRefId(refToken)}
+                        aria-label={`Copy reference ${refToken}`}
+                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-[10px] font-semibold cursor-pointer"
+                      >
+                        {copiedRefId === refToken ? (
+                          <>
+                            <Check className="w-2.5 h-2.5 text-emerald-700" />
+                            <span>copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-2.5 h-2.5" />
+                            <span>copy</span>
+                          </>
+                        )}
+                      </button>
+                      {req.status === 'FAILED' && req.failureReason && (
+                        <span className="w-full text-[11px] text-rose-700 mt-0.5">
+                          Error: {req.failureReason}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {req.status === 'FAILED' ? (
+                        <button
+                          type="button"
+                          onClick={() => openIssueRefundDrawer(linkedSub, req)}
+                          className="px-3 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-bold inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          <span>Retry</span>
+                        </button>
+                      ) : isPendingRefundStatus(req.status) ? (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => openIssueRefundDrawer(linkedSub, req)}
+                            className="px-3 py-1.5 rounded-lg bg-[#8B0000] hover:bg-[#a00000] text-white font-bold cursor-pointer"
+                          >
+                            Review
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDeclineNote('');
+                              setDeclineTarget(req);
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-800 font-semibold border border-zinc-200 cursor-pointer"
+                          >
+                            Decline
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => openViewRefundDrawer(linkedSub, req)}
+                          className="text-xs font-semibold text-zinc-600 hover:text-zinc-900 hover:underline cursor-pointer"
+                        >
+                          View
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Right-Hand Confirmation / View Refund Drawer */}
+      {refundDrawer && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/40 flex justify-end"
           role="dialog"
           aria-modal="true"
           aria-labelledby="admin-refund-title"
-          onClick={() => !refundBusy && setRefundTarget(null)}
+          onClick={() => !refundBusy && setRefundDrawer(null)}
         >
           <div
-            className="bg-white rounded-2xl border border-zinc-200 shadow-2xl max-w-md w-full overflow-hidden"
+            className="bg-white h-full max-w-md w-full shadow-2xl border-l border-zinc-200 flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-6 py-4 border-b border-zinc-100 flex items-center justify-between">
               <div>
                 <h3 id="admin-refund-title" className="text-base font-bold text-zinc-900">
-                  {refundTarget.existingRequest ? 'Approve & Process Refund' : 'Issue Subscription Refund'}
+                  {refundDrawer.mode === 'view'
+                    ? 'Refund Details'
+                    : refundDrawer.existingRequest?.status === 'FAILED'
+                    ? 'Retry PayMongo Refund'
+                    : refundDrawer.existingRequest
+                    ? 'Approve Refund Request'
+                    : 'Refund Subscription'}
                 </h3>
                 <p className="text-xs text-zinc-600 mt-0.5">
-                  {refundTarget.subscriber.name} ({refundTarget.subscriber.email})
+                  {refundDrawer.subscriber.name} ({refundDrawer.subscriber.email})
                 </p>
               </div>
               <button
                 type="button"
-                aria-label="Close refund modal"
+                aria-label="Close refund drawer"
                 disabled={refundBusy}
-                onClick={() => setRefundTarget(null)}
+                onClick={() => setRefundDrawer(null)}
                 className="p-2 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleConfirmAdminRefund} className="p-6 space-y-4">
-              <div className="p-3 rounded-xl bg-zinc-50 border border-zinc-200 text-xs text-zinc-700 leading-relaxed">
-                Executes via PayMongo Refunds API (<code className="font-mono text-[11px]">POST /v1/refunds</code>) when a PayMongo payment exists, and revokes paid subscription access.
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="admin-refund-amount" className="block text-xs font-bold text-zinc-800 mb-1">
-                    Amount (PHP)
-                  </label>
-                  <input
-                    id="admin-refund-amount"
-                    type="number"
-                    min={1}
-                    step="1"
-                    required
-                    value={refundAmountPhp}
-                    onChange={(e) => setRefundAmountPhp(e.target.value)}
-                    className="w-full px-3 py-2 text-xs font-mono font-bold text-zinc-900 bg-zinc-50 border border-zinc-300 rounded-xl focus:outline-none focus:border-[#8B0000]"
-                  />
+            {refundDrawer.mode === 'view' && refundDrawer.existingRequest ? (
+              <div className="p-6 space-y-4 flex-1 overflow-y-auto text-xs">
+                <div className="rounded-xl bg-zinc-50 border border-zinc-200 p-4 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-zinc-500 font-semibold">Status</span>
+                    <span
+                      className={cn(
+                        'px-2.5 py-0.5 rounded-full text-[11px] font-bold border',
+                        getRefundStatusBadge(refundDrawer.existingRequest.status).cls
+                      )}
+                    >
+                      {getRefundStatusBadge(refundDrawer.existingRequest.status).label}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-zinc-500 font-semibold">Plan</span>
+                    <span className="font-bold text-zinc-900">
+                      Pro {formatPlanShort(refundDrawer.existingRequest.plan)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-zinc-500 font-semibold">Amount</span>
+                    <span className="font-mono font-bold text-zinc-900">
+                      ₱{Number(refundDrawer.existingRequest.amountPhp || 0).toLocaleString('en-PH')}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-zinc-500 font-semibold">Reason</span>
+                    <span className="font-mono text-zinc-800">{refundDrawer.existingRequest.reason}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-zinc-500 font-semibold">Date</span>
+                    <span className="text-zinc-800">
+                      {formatShortRefundDate(
+                        refundDrawer.existingRequest.processedAt || refundDrawer.existingRequest.requestedAt
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-zinc-200/80">
+                    <span className="text-zinc-500 font-semibold">Reference</span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono text-zinc-800">
+                        {formatShortRefId(
+                          refundDrawer.existingRequest.paymongoRefundId || refundDrawer.existingRequest.id
+                        )}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleCopyRefId(
+                            refundDrawer.existingRequest!.paymongoRefundId || refundDrawer.existingRequest!.id
+                          )
+                        }
+                        className="px-2 py-0.5 rounded bg-white border border-zinc-300 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-100 cursor-pointer"
+                      >
+                        {copiedRefId ===
+                        (refundDrawer.existingRequest.paymongoRefundId || refundDrawer.existingRequest.id)
+                          ? 'copied'
+                          : 'copy'}
+                      </button>
+                    </div>
+                  </div>
                 </div>
+
+                {(refundDrawer.existingRequest.notes || refundDrawer.existingRequest.adminNote) && (
+                  <div className="rounded-xl bg-white border border-zinc-200 p-4 space-y-1">
+                    <div className="font-bold text-zinc-800">Notes</div>
+                    <p className="text-zinc-600 leading-relaxed">
+                      {refundDrawer.existingRequest.adminNote || refundDrawer.existingRequest.notes}
+                    </p>
+                  </div>
+                )}
+
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setRefundDrawer(null)}
+                    className="w-full min-h-[42px] px-4 py-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-bold cursor-pointer"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleConfirmAdminRefund} className="p-6 space-y-4 flex-1 overflow-y-auto flex flex-col">
+                {/* Summary: user, plan, amount paid */}
+                <div className="p-4 rounded-xl bg-zinc-50 border border-zinc-200 text-xs space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-zinc-500 font-semibold">Subscriber</span>
+                    <span className="font-bold text-zinc-900">{refundDrawer.subscriber.name}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-zinc-500 font-semibold">Plan</span>
+                    <span className="font-bold text-zinc-900">
+                      Pro {formatPlanShort(refundDrawer.subscriber.subscriptionTier || refundDrawer.existingRequest?.plan)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-zinc-500 font-semibold">Amount paid</span>
+                    <span className="font-mono font-bold text-zinc-900">
+                      ₱{refundDrawer.paidAmountPhp.toLocaleString('en-PH')}
+                    </span>
+                  </div>
+                </div>
+
+                {refundDrawer.existingRequest?.status === 'FAILED' && refundDrawer.existingRequest.failureReason && (
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs">
+                    <strong>Previous attempt failed:</strong> {refundDrawer.existingRequest.failureReason}
+                  </div>
+                )}
+
+                {/* Full vs. Partial refund */}
+                <div>
+                  <span className="block text-xs font-bold text-zinc-800 mb-1.5">Refund amount</span>
+                  <div className="grid grid-cols-2 gap-2 mb-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRefundType('full');
+                        setRefundAmountPhp(String(refundDrawer.paidAmountPhp));
+                      }}
+                      className={cn(
+                        'py-2 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer',
+                        refundType === 'full'
+                          ? 'bg-zinc-900 text-white border-zinc-900'
+                          : 'bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100'
+                      )}
+                    >
+                      Full (₱{refundDrawer.paidAmountPhp.toLocaleString('en-PH')})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRefundType('partial')}
+                      className={cn(
+                        'py-2 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer',
+                        refundType === 'partial'
+                          ? 'bg-zinc-900 text-white border-zinc-900'
+                          : 'bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100'
+                      )}
+                    >
+                      Partial refund
+                    </button>
+                  </div>
+                  {refundType === 'partial' && (
+                    <input
+                      id="admin-refund-amount"
+                      type="number"
+                      min={1}
+                      max={refundDrawer.paidAmountPhp}
+                      step="1"
+                      required
+                      value={refundAmountPhp}
+                      onChange={(e) => setRefundAmountPhp(e.target.value)}
+                      placeholder="Enter partial amount in PHP"
+                      className="w-full px-3 py-2 text-xs font-mono font-bold text-zinc-900 bg-zinc-50 border border-zinc-300 rounded-xl focus:outline-none focus:border-[#8B0000]"
+                    />
+                  )}
+                </div>
+
+                {/* Reason dropdown */}
                 <div>
                   <label htmlFor="admin-refund-reason" className="block text-xs font-bold text-zinc-800 mb-1">
-                    PayMongo Reason
+                    Reason
                   </label>
                   <select
                     id="admin-refund-reason"
@@ -1050,63 +1482,92 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
                     className="w-full px-3 py-2 text-xs font-medium text-zinc-900 bg-zinc-50 border border-zinc-300 rounded-xl focus:outline-none focus:border-[#8B0000]"
                   >
                     <option value="requested_by_customer">Requested by customer</option>
-                    <option value="duplicate">Duplicate</option>
-                    <option value="fraudulent">Fraudulent</option>
-                    <option value="others">Others</option>
+                    <option value="duplicate">Duplicate charge</option>
+                    <option value="fraudulent">Fraudulent charge</option>
+                    <option value="others">Other</option>
                   </select>
                 </div>
-              </div>
 
-              {!refundTarget.existingRequest && (
+                {/* Optional internal note */}
                 <div>
-                  <label htmlFor="admin-refund-payid" className="block text-xs font-bold text-zinc-800 mb-1">
-                    PayMongo Payment ID (optional)
+                  <label htmlFor="admin-refund-notes" className="block text-xs font-bold text-zinc-800 mb-1">
+                    Internal note (optional)
                   </label>
-                  <input
-                    id="admin-refund-payid"
-                    type="text"
-                    value={refundPaymentId}
-                    onChange={(e) => setRefundPaymentId(e.target.value)}
-                    placeholder="Auto-detected from PayMongo (pay_...)"
-                    className="w-full px-3 py-2 text-xs font-mono text-zinc-900 bg-zinc-50 border border-zinc-300 rounded-xl focus:outline-none focus:border-[#8B0000]"
+                  <textarea
+                    id="admin-refund-notes"
+                    rows={2}
+                    maxLength={255}
+                    value={refundNotes}
+                    onChange={(e) => setRefundNotes(e.target.value)}
+                    placeholder="Optional internal note for audit log..."
+                    className="w-full px-3 py-2 text-xs text-zinc-900 bg-zinc-50 border border-zinc-300 rounded-xl focus:outline-none focus:border-[#8B0000] resize-none"
                   />
                 </div>
-              )}
 
-              <div>
-                <label htmlFor="admin-refund-notes" className="block text-xs font-bold text-zinc-800 mb-1">
-                  Admin / Gateway Note (optional)
-                </label>
-                <textarea
-                  id="admin-refund-notes"
-                  rows={2}
-                  maxLength={255}
-                  value={refundNotes}
-                  onChange={(e) => setRefundNotes(e.target.value)}
-                  placeholder="Optional remark stored on PayMongo & audit log..."
-                  className="w-full px-3 py-2 text-xs text-zinc-900 bg-zinc-50 border border-zinc-300 rounded-xl focus:outline-none focus:border-[#8B0000] resize-none"
-                />
-              </div>
+                {!refundDrawer.existingRequest && (
+                  <div>
+                    <label htmlFor="admin-refund-payid" className="block text-xs font-bold text-zinc-800 mb-1">
+                      PayMongo Payment ID (optional)
+                    </label>
+                    <input
+                      id="admin-refund-payid"
+                      type="text"
+                      value={refundPaymentId}
+                      onChange={(e) => setRefundPaymentId(e.target.value)}
+                      placeholder="Auto-detected from PayMongo (pay_...)"
+                      className="w-full px-3 py-2 text-xs font-mono text-zinc-900 bg-zinc-50 border border-zinc-300 rounded-xl focus:outline-none focus:border-[#8B0000]"
+                    />
+                  </div>
+                )}
 
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  disabled={refundBusy}
-                  onClick={() => setRefundTarget(null)}
-                  className="min-h-[40px] px-4 py-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-bold cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={refundBusy}
-                  className="min-h-[40px] px-4 py-2 rounded-xl bg-[#8B0000] hover:bg-[#a00000] text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
-                >
-                  {refundBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
-                  <span>{refundBusy ? 'Processing...' : 'Confirm Refund'}</span>
-                </button>
-              </div>
-            </form>
+                {/* Plain warning */}
+                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 leading-relaxed">
+                  This refunds via PayMongo and immediately revokes Pro access. This action cannot be undone.
+                </div>
+
+                <div className="mt-auto pt-3 flex items-center justify-end gap-2 border-t border-zinc-100">
+                  {refundDrawer.existingRequest && isPendingRefundStatus(refundDrawer.existingRequest.status) && (
+                    <button
+                      type="button"
+                      disabled={refundBusy}
+                      onClick={() => {
+                        const req = refundDrawer.existingRequest!;
+                        setRefundDrawer(null);
+                        setDeclineNote('');
+                        setDeclineTarget(req);
+                      }}
+                      className="mr-auto min-h-[40px] px-3 py-2 rounded-xl text-rose-700 hover:bg-rose-50 text-xs font-bold cursor-pointer"
+                    >
+                      Decline
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={refundBusy}
+                    onClick={() => setRefundDrawer(null)}
+                    className="min-h-[40px] px-4 py-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-bold cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={refundBusy}
+                    className="min-h-[40px] px-4 py-2 rounded-xl bg-[#8B0000] hover:bg-[#a00000] text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
+                  >
+                    {refundBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
+                    <span>
+                      {refundBusy
+                        ? 'Processing...'
+                        : `Refund ₱${(
+                            refundType === 'full'
+                              ? refundDrawer.paidAmountPhp
+                              : Math.max(1, Number(refundAmountPhp) || refundDrawer.paidAmountPhp)
+                          ).toLocaleString('en-PH')}`}
+                    </span>
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}

@@ -1505,11 +1505,16 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
     : isPaidTier || tier === 'FREE_TRIAL';
   const daysRemaining = effectivePlanCleared ? 0 : (subscription?.daysRemaining ?? 14);
   const latestRefund = subscription?.latestRefund || null;
+  const isRefundPending =
+    latestRefund?.status === 'REQUESTED' ||
+    latestRefund?.status === 'PENDING' ||
+    latestRefund?.status === 'APPROVED' ||
+    latestRefund?.status === 'PROCESSING';
   const latestCancellation = subscription?.latestCancellation || null;
   const canCancelPlan = (subStatus === 'ACTIVE' || subStatus === 'TRIALING') && !isRefunded && !isCancelled;
   const canRequestRefund =
     !isRefunded &&
-    latestRefund?.status !== 'PENDING' &&
+    !isRefundPending &&
     (Boolean(subscription?.refundEligible) || isPaidTier || hadPaidPlan);
 
   const trainingDays = profile?.availableDays && Array.isArray(profile.availableDays) && profile.availableDays.length > 0
@@ -2584,10 +2589,12 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                       <div
                         className={cn(
                           'rounded-2xl p-4 border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs',
-                          latestRefund.status === 'PENDING'
+                          isRefundPending
                             ? 'bg-amber-50 border-amber-200 text-amber-900'
                             : latestRefund.status === 'REFUNDED'
                             ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                            : latestRefund.status === 'FAILED'
+                            ? 'bg-rose-50 border-rose-200 text-rose-900'
                             : 'bg-zinc-50 border-zinc-200 text-zinc-800'
                         )}
                       >
@@ -2595,23 +2602,27 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                           <Receipt className="w-4 h-4 shrink-0 mt-0.5" />
                           <div>
                             <p className="font-bold">
-                              {latestRefund.status === 'PENDING'
+                              {isRefundPending
                                 ? `Refund Request Pending Review (₱${Number(latestRefund.amountPhp || 0).toLocaleString('en-PH')})`
                                 : latestRefund.status === 'REFUNDED'
                                 ? `Refund Processed (₱${Number(latestRefund.amountPhp || 0).toLocaleString('en-PH')})`
+                                : latestRefund.status === 'FAILED'
+                                ? `Refund Processing Failed (₱${Number(latestRefund.amountPhp || 0).toLocaleString('en-PH')})`
                                 : `Refund Request Declined`}
                             </p>
                             <p className="mt-0.5 leading-relaxed opacity-90">
-                              {latestRefund.status === 'PENDING'
+                              {isRefundPending
                                 ? 'Submitted for admin approval. Approved refunds return to your original PayMongo payment method within 5 to 10 business days.'
                                 : latestRefund.status === 'REFUNDED'
                                 ? `Returned via ${latestRefund.paymongoRefundId ? `PayMongo (${latestRefund.paymongoRefundId})` : 'PayMongo / billing adjustment'}. Subscribe below whenever you want to resume Pro access.`
+                                : latestRefund.status === 'FAILED'
+                                ? latestRefund.failureReason || 'PayMongo could not complete the refund yet. Support can retry from the admin panel.'
                                 : latestRefund.adminNote || 'This refund request did not qualify under the billing policy.'}
                             </p>
                           </div>
                         </div>
 
-                        {latestRefund.status === 'PENDING' && (
+                        {(latestRefund.status === 'REQUESTED' || latestRefund.status === 'PENDING') && (
                           <button
                             type="button"
                             disabled={withdrawLoading}

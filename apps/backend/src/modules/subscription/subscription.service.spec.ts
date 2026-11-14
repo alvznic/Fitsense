@@ -108,7 +108,7 @@ describe('SubscriptionService (Cancellation & Refund)', () => {
       notes: 'Changed my mind within billing period',
     });
 
-    expect(created.refundRequest.status).toBe('PENDING');
+    expect(created.refundRequest.status).toBe('REQUESTED');
     expect(created.refundRequest.amountPhp).toBe(299);
     expect(created.refundRequest.paymongoPaymentId).toBe('pay_test_123');
 
@@ -239,7 +239,7 @@ describe('SubscriptionService (Cancellation & Refund)', () => {
     }
   });
 
-  it('throws an explicit error when PayMongo returns 401 instead of silently marking a manual refund', async () => {
+  it('records FAILED status and throws an explicit error when PayMongo returns 401 instead of silently marking a manual refund', async () => {
     mockedAxios.get.mockRejectedValueOnce({
       response: { status: 401 },
       message: 'Request failed with status code 401',
@@ -247,6 +247,11 @@ describe('SubscriptionService (Cancellation & Refund)', () => {
 
     await expect(service.processAdminRefund(101, {})).rejects.toThrow(BadRequestException);
     expect(customerRecord.subscriptionStatus).toBe('ACTIVE');
+
+    const metrics = await service.getAdminSubscriptionMetrics();
+    expect(metrics.refundRequests).toHaveLength(1);
+    expect(metrics.refundRequests[0].status).toBe('FAILED');
+    expect(metrics.refundRequests[0].failureReason).toContain('PayMongo API key authentication failed');
   });
 
   it('prevents admins from cancelling customer subscriptions via admin update', async () => {

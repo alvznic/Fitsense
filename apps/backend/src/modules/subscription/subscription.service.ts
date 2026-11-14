@@ -15,6 +15,15 @@ import {
   PaymongoRefundReason,
 } from './dto/subscribe.dto';
 
+export type RefundStatus =
+  | 'REQUESTED'
+  | 'PENDING'
+  | 'APPROVED'
+  | 'PROCESSING'
+  | 'REFUNDED'
+  | 'FAILED'
+  | 'DECLINED';
+
 export interface RefundRecord {
   id: string;
   customerId: number;
@@ -25,11 +34,13 @@ export interface RefundRecord {
   amountPhp: number;
   reason: PaymongoRefundReason;
   notes?: string;
-  status: 'PENDING' | 'REFUNDED' | 'DECLINED';
+  status: RefundStatus;
   paymongoPaymentId?: string;
   paymongoRefundId?: string;
   gatewayStatus?: string;
+  failureReason?: string;
   requestedAt: string;
+  approvedAt?: string;
   processedAt?: string;
   adminNote?: string;
 }
@@ -200,9 +211,30 @@ export class SubscriptionService {
     return 0;
   }
 
-  private getLatestCustomerRefund(customerId: number): RefundRecord | null {
+  private isPendingRefundStatus(status?: string | null): boolean {
+    const normalized = String(status || '').toUpperCase();
+    return normalized === 'REQUESTED' || normalized === 'PENDING';
+  }
+
+  private getDeduplicatedRefundRecords(): RefundRecord[] {
     this.loadPersistence();
-    return this.refundRecords.find((r) => r.customerId === customerId) || null;
+    const seen = new Set<string>();
+    const result: RefundRecord[] = [];
+    for (const rec of this.refundRecords) {
+      const dedupeKey = rec.paymongoRefundId
+        ? `pm_ref_${rec.paymongoRefundId}`
+        : rec.paymongoPaymentId
+        ? `pm_pay_${rec.customerId}_${rec.paymongoPaymentId}`
+        : `cust_${rec.customerId}_${rec.status === 'DECLINED' ? rec.id : 'latest'}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+      result.push(rec);
+    }
+    return result;
+  }
+
+  private getLatestCustomerRefund(customerId: number): RefundRecord | null {
+    return this.getDeduplicatedRefundRecords().find((r) => r.customerId === customerId) || null;
   }
 
   private getLatestCustomerCancellation(customerId: number): CancellationRecord | null {
@@ -686,7 +718,9 @@ export class SubscriptionService {
     const currentStatus = ((customer as any).subscriptionStatus || '').toUpperCase();
     const currentTier = ((customer as any).subscriptionTier || 'FREE_TRIAL').toUpperCase();
     const existingPending = this.refundRecords.find(
-      (r) => r.customerId === customer.id && r.status === 'PENDING',
+      (r) =>
+        r.customerId === customer.id &&
+        (this.isPendingRefundStatus(r.status) || r.status === 'APPROVED' || r.status === 'PROCESSING'),
     );
 
     if (existingPending) {
@@ -729,11 +763,15 @@ export class SubscriptionService {
       amountPhp,
       reason: dto.reason || 'requested_by_customer',
       notes: dto.notes?.trim() || undefined,
-      status: 'PENDING',
+      status: 'REQUESTED',
       paymongoPaymentId: livePayment?.id || lastPayment?.paymentId,
       requestedAt: new Date().toISOString(),
     };
 
+    // Merge any previous failed attempt for the same customer so one row tracks the lifecycle
+    this.refundRecords = this.refundRecords.filter(
+      (r) => !(r.customerId === customer.id && r.status === 'FAILED'),
+    );
     this.refundRecords.unshift(record);
     this.savePersistence();
 
@@ -757,7 +795,7 @@ export class SubscriptionService {
     const idx = this.refundRecords.findIndex(
       (r) =>
         r.customerId === customer.id &&
-        r.status === 'PENDING' &&
+        this.isPendingRefundStatus(r.status) &&
         (!refundId || r.id === refundId),
     );
 
@@ -794,59 +832,130 @@ export class SubscriptionService {
     }
 
     const lastPayment = this.customerLastPaymentMap.get(customer.id);
-    const pendingReq = existingRefundId
+    const activeRecord = existingRefundId
       ? this.refundRecords.find((r) => r.id === existingRefundId)
-      : this.refundRecords.find((r) => r.customerId === customer.id && r.status === 'PENDING');
+      : this.refundRecords.find(
+          (r) =>
+            r.customerId === customer.id &&
+            (this.isPendingRefundStatus(r.status) ||
+              r.status === 'APPROVED' ||
+              r.status === 'PROCESSING' ||
+              r.status === 'FAILED'),
+        );
 
-    const preferredPayId = dto.paymentId || pendingReq?.paymongoPaymentId || lastPayment?.paymentId;
-    const paymongoPayment = await this.findLatestPaymongoPaymentForCustomer(
-      customer,
-      preferredPayId,
-      false,
-      true,
-    );
-
-    const reason: PaymongoRefundReason = dto.reason || pendingReq?.reason || 'requested_by_customer';
+    const reason: PaymongoRefundReason = dto.reason || activeRecord?.reason || 'requested_by_customer';
     const notes =
       dto.notes?.trim() ||
-      pendingReq?.notes ||
+      activeRecord?.notes ||
       `FitSense subscription refund processed for customer #${customer.id}`;
+    const preferredPayId = dto.paymentId || activeRecord?.paymongoPaymentId || lastPayment?.paymentId;
+    const planLabel =
+      currentTier === 'MONTHLY' || currentTier === 'YEARLY'
+        ? currentTier
+        : activeRecord?.plan || lastPayment?.plan || 'MONTHLY';
+    const initialAmountPhp =
+      dto.amountPhp ?? activeRecord?.amountPhp ?? (this.getPlanPricePhp(currentTier) || lastPayment?.amountPhp || 299);
+
+    const now = new Date();
+    let finalRecord: RefundRecord;
+    if (activeRecord) {
+      activeRecord.status = 'APPROVED';
+      activeRecord.approvedAt = activeRecord.approvedAt || now.toISOString();
+      activeRecord.amountPhp = initialAmountPhp;
+      activeRecord.reason = reason;
+      activeRecord.notes = notes;
+      activeRecord.adminNote = dto.notes?.trim() || undefined;
+      activeRecord.failureReason = undefined;
+      finalRecord = activeRecord;
+    } else {
+      finalRecord = {
+        id: `ref_${Date.now()}_${customer.id}`,
+        customerId: customer.id,
+        userId: customer.userid,
+        customerName: `${customer.firstName || ''} ${customer.lastName || ''}`.trim() || 'FitSense Customer',
+        customerEmail: customer.User?.email || '-',
+        plan: planLabel,
+        amountPhp: initialAmountPhp,
+        reason,
+        notes,
+        status: 'APPROVED',
+        paymongoPaymentId: preferredPayId,
+        requestedAt: now.toISOString(),
+        approvedAt: now.toISOString(),
+        adminNote: dto.notes?.trim() || undefined,
+      };
+      this.refundRecords.unshift(finalRecord);
+    }
+
+    // Remove duplicate active/failed rows for the same customer so one row owns this refund
+    this.refundRecords = this.refundRecords.filter(
+      (r) =>
+        r.id === finalRecord.id ||
+        !(
+          r.customerId === customer.id &&
+          (this.isPendingRefundStatus(r.status) ||
+            r.status === 'APPROVED' ||
+            r.status === 'PROCESSING' ||
+            r.status === 'FAILED')
+        ),
+    );
+
+    finalRecord.status = 'PROCESSING';
+    this.savePersistence();
 
     let paymongoRefundId: string | undefined;
     let gatewayStatus = 'manual';
-    let refundedAmountPhp =
-      dto.amountPhp ?? pendingReq?.amountPhp ?? (this.getPlanPricePhp(currentTier) || lastPayment?.amountPhp || 299);
-    const resolvedPaymentId = paymongoPayment?.id || preferredPayId;
+    let refundedAmountPhp = initialAmountPhp;
+    let resolvedPaymentId = preferredPayId;
 
-    if (paymongoPayment?.id) {
-      const paymentAmountCentavos = paymongoPayment.attributes?.amount || refundedAmountPhp * 100;
-      const alreadyRefundedCentavos = paymongoPayment.attributes?.amount_refunded || 0;
-      const remainingCentavos = Math.max(0, paymentAmountCentavos - alreadyRefundedCentavos);
+    try {
+      const paymongoPayment = await this.findLatestPaymongoPaymentForCustomer(
+        customer,
+        preferredPayId,
+        false,
+        true,
+      );
+      resolvedPaymentId = paymongoPayment?.id || preferredPayId;
 
-      if (remainingCentavos <= 0) {
-        gatewayStatus = 'already_refunded';
-        refundedAmountPhp = Math.round(paymentAmountCentavos / 100);
-        this.refundedPaymentIds.add(paymongoPayment.id);
-      } else {
-        const requestedCentavos = dto.amountPhp
-          ? Math.min(Math.round(dto.amountPhp * 100), remainingCentavos)
-          : remainingCentavos;
-        const pmResult = await this.executePaymongoRefund(
-          paymongoPayment.id,
-          requestedCentavos,
-          reason,
-          notes,
-        );
-        paymongoRefundId = pmResult.refundId;
-        gatewayStatus = pmResult.status;
-        refundedAmountPhp = pmResult.amountPhp;
-        this.refundedPaymentIds.add(paymongoPayment.id);
+      if (paymongoPayment?.id) {
+        const paymentAmountCentavos = paymongoPayment.attributes?.amount || refundedAmountPhp * 100;
+        const alreadyRefundedCentavos = paymongoPayment.attributes?.amount_refunded || 0;
+        const remainingCentavos = Math.max(0, paymentAmountCentavos - alreadyRefundedCentavos);
+
+        if (remainingCentavos <= 0) {
+          gatewayStatus = 'already_refunded';
+          refundedAmountPhp = Math.round(paymentAmountCentavos / 100);
+          this.refundedPaymentIds.add(paymongoPayment.id);
+        } else {
+          const requestedCentavos = dto.amountPhp
+            ? Math.min(Math.round(dto.amountPhp * 100), remainingCentavos)
+            : remainingCentavos;
+          const pmResult = await this.executePaymongoRefund(
+            paymongoPayment.id,
+            requestedCentavos,
+            reason,
+            notes,
+          );
+          paymongoRefundId = pmResult.refundId;
+          gatewayStatus = pmResult.status;
+          refundedAmountPhp = pmResult.amountPhp;
+          this.refundedPaymentIds.add(paymongoPayment.id);
+        }
+      } else if (preferredPayId) {
+        this.refundedPaymentIds.add(preferredPayId);
       }
-    } else if (preferredPayId) {
-      this.refundedPaymentIds.add(preferredPayId);
+    } catch (err: any) {
+      const failMsg = err?.message || 'PayMongo refund failed';
+      finalRecord.status = 'FAILED';
+      finalRecord.gatewayStatus = 'failed';
+      finalRecord.failureReason = failMsg;
+      finalRecord.paymongoPaymentId = resolvedPaymentId;
+      finalRecord.processedAt = new Date().toISOString();
+      this.savePersistence();
+      throw err;
     }
 
-    const now = new Date();
+    const completedAt = new Date();
     try {
       await this.prisma.customers.update({
         where: { id: customer.id },
@@ -854,7 +963,7 @@ export class SubscriptionService {
           subscriptionTier: 'NONE',
           subscriptionStatus: 'REFUNDED',
           isSubscribed: false,
-          subscriptionEndDate: now,
+          subscriptionEndDate: completedAt,
         } as any,
       });
     } catch (err: any) {
@@ -865,43 +974,15 @@ export class SubscriptionService {
       );
     }
 
-    const planLabel =
-      currentTier === 'MONTHLY' || currentTier === 'YEARLY'
-        ? currentTier
-        : pendingReq?.plan || lastPayment?.plan || 'MONTHLY';
-
-    let finalRecord: RefundRecord;
-    if (pendingReq) {
-      pendingReq.status = 'REFUNDED';
-      pendingReq.amountPhp = refundedAmountPhp;
-      pendingReq.reason = reason;
-      pendingReq.paymongoPaymentId = resolvedPaymentId;
-      pendingReq.paymongoRefundId = paymongoRefundId;
-      pendingReq.gatewayStatus = gatewayStatus;
-      pendingReq.processedAt = now.toISOString();
-      pendingReq.adminNote = dto.notes?.trim() || pendingReq.adminNote;
-      finalRecord = pendingReq;
-    } else {
-      finalRecord = {
-        id: `ref_${Date.now()}_${customer.id}`,
-        customerId: customer.id,
-        userId: customer.userid,
-        customerName: `${customer.firstName || ''} ${customer.lastName || ''}`.trim() || 'FitSense Customer',
-        customerEmail: customer.User?.email || '-',
-        plan: planLabel,
-        amountPhp: refundedAmountPhp,
-        reason,
-        notes,
-        status: 'REFUNDED',
-        paymongoPaymentId: resolvedPaymentId,
-        paymongoRefundId,
-        gatewayStatus,
-        requestedAt: now.toISOString(),
-        processedAt: now.toISOString(),
-        adminNote: dto.notes?.trim() || undefined,
-      };
-      this.refundRecords.unshift(finalRecord);
-    }
+    finalRecord.status = 'REFUNDED';
+    finalRecord.amountPhp = refundedAmountPhp;
+    finalRecord.reason = reason;
+    finalRecord.paymongoPaymentId = resolvedPaymentId;
+    finalRecord.paymongoRefundId = paymongoRefundId;
+    finalRecord.gatewayStatus = gatewayStatus;
+    finalRecord.failureReason = undefined;
+    finalRecord.processedAt = completedAt.toISOString();
+    finalRecord.adminNote = dto.notes?.trim() || finalRecord.adminNote;
 
     this.savePersistence();
 
@@ -920,7 +1001,7 @@ export class SubscriptionService {
     if (!req) {
       throw new NotFoundException(`Refund request ${refundId} not found.`);
     }
-    if (req.status !== 'PENDING') {
+    if (!this.isPendingRefundStatus(req.status) && req.status !== 'FAILED') {
       throw new BadRequestException(`Refund request has already been ${req.status.toLowerCase()}.`);
     }
 
@@ -1478,9 +1559,10 @@ export class SubscriptionService {
       };
     });
 
+    const deduplicatedRefunds = this.getDeduplicatedRefundRecords();
     const mrr = monthlySubscribers * 299 + (yearlySubscribers * 2399) / 12;
-    const pendingRefundsCount = this.refundRecords.filter((r) => r.status === 'PENDING').length;
-    const totalRefundedPhp = this.refundRecords
+    const pendingRefundsCount = deduplicatedRefunds.filter((r) => this.isPendingRefundStatus(r.status)).length;
+    const totalRefundedPhp = deduplicatedRefunds
       .filter((r) => r.status === 'REFUNDED')
       .reduce((acc, r) => acc + (r.amountPhp || 0), 0);
 
@@ -1497,7 +1579,7 @@ export class SubscriptionService {
       totalRefundedPhp,
       estimatedMrr: Math.round(mrr * 100) / 100,
       subscribers: list,
-      refundRequests: this.refundRecords,
+      refundRequests: deduplicatedRefunds,
       cancellations: this.cancellationRecords,
     };
   }
