@@ -354,6 +354,65 @@ async def delete_training_video(public_id: str = Query(...)):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+@router.delete("/exercise_datasets")
+async def delete_exercise_datasets(
+    exercise_id: str = Query(...),
+    exercise_name: Optional[str] = Query(None)
+):
+    """
+    Deletes all training dataset videos and reference videos associated with an exercise
+    from Cloudinary, disk storage, and reference video state when an exercise is removed.
+    """
+    try:
+        candidate_ids = get_candidate_exercise_dirs(exercise_id)
+        if exercise_name:
+            norm_name = exercise_name.strip().lower().replace(" ", "_").replace("-", "_")
+            candidate_ids.append(norm_name)
+            candidate_ids.extend(get_candidate_exercise_dirs(norm_name))
+            
+        unique_candidates = list(dict.fromkeys(c for c in candidate_ids if c))
+        deleted_count = 0
+        
+        # 1. Delete all videos from Cloudinary for all candidate prefixes
+        for cand in unique_candidates:
+            prefix = f"fitsense_datasets/{cand}/"
+            try:
+                res = cloudinary.api.delete_resources_by_prefix(prefix, resource_type="video")
+                deleted_count += len(res.get("deleted", {}))
+            except Exception as ce:
+                print(f"[Dataset] Note deleting Cloudinary prefix {prefix}: {ce}", flush=True)
+
+        # 2. Delete local folders
+        base_dir = os.path.realpath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "data", "training_videos"))
+        import shutil
+        for cand in unique_candidates:
+            target_dir = os.path.join(base_dir, cand)
+            if os.path.exists(target_dir):
+                try:
+                    shutil.rmtree(target_dir)
+                except Exception:
+                    pass
+
+        # 3. Clean up reference videos
+        ref_videos = load_reference_videos()
+        keys_to_clean = []
+        for k in ref_videos.keys():
+            for cand in unique_candidates:
+                if k == cand or canonicalize_exercise_id(k) == canonicalize_exercise_id(cand):
+                    keys_to_clean.append(k)
+        for k in keys_to_clean:
+            if k in ref_videos:
+                del ref_videos[k]
+        save_reference_videos(ref_videos)
+
+        return {
+            "status": "success",
+            "message": f"Datasets for {exercise_id} removed",
+            "deleted_cloudinary_videos": deleted_count
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
 @router.get("/list")
 async def list_training_videos():
     try:

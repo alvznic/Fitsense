@@ -1709,22 +1709,111 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
 
   const confirmDelete = async () => {
     if (!deletingExercise) return;
+    const targetEx = deletingExercise;
     try {
       const token = localStorage.getItem('fitsense_admin_token');
-      await axios.delete(`${BACKEND_URL}/admin/exercises/${deletingExercise.id}`, {
-        params: { name: deletingExercise.name },
+      const slug = getExerciseSlug(targetEx.name);
+      const key = normalizeExerciseKey(targetEx.name);
+      const exIdStr = String(targetEx.id);
+
+      // 1. Permanently delete exercise record from PostgreSQL Database
+      await axios.delete(`${BACKEND_URL}/admin/exercises/${targetEx.id}`, {
+        params: { name: targetEx.name },
         headers: { Authorization: `Bearer ${token}` },
       });
 
-      const targetKey = normalizeExerciseKey(deletingExercise.name);
+      // 2. Cascade delete datasets on backend and AI engine (Cloudinary + disk + persistence)
+      Promise.allSettled([
+        axios.delete(`${BACKEND_URL}/admin/exercises/${targetEx.id}/datasets`, {
+          params: { name: targetEx.name },
+          headers: { Authorization: `Bearer ${token}` },
+          timeout: 35000,
+        }),
+        axios.delete(`${AI_ENGINE_URL}/dataset/exercise_datasets`, {
+          params: { exercise_id: slug, exercise_name: targetEx.name },
+          timeout: 35000,
+        }),
+        axios.delete(`${AI_ENGINE_URL}/dataset/reference_video`, {
+          params: { exercise_id: slug },
+          timeout: 35000,
+        }),
+      ]).catch((e) => console.warn('Background dataset cleanup note:', e));
+
+      // 3. Immediately purge all local storage datasets for the deleted exercise
+      try {
+        const localRaw = localStorage.getItem('fitsense_uploaded_datasets');
+        if (localRaw) {
+          const parsed = JSON.parse(localRaw);
+          if (Array.isArray(parsed)) {
+            const filtered = parsed.filter((item: any) => {
+              const itemExId = String(item.exerciseId || '');
+              const itemExName = String(item.exerciseName || '');
+              const itemNorm = normalizeExerciseKey(itemExName);
+              const itemSlug = getExerciseSlug(itemExName);
+
+              const isMatch =
+                itemExId === exIdStr ||
+                normalizeExerciseKey(itemExId) === key ||
+                getExerciseSlug(itemExId) === slug ||
+                itemNorm === key ||
+                itemSlug === slug;
+
+              return !isMatch;
+            });
+            localStorage.setItem('fitsense_uploaded_datasets', JSON.stringify(filtered));
+          }
+        }
+      } catch {}
+
+      // 4. Record deleted exercise in fitsense_deleted_exercises to ensure instant UI sync across all tabs
+      try {
+        const delStored = JSON.parse(localStorage.getItem('fitsense_deleted_exercises') || '[]');
+        const updatedDel = Array.from(new Set([...delStored, exIdStr, slug, key, normalizeExerciseKey(exIdStr)]));
+        localStorage.setItem('fitsense_deleted_exercises', JSON.stringify(updatedDel));
+      } catch {}
+
+      // 5. Clean up cached dataset counts
+      setDatasetCountMap((prev) => {
+        const next = { ...prev };
+        delete next[slug];
+        delete next[key];
+        delete next[exIdStr];
+        try {
+          localStorage.setItem('fitsense_cached_dataset_counts', JSON.stringify(next));
+        } catch {}
+        return next;
+      });
+
+      // 6. Clean up reference video
+      setReferenceVideos((prev) => {
+        const next = { ...prev };
+        delete next[slug];
+        delete next[key];
+        delete next[exIdStr];
+        try {
+          localStorage.setItem('fitsense_reference_videos', JSON.stringify(next));
+        } catch {}
+        return next;
+      });
+
+      // 7. Update local exercises state
       setExercises((prev) =>
         prev.filter(
           (e) =>
-            e.id !== deletingExercise.id &&
-            normalizeExerciseKey(e.name) !== targetKey
+            e.id !== targetEx.id &&
+            normalizeExerciseKey(e.name) !== key
         )
       );
-      setToastMessage(`Exercise "${deletingExercise.name}" removed from database & library.`);
+
+      // 8. Dispatch events so Datasets page updates immediately without stale counts
+      window.dispatchEvent(
+        new CustomEvent('fitsense_exercise_deleted', {
+          detail: { id: targetEx.id, name: targetEx.name, slug, key },
+        })
+      );
+      window.dispatchEvent(new CustomEvent('fitsense_datasets_updated'));
+
+      setToastMessage(`Exercise "${targetEx.name}" and its datasets removed.`);
       setDeletingExercise(null);
     } catch (err: any) {
       alert('Failed to delete exercise.');

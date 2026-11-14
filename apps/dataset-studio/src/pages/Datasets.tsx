@@ -926,11 +926,76 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
       const userUploadsPool: DatasetItem[] = [];
       const userPoolFingerprints = new Set<string>();
 
+      // Active exercise lookup set & deleted exercises cache to prevent orphaned datasets
+      const deletedExercisesSet = new Set<string>();
+      try {
+        const rawDelEx = localStorage.getItem('fitsense_deleted_exercises');
+        if (rawDelEx) {
+          JSON.parse(rawDelEx).forEach((k: string) => {
+            deletedExercisesSet.add(String(k).toLowerCase());
+            deletedExercisesSet.add(normalizeExerciseKey(k));
+            deletedExercisesSet.add(getExerciseSlug(k));
+          });
+        }
+      } catch {}
+
+      const activeExerciseKeys = new Set<string>();
+      loadedExercises.forEach((e) => {
+        const eId = String(e.id).toLowerCase();
+        const eName = String(e.name || '');
+        activeExerciseKeys.add(eId);
+        activeExerciseKeys.add(normalizeExerciseKey(eId));
+        activeExerciseKeys.add(normalizeExerciseKey(eName));
+        activeExerciseKeys.add(getExerciseSlug(eName));
+        activeExerciseKeys.add(getExerciseSlug(eId));
+      });
+
+      const isExerciseActive = (exId?: string | number, exName?: string): boolean => {
+        const idStr = String(exId || '').toLowerCase().trim();
+        const nameStr = String(exName || '').trim();
+        const idNorm = normalizeExerciseKey(idStr);
+        const nameNorm = normalizeExerciseKey(nameStr);
+        const idSlug = getExerciseSlug(idStr);
+        const nameSlug = getExerciseSlug(nameStr);
+
+        if (
+          (idStr && deletedExercisesSet.has(idStr)) ||
+          (idNorm && deletedExercisesSet.has(idNorm)) ||
+          (idSlug && deletedExercisesSet.has(idSlug)) ||
+          (nameNorm && deletedExercisesSet.has(nameNorm)) ||
+          (nameSlug && deletedExercisesSet.has(nameSlug))
+        ) {
+          return false;
+        }
+
+        return Boolean(
+          (idStr && activeExerciseKeys.has(idStr)) ||
+          (idNorm && activeExerciseKeys.has(idNorm)) ||
+          (idSlug && activeExerciseKeys.has(idSlug)) ||
+          (nameNorm && activeExerciseKeys.has(nameNorm)) ||
+          (nameSlug && activeExerciseKeys.has(nameSlug))
+        );
+      };
+
+      // Clean local storage so datasets of removed exercises are permanently purged
+      const cleanStored = storedDatasets.filter((d) => isExerciseActive(d.exerciseId, d.exerciseName));
+      if (cleanStored.length !== storedDatasets.length) {
+        storedDatasets = cleanStored;
+        try {
+          localStorage.setItem('fitsense_uploaded_datasets', JSON.stringify(storedDatasets));
+        } catch {}
+      }
+
       const addToPool = (item: any) => {
         const remapped = remapLegacyDatasetFields(item);
         const exId = String(remapped.exerciseId || '').toLowerCase();
         const exName = remapped.exerciseName;
         const itemName = remapped.name;
+
+        // Skip datasets belonging to removed or inactive exercises
+        if (!isExerciseActive(exId, exName)) {
+          return;
+        }
 
         const normPoolEx = normalizeExerciseKey(exName || exId);
         const matchedPoolEx = loadedExercises.find(
@@ -979,7 +1044,13 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
         const cloudRes = await axios.get(`${AI_ENGINE_URL}/dataset/list`, { timeout: 45000 });
         if (cloudRes.data.status === 'success' && Array.isArray(cloudRes.data.videos)) {
           const cloudVideos = cloudRes.data.videos;
-          cloudDatasets = cloudVideos.map((v: any, idx: number) => {
+          cloudDatasets = cloudVideos
+            .filter((v: any) => {
+              const rawVidExId = String(v.exercise_id || '').toLowerCase();
+              const vidExId = LEGACY_DATASET_EXERCISE_REMAP[rawVidExId]?.id || rawVidExId;
+              return isExerciseActive(vidExId);
+            })
+            .map((v: any, idx: number) => {
             const rawVidExId = String(v.exercise_id || '').toLowerCase();
             const vidExId = LEGACY_DATASET_EXERCISE_REMAP[rawVidExId]?.id || rawVidExId;
 
@@ -1038,6 +1109,9 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
 
       const addSingle = (item: DatasetItem) => {
         const normalizedItem = remapLegacyDatasetFields(item);
+        if (!isExerciseActive(normalizedItem.exerciseId, normalizedItem.exerciseName)) {
+          return;
+        }
 
         const fp = getVideoFingerprint(normalizedItem);
         const pubId = extractCloudinaryPublicId(normalizedItem);
@@ -1094,11 +1168,56 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
       }
     };
 
+    const handleExerciseDeleted = (ev: Event) => {
+      const detail = (ev as CustomEvent).detail;
+      if (detail) {
+        const delId = String(detail.id || '').toLowerCase();
+        const delName = detail.name || '';
+        const delSlug = detail.slug || getExerciseSlug(delName);
+        const delKey = detail.key || normalizeExerciseKey(delName);
+
+        setDatasets((prev) =>
+          prev.filter((d) => {
+            const dExId = String(d.exerciseId || '').toLowerCase();
+            const dExName = String(d.exerciseName || '');
+            const dNorm = normalizeExerciseKey(dExName);
+            const dSlug = getExerciseSlug(dExName);
+
+            const isMatch =
+              dExId === delId ||
+              dExId === delSlug ||
+              dNorm === delKey ||
+              dSlug === delSlug ||
+              normalizeExerciseKey(dExId) === delKey;
+
+            return !isMatch;
+          })
+        );
+
+        setExercises((prev) =>
+          prev.filter(
+            (e) =>
+              String(e.id).toLowerCase() !== delId &&
+              normalizeExerciseKey(e.name) !== delKey &&
+              getExerciseSlug(e.name) !== delSlug
+          )
+        );
+      }
+    };
+
+    const handleDatasetsUpdated = () => {
+      fetchData();
+    };
+
     window.addEventListener('fitsense_ref_video_updated', handleRefVideoUpdated);
     window.addEventListener('fitsense_ref_video_removed', handleRefVideoRemoved);
+    window.addEventListener('fitsense_exercise_deleted', handleExerciseDeleted);
+    window.addEventListener('fitsense_datasets_updated', handleDatasetsUpdated);
     return () => {
       window.removeEventListener('fitsense_ref_video_updated', handleRefVideoUpdated);
       window.removeEventListener('fitsense_ref_video_removed', handleRefVideoRemoved);
+      window.removeEventListener('fitsense_exercise_deleted', handleExerciseDeleted);
+      window.removeEventListener('fitsense_datasets_updated', handleDatasetsUpdated);
     };
   }, []);
 

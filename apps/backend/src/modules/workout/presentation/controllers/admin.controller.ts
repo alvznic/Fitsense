@@ -25,6 +25,24 @@ export function normalizeExerciseKey(str: string | number = ''): string {
     .replace(/([^s])s$/, '$1');
 }
 
+export function getExerciseSlug(name: string | number = ''): string {
+  const normForSlug = normalizeExerciseKey(name);
+  if (
+    normForSlug === 'dip' ||
+    normForSlug === 'dips' ||
+    (normForSlug.includes('tricep') && normForSlug.includes('dip')) ||
+    normForSlug.includes('chairbench') ||
+    normForSlug.includes('sturdychair')
+  ) {
+    return 'triceps_dips';
+  }
+  return String(name)
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+}
+
 const EXERCISE_ALIASES: Record<string, string> = {
   lateralraise: 'Dumbbell Lateral Raises',
   lateralraises: 'Dumbbell Lateral Raises',
@@ -432,15 +450,34 @@ export class AdminController {
     }
   }
 
-  private static isDatasetDeleted(id: string, exerciseId?: string | number): boolean {
+  private static isDatasetDeleted(id: string, exerciseId?: string | number, exerciseName?: string): boolean {
     AdminController.loadPersistence();
-    if (AdminController.deletedDatasetIds.has(String(id))) return true;
-    if (exerciseId) {
-      const exStr = String(exerciseId);
-      if (AdminController.deletedDatasetIds.has(exStr)) return true;
-      if (AdminController.deletedDatasetIds.has(normalizeExerciseKey(exStr))) return true;
-      if (AdminController.deletedDatasetIds.has(`synced-${exStr}`)) return true;
-    }
+    const idStr = String(id || '');
+    if (AdminController.deletedDatasetIds.has(idStr)) return true;
+
+    const checkKey = (val?: string | number) => {
+      if (!val) return false;
+      const s = String(val).trim();
+      if (!s) return false;
+      const norm = normalizeExerciseKey(s);
+      const slug = getExerciseSlug(s);
+      return (
+        AdminController.deletedDatasetIds.has(s) ||
+        AdminController.deletedDatasetIds.has(norm) ||
+        AdminController.deletedDatasetIds.has(slug) ||
+        AdminController.deletedDatasetIds.has(`synced-${s}`) ||
+        AdminController.deletedDatasetIds.has(`synced-${slug}`) ||
+        AdminController.deletedDatasetIds.has(`cloud-${s}`) ||
+        AdminController.deletedDatasetIds.has(`cloud-${slug}`) ||
+        AdminController.deletedExerciseKeys.has(s) ||
+        AdminController.deletedExerciseKeys.has(norm) ||
+        AdminController.deletedExerciseKeys.has(slug)
+      );
+    };
+
+    if (checkKey(exerciseId)) return true;
+    if (checkKey(exerciseName)) return true;
+
     return false;
   }
 
@@ -1958,6 +1995,7 @@ export class AdminController {
     const allDatasets = [...scanned, ...uploaded];
     const datasetCountMap: Record<string, number> = {};
     allDatasets.forEach((d) => {
+      if (AdminController.isDatasetDeleted(d.id, d.exerciseId, d.exerciseName)) return;
       const canonical = getCanonicalExerciseName(d.exerciseName || d.exerciseId);
       if (canonical) {
         datasetCountMap[canonical] = (datasetCountMap[canonical] || 0) + (d.samples?.length || 1);
@@ -2512,17 +2550,73 @@ export class AdminController {
     const canonicalName = getCanonicalExerciseName(targetName);
     const key = normalizeExerciseKey(canonicalName);
     const rawKey = normalizeExerciseKey(idStr);
+    const targetSlug = getExerciseSlug(targetName);
+    const canonicalSlug = getExerciseSlug(canonicalName);
 
-    AdminController.deletedExerciseKeys.add(key);
-    AdminController.deletedExerciseKeys.add(rawKey);
-    AdminController.deletedExerciseKeys.add(String(idStr));
-    if (targetName) {
-      AdminController.deletedExerciseKeys.add(normalizeExerciseKey(targetName));
-    }
+    const exKeys = new Set<string>([
+      key,
+      rawKey,
+      String(idStr),
+      normalizeExerciseKey(targetName),
+      targetSlug,
+      canonicalSlug,
+    ]);
+    if (parsedId !== null) exKeys.add(String(parsedId));
+
+    exKeys.forEach((k) => {
+      AdminController.deletedExerciseKeys.add(k);
+      AdminController.deletedDatasetIds.add(k);
+      AdminController.deletedDatasetIds.add(`synced-${k}`);
+      AdminController.deletedDatasetIds.add(`cloud-${k}`);
+    });
 
     AdminController.customExercises = AdminController.customExercises.filter(
-      (c) => normalizeExerciseKey(c.name) !== key && String(c.id) !== String(idStr) && (parsedId === null || Number(c.id) !== parsedId)
+      (c) =>
+        normalizeExerciseKey(c.name) !== key &&
+        String(c.id) !== String(idStr) &&
+        (parsedId === null || Number(c.id) !== parsedId) &&
+        !exKeys.has(normalizeExerciseKey(c.name))
     );
+
+    // Cascade delete in-memory datasets and track deleted dataset IDs for removed exercise
+    const remainingDatasets: typeof AdminController.inMemoryDatasets = [];
+    AdminController.inMemoryDatasets.forEach((d) => {
+      const dId = String(d.id || '');
+      const dExId = String(d.exerciseId || '');
+      const dExName = String(d.exerciseName || '');
+      const dExNorm = normalizeExerciseKey(dExName);
+      const dExSlug = getExerciseSlug(dExName);
+
+      const isMatch =
+        exKeys.has(dExId) ||
+        exKeys.has(normalizeExerciseKey(dExId)) ||
+        exKeys.has(getExerciseSlug(dExId)) ||
+        exKeys.has(dExNorm) ||
+        exKeys.has(dExSlug);
+
+      if (isMatch) {
+        AdminController.deletedDatasetIds.add(dId);
+        d.samples?.forEach((s) => {
+          if (s.id) AdminController.deletedDatasetIds.add(String(s.id));
+          if (s.url) {
+            const fname = s.url.split('?')[0].split('#')[0].split('/').pop();
+            if (fname) {
+              AdminController.deletedDatasetIds.add(fname);
+              AdminController.deletedDatasetIds.add(fname.replace(/\.[^/.]+$/, ''));
+            }
+          }
+        });
+      } else {
+        remainingDatasets.push(d);
+      }
+    });
+    AdminController.inMemoryDatasets = remainingDatasets;
+
+    exKeys.forEach((k) => {
+      delete AdminController.referenceVideos[k];
+      delete AdminController.exerciseImages[k];
+    });
+
     AdminController.savePersistence();
 
     const nameOrFilters = [canonicalName, targetName]
@@ -2547,8 +2641,68 @@ export class AdminController {
     return {
       success: true,
       deletedCount: dbDeletedCount,
-      message: `Exercise "${canonicalName || targetName}" permanently deleted from database and Admin library.`,
+      message: `Exercise "${canonicalName || targetName}" permanently deleted from database, Admin library, and datasets.`,
     };
+  }
+
+  // ── DELETE /admin/exercises/:id/datasets ─────────────────────────────────────
+  @Delete('exercises/:id/datasets')
+  async deleteExerciseDatasets(
+    @Request() req: any,
+    @Param('id') idStr: string,
+    @Query('name') nameParam?: string,
+  ) {
+    await this.assertAdmin(req);
+    AdminController.loadPersistence();
+    const parsedId = parseNumericExerciseId(idStr);
+    const targetName = nameParam?.trim() || idStr;
+    const canonicalName = getCanonicalExerciseName(targetName);
+    const key = normalizeExerciseKey(canonicalName);
+    const rawKey = normalizeExerciseKey(idStr);
+    const targetSlug = getExerciseSlug(targetName);
+    const canonicalSlug = getExerciseSlug(canonicalName);
+
+    const exKeys = new Set<string>([
+      key,
+      rawKey,
+      String(idStr),
+      normalizeExerciseKey(targetName),
+      targetSlug,
+      canonicalSlug,
+    ]);
+    if (parsedId !== null) exKeys.add(String(parsedId));
+
+    exKeys.forEach((k) => {
+      AdminController.deletedDatasetIds.add(k);
+      AdminController.deletedDatasetIds.add(`synced-${k}`);
+      AdminController.deletedDatasetIds.add(`cloud-${k}`);
+    });
+
+    let removedCount = 0;
+    AdminController.inMemoryDatasets = AdminController.inMemoryDatasets.filter((d) => {
+      const dId = String(d.id || '');
+      const dExId = String(d.exerciseId || '');
+      const dExName = String(d.exerciseName || '');
+      const isMatch =
+        exKeys.has(dExId) ||
+        exKeys.has(normalizeExerciseKey(dExId)) ||
+        exKeys.has(getExerciseSlug(dExId)) ||
+        exKeys.has(normalizeExerciseKey(dExName)) ||
+        exKeys.has(getExerciseSlug(dExName));
+
+      if (isMatch) {
+        removedCount++;
+        AdminController.deletedDatasetIds.add(dId);
+        d.samples?.forEach((s) => {
+          if (s.id) AdminController.deletedDatasetIds.add(String(s.id));
+        });
+        return false;
+      }
+      return true;
+    });
+
+    AdminController.savePersistence();
+    return { success: true, removedCount, message: `Datasets for exercise removed.` };
   }
 
   // ── GET /admin/datasets ───────────────────────────────────────────────────────
@@ -2559,15 +2713,54 @@ export class AdminController {
     const scanned = AdminController.scanSyncedDatasets();
     const uploaded = AdminController.inMemoryDatasets;
 
+    // Get current active exercises in DB and custom exercises
+    const dbExercises: Array<{ id: number | string; name: string }> = await this.prisma.exercise
+      .findMany({ select: { id: true, name: true } })
+      .catch(() => [] as any);
+    const activeExerciseKeys = new Set<string>();
+    dbExercises.forEach((e) => {
+      const eName = String(e.name || '');
+      activeExerciseKeys.add(String(e.id));
+      activeExerciseKeys.add(normalizeExerciseKey(eName));
+      activeExerciseKeys.add(getExerciseSlug(eName));
+    });
+    AdminController.customExercises.forEach((c) => {
+      const cName = String(c.name || '');
+      if (
+        !AdminController.deletedExerciseKeys.has(normalizeExerciseKey(cName)) &&
+        !AdminController.deletedExerciseKeys.has(String(c.id))
+      ) {
+        activeExerciseKeys.add(String(c.id));
+        activeExerciseKeys.add(normalizeExerciseKey(cName));
+        activeExerciseKeys.add(getExerciseSlug(cName));
+      }
+    });
+
+    const isDatasetActive = (d: any) => {
+      if (AdminController.isDatasetDeleted(d.id, d.exerciseId, d.exerciseName)) {
+        return false;
+      }
+      const exIdStr = String(d.exerciseId || '');
+      const exNameStr = String(d.exerciseName || '');
+      const matchesActive =
+        activeExerciseKeys.has(exIdStr) ||
+        activeExerciseKeys.has(normalizeExerciseKey(exIdStr)) ||
+        activeExerciseKeys.has(getExerciseSlug(exIdStr)) ||
+        activeExerciseKeys.has(normalizeExerciseKey(exNameStr)) ||
+        activeExerciseKeys.has(getExerciseSlug(exNameStr));
+
+      return matchesActive;
+    };
+
     // Merge: uploaded ones take precedence over scanned ones with same ID
     const map = new Map<string, any>();
     uploaded.forEach((d) => {
-      if (!AdminController.isDatasetDeleted(d.id, d.exerciseId)) {
+      if (isDatasetActive(d)) {
         map.set(d.id, d);
       }
     });
     scanned.forEach((d) => {
-      if (!AdminController.isDatasetDeleted(d.id, d.exerciseId) && !map.has(d.id)) {
+      if (isDatasetActive(d) && !map.has(d.id)) {
         map.set(d.id, d);
       }
     });
