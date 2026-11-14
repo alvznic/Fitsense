@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, Logger } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Logger } from '@nestjs/common';
 import axios from 'axios';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -1302,6 +1302,14 @@ export class SubscriptionService {
 
   async updateCustomerSubscriptionByAdmin(customerId: number, dto: UpdateSubscriptionStatusDto) {
     this.loadPersistence();
+    const requestedStatus = String(dto.subscriptionStatus || '').toUpperCase();
+    const requestedTier = String(dto.subscriptionTier || '').toUpperCase();
+    if (requestedStatus === 'CANCELLED' || requestedTier === 'NONE') {
+      throw new ForbiddenException(
+        'Administrators cannot cancel customer subscriptions. Only customers may cancel their own plan; admins may process refunds.',
+      );
+    }
+
     const customer = await this.prisma.customers.findUnique({
       where: { id: customerId },
     });
@@ -1330,16 +1338,12 @@ export class SubscriptionService {
         updateData.subscriptionEndDate = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
         updateData.isSubscribed = true;
         updateData.subscriptionStatus = dto.subscriptionStatus || 'ACTIVE';
-      } else if (dto.subscriptionTier === 'NONE') {
-        updateData.isSubscribed = false;
-        updateData.subscriptionEndDate = now;
-        updateData.subscriptionStatus = dto.subscriptionStatus || 'EXPIRED';
       }
     }
 
     if (dto.subscriptionStatus) {
       updateData.subscriptionStatus = dto.subscriptionStatus;
-      if (dto.subscriptionStatus === 'CANCELLED' || dto.subscriptionStatus === 'REFUNDED' || dto.subscriptionStatus === 'EXPIRED') {
+      if (dto.subscriptionStatus === 'REFUNDED' || dto.subscriptionStatus === 'EXPIRED') {
         updateData.isSubscribed = false;
       }
       if (dto.subscriptionStatus === 'REFUNDED') {

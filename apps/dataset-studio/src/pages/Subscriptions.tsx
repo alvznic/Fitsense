@@ -89,11 +89,6 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
   const [search, setSearch] = useState('');
   const [filterTab, setFilterTab] = useState<'all' | 'trial' | 'monthly' | 'yearly' | 'cancelled' | 'refunded' | 'expired'>('all');
 
-  // Admin Cancel Modal
-  const [cancelTarget, setCancelTarget] = useState<SubscriberItem | null>(null);
-  const [cancelImmediate, setCancelImmediate] = useState(false);
-  const [cancelBusy, setCancelBusy] = useState(false);
-
   // Admin Issue / Approve Refund Modal
   const [refundTarget, setRefundTarget] = useState<{ subscriber: SubscriberItem; existingRequest?: RefundRequestItem } | null>(null);
   const [refundAmountPhp, setRefundAmountPhp] = useState('');
@@ -108,17 +103,16 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
   const [declineBusy, setDeclineBusy] = useState(false);
 
   useEffect(() => {
-    if (!cancelTarget && !refundTarget && !declineTarget) return;
+    if (!refundTarget && !declineTarget) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (!cancelBusy) setCancelTarget(null);
         if (!refundBusy) setRefundTarget(null);
         if (!declineBusy) setDeclineTarget(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [cancelTarget, refundTarget, declineTarget, cancelBusy, refundBusy, declineBusy]);
+  }, [refundTarget, declineTarget, refundBusy, declineBusy]);
 
   const fetchSubscriptions = async () => {
     setLoading(true);
@@ -329,51 +323,6 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
     setRefundNotes(existingRequest?.notes || '');
     setRefundPaymentId(existingRequest?.paymongoPaymentId || sub.lastPaymentId || '');
     setRefundTarget({ subscriber: sub, existingRequest });
-  };
-
-  const handleConfirmAdminCancel = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!cancelTarget) return;
-    setCancelBusy(true);
-    setActionError(null);
-    setActionNotice(null);
-
-    try {
-      const token = localStorage.getItem('fitsense_admin_token');
-      const payload: any = {
-        subscriptionStatus: 'CANCELLED',
-      };
-      if (cancelImmediate) {
-        payload.subscriptionTier = 'NONE';
-      }
-      await axios.patch(
-        `${activeBackendUrl}/subscription/admin/users/${cancelTarget.id}`,
-        payload,
-        {
-          headers: { Authorization: `Bearer ${token}`, 'Bypass-Tunnel-Reminder': 'true' },
-          timeout: 20000,
-        }
-      );
-
-      syncLocalCacheStatus(
-        cancelTarget,
-        cancelImmediate ? 'NONE' : cancelTarget.subscriptionTier,
-        'CANCELLED',
-        cancelImmediate ? 0 : cancelTarget.daysRemaining
-      );
-      setActionNotice(
-        cancelImmediate
-          ? `Subscription for ${cancelTarget.name} cancelled and access ended immediately.`
-          : `Auto-renewal cancelled for ${cancelTarget.name}.`
-      );
-      setCancelTarget(null);
-      await fetchSubscriptions();
-    } catch (err: any) {
-      const msg = err.response?.data?.message || err.message || 'Failed to cancel subscription';
-      setActionError(Array.isArray(msg) ? msg.join(', ') : msg);
-    } finally {
-      setCancelBusy(false);
-    }
   };
 
   const handleConfirmAdminRefund = async (e: React.FormEvent) => {
@@ -924,7 +873,6 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
                   const pendingReq = refundRequests.find(
                     (r) => r.customerId === sub.id && r.status === 'PENDING'
                   );
-                  const canCancel = sub.subscriptionStatus === 'ACTIVE' || sub.subscriptionStatus === 'TRIALING';
                   const canRefund = !isRefunded && (Boolean(sub.refundEligible) || isMonthly || isYearly);
 
                   return (
@@ -1014,7 +962,7 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
                       {/* Row Actions */}
                       <td className="py-3.5 px-4 text-right">
                         <div className="inline-flex items-center justify-end gap-2">
-                          {canRefund && (
+                          {canRefund ? (
                             <button
                               type="button"
                               onClick={() => openIssueRefundModal(sub, pendingReq)}
@@ -1023,22 +971,7 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
                               <RotateCcw className="w-3 h-3" />
                               <span>{pendingReq ? 'Review Refund' : 'Refund'}</span>
                             </button>
-                          )}
-                          {canCancel && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setActionError(null);
-                                setCancelImmediate(false);
-                                setCancelTarget(sub);
-                              }}
-                              className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-800 font-semibold border border-rose-200 transition-colors cursor-pointer"
-                            >
-                              <Ban className="w-3 h-3" />
-                              <span>Cancel</span>
-                            </button>
-                          )}
-                          {!canRefund && !canCancel && (
+                          ) : (
                             <span className="text-[11px] text-zinc-400">No actions</span>
                           )}
                         </div>
@@ -1051,94 +984,6 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
           </div>
         )}
       </div>
-
-      {/* Admin Cancel Subscription Modal */}
-      {cancelTarget && (
-        <div
-          className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="admin-cancel-title"
-          onClick={() => !cancelBusy && setCancelTarget(null)}
-        >
-          <div
-            className="bg-white rounded-2xl border border-zinc-200 shadow-2xl max-w-md w-full overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="px-6 py-4 border-b border-zinc-100 flex items-center justify-between">
-              <div>
-                <h3 id="admin-cancel-title" className="text-base font-bold text-zinc-900">
-                  Cancel Subscriber Plan
-                </h3>
-                <p className="text-xs text-zinc-600 mt-0.5">
-                  {cancelTarget.name} ({cancelTarget.email})
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Close cancel modal"
-                disabled={cancelBusy}
-                onClick={() => setCancelTarget(null)}
-                className="p-2 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <form onSubmit={handleConfirmAdminCancel} className="p-6 space-y-4">
-              <div className="space-y-2">
-                <label className="flex items-start gap-2.5 p-3 rounded-xl border border-zinc-200 bg-zinc-50 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="adminCancelMode"
-                    checked={!cancelImmediate}
-                    onChange={() => setCancelImmediate(false)}
-                    className="mt-0.5 accent-[#8B0000]"
-                  />
-                  <span className="text-xs text-zinc-800">
-                    <strong className="block font-bold">Stop renewal at period end</strong>
-                    <span className="text-[11px] text-zinc-600">
-                      Marks plan Cancelled while keeping remaining {cancelTarget.daysRemaining} days active.
-                    </span>
-                  </span>
-                </label>
-                <label className="flex items-start gap-2.5 p-3 rounded-xl border border-zinc-200 bg-zinc-50 cursor-pointer">
-                  <input
-                    type="radio"
-                    name="adminCancelMode"
-                    checked={cancelImmediate}
-                    onChange={() => setCancelImmediate(true)}
-                    className="mt-0.5 accent-[#8B0000]"
-                  />
-                  <span className="text-xs text-zinc-800">
-                    <strong className="block font-bold">Revoke immediately</strong>
-                    <span className="text-[11px] text-zinc-600">
-                      Clears paid tier and immediately ends full access.
-                    </span>
-                  </span>
-                </label>
-              </div>
-              <div className="flex items-center justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  disabled={cancelBusy}
-                  onClick={() => setCancelTarget(null)}
-                  className="min-h-[40px] px-4 py-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-bold cursor-pointer"
-                >
-                  Close
-                </button>
-                <button
-                  type="submit"
-                  disabled={cancelBusy}
-                  className="min-h-[40px] px-4 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold inline-flex items-center gap-2 cursor-pointer disabled:opacity-60"
-                >
-                  {cancelBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Ban className="w-3.5 h-3.5" />}
-                  <span>{cancelBusy ? 'Cancelling...' : 'Confirm Cancellation'}</span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
 
       {/* Admin Issue / Approve PayMongo Refund Modal */}
       {refundTarget && (

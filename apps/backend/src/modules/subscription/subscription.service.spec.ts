@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import axios from 'axios';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { SubscriptionService } from './subscription.service';
 
 jest.mock('axios');
@@ -247,6 +247,19 @@ describe('SubscriptionService (Cancellation & Refund)', () => {
 
     await expect(service.processAdminRefund(101, {})).rejects.toThrow(BadRequestException);
     expect(customerRecord.subscriptionStatus).toBe('ACTIVE');
+  });
+
+  it('prevents admins from cancelling customer subscriptions via admin update', async () => {
+    await expect(
+      service.updateCustomerSubscriptionByAdmin(101, { subscriptionStatus: 'CANCELLED' }),
+    ).rejects.toThrow(ForbiddenException);
+
+    await expect(
+      service.updateCustomerSubscriptionByAdmin(101, { subscriptionTier: 'NONE' }),
+    ).rejects.toThrow(ForbiddenException);
+
+    expect(customerRecord.subscriptionStatus).toBe('ACTIVE');
+    expect(customerRecord.subscriptionTier).toBe('MONTHLY');
   });
 });
 
