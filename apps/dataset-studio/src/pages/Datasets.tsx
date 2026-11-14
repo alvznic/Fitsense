@@ -462,7 +462,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
       }
       const saved = localStorage.getItem('fitsense_admin_selected_exercise');
       if (saved) return saved;
-    } catch {}
+    } catch { }
     return 'all';
   });
   const [categoryFilter, setCategoryFilter] = useState('All');
@@ -504,7 +504,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
     try {
       const cached = localStorage.getItem('fitsense_reference_videos');
       if (cached) return JSON.parse(cached);
-    } catch {}
+    } catch { }
     return {};
   });
   const [isSettingReference, setIsSettingReference] = useState<string | null>(null);
@@ -620,7 +620,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
       const stored = JSON.parse(localStorage.getItem('fitsense_reference_videos') || '{}');
       targetKeys.forEach((k) => { stored[k] = updatedEntry; });
       localStorage.setItem('fitsense_reference_videos', JSON.stringify(stored));
-    } catch {}
+    } catch { }
 
     window.dispatchEvent(new CustomEvent('fitsense_ref_video_updated', {
       detail: { keys: targetKeys, entry: updatedEntry }
@@ -686,7 +686,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
       const stored = JSON.parse(localStorage.getItem('fitsense_reference_videos') || '{}');
       targetKeys.forEach((k) => { delete stored[k]; });
       localStorage.setItem('fitsense_reference_videos', JSON.stringify(stored));
-    } catch {}
+    } catch { }
 
     window.dispatchEvent(new CustomEvent('fitsense_ref_video_removed', {
       detail: { keys: targetKeys }
@@ -739,7 +739,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
           const exMap = new Map<string, ExerciseItem>();
           try {
             localStorage.removeItem('fitsense_deleted_exercises');
-          } catch {}
+          } catch { }
 
           const usedIds = new Set<string>();
           res.data.forEach((e: any) => {
@@ -803,7 +803,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
       try {
         const cached = localStorage.getItem('fitsense_reference_videos');
         if (cached) loadedRefVideos = JSON.parse(cached);
-      } catch {}
+      } catch { }
 
       try {
         const aiRefRes = await axios.get(`${AI_ENGINE_URL}/dataset/reference_videos`, { timeout: 15000 });
@@ -821,7 +821,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
             }
           });
         }
-      } catch {}
+      } catch { }
       try {
         const backendRefRes = await axios.get(`${BACKEND_URL}/admin/exercises/reference-videos`, {
           headers: { Authorization: `Bearer ${token}` },
@@ -841,13 +841,13 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
             }
           });
         }
-      } catch {}
+      } catch { }
 
       if (Object.keys(loadedRefVideos).length > 0) {
         setReferenceVideos((prev) => ({ ...loadedRefVideos, ...prev }));
         try {
           localStorage.setItem('fitsense_reference_videos', JSON.stringify(loadedRefVideos));
-        } catch {}
+        } catch { }
       }
 
       // 2. Load Local Storage Persisted Datasets (guaranteed instant restore)
@@ -917,7 +917,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
             storedDatasets = pruned;
             try {
               localStorage.setItem('fitsense_uploaded_datasets', JSON.stringify(storedDatasets));
-            } catch {}
+            } catch { }
           }
         }
       } catch { /* backend offline or in fallback */ }
@@ -937,7 +937,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
             deletedExercisesSet.add(getExerciseSlug(k));
           });
         }
-      } catch {}
+      } catch { }
 
       const activeExerciseKeys = new Set<string>();
       loadedExercises.forEach((e) => {
@@ -983,7 +983,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
         storedDatasets = cleanStored;
         try {
           localStorage.setItem('fitsense_uploaded_datasets', JSON.stringify(storedDatasets));
-        } catch {}
+        } catch { }
       }
 
       const addToPool = (item: any) => {
@@ -1051,46 +1051,46 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
               return isExerciseActive(vidExId);
             })
             .map((v: any, idx: number) => {
-            const rawVidExId = String(v.exercise_id || '').toLowerCase();
-            const vidExId = LEGACY_DATASET_EXERCISE_REMAP[rawVidExId]?.id || rawVidExId;
+              const rawVidExId = String(v.exercise_id || '').toLowerCase();
+              const vidExId = LEGACY_DATASET_EXERCISE_REMAP[rawVidExId]?.id || rawVidExId;
 
-            const normVidEx = normalizeExerciseKey(vidExId);
-            const matchedEx = loadedExercises.find((e) => {
-              return (
-                String(e.id).toLowerCase() === vidExId ||
-                normalizeExerciseKey(e.id) === normVidEx ||
-                normalizeExerciseKey(e.name) === normVidEx
-              );
+              const normVidEx = normalizeExerciseKey(vidExId);
+              const matchedEx = loadedExercises.find((e) => {
+                return (
+                  String(e.id).toLowerCase() === vidExId ||
+                  normalizeExerciseKey(e.id) === normVidEx ||
+                  normalizeExerciseKey(e.name) === normVidEx
+                );
+              });
+              const exName = matchedEx
+                ? getCanonicalExerciseName(matchedEx.name)
+                : getCanonicalExerciseName(vidExId.replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase()));
+
+              const exSlug = getExerciseSlug(exName || vidExId);
+              const exId = matchedEx ? String(matchedEx.id) : exSlug;
+              const formLabel = v.label === 'form_violation' ? 'Form Violation' : 'Good Form';
+              const syncedAiStatus = (matchedEx?.aiStatus === 'Untrained' ? 'No Model' : matchedEx?.aiStatus || 'Active') as DatasetItem['aiModelStatus'];
+
+              return {
+                id: `cloud-${v.id || idx}`,
+                exerciseId: exSlug || exId,
+                exerciseName: exName,
+                name: `${exName} (${formLabel}) #${idx + 1}`,
+                category: matchedEx?.category || 'Strength',
+                videoCount: 1,
+                uploadDate: v.created_at || new Date().toISOString(),
+                aiModelStatus: syncedAiStatus,
+                description: `${formLabel} training video execution for ${exName}.`,
+                samples: [
+                  {
+                    id: `s-cloud-${idx}`,
+                    url: v.url?.startsWith('http://') ? v.url.replace('http://', 'https://') : v.url,
+                    label: formLabel,
+                    createdAt: v.created_at ? v.created_at.split('T')[0] : new Date().toISOString().split('T')[0],
+                  },
+                ],
+              };
             });
-            const exName = matchedEx
-              ? getCanonicalExerciseName(matchedEx.name)
-              : getCanonicalExerciseName(vidExId.replace(/_/g, ' ').replace(/\b\w/g, (c: string) => c.toUpperCase()));
-
-            const exSlug = getExerciseSlug(exName || vidExId);
-            const exId = matchedEx ? String(matchedEx.id) : exSlug;
-            const formLabel = v.label === 'form_violation' ? 'Form Violation' : 'Good Form';
-            const syncedAiStatus = (matchedEx?.aiStatus === 'Untrained' ? 'No Model' : matchedEx?.aiStatus || 'Active') as DatasetItem['aiModelStatus'];
-
-            return {
-              id: `cloud-${v.id || idx}`,
-              exerciseId: exSlug || exId,
-              exerciseName: exName,
-              name: `${exName} (${formLabel}) #${idx + 1}`,
-              category: matchedEx?.category || 'Strength',
-              videoCount: 1,
-              uploadDate: v.created_at || new Date().toISOString(),
-              aiModelStatus: syncedAiStatus,
-              description: `${formLabel} training video execution for ${exName}.`,
-              samples: [
-                {
-                  id: `s-cloud-${idx}`,
-                  url: v.url?.startsWith('http://') ? v.url.replace('http://', 'https://') : v.url,
-                  label: formLabel,
-                  createdAt: v.created_at ? v.created_at.split('T')[0] : new Date().toISOString().split('T')[0],
-                },
-              ],
-            };
-          });
         }
       } catch { /* cloud fetch skipped */ }
 
@@ -1105,7 +1105,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
         if (rawDel) {
           JSON.parse(rawDel).forEach((f: string) => deletedDatasetFps.add(f));
         }
-      } catch {}
+      } catch { }
 
       const addSingle = (item: DatasetItem) => {
         const normalizedItem = remapLegacyDatasetFields(item);
@@ -1316,7 +1316,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
         }
         onClearExerciseFilter?.();
       }
-    } catch {}
+    } catch { }
   }, [selectedExerciseId, onClearExerciseFilter]);
 
   // Auto-migrate legacy bicep_curl / lateral_raise / generic selections to specific variants
@@ -2566,10 +2566,10 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                                   selectedUploadEx.category === 'Strength'
                                     ? 'bg-rose-50 text-rose-700 border border-rose-200/60'
                                     : selectedUploadEx.category === 'Bodyweight'
-                                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
-                                    : selectedUploadEx.category === 'Core'
-                                    ? 'bg-amber-50 text-amber-700 border border-amber-200/60'
-                                    : 'bg-blue-50 text-blue-700 border border-blue-200/60'
+                                      ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
+                                      : selectedUploadEx.category === 'Core'
+                                        ? 'bg-amber-50 text-amber-700 border border-amber-200/60'
+                                        : 'bg-blue-50 text-blue-700 border border-blue-200/60'
                                 )}
                               >
                                 {selectedUploadEx.category}
@@ -2592,8 +2592,8 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                                     selectedUploadEx.aiStatus === 'Active'
                                       ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
                                       : selectedUploadEx.aiStatus === 'Training'
-                                      ? 'bg-amber-50 text-amber-700 border border-amber-200/60'
-                                      : 'bg-zinc-100 text-zinc-500'
+                                        ? 'bg-amber-50 text-amber-700 border border-amber-200/60'
+                                        : 'bg-zinc-100 text-zinc-500'
                                   )}
                                 >
                                   ● {selectedUploadEx.aiStatus}
@@ -2674,8 +2674,8 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                           isUploadExDropdownOpen
                             ? 'border-[#8B0000] ring-4 ring-[#8B0000]/10 bg-white shadow-md'
                             : uploadExerciseId
-                            ? 'border-emerald-300 bg-emerald-50/20'
-                            : 'border-zinc-200 hover:border-zinc-300'
+                              ? 'border-emerald-300 bg-emerald-50/20'
+                              : 'border-zinc-200 hover:border-zinc-300'
                         )}
                       />
 
@@ -2826,10 +2826,10 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                                           isSelected
                                             ? 'bg-white/20 text-white'
                                             : ex.aiStatus === 'Active'
-                                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/50'
-                                            : ex.aiStatus === 'Training'
-                                            ? 'bg-amber-50 text-amber-700 border border-amber-200/50'
-                                            : 'bg-zinc-100 text-zinc-500'
+                                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/50'
+                                              : ex.aiStatus === 'Training'
+                                                ? 'bg-amber-50 text-amber-700 border border-amber-200/50'
+                                                : 'bg-zinc-100 text-zinc-500'
                                         )}
                                       >
                                         {ex.aiStatus}
@@ -2983,230 +2983,230 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
         </div>
       )}
 
-{/* ── VIEW DATASET MODAL (Strictly 1 Video Per Modal) ── */ }
-{
-  viewingDataset && (() => {
-    const samples = viewingDataset.samples || [];
-    const totalClips = samples.length;
-    const safeIdx = Math.min(Math.max(0, activeClipIndex), Math.max(0, totalClips - 1));
-    const activeSample = samples[safeIdx] || {
-      id: 's-active',
-      url: '',
-      label: 'Good Form',
-      createdAt: viewingDataset.uploadDate.split('T')[0],
-    };
-    const isViolation = activeSample.label?.toLowerCase().includes('violation');
+      {/* ── VIEW DATASET MODAL (Strictly 1 Video Per Modal) ── */}
+      {
+        viewingDataset && (() => {
+          const samples = viewingDataset.samples || [];
+          const totalClips = samples.length;
+          const safeIdx = Math.min(Math.max(0, activeClipIndex), Math.max(0, totalClips - 1));
+          const activeSample = samples[safeIdx] || {
+            id: 's-active',
+            url: '',
+            label: 'Good Form',
+            createdAt: viewingDataset.uploadDate.split('T')[0],
+          };
+          const isViolation = activeSample.label?.toLowerCase().includes('violation');
 
-    return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs animate-in fade-in duration-150">
-        <div className="bg-white rounded-3xl border border-zinc-200 shadow-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden">
-          {/* Modal Header */}
-          <div className="flex items-start justify-between p-6 pb-4 border-b border-zinc-100 flex-shrink-0 bg-white">
-            <div>
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <h3 className="text-xl font-bold text-zinc-900">{viewingDataset.name}</h3>
-                <span
-                  className={cn(
-                    'text-xs px-2.5 py-0.5 rounded-full font-bold border',
-                    isViolation
-                      ? 'bg-rose-50 text-rose-700 border-rose-200'
-                      : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                  )}
-                >
-                  {activeSample.label || 'Good Form'}
-                </span>
-                <span className="text-xs px-2.5 py-0.5 rounded-full bg-zinc-100 text-zinc-700 border border-zinc-200 font-semibold">
-                  {viewingDataset.category}
-                </span>
-              </div>
-              <p className="text-xs text-zinc-500 mt-1">
-                Exercise: <strong className="text-zinc-800">{viewingDataset.exerciseName}</strong> •{' '}
-                Uploaded {viewingDataset.uploadDate.split('T')[0]}
-              </p>
-            </div>
-            <button
-              onClick={() => setViewingDataset(null)}
-              className="p-1.5 rounded-full hover:bg-zinc-100 text-zinc-400 hover:text-zinc-600 transition-colors cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
-
-          {/* Single Video Player Section */}
-          <div className="p-6 space-y-4 overflow-y-auto flex-1">
-            {activeSample.url ? (
-              <div className="bg-black rounded-2xl overflow-hidden border border-zinc-800 shadow-md flex flex-col">
-                <div className="relative aspect-video bg-black flex items-center justify-center">
-                  <video
-                    key={activeSample.url}
-                    src={activeSample.url}
-                    controls
-                    playsInline
-                    autoPlay
-                    preload="metadata"
-                    className="w-full h-full object-contain"
-                  />
+          return (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs animate-in fade-in duration-150">
+              <div className="bg-white rounded-3xl border border-zinc-200 shadow-2xl max-w-2xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+                {/* Modal Header */}
+                <div className="flex items-start justify-between p-6 pb-4 border-b border-zinc-100 flex-shrink-0 bg-white">
+                  <div>
+                    <div className="flex items-center gap-2.5 flex-wrap">
+                      <h3 className="text-xl font-bold text-zinc-900">{viewingDataset.name}</h3>
+                      <span
+                        className={cn(
+                          'text-xs px-2.5 py-0.5 rounded-full font-bold border',
+                          isViolation
+                            ? 'bg-rose-50 text-rose-700 border-rose-200'
+                            : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        )}
+                      >
+                        {activeSample.label || 'Good Form'}
+                      </span>
+                      <span className="text-xs px-2.5 py-0.5 rounded-full bg-zinc-100 text-zinc-700 border border-zinc-200 font-semibold">
+                        {viewingDataset.category}
+                      </span>
+                    </div>
+                    <p className="text-xs text-zinc-500 mt-1">
+                      Exercise: <strong className="text-zinc-800">{viewingDataset.exerciseName}</strong> •{' '}
+                      Uploaded {viewingDataset.uploadDate.split('T')[0]}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setViewingDataset(null)}
+                    className="p-1.5 rounded-full hover:bg-zinc-100 text-zinc-400 hover:text-zinc-600 transition-colors cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
                 </div>
-                <div className="p-3 bg-zinc-900 flex items-center justify-between text-xs text-white">
-                  <span className="font-semibold flex items-center gap-1.5">
-                    <CheckCircle
-                      className={cn(
-                        'w-3.5 h-3.5',
-                        isViolation ? 'text-rose-400' : 'text-emerald-400'
-                      )}
-                    />
-                    {activeSample.label}
-                  </span>
-                  <div className="flex items-center gap-3">
-                    <span className="text-zinc-400">Captured on {activeSample.createdAt}</span>
-                    <a
-                      href={activeSample.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-xs text-rose-300 hover:text-white underline transition-colors"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      Direct Video Link ↗
-                    </a>
+
+                {/* Single Video Player Section */}
+                <div className="p-6 space-y-4 overflow-y-auto flex-1">
+                  {activeSample.url ? (
+                    <div className="bg-black rounded-2xl overflow-hidden border border-zinc-800 shadow-md flex flex-col">
+                      <div className="relative aspect-video bg-black flex items-center justify-center">
+                        <video
+                          key={activeSample.url}
+                          src={activeSample.url}
+                          controls
+                          playsInline
+                          autoPlay
+                          preload="metadata"
+                          className="w-full h-full object-contain"
+                        />
+                      </div>
+                      <div className="p-3 bg-zinc-900 flex items-center justify-between text-xs text-white">
+                        <span className="font-semibold flex items-center gap-1.5">
+                          <CheckCircle
+                            className={cn(
+                              'w-3.5 h-3.5',
+                              isViolation ? 'text-rose-400' : 'text-emerald-400'
+                            )}
+                          />
+                          {activeSample.label}
+                        </span>
+                        <div className="flex items-center gap-3">
+                          <span className="text-zinc-400">Captured on {activeSample.createdAt}</span>
+                          <a
+                            href={activeSample.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs text-rose-300 hover:text-white underline transition-colors"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            Direct Video Link ↗
+                          </a>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="bg-zinc-50 rounded-2xl border border-zinc-200 p-8 text-center text-zinc-500">
+                      <FileVideo className="w-10 h-10 text-zinc-300 mx-auto mb-2" />
+                      <p className="text-xs font-semibold">Video preview is currently unavailable.</p>
+                    </div>
+                  )}
+
+                  {/* Clip Navigator if multiple clips exist in legacy item (strictly 1 clip displayed at a time) */}
+                  {totalClips > 1 && (
+                    <div className="flex items-center justify-between bg-zinc-50 border border-zinc-200 rounded-xl px-4 py-2.5 text-xs">
+                      <span className="text-zinc-600 font-medium">
+                        Clip <strong className="text-zinc-900">{safeIdx + 1}</strong> of{' '}
+                        <strong className="text-zinc-900">{totalClips}</strong>
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setActiveClipIndex((prev) => Math.max(0, prev - 1))}
+                          disabled={safeIdx === 0}
+                          className="px-3 py-1 bg-white border border-zinc-200 rounded-lg text-zinc-700 hover:bg-zinc-100 disabled:opacity-40 font-semibold cursor-pointer shadow-2xs"
+                        >
+                          Previous Clip
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setActiveClipIndex((prev) => Math.min(totalClips - 1, prev + 1))
+                          }
+                          disabled={safeIdx >= totalClips - 1}
+                          className="px-3 py-1 bg-white border border-zinc-200 rounded-lg text-zinc-700 hover:bg-zinc-100 disabled:opacity-40 font-semibold cursor-pointer shadow-2xs"
+                        >
+                          Next Clip
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Dataset / Clip Description */}
+                  {viewingDataset.description && (
+                    <div className="bg-zinc-50 rounded-2xl border border-zinc-200 p-4">
+                      <h5 className="text-xs font-bold text-zinc-700 mb-1">Form & Training Notes</h5>
+                      <p className="text-xs text-zinc-600 leading-relaxed">{viewingDataset.description}</p>
+                    </div>
+                  )}
+
+                  {/* Metadata Row */}
+                  <div className="bg-zinc-50 border border-zinc-100 rounded-xl p-3 text-xs">
+                    <span className="text-zinc-400 block text-[11px] font-medium">AI Model Status</span>
+                    <span className="font-bold text-zinc-800">
+                      {(viewingDataset.aiModelStatus as string) === 'Untrained'
+                        ? 'No Model'
+                        : viewingDataset.aiModelStatus}
+                    </span>
                   </div>
                 </div>
-              </div>
-            ) : (
-              <div className="bg-zinc-50 rounded-2xl border border-zinc-200 p-8 text-center text-zinc-500">
-                <FileVideo className="w-10 h-10 text-zinc-300 mx-auto mb-2" />
-                <p className="text-xs font-semibold">Video preview is currently unavailable.</p>
-              </div>
-            )}
 
-            {/* Clip Navigator if multiple clips exist in legacy item (strictly 1 clip displayed at a time) */}
-            {totalClips > 1 && (
-              <div className="flex items-center justify-between bg-zinc-50 border border-zinc-200 rounded-xl px-4 py-2.5 text-xs">
-                <span className="text-zinc-600 font-medium">
-                  Clip <strong className="text-zinc-900">{safeIdx + 1}</strong> of{' '}
-                  <strong className="text-zinc-900">{totalClips}</strong>
-                </span>
-                <div className="flex items-center gap-2">
+                {/* Modal Footer */}
+                <div className="p-6 pt-4 pb-6 border-t border-zinc-100 flex items-center justify-between flex-shrink-0 bg-white">
+                  <div className="flex items-center gap-2">
+                    {isReferenceVideo(viewingDataset) ? (
+                      <button
+                        onClick={() => handleUnsetReferenceVideo(viewingDataset)}
+                        disabled={isSettingReference === viewingDataset.id}
+                        className="flex items-center gap-1.5 px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-xl transition-all cursor-pointer shadow-xs disabled:opacity-50"
+                        title="Remove from mobile app guide"
+                      >
+                        <Star className="w-3.5 h-3.5 fill-white" />
+                        {isSettingReference === viewingDataset.id ? 'Updating...' : 'Active Mobile Reference (Click to Unset)'}
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => handleSetReferenceVideo(viewingDataset)}
+                        disabled={isSettingReference === viewingDataset.id}
+                        className="flex items-center gap-1.5 px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold rounded-xl transition-all cursor-pointer shadow-2xs disabled:opacity-50"
+                        title="Display this video as the official reference guide on mobile"
+                      >
+                        <Smartphone className="w-3.5 h-3.5 text-amber-600" />
+                        {isSettingReference === viewingDataset.id ? 'Saving...' : 'Set as Mobile Reference Video'}
+                      </button>
+                    )}
+                    <button
+                      onClick={() => {
+                        const dsToDelete = viewingDataset;
+                        setViewingDataset(null);
+                        setDeletingDataset(dsToDelete);
+                      }}
+                      className="flex items-center gap-1.5 px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold rounded-xl transition-all cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5 text-rose-600" /> Delete Video
+                    </button>
+                  </div>
                   <button
-                    type="button"
-                    onClick={() => setActiveClipIndex((prev) => Math.max(0, prev - 1))}
-                    disabled={safeIdx === 0}
-                    className="px-3 py-1 bg-white border border-zinc-200 rounded-lg text-zinc-700 hover:bg-zinc-100 disabled:opacity-40 font-semibold cursor-pointer shadow-2xs"
+                    onClick={() => setViewingDataset(null)}
+                    className="px-5 py-2 bg-[#8B0000] text-white text-xs font-bold rounded-xl hover:bg-[#720000] transition-all cursor-pointer shadow-sm"
                   >
-                    Previous Clip
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setActiveClipIndex((prev) => Math.min(totalClips - 1, prev + 1))
-                    }
-                    disabled={safeIdx >= totalClips - 1}
-                    className="px-3 py-1 bg-white border border-zinc-200 rounded-lg text-zinc-700 hover:bg-zinc-100 disabled:opacity-40 font-semibold cursor-pointer shadow-2xs"
-                  >
-                    Next Clip
+                    Close
                   </button>
                 </div>
               </div>
-            )}
+            </div>
+          );
+        })()
+      }
 
-            {/* Dataset / Clip Description */}
-            {viewingDataset.description && (
-              <div className="bg-zinc-50 rounded-2xl border border-zinc-200 p-4">
-                <h5 className="text-xs font-bold text-zinc-700 mb-1">Form & Training Notes</h5>
-                <p className="text-xs text-zinc-600 leading-relaxed">{viewingDataset.description}</p>
+      {/* ── DELETE CONFIRMATION MODAL ── */}
+      {
+        deletingDataset && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
+            <div className="bg-white rounded-3xl border border-zinc-200 shadow-2xl max-w-md w-full p-6 sm:p-8 space-y-4 overflow-hidden">
+              <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 mx-auto">
+                <Trash2 className="w-6 h-6" />
               </div>
-            )}
-
-            {/* Metadata Row */}
-            <div className="bg-zinc-50 border border-zinc-100 rounded-xl p-3 text-xs">
-              <span className="text-zinc-400 block text-[11px] font-medium">AI Model Status</span>
-              <span className="font-bold text-zinc-800">
-                {(viewingDataset.aiModelStatus as string) === 'Untrained'
-                  ? 'No Model'
-                  : viewingDataset.aiModelStatus}
-              </span>
+              <div className="text-center">
+                <h3 className="text-lg font-bold text-zinc-900">Delete Training Dataset?</h3>
+                <p className="text-xs text-zinc-500 mt-1">
+                  Are you sure you want to delete <strong>"{deletingDataset.name}"</strong>? This will remove all associated video frames from training pipeline.
+                </p>
+              </div>
+              <div className="flex items-center justify-center gap-3 pt-3">
+                <button
+                  onClick={() => setDeletingDataset(null)}
+                  className="px-4 py-2 text-xs font-semibold text-zinc-700 bg-white border border-zinc-200 rounded-xl hover:bg-zinc-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleDeleteConfirm}
+                  className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl transition-all shadow-md cursor-pointer"
+                >
+                  Confirm Delete
+                </button>
+              </div>
             </div>
           </div>
-
-          {/* Modal Footer */}
-          <div className="p-6 pt-4 pb-6 border-t border-zinc-100 flex items-center justify-between flex-shrink-0 bg-white">
-            <div className="flex items-center gap-2">
-              {isReferenceVideo(viewingDataset) ? (
-                <button
-                  onClick={() => handleUnsetReferenceVideo(viewingDataset)}
-                  disabled={isSettingReference === viewingDataset.id}
-                  className="flex items-center gap-1.5 px-3.5 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-xl transition-all cursor-pointer shadow-xs disabled:opacity-50"
-                  title="Remove from mobile app guide"
-                >
-                  <Star className="w-3.5 h-3.5 fill-white" />
-                  {isSettingReference === viewingDataset.id ? 'Updating...' : 'Active Mobile Reference (Click to Unset)'}
-                </button>
-              ) : (
-                <button
-                  onClick={() => handleSetReferenceVideo(viewingDataset)}
-                  disabled={isSettingReference === viewingDataset.id}
-                  className="flex items-center gap-1.5 px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold rounded-xl transition-all cursor-pointer shadow-2xs disabled:opacity-50"
-                  title="Display this video as the official reference guide on mobile"
-                >
-                  <Smartphone className="w-3.5 h-3.5 text-amber-600" />
-                  {isSettingReference === viewingDataset.id ? 'Saving...' : 'Set as Mobile Reference Video'}
-                </button>
-              )}
-              <button
-                onClick={() => {
-                  const dsToDelete = viewingDataset;
-                  setViewingDataset(null);
-                  setDeletingDataset(dsToDelete);
-                }}
-                className="flex items-center gap-1.5 px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold rounded-xl transition-all cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5 text-rose-600" /> Delete Video
-              </button>
-            </div>
-            <button
-              onClick={() => setViewingDataset(null)}
-              className="px-5 py-2 bg-[#8B0000] text-white text-xs font-bold rounded-xl hover:bg-[#720000] transition-all cursor-pointer shadow-sm"
-            >
-              Close
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  })()
-}
-
-{/* ── DELETE CONFIRMATION MODAL ── */ }
-{
-  deletingDataset && (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="bg-white rounded-3xl border border-zinc-200 shadow-2xl max-w-md w-full p-6 sm:p-8 space-y-4 overflow-hidden">
-        <div className="w-12 h-12 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 mx-auto">
-          <Trash2 className="w-6 h-6" />
-        </div>
-        <div className="text-center">
-          <h3 className="text-lg font-bold text-zinc-900">Delete Training Dataset?</h3>
-          <p className="text-xs text-zinc-500 mt-1">
-            Are you sure you want to delete <strong>"{deletingDataset.name}"</strong>? This will remove all associated video frames from training pipeline.
-          </p>
-        </div>
-        <div className="flex items-center justify-center gap-3 pt-3">
-          <button
-            onClick={() => setDeletingDataset(null)}
-            className="px-4 py-2 text-xs font-semibold text-zinc-700 bg-white border border-zinc-200 rounded-xl hover:bg-zinc-50 cursor-pointer"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={handleDeleteConfirm}
-            className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl transition-all shadow-md cursor-pointer"
-          >
-            Confirm Delete
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
+        )
+      }
     </div >
   );
 };
