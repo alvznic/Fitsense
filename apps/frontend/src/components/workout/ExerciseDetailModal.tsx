@@ -12,6 +12,8 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import * as WebBrowser from 'expo-web-browser';
 import { InlineVideoPlayer } from './InlineVideoPlayer';
+import { MuscleHighlightMap } from './MuscleHighlightMap';
+import { getExerciseGuideExtras } from '../../utils/exerciseGuideExtras';
 import { ExerciseDetail } from '../../services/exerciseCatalog';
 
 interface ExerciseDetailModalProps {
@@ -48,6 +50,8 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   }, [exercise?.id, exercise?.videoUrl, visible]);
 
   if (!visible || !exercise) return null;
+
+  const guideExtras = getExerciseGuideExtras(exercise);
 
   const hasVideo = Boolean(exercise.videoUrl && exercise.videoUrl.trim().length > 0);
 
@@ -285,33 +289,95 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
               </Text>
             </View>
 
-            {/* 3. Muscular Anatomy Targets */}
-            <View className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 mb-6">
+            {/* 3. Muscular Anatomy Targets with Body Silhouette Highlight Map */}
+            <MuscleHighlightMap
+              primaryMuscles={exercise.primaryMuscles}
+              secondaryMuscles={exercise.secondaryMuscles}
+            />
+
+            {/* A. Mind-Muscle Connection Focus */}
+            <View className="bg-slate-50 border border-slate-200/90 rounded-2xl p-4 mb-6">
               <View className="flex-row items-center mb-3">
-                <View className="w-7 h-7 rounded-lg bg-[#E61E4D]/10 items-center justify-center mr-2.5">
-                  <Ionicons name="barbell-outline" size={15} color="#E61E4D" />
+                <View className="w-7 h-7 rounded-lg bg-emerald-100 items-center justify-center mr-2.5">
+                  <Ionicons name="flash-outline" size={15} color="#059669" />
                 </View>
-                <Text className="text-slate-900 font-black text-xs uppercase tracking-wider">
-                  Muscular Anatomy Breakdown
-                </Text>
+                <View>
+                  <Text className="text-slate-900 font-black text-xs uppercase tracking-wider">
+                    Mind-Muscle Sensation
+                  </Text>
+                  <Text className="text-slate-500 text-[10px] font-semibold">
+                    How this exercise should feel during execution
+                  </Text>
+                </View>
               </View>
 
-              <View className="mb-3">
-                <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
-                  PRIME MOVER (AGONIST)
-                </Text>
-                <Text className="text-slate-900 font-extrabold text-sm mt-0.5">
-                  {exercise.primaryMuscles}
-                </Text>
+              {/* Where to feel it */}
+              <View className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 mb-2 flex-row items-start">
+                <Ionicons name="checkmark-circle" size={15} color="#059669" style={{ marginRight: 8, marginTop: 1 }} />
+                <View className="flex-1">
+                  <Text className="text-emerald-900 text-[10px] font-black uppercase tracking-wider mb-0.5">
+                    Feel it in
+                  </Text>
+                  <Text className="text-emerald-950 text-xs font-bold leading-5">
+                    {guideExtras.mindMuscle.feelItIn}
+                  </Text>
+                </View>
               </View>
 
-              <View className="pt-2.5 border-t border-slate-200/60">
-                <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
-                  SECONDARY STABILIZERS
-                </Text>
-                <Text className="text-slate-700 font-semibold text-xs mt-0.5">
-                  {exercise.secondaryMuscles}
-                </Text>
+              {/* Where NOT to feel it */}
+              <View className="bg-rose-50/70 border border-rose-200 rounded-xl p-3 flex-row items-start">
+                <Ionicons name="close-circle" size={15} color="#E11D48" style={{ marginRight: 8, marginTop: 1 }} />
+                <View className="flex-1">
+                  <Text className="text-rose-900 text-[10px] font-black uppercase tracking-wider mb-0.5">
+                    You should NOT feel
+                  </Text>
+                  <Text className="text-rose-950 text-xs font-bold leading-5">
+                    {guideExtras.mindMuscle.avoidFeelingIn}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            {/* B. Breathing & Movement Tempo */}
+            <View className="bg-slate-50 border border-slate-200/90 rounded-2xl p-4 mb-6">
+              <View className="flex-row items-center mb-3">
+                <View className="w-7 h-7 rounded-lg bg-cyan-100 items-center justify-center mr-2.5">
+                  <Ionicons name="timer-outline" size={15} color="#0891B2" />
+                </View>
+                <View>
+                  <Text className="text-slate-900 font-black text-xs uppercase tracking-wider">
+                    Breathing & Movement Tempo
+                  </Text>
+                  <Text className="text-slate-500 text-[10px] font-semibold">
+                    Optimal cadence for muscle activation & safety
+                  </Text>
+                </View>
+              </View>
+
+              <View className="flex-row gap-2.5">
+                <View className="flex-1 bg-white border border-slate-200 rounded-xl p-3 shadow-2xs">
+                  <View className="flex-row items-center gap-1 mb-1">
+                    <Ionicons name="leaf-outline" size={12} color="#0891B2" />
+                    <Text className="text-slate-400 text-[9px] font-black uppercase tracking-wider">
+                      BREATHING
+                    </Text>
+                  </View>
+                  <Text className="text-slate-800 text-xs font-bold leading-5">
+                    {guideExtras.cadence.breathing}
+                  </Text>
+                </View>
+
+                <View className="flex-1 bg-white border border-slate-200 rounded-xl p-3 shadow-2xs">
+                  <View className="flex-row items-center gap-1 mb-1">
+                    <Ionicons name="speedometer-outline" size={12} color="#0891B2" />
+                    <Text className="text-slate-400 text-[9px] font-black uppercase tracking-wider">
+                      TEMPO
+                    </Text>
+                  </View>
+                  <Text className="text-slate-800 text-xs font-bold leading-5">
+                    {guideExtras.cadence.tempo}
+                  </Text>
+                </View>
               </View>
             </View>
 
@@ -410,6 +476,61 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                     </View>
                   );
                 })}
+              </View>
+            </View>
+
+            {/* C. Camera Setup & Applicable Angle Guide */}
+            <View className="bg-slate-900 rounded-2xl p-4 mb-4 border border-slate-800 shadow-sm">
+              <View className="flex-row items-center justify-between mb-3">
+                <View className="flex-row items-center">
+                  <View className="w-8 h-8 rounded-xl bg-[#E61E4D]/20 items-center justify-center mr-2.5">
+                    <Ionicons name="videocam" size={17} color="#E61E4D" />
+                  </View>
+                  <View>
+                    <Text className="text-white font-black text-xs uppercase tracking-wider">
+                      AI Camera Setup
+                    </Text>
+                    <Text className="text-slate-400 text-[10px] font-medium">
+                      Best angle & position for real-time tracking
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Highlighted Angle Badge */}
+                <View className="bg-[#E61E4D]/20 border border-[#E61E4D]/40 px-2.5 py-1 rounded-full flex-row items-center">
+                  <Ionicons name="compass-outline" size={12} color="#00F0FF" style={{ marginRight: 4 }} />
+                  <Text className="text-[#00F0FF] text-[10px] font-black uppercase tracking-wider">
+                    {guideExtras.cameraSetup.angle}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Angle Tip Banner */}
+              <View className="bg-white/5 border border-white/10 rounded-xl p-3 mb-3">
+                <Text className="text-slate-200 text-xs font-semibold leading-5">
+                  {guideExtras.cameraSetup.angleTip}
+                </Text>
+              </View>
+
+              {/* Placement Specs */}
+              <View className="flex-row gap-2">
+                <View className="flex-1 bg-white/5 rounded-xl p-2.5 border border-white/10">
+                  <Text className="text-slate-400 text-[9px] font-black uppercase tracking-wider mb-0.5">
+                    HEIGHT
+                  </Text>
+                  <Text className="text-white font-bold text-[11px]" numberOfLines={2}>
+                    {guideExtras.cameraSetup.height}
+                  </Text>
+                </View>
+
+                <View className="flex-1 bg-white/5 rounded-xl p-2.5 border border-white/10">
+                  <Text className="text-slate-400 text-[9px] font-black uppercase tracking-wider mb-0.5">
+                    DISTANCE
+                  </Text>
+                  <Text className="text-white font-bold text-[11px]" numberOfLines={2}>
+                    {guideExtras.cameraSetup.distance}
+                  </Text>
+                </View>
               </View>
             </View>
           </ScrollView>
