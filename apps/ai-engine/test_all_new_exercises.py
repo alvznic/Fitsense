@@ -206,8 +206,10 @@ class TestExerciseModules(unittest.TestCase):
         self.assertEqual(mod.EXERCISE_NAME, "bulgarian_split_squats")
         self.assertIn("knee_caving", mod.FEEDBACK_MESSAGES)
         self.assertIn("chest_collapsing", mod.FEEDBACK_MESSAGES)
+        self.assertIn("squat_detected", mod.FEEDBACK_MESSAGES)
 
-        # Standing front leg: Ankle 27 at 0.95, rear elevated foot 28 at 0.70
+        # 1. Genuine Bulgarian Split Squat:
+        # Front leg on ground (Ankle 27 at 0.95), rear foot elevated on bench (Ankle 28 at 0.70)
         f_standing = create_pose({
             11: (0.5, 0.2), 12: (0.5, 0.2),
             23: (0.45, 0.45), 24: (0.55, 0.45),
@@ -234,6 +236,38 @@ class TestExerciseModules(unittest.TestCase):
         })
         state, pred = feed_trajectory(mod, [f_standing, f_descending, f_bottom, f_ascending, f_standing], time_delay=0.7)
         self.assertEqual(state["reps"], 1, "Rep counter should increment to 1 on split squat")
+
+        # 2. Regular Squat Attempt:
+        # Both feet planted side-by-side on floor at (0.45, 0.95) and (0.55, 0.95), knees flex symmetrically
+        sq_standing = create_pose({
+            11: (0.45, 0.2), 12: (0.55, 0.2),
+            23: (0.45, 0.45), 24: (0.55, 0.45),
+            25: (0.45, 0.70), 26: (0.55, 0.70),
+            27: (0.45, 0.95), 28: (0.55, 0.95),
+        })
+        sq_descending = create_pose({
+            11: (0.45, 0.25), 12: (0.55, 0.25),
+            23: (0.45, 0.58), 24: (0.55, 0.58),
+            25: (0.36, 0.75), 26: (0.64, 0.75),
+            27: (0.45, 0.95), 28: (0.55, 0.95),
+        })
+        sq_bottom = create_pose({
+            11: (0.45, 0.35), 12: (0.55, 0.35),
+            23: (0.45, 0.65), 24: (0.55, 0.65),
+            25: (0.35, 0.75), 26: (0.65, 0.75),
+            27: (0.45, 0.95), 28: (0.55, 0.95),
+        })
+        sq_ascending = create_pose({
+            11: (0.45, 0.25), 12: (0.55, 0.25),
+            23: (0.45, 0.58), 24: (0.55, 0.58),
+            25: (0.36, 0.75), 26: (0.64, 0.75),
+            27: (0.45, 0.95), 28: (0.55, 0.95),
+        })
+
+        sq_state = {}
+        sq_state, sq_pred = feed_trajectory(mod, [sq_standing, sq_descending, sq_bottom, sq_ascending, sq_standing], time_delay=0.7, state=sq_state)
+        self.assertEqual(sq_state["reps"], 0, "Rep counter should NOT increment on regular squat in Bulgarian split squats")
+        self.assertEqual(sq_pred, "squat_detected", "Should return squat_detected feedback when bilateral squat is performed")
 
     def test_kettlebell_swings(self):
         mod = importlib.import_module("app.services.exercises.kettlebell_swings")

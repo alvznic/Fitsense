@@ -182,6 +182,10 @@ export const TRAINED_VIOLATIONS_MAP: Record<string, TrainedViolationInfo> = {
     title: 'Chest Collapsing',
     feedback: 'Keep your chest proud and spine neutral! Avoid slouching forward.',
   },
+  squat_detected: {
+    title: 'Not a Split Squat',
+    feedback: 'Not a split squat! Stagger your stance and elevate your rear foot on a bench.',
+  },
   squatting_swing: {
     title: 'Squatting the Swing',
     feedback: "Hinge at your hips! Don't bend your knees into a squat.",
@@ -387,6 +391,7 @@ const EXERCISE_VIOLATION_CUES: Record<string, Record<string, string>> = {
     knee_caving: 'Push your front knee out! Keep it aligned with your toes.',
     not_low_enough: 'Descend deeper! Lower until your front thigh is parallel to the ground.',
     chest_collapsing: 'Keep your chest proud and spine neutral! Avoid slouching forward.',
+    squat_detected: 'Not a split squat! Stagger your stance and elevate your rear foot on a bench.',
     too_fast: 'Control your descent! Lower smoothly on your front leg.',
   },
   kettlebell_swings: {
