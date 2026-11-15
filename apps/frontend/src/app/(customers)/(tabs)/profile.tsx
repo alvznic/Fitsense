@@ -12,12 +12,20 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
+import * as Haptics from 'expo-haptics';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { api } from '../../../services/api';
 import { clearAuthSession } from '../../../services/auth';
 import { getLatestScan, ScanResult } from '../../../services/bodyScanner';
 import { clearWorkoutRemindersOnLogout } from '../../../services/workoutReminders';
 import WorkoutReminderCard from '../../../components/customers/WorkoutReminderCard';
+
+const AVATAR_STORAGE_KEY = '@fitsense_custom_avatar_uri';
+const DEFAULT_FEMALE_GYM_AVATAR = 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=600&auto=format&fit=crop&q=80';
+const DEFAULT_MALE_GYM_AVATAR = 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=600&auto=format&fit=crop&q=80';
 
 export default function ProfileScreen() {
   const router = useRouter();
@@ -27,6 +35,15 @@ export default function ProfileScreen() {
   const [isRecalibrating, setIsRecalibrating] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [customAvatarUri, setCustomAvatarUri] = useState<string | null>(null);
+
+  useEffect(() => {
+    AsyncStorage.getItem(AVATAR_STORAGE_KEY)
+      .then((saved) => {
+        if (saved) setCustomAvatarUri(saved);
+      })
+      .catch(() => {});
+  }, []);
 
   // Dynamic real-time subscription update listener
   useEffect(() => {
@@ -119,6 +136,103 @@ export default function ProfileScreen() {
       ]
     );
   };
+
+  const handleTakePhoto = async () => {
+    try {
+      const { status } = await ImagePicker.requestCameraPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(
+          'Camera Access Required',
+          'Please allow FitSense camera access to capture your profile photo.'
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.85,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const uri = result.assets[0].uri;
+        setCustomAvatarUri(uri);
+        await AsyncStorage.setItem(AVATAR_STORAGE_KEY, uri);
+        try {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        } catch {}
+      }
+    } catch (err) {
+      console.error('Error taking photo:', err);
+      Alert.alert('Camera Error', 'Could not open the camera on this device.');
+    }
+  };
+
+  const handlePickImage = async () => {
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(
+          'Photos Access Required',
+          'Please allow FitSense photo library access to choose your profile photo.'
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.85,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const uri = result.assets[0].uri;
+        setCustomAvatarUri(uri);
+        await AsyncStorage.setItem(AVATAR_STORAGE_KEY, uri);
+        try {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        } catch {}
+      }
+    } catch (err) {
+      console.error('Error picking image:', err);
+      Alert.alert('Photos Error', 'Could not open photo library.');
+    }
+  };
+
+  const handleResetAvatar = async () => {
+    try {
+      await AsyncStorage.removeItem(AVATAR_STORAGE_KEY);
+      setCustomAvatarUri(null);
+      try {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      } catch {}
+    } catch (err) {
+      console.error('Error resetting avatar:', err);
+    }
+  };
+
+  const handleAvatarPress = () => {
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    } catch {}
+
+    Alert.alert(
+      'Athlete Profile Photo',
+      'Personalize your athlete profile photo',
+      [
+        { text: 'Take Photo', onPress: handleTakePhoto },
+        { text: 'Choose from Camera Roll', onPress: handlePickImage },
+        { text: 'Use Gym Sample Photo', onPress: handleResetAvatar },
+        { text: 'Cancel', style: 'cancel' },
+      ]
+    );
+  };
+
+  const isMale = String(profile?.gender || '').toLowerCase() === 'male';
+  const defaultGymSample = isMale ? DEFAULT_MALE_GYM_AVATAR : DEFAULT_FEMALE_GYM_AVATAR;
+  const activeAvatarUri = customAvatarUri || defaultGymSample;
 
   // Determine user's active training days
   const rawDays = profile?.availableDays || profile?.trainingDays;
@@ -346,93 +460,141 @@ export default function ProfileScreen() {
           />
         }
       >
-        {/* 1. HERO ATHLETE CARD */}
-        <View className="bg-[#11172E] rounded-[28px] p-6 my-3 relative overflow-hidden shadow-lg shadow-indigo-950/20">
-          {/* Glowing background circle */}
-          <View className="absolute top-0 right-0 w-44 h-44 rounded-full bg-[#E61E4D]/25 -mr-10 -mt-10" />
+        {/* 1. HERO ATHLETE CARD - Professionally Appealing Gym Athlete ID */}
+        <View className="bg-[#0B0F19] rounded-[28px] p-5 my-3 relative overflow-hidden shadow-xl shadow-slate-950/40 border border-slate-800/80">
+          {/* Subtle Ambient Radial Lighting Accents */}
+          <View className="absolute top-0 right-0 w-48 h-48 rounded-full bg-[#E61E4D]/20 -mr-16 -mt-16 pointer-events-none" />
+          <View className="absolute bottom-0 left-0 w-36 h-36 rounded-full bg-cyan-500/10 -ml-12 -mb-12 pointer-events-none" />
 
-          {/* User Info Row */}
-          <View className="flex-row items-center mb-6 z-10">
-            <View className="w-16 h-16 rounded-2xl bg-[#E61E4D] items-center justify-center mr-4 shadow-sm shadow-red-500/30">
-              <Text className="text-white font-black text-2xl tracking-wider">
-                {athlete.initials}
+          {/* Top Status & Verification Ribbon */}
+          <View className="flex-row items-center justify-between mb-4 z-10">
+            <View className="bg-white/[0.08] border border-white/10 px-2.5 py-1 rounded-full flex-row items-center">
+              <Ionicons name="shield-checkmark" size={11} color="#38BDF8" style={{ marginRight: 4 }} />
+              <Text className="text-slate-200 text-[9px] font-black tracking-wider uppercase">
+                VERIFIED ATHLETE
               </Text>
             </View>
 
-            <View className="flex-1">
-              <Text className="text-white text-xl font-black tracking-tight">
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => router.push('/(customers)/membership')}
+              className={`${plan.heroBadgeBg} ${plan.heroBadgeBorder} px-3 py-1 rounded-full border flex-row items-center`}
+            >
+              <Ionicons
+                name={plan.isPaid ? 'sparkles' : 'time-outline'}
+                size={10}
+                color={plan.heroIconColor}
+                style={{ marginRight: 4 }}
+              />
+              <Text className={`${plan.heroBadgeText} text-[10px] font-extrabold tracking-wider uppercase`}>
+                {plan.badge}
+              </Text>
+              <Ionicons name="chevron-forward" size={10} color={plan.heroIconColor} style={{ marginLeft: 2 }} />
+            </TouchableOpacity>
+          </View>
+
+          {/* User Info Row with Interactive Gym Sample Avatar */}
+          <View className="flex-row items-center mb-5 z-10">
+            {/* Avatar Container with Camera Overlay Badge */}
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={handleAvatarPress}
+              className="relative mr-4"
+              accessibilityLabel="Change athlete profile picture"
+            >
+              <View className="w-20 h-20 rounded-full border-2 border-[#E61E4D] p-0.5 bg-slate-900 shadow-md shadow-red-500/25">
+                <Image
+                  source={{ uri: activeAvatarUri }}
+                  className="w-full h-full rounded-full"
+                  contentFit="cover"
+                  transition={200}
+                />
+              </View>
+              {/* Floating Camera Edit Badge */}
+              <View className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[#E61E4D] border-2 border-[#0B0F19] items-center justify-center shadow-sm">
+                <Ionicons name="camera" size={13} color="#FFFFFF" />
+              </View>
+            </TouchableOpacity>
+
+            {/* Athlete Details & Specialty */}
+            <View className="flex-1 min-w-0">
+              <Text className="text-white text-xl font-black tracking-tight" numberOfLines={1}>
                 {athlete.name}
               </Text>
-              <Text className="text-slate-300 text-xs font-medium mt-0.5 mb-1.5">
-                FitSense Athlete
+
+              <Text className="text-slate-400 text-xs font-semibold mt-0.5 mb-2" numberOfLines={1}>
+                {profile?.somatotype || 'Strength & Conditioning'} · Level {athlete.level.split('/')[0]}
               </Text>
 
               <View className="flex-row items-center flex-wrap gap-1.5">
-                <View className="bg-white/10 px-2.5 py-0.5 rounded-full border border-white/10">
-                  <Text className="text-white/90 text-[10px] font-extrabold tracking-wider uppercase">
-                    MEMBER SINCE {athlete.memberSince}
+                <View className="bg-[#E61E4D]/20 border border-[#E61E4D]/40 px-2.5 py-0.5 rounded-full flex-row items-center">
+                  <Ionicons name="flame" size={10} color="#E61E4D" style={{ marginRight: 3 }} />
+                  <Text className="text-rose-200 text-[10px] font-extrabold uppercase tracking-wide" numberOfLines={1}>
+                    {athlete.goal}
                   </Text>
                 </View>
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() => router.push('/(customers)/membership')}
-                  className={`${plan.heroBadgeBg} ${plan.heroBadgeBorder} px-2.5 py-0.5 rounded-full border flex-row items-center`}
-                >
-                  <Ionicons
-                    name={plan.isPaid ? 'sparkles' : 'time-outline'}
-                    size={10}
-                    color={plan.heroIconColor}
-                    style={{ marginRight: 3 }}
-                  />
-                  <Text className={`${plan.heroBadgeText} text-[10px] font-extrabold tracking-wider uppercase`}>
-                    {plan.badge}
+
+                <View className="bg-white/[0.06] border border-white/10 px-2 py-0.5 rounded-full flex-row items-center">
+                  <Ionicons name="calendar-outline" size={10} color="#94A3B8" style={{ marginRight: 3 }} />
+                  <Text className="text-slate-400 text-[9px] font-bold uppercase tracking-wider">
+                    EST. {athlete.memberSince}
                   </Text>
-                </TouchableOpacity>
+                </View>
               </View>
             </View>
           </View>
 
-          {/* Metrics Strip */}
-          <View className="flex-row justify-between items-center bg-white/5 border border-white/10 rounded-2xl py-3.5 px-2 z-10">
-            <View className="flex-1 items-center">
-              <Text className="text-slate-400 text-[9px] font-black uppercase tracking-wider mb-0.5">
-                WEIGHT
-              </Text>
+          {/* Telemetry Biometrics Strip (4 Sleek Modern Glass Tiles) */}
+          <View className="flex-row gap-2 z-10">
+            {/* Weight */}
+            <View className="flex-1 bg-white/[0.05] border border-white/10 rounded-2xl py-2.5 px-1 items-center">
+              <View className="flex-row items-center mb-0.5">
+                <Ionicons name="scale-outline" size={11} color="#94A3B8" style={{ marginRight: 3 }} />
+                <Text className="text-slate-400 text-[9px] font-black uppercase tracking-wider">
+                  WEIGHT
+                </Text>
+              </View>
               <Text className="text-white font-black text-xs">
                 {athlete.weight}
               </Text>
             </View>
 
-            <View className="h-6 w-px bg-white/10" />
-
-            <View className="flex-1 items-center">
-              <Text className="text-slate-400 text-[9px] font-black uppercase tracking-wider mb-0.5">
-                HEIGHT
-              </Text>
+            {/* Height */}
+            <View className="flex-1 bg-white/[0.05] border border-white/10 rounded-2xl py-2.5 px-1 items-center">
+              <View className="flex-row items-center mb-0.5">
+                <Ionicons name="resize-outline" size={11} color="#94A3B8" style={{ marginRight: 3 }} />
+                <Text className="text-slate-400 text-[9px] font-black uppercase tracking-wider">
+                  HEIGHT
+                </Text>
+              </View>
               <Text className="text-white font-black text-xs">
                 {athlete.height}
               </Text>
             </View>
 
-            <View className="h-6 w-px bg-white/10" />
-
-            <View className="flex-1 items-center">
-              <Text className="text-slate-400 text-[9px] font-black uppercase tracking-wider mb-0.5">
-                AGE
-              </Text>
+            {/* Age */}
+            <View className="flex-1 bg-white/[0.05] border border-white/10 rounded-2xl py-2.5 px-1 items-center">
+              <View className="flex-row items-center mb-0.5">
+                <Ionicons name="person-outline" size={11} color="#94A3B8" style={{ marginRight: 3 }} />
+                <Text className="text-slate-400 text-[9px] font-black uppercase tracking-wider">
+                  AGE
+                </Text>
+              </View>
               <Text className="text-white font-black text-xs">
                 {athlete.age}
               </Text>
             </View>
 
-            <View className="h-6 w-px bg-white/10" />
-
-            <View className="flex-1 items-center">
-              <Text className="text-slate-400 text-[9px] font-black uppercase tracking-wider mb-0.5">
-                LEVEL
-              </Text>
-              <Text className="text-[#FBBF24] font-black text-xs">
-                {athlete.level}
+            {/* Fitness Level */}
+            <View className="flex-1 bg-white/[0.05] border border-white/10 rounded-2xl py-2.5 px-1 items-center">
+              <View className="flex-row items-center mb-0.5">
+                <Ionicons name="star" size={10} color="#FBBF24" style={{ marginRight: 3 }} />
+                <Text className="text-slate-400 text-[9px] font-black uppercase tracking-wider">
+                  RANK
+                </Text>
+              </View>
+              <Text className="text-amber-300 font-black text-xs">
+                Tier {athlete.level.split('/')[0]}
               </Text>
             </View>
           </View>
