@@ -425,3 +425,4 @@ export const MuscleHighlightMap: React.FC<MuscleHighlightMapProps> = ({
     </View>
   );
 };
+

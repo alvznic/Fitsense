@@ -13,6 +13,7 @@ import * as Haptics from 'expo-haptics';
 import * as WebBrowser from 'expo-web-browser';
 import { InlineVideoPlayer } from './InlineVideoPlayer';
 import { MuscleHighlightMap } from './MuscleHighlightMap';
+import { CameraAngleVisualizer } from './CameraAngleVisualizer';
 import { getExerciseGuideExtras } from '../../utils/exerciseGuideExtras';
 import { ExerciseDetail } from '../../services/exerciseCatalog';
 
@@ -480,59 +481,13 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
             </View>
 
             {/* C. Camera Setup & Applicable Angle Guide */}
-            <View className="bg-slate-900 rounded-2xl p-4 mb-4 border border-slate-800 shadow-sm">
-              <View className="flex-row items-center justify-between mb-3">
-                <View className="flex-row items-center">
-                  <View className="w-8 h-8 rounded-xl bg-[#E61E4D]/20 items-center justify-center mr-2.5">
-                    <Ionicons name="videocam" size={17} color="#E61E4D" />
-                  </View>
-                  <View>
-                    <Text className="text-white font-black text-xs uppercase tracking-wider">
-                      AI Camera Setup
-                    </Text>
-                    <Text className="text-slate-400 text-[10px] font-medium">
-                      Best angle & position for real-time tracking
-                    </Text>
-                  </View>
-                </View>
-
-                {/* Highlighted Angle Badge */}
-                <View className="bg-[#E61E4D]/20 border border-[#E61E4D]/40 px-2.5 py-1 rounded-full flex-row items-center">
-                  <Ionicons name="compass-outline" size={12} color="#00F0FF" style={{ marginRight: 4 }} />
-                  <Text className="text-[#00F0FF] text-[10px] font-black uppercase tracking-wider">
-                    {guideExtras.cameraSetup.angle}
-                  </Text>
-                </View>
-              </View>
-
-              {/* Angle Tip Banner */}
-              <View className="bg-white/5 border border-white/10 rounded-xl p-3 mb-3">
-                <Text className="text-slate-200 text-xs font-semibold leading-5">
-                  {guideExtras.cameraSetup.angleTip}
-                </Text>
-              </View>
-
-              {/* Placement Specs */}
-              <View className="flex-row gap-2">
-                <View className="flex-1 bg-white/5 rounded-xl p-2.5 border border-white/10">
-                  <Text className="text-slate-400 text-[9px] font-black uppercase tracking-wider mb-0.5">
-                    HEIGHT
-                  </Text>
-                  <Text className="text-white font-bold text-[11px]" numberOfLines={2}>
-                    {guideExtras.cameraSetup.height}
-                  </Text>
-                </View>
-
-                <View className="flex-1 bg-white/5 rounded-xl p-2.5 border border-white/10">
-                  <Text className="text-slate-400 text-[9px] font-black uppercase tracking-wider mb-0.5">
-                    DISTANCE
-                  </Text>
-                  <Text className="text-white font-bold text-[11px]" numberOfLines={2}>
-                    {guideExtras.cameraSetup.distance}
-                  </Text>
-                </View>
-              </View>
-            </View>
+            <CameraAngleVisualizer
+              angle={guideExtras.cameraSetup.angle}
+              angleTip={guideExtras.cameraSetup.angleTip}
+              height={guideExtras.cameraSetup.height}
+              distance={guideExtras.cameraSetup.distance}
+              trackingPoints={exercise.trackingPoints}
+            />
           </ScrollView>
 
           {/* Sticky Bottom Action Bar with Generous Padding */}
