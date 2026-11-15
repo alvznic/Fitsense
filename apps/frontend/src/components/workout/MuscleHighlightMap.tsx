@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text } from 'react-native';
-import Svg, { Path, Rect, Circle, G } from 'react-native-svg';
+import Svg, { Path, Rect, Circle } from 'react-native-svg';
+import { Ionicons } from '@expo/vector-icons';
 
 export type MuscleGroupKey =
   | 'chest'
@@ -101,41 +102,45 @@ export const MuscleHighlightMap: React.FC<MuscleHighlightMapProps> = ({
 
   return (
     <View className="bg-slate-50 border border-slate-200/90 rounded-2xl p-4 mb-6">
-      {/* Header */}
-      <View className="flex-row items-center justify-between mb-3.5">
-        <View className="flex-row items-center">
-          <View className="w-7 h-7 rounded-lg bg-[#E61E4D]/10 items-center justify-center mr-2.5">
-            <Text className="text-sm">🎯</Text>
-          </View>
-          <View>
-            <Text className="text-slate-900 font-black text-xs uppercase tracking-wider">
-              Muscle Activation Anatomy
-            </Text>
-            <Text className="text-slate-500 text-[10px] font-semibold">
-              Where this exercise works on your body
-            </Text>
-          </View>
+      {/* Header with 100% available horizontal width to prevent any text overlap */}
+      <View className="flex-row items-center mb-3">
+        <View className="w-8 h-8 rounded-xl bg-[#E61E4D]/10 border border-[#E61E4D]/20 items-center justify-center mr-2.5 shrink-0 shadow-2xs">
+          <Ionicons name="body-outline" size={17} color="#E61E4D" />
         </View>
-
-        {/* Legend */}
-        <View className="flex-row items-center gap-2.5">
-          <View className="flex-row items-center">
-            <View className="w-2.5 h-2.5 rounded-full bg-[#E61E4D] mr-1" />
-            <Text className="text-slate-600 text-[9px] font-extrabold uppercase">Primary</Text>
-          </View>
-          <View className="flex-row items-center">
-            <View className="w-2.5 h-2.5 rounded-full bg-[#F59E0B] mr-1" />
-            <Text className="text-slate-600 text-[9px] font-extrabold uppercase">Support</Text>
-          </View>
+        <View className="flex-1 min-w-0">
+          <Text className="text-slate-900 font-black text-xs uppercase tracking-wider leading-4">
+            Muscle Activation Anatomy
+          </Text>
+          <Text className="text-slate-500 text-[10px] font-semibold leading-3.5 mt-0.5">
+            Where this exercise targets your body
+          </Text>
         </View>
       </View>
 
-      {/* Dual Human Silhouette Graphic (Front & Back) */}
-      <View className="bg-white rounded-xl p-3 border border-slate-200/70 items-center justify-center mb-3.5 shadow-2xs">
-        <View className="flex-row items-center justify-around w-full max-w-[320px]">
+      {/* Anatomy Heatmap Container with Dedicated Legend Bar */}
+      <View className="bg-white rounded-xl p-3 border border-slate-200/80 mb-3.5 shadow-2xs">
+        {/* Dedicated Color Key Bar with ample room */}
+        <View className="flex-row items-center justify-between pb-2.5 mb-2.5 border-b border-slate-100">
+          <Text className="text-slate-400 text-[9px] font-black uppercase tracking-wider">
+            ANATOMICAL HEATMAP
+          </Text>
+          <View className="flex-row items-center gap-3">
+            <View className="flex-row items-center">
+              <View className="w-2.5 h-2.5 rounded-full bg-[#E61E4D] mr-1.5" />
+              <Text className="text-slate-700 text-[10px] font-bold">Primary</Text>
+            </View>
+            <View className="flex-row items-center">
+              <View className="w-2.5 h-2.5 rounded-full bg-[#F59E0B] mr-1.5" />
+              <Text className="text-slate-700 text-[10px] font-bold">Support</Text>
+            </View>
+          </View>
+        </View>
+
+        {/* Dual Human Silhouette Graphic (Front & Back) */}
+        <View className="flex-row items-center justify-around w-full">
           {/* FRONT VIEW */}
           <View className="items-center">
-            <Text className="text-slate-400 text-[9px] font-black uppercase tracking-widest mb-1.5">
+            <Text className="text-slate-400 text-[9px] font-black uppercase tracking-widest mb-1.5 leading-3">
               Front View
             </Text>
             <Svg width={110} height={190} viewBox="0 0 110 190">
@@ -259,7 +264,7 @@ export const MuscleHighlightMap: React.FC<MuscleHighlightMapProps> = ({
 
           {/* BACK VIEW */}
           <View className="items-center">
-            <Text className="text-slate-400 text-[9px] font-black uppercase tracking-widest mb-1.5">
+            <Text className="text-slate-400 text-[9px] font-black uppercase tracking-widest mb-1.5 leading-3">
               Back View
             </Text>
             <Svg width={110} height={190} viewBox="0 0 110 190">
@@ -389,25 +394,28 @@ export const MuscleHighlightMap: React.FC<MuscleHighlightMapProps> = ({
       </View>
 
       {/* Plain-English Muscle Translation Breakdown */}
-      <View className="space-y-2">
+      <View>
+        <Text className="text-slate-400 text-[9px] font-black uppercase tracking-wider mb-2">
+          TARGETED MUSCLE GROUPS
+        </Text>
         {activeMusclesList.map((item, idx) => (
           <View
             key={idx}
-            className={`p-2.5 rounded-xl border flex-row items-center justify-between mb-1.5 ${
-              item.isPrimary ? 'bg-rose-50/70 border-rose-200' : 'bg-amber-50/60 border-amber-200/80'
+            className={`p-3 rounded-xl border flex-row items-center justify-between mb-2 shadow-2xs ${
+              item.isPrimary ? 'bg-rose-50/70 border-rose-200/90' : 'bg-amber-50/60 border-amber-200/80'
             }`}
           >
-            <View className="flex-1 mr-2">
-              <Text className="text-slate-900 font-black text-xs">
+            <View className="flex-1 min-w-0 mr-3">
+              <Text className="text-slate-900 font-black text-xs leading-4">
                 {item.commonName}
               </Text>
-              <Text className="text-slate-500 text-[10px] font-semibold italic mt-0.5">
+              <Text className="text-slate-500 text-[10px] font-medium italic mt-0.5 leading-3.5">
                 {item.anatomicalName}
               </Text>
             </View>
 
             <View
-              className={`px-2 py-0.5 rounded-full border ${
+              className={`shrink-0 px-2.5 py-1 rounded-full border ${
                 item.isPrimary ? 'bg-rose-100 border-rose-300' : 'bg-amber-100 border-amber-300'
               }`}
             >
@@ -425,4 +433,3 @@ export const MuscleHighlightMap: React.FC<MuscleHighlightMapProps> = ({
     </View>
   );
 };
-

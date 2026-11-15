@@ -72,22 +72,22 @@ export const CameraAngleVisualizer: React.FC<CameraAngleVisualizerProps> = ({
     <View className="bg-white border border-slate-200/90 rounded-2xl p-4 mb-4 shadow-2xs">
       {/* Header */}
       <View className="flex-row items-center justify-between mb-3">
-        <View className="flex-row items-center flex-1 mr-2">
-          <View className="w-8 h-8 rounded-xl bg-slate-900 items-center justify-center mr-2.5 shadow-2xs">
+        <View className="flex-row items-center flex-1 min-w-0 mr-2">
+          <View className="w-8 h-8 rounded-xl bg-slate-900 items-center justify-center mr-2.5 shrink-0 shadow-2xs">
             <Ionicons name="videocam" size={16} color="#FFFFFF" />
           </View>
-          <View className="flex-1">
-            <Text className="text-slate-900 font-black text-xs uppercase tracking-wider">
+          <View className="flex-1 min-w-0">
+            <Text className="text-slate-900 font-black text-xs uppercase tracking-wider leading-4">
               AI Camera Setup & Sightline
             </Text>
-            <Text className="text-slate-500 text-[10px] font-semibold">
+            <Text className="text-slate-500 text-[10px] font-semibold leading-3.5 mt-0.5">
               Optimal camera floorplan for 33-point tracking
             </Text>
           </View>
         </View>
 
         {/* Dynamic Angle Badge */}
-        <View className={`px-2.5 py-1 rounded-full border ${badgeConfig.badgeBg} ${badgeConfig.badgeBorder} flex-row items-center`}>
+        <View className={`shrink-0 px-2.5 py-1 rounded-full border ${badgeConfig.badgeBg} ${badgeConfig.badgeBorder} flex-row items-center`}>
           <Ionicons name="compass-outline" size={12} color={badgeConfig.accentColor} style={{ marginRight: 4 }} />
           <Text className={`text-[10px] font-black uppercase tracking-wider ${badgeConfig.badgeText}`}>
             {badgeConfig.tag}

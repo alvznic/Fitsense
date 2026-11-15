@@ -299,14 +299,14 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
             {/* A. Mind-Muscle Connection Focus */}
             <View className="bg-slate-50 border border-slate-200/90 rounded-2xl p-4 mb-6">
               <View className="flex-row items-center mb-3">
-                <View className="w-7 h-7 rounded-lg bg-emerald-100 items-center justify-center mr-2.5">
+                <View className="w-7 h-7 rounded-lg bg-emerald-100 items-center justify-center mr-2.5 shrink-0">
                   <Ionicons name="flash-outline" size={15} color="#059669" />
                 </View>
-                <View>
-                  <Text className="text-slate-900 font-black text-xs uppercase tracking-wider">
+                <View className="flex-1 min-w-0">
+                  <Text className="text-slate-900 font-black text-xs uppercase tracking-wider leading-4">
                     Mind-Muscle Sensation
                   </Text>
-                  <Text className="text-slate-500 text-[10px] font-semibold">
+                  <Text className="text-slate-500 text-[10px] font-semibold leading-3.5 mt-0.5">
                     How this exercise should feel during execution
                   </Text>
                 </View>
@@ -342,14 +342,14 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
             {/* B. Breathing & Movement Tempo */}
             <View className="bg-slate-50 border border-slate-200/90 rounded-2xl p-4 mb-6">
               <View className="flex-row items-center mb-3">
-                <View className="w-7 h-7 rounded-lg bg-cyan-100 items-center justify-center mr-2.5">
+                <View className="w-7 h-7 rounded-lg bg-cyan-100 items-center justify-center mr-2.5 shrink-0">
                   <Ionicons name="timer-outline" size={15} color="#0891B2" />
                 </View>
-                <View>
-                  <Text className="text-slate-900 font-black text-xs uppercase tracking-wider">
+                <View className="flex-1 min-w-0">
+                  <Text className="text-slate-900 font-black text-xs uppercase tracking-wider leading-4">
                     Breathing & Movement Tempo
                   </Text>
-                  <Text className="text-slate-500 text-[10px] font-semibold">
+                  <Text className="text-slate-500 text-[10px] font-semibold leading-3.5 mt-0.5">
                     Optimal cadence for muscle activation & safety
                   </Text>
                 </View>
