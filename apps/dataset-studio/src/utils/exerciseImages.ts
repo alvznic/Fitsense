@@ -321,6 +321,7 @@ export const getCanonicalExerciseSlug = (nameOrId: string | number = ''): string
   if (norm.includes('skullcrusher')) return 'dumbbell_skull_crushers';
   if (norm.includes('kettlebelltricep')) return 'kettlebell_tricep_extensions';
   if (norm.includes('tricepextension') || norm.includes('tricep')) return 'dumbbell_tricep_extensions';
+  if (norm.includes('legraise') || norm.includes('hangingleg')) return 'pull_up_bar_hanging_leg_raises';
   if (norm.includes('pullup')) return 'pull_up_bar_pull_ups';
   if (norm.includes('plank')) return 'bodyweight_plank';
   if (norm.includes('mountainclimber')) return 'bodyweight_mountain_climbers';

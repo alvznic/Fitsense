@@ -354,9 +354,9 @@ function getCanonicalExerciseName(name: string): string {
   if (key.includes('forwardlunge')) return 'Bodyweight Forward Lunges';
 
   // Other Movements
+  if (key.includes('legraise') || key.includes('hangingleg')) return 'Pull-Up Bar Hanging Leg Raises';
   if (key.includes('pullup')) return 'Pull-Up Bar Pull-Ups';
   if (key.includes('chinup')) return 'Pull-Up Bar Chin-Ups';
-  if (key.includes('legraise')) return 'Pull-Up Bar Hanging Leg Raises';
   if (key.includes('russiantwist')) return 'Kettlebell Russian Twists';
   if (key.includes('kettlebellswing')) return 'Kettlebell Swings';
   if (key.includes('mountainclimber')) return 'Bodyweight Mountain Climbers';

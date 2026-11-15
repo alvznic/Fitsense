@@ -251,9 +251,9 @@ export const getCanonicalExerciseName = (str: string = ''): string => {
   if (norm.includes('calfraise') || norm.includes('calfraises')) return 'Bodyweight Calf Raises';
 
   // Core, Pull & Cardio
+  if (norm.includes('legraise') || norm.includes('hangingleg') || norm.includes('legraises')) return 'Pull-Up Bar Hanging Leg Raises';
   if (norm.includes('pullup')) return 'Pull-Up Bar Pull-Ups';
   if (norm.includes('chinup')) return 'Pull-Up Bar Chin-Ups';
-  if (norm.includes('legraise') || norm.includes('legraises')) return 'Pull-Up Bar Hanging Leg Raises';
   if (norm.includes('bicyclecrunch')) return 'Bodyweight Bicycle Crunches';
   if (norm.includes('hollowbody')) return 'Bodyweight Hollow Body Hold';
   if (norm.includes('superman')) return 'Bodyweight Superman';
@@ -343,9 +343,9 @@ export const getCanonicalExerciseId = (str: string = ''): string => {
   if (norm.includes('calfraise') || norm.includes('calfraises')) return 'bodyweight_calf_raises';
 
   // Core, Pull & Cardio
+  if (norm.includes('legraise') || norm.includes('hangingleg') || norm.includes('legraises')) return 'pull_up_bar_hanging_leg_raises';
   if (norm.includes('pullup')) return 'pull_up_bar_pull_ups';
   if (norm.includes('chinup')) return 'pull_up_bar_chin_ups';
-  if (norm.includes('legraise') || norm.includes('legraises')) return 'pull_up_bar_hanging_leg_raises';
   if (norm.includes('bicyclecrunch')) return 'bodyweight_bicycle_crunches';
   if (norm.includes('hollowbody')) return 'bodyweight_hollow_body_hold';
   if (norm.includes('superman')) return 'bodyweight_superman';
