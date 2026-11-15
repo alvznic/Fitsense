@@ -1089,7 +1089,7 @@ export default function WorkoutTrackingScreen() {
         return s !== 'good_form' && s !== 'idling' && s !== '';
     });
 
-    const isIdle = !isTracking || rawLabel === 'idling' || rawFb.includes('ready') || rawFb.includes('position') || rawFb.includes('idling') || rawFb.includes('no pose');
+    const isIdle = !isTracking || (rawLabel !== 'wrong_movement' && (rawLabel === 'idling' || rawFb.includes('ready') || rawFb.includes('position') || rawFb.includes('idling') || rawFb.includes('no pose')));
     const isExplicitGood = rawLabel === 'good_form' || rawFb.includes('good') || rawFb.includes('great');
 
     // Form is wrong if actively tracking, not idling, and either explicit mistake label or not good

@@ -186,6 +186,10 @@ export const TRAINED_VIOLATIONS_MAP: Record<string, TrainedViolationInfo> = {
     title: 'Not a Split Squat',
     feedback: 'Not a split squat! Stagger your stance and elevate your rear foot on a bench.',
   },
+  wrong_movement: {
+    title: 'Wrong Exercise / Movement',
+    feedback: 'Wrong movement detected! Follow the exercise guide and perform the selected exercise.',
+  },
   squatting_swing: {
     title: 'Squatting the Swing',
     feedback: "Hinge at your hips! Don't bend your knees into a squat.",

@@ -182,6 +182,10 @@ async def exercise_websocket(websocket: WebSocket):
     low_confidence_frames = 0
     last_known_label = "idling"
     current_prediction = "good_form"
+    current_active_exercise = None
+    prev_landmarks = None
+    unrecognized_motion_frames = 0
+    wrong_movement_holding_frames = 0
     
     try:
         while True:
@@ -190,6 +194,17 @@ async def exercise_websocket(websocket: WebSocket):
             
             exercise_name = payload.get("exercise", "bicep_curl")
             base64_img = payload.get("image_base64", "")
+
+            # Reset session state on exercise switch
+            if exercise_name != current_active_exercise:
+                current_active_exercise = exercise_name
+                rep_state = {}
+                prediction_history = []
+                low_confidence_frames = 0
+                last_known_label = "idling"
+                prev_landmarks = None
+                unrecognized_motion_frames = 0
+                wrong_movement_holding_frames = 0
             
             if not base64_img:
                 await websocket.send_json({"error": "No image data"})
@@ -249,6 +264,18 @@ async def exercise_websocket(websocket: WebSocket):
             # Extract skeleton for frontend drawing
             response_data["skeleton"] = [{"x": lm.x, "y": lm.y, "z": lm.z, "v": lm.visibility} for lm in pose_landmarks]
             
+            # ─── Universal Movement & Kinetic Energy Check (Tier 3) ─────────
+            # Track landmark displacement to differentiate active movement from stationary idling
+            displacement = 0.0
+            key_indices = [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]
+            if prev_landmarks is not None and len(prev_landmarks) >= 29 and len(pose_landmarks) >= 29:
+                for idx in key_indices:
+                    c = pose_landmarks[idx]
+                    p = prev_landmarks[idx]
+                    displacement += math.hypot(c.x - p.x, c.y - p.y)
+            prev_landmarks = pose_landmarks
+            is_actively_moving = displacement >= 0.055
+
             # Extract features for ML
             features = extract_features(pose_landmarks)
             features = model_data["scaler"].transform(features)
@@ -276,6 +303,53 @@ async def exercise_websocket(websocket: WebSocket):
             if len(prediction_history) > HISTORY_SIZE:
                 prediction_history.pop(0)
             current_prediction = Counter(prediction_history).most_common(1)[0][0]
+
+            # ─── Tier 3: Universal Wrong Movement Detection ──────────────────
+            # If the user is actively moving, but the model has low confidence (< 0.65) or cannot match the movement
+            if is_actively_moving:
+                if confidence < 0.65 or raw_label in ("unknown", "idling", "lazy_idling"):
+                    unrecognized_motion_frames += 1
+                else:
+                    unrecognized_motion_frames = max(0, unrecognized_motion_frames - 2)
+            else:
+                unrecognized_motion_frames = max(0, unrecognized_motion_frames - 2)
+
+            if unrecognized_motion_frames >= 20:
+                wrong_movement_holding_frames = 25
+                unrecognized_motion_frames = 14
+
+            if wrong_movement_holding_frames > 0:
+                wrong_movement_holding_frames -= 1
+                raw_label = "wrong_movement"
+                current_prediction = "wrong_movement"
+
+                # Abort any in-progress rep counting
+                if "stage" in rep_state and rep_state["stage"] not in ("idle", "standing"):
+                    rep_state["stage"] = "standing" if "standing" in str(rep_state) else "idle"
+                for k in list(rep_state.keys()):
+                    if k.startswith("min_"):
+                        rep_state[k] = 180.0
+                    elif k.startswith("max_"):
+                        rep_state[k] = 0.0
+
+                display_name = getattr(exercise_module, "DISPLAY_NAME", exercise_name.replace("_", " ").title())
+                idling_cue = ""
+                if hasattr(exercise_module, "FEEDBACK_MESSAGES") and isinstance(exercise_module.FEEDBACK_MESSAGES, dict):
+                    idling_cue = exercise_module.FEEDBACK_MESSAGES.get("idling", "")
+
+                coaching_msg = f"Wrong movement! Please perform {display_name}."
+                if idling_cue:
+                    coaching_msg += f" {idling_cue}"
+
+                response_data["reps"] = rep_state.get("reps", 0)
+                response_data["state"] = rep_state.get("stage", "idle")
+                response_data["confidence"] = confidence
+                response_data["raw_labels"] = ["wrong_movement"]
+                response_data["raw_label"] = "wrong_movement"
+                response_data["feedbacks"] = [coaching_msg]
+                response_data["feedback"] = coaching_msg
+                await websocket.send_json(response_data)
+                continue
                 
             try:
                 if hasattr(exercise_module, "analyze_form"):
