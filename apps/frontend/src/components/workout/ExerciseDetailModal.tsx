@@ -153,7 +153,7 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                 <View className="mt-2.5 bg-black/75 px-3 py-1 rounded-full border border-white/20 flex-row items-center gap-1.5 shadow-sm">
                   <Ionicons name="videocam" size={12} color="#00F0FF" />
                   <Text className="text-white text-[11px] font-black uppercase tracking-wider">
-                    Watch Dataset Technique Video
+                    Watch Technique Video
                   </Text>
                 </View>
               </TouchableOpacity>
@@ -274,41 +274,6 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                 </Text>
               </View>
             </View>
-
-            {/* Dataset Technique Video Banner */}
-            {hasVideo && (
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={handlePlayVideo}
-                className="mb-6 bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-sm flex-row items-center justify-between"
-              >
-                <View className="flex-row items-center flex-1 mr-3">
-                  <View className="w-11 h-11 rounded-xl bg-[#E61E4D] items-center justify-center mr-3 shadow-sm">
-                    <Ionicons name="play" size={20} color="#FFFFFF" style={{ marginLeft: 2 }} />
-                  </View>
-                  <View className="flex-1">
-                    <View className="flex-row items-center gap-1.5 mb-0.5">
-                      <Text className="text-white font-black text-xs uppercase tracking-wider">
-                        Technique Video Guide
-                      </Text>
-                      {exercise.referenceVideo?.label ? (
-                        <View className="bg-emerald-500/20 px-2 py-0.5 rounded-full border border-emerald-500/30">
-                          <Text className="text-emerald-400 text-[9px] font-black uppercase">
-                            {exercise.referenceVideo.label}
-                          </Text>
-                        </View>
-                      ) : null}
-                    </View>
-                    <Text className="text-slate-300 text-xs font-medium" numberOfLines={1}>
-                      Dataset reference recording for correct movement form
-                    </Text>
-                  </View>
-                </View>
-                <View className="w-8 h-8 rounded-full bg-white/10 items-center justify-center">
-                  <Ionicons name="chevron-forward" size={16} color="#FFFFFF" />
-                </View>
-              </TouchableOpacity>
-            )}
 
             {/* 2. Movement Description */}
             <View className="mb-6">
@@ -445,36 +410,6 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
                     </View>
                   );
                 })}
-              </View>
-            </View>
-
-            {/* 7. FitSense AI Vision Guidance */}
-            <View className="bg-[#11162B] rounded-2xl p-5 mb-4 border border-slate-800 shadow-md">
-              <View className="flex-row items-center mb-3">
-                <View className="w-8 h-8 rounded-xl bg-[#E61E4D]/20 items-center justify-center mr-3">
-                  <Ionicons name="scan" size={17} color="#E61E4D" />
-                </View>
-                <View>
-                  <Text className="text-white font-black text-xs uppercase tracking-wide">
-                    FitSense AI Vision Diagnostics
-                  </Text>
-                  <Text className="text-slate-400 text-[10px] font-medium">
-                    Real-time 33-point skeletal pose tracking
-                  </Text>
-                </View>
-              </View>
-
-              <Text className="text-slate-300 text-xs leading-5 font-medium mb-3.5">
-                Position your phone at waist height approximately 6 feet away. Ensure your active limbs are in full view of the camera.
-              </Text>
-
-              <View className="bg-white/5 border border-white/10 rounded-xl p-3">
-                <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider mb-1">
-                  COMPUTER VISION CHECKPOINTS
-                </Text>
-                <Text className="text-slate-100 text-xs font-semibold leading-5">
-                  {exercise.trackingPoints}
-                </Text>
               </View>
             </View>
           </ScrollView>
