@@ -24,6 +24,7 @@ import { clearWorkoutRemindersOnLogout } from '../../../services/workoutReminder
 import WorkoutReminderCard from '../../../components/customers/WorkoutReminderCard';
 
 const AVATAR_STORAGE_KEY = '@fitsense_custom_avatar_uri';
+const LOCAL_GYM_SAMPLE = require('../../../../assets/images/workout-hero.jpg');
 const DEFAULT_FEMALE_GYM_AVATAR = 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=600&auto=format&fit=crop&q=80';
 const DEFAULT_MALE_GYM_AVATAR = 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=600&auto=format&fit=crop&q=80';
 
@@ -231,8 +232,10 @@ export default function ProfileScreen() {
   };
 
   const isMale = String(profile?.gender || '').toLowerCase() === 'male';
-  const defaultGymSample = isMale ? DEFAULT_MALE_GYM_AVATAR : DEFAULT_FEMALE_GYM_AVATAR;
-  const activeAvatarUri = customAvatarUri || defaultGymSample;
+  const defaultGymSampleUrl = isMale ? DEFAULT_MALE_GYM_AVATAR : DEFAULT_FEMALE_GYM_AVATAR;
+  const avatarSource = customAvatarUri
+    ? { uri: customAvatarUri }
+    : { uri: defaultGymSampleUrl };
 
   // Determine user's active training days
   const rawDays = profile?.availableDays || profile?.trainingDays;
@@ -502,10 +505,15 @@ export default function ProfileScreen() {
               className="relative mr-4"
               accessibilityLabel="Change athlete profile picture"
             >
-              <View className="w-20 h-20 rounded-full border-2 border-[#E61E4D] p-0.5 bg-slate-900 shadow-md shadow-red-500/25">
+              <View
+                style={{ width: 80, height: 80, borderRadius: 40, overflow: 'hidden' }}
+                className="border-2 border-[#E61E4D] bg-slate-900 shadow-md shadow-red-500/25"
+              >
                 <Image
-                  source={{ uri: activeAvatarUri }}
-                  className="w-full h-full rounded-full"
+                  source={avatarSource}
+                  placeholder={LOCAL_GYM_SAMPLE}
+                  placeholderContentFit="cover"
+                  style={{ width: '100%', height: '100%' }}
                   contentFit="cover"
                   transition={200}
                 />
