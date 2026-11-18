@@ -7,7 +7,15 @@ import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { api } from '../../../services/api';
 import { getCompletedSets, toggleSetCompleted, markSetCompleted } from '../../../services/workoutChecklist';
-import { getExerciseDetails, fetchReferenceVideos, subscribeReferenceVideos, resolveTrackerModelId, ExerciseDetail } from '../../../services/exerciseCatalog';
+import {
+  getExerciseDetails,
+  fetchReferenceVideos,
+  subscribeReferenceVideos,
+  fetchExerciseImages,
+  subscribeExerciseImages,
+  resolveTrackerModelId,
+  ExerciseDetail
+} from '../../../services/exerciseCatalog';
 import { ExerciseDetailModal } from '../../../components/workout/ExerciseDetailModal';
 import { resolveExerciseWeight } from '../../../services/exerciseWeight';
 import { estimateExerciseBurn, estimateExerciseDuration } from '../../../services/exerciseCalorie';
@@ -317,28 +325,39 @@ export default function WorkoutsTabScreen() {
     return () => sub.remove();
   }, []);
 
-  // Real-time synchronization of admin-assigned reference videos
+  // Real-time synchronization of admin-assigned reference videos and uploaded exercise images
   useEffect(() => {
     fetchReferenceVideos().catch(() => { });
-    const unsubscribe = subscribeReferenceVideos(() => {
+    fetchExerciseImages().catch(() => { });
+    const unsubVideos = subscribeReferenceVideos(() => {
       setRefVideosTick((t) => t + 1);
     });
-    return unsubscribe;
+    const unsubImages = subscribeExerciseImages(() => {
+      setRefVideosTick((t) => t + 1);
+    });
+    return () => {
+      unsubVideos();
+      unsubImages();
+    };
   }, []);
 
-  // Poll reference videos every 2.5s while the guide modal is open for zero-refresh reflection
+  // Poll reference videos and images every 2.5s while the guide modal is open for zero-refresh reflection
   useEffect(() => {
     if (!isDetailModalVisible) return;
     const interval = setInterval(() => {
-      fetchReferenceVideos().then(() => {
+      Promise.all([
+        fetchReferenceVideos().catch(() => {}),
+        fetchExerciseImages().catch(() => {}),
+      ]).then(() => {
         if (selectedDetailExercise) {
           const id = selectedDetailExercise.name || selectedDetailExercise.id;
           const fresh = safeGetExerciseDetail(id);
           setSelectedDetailExercise((prev) => {
             if (!prev) return fresh;
-            if (prev.videoUrl === fresh.videoUrl) return prev;
+            if (prev.videoUrl === fresh.videoUrl && prev.imageUrl === fresh.imageUrl) return prev;
             return {
               ...prev,
+              imageUrl: fresh.imageUrl || prev.imageUrl,
               videoUrl: fresh.videoUrl,
               referenceVideo: fresh.referenceVideo,
             };

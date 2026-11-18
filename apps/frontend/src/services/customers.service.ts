@@ -2,6 +2,7 @@ import { api } from './api';
 import { DashboardData } from '../types/dashboard';
 import { resolveExerciseWeight } from './exerciseWeight';
 import { estimateExerciseBurn, estimateExerciseDuration, estimateCompletedBurn } from './exerciseCalorie';
+import { getDynamicExerciseImage, fetchExerciseImages } from './exerciseCatalog';
 
 const EXERCISE_IMAGES: Record<string, string> = {
   // Bodyweight
@@ -96,6 +97,9 @@ const EXERCISE_IMAGES: Record<string, string> = {
 };
 
 const getExerciseImage = (title: string): string => {
+  const dynamic = getDynamicExerciseImage(title);
+  if (dynamic) return dynamic;
+
   const t = title?.toLowerCase().trim() || '';
   const id = EXERCISE_IMAGES[t];
 
@@ -193,6 +197,7 @@ export const getDashboardData = async (): Promise<DashboardData> => {
         console.warn('Failed to fetch /workouts/sessions:', err?.message);
         return { data: [] };
       }),
+      fetchExerciseImages().catch(() => ({})),
     ]);
 
     const burn = summarizeWeeklyBurn(Array.isArray(sessionsRes.data) ? sessionsRes.data : []);

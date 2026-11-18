@@ -1,3 +1,5 @@
+import { getDynamicExerciseImage } from '../services/exerciseCatalog';
+
 const EXERCISE_IMAGES: Record<string, string> = {
   // Bodyweight
   'bodyweight push-ups': '1598971639058-fab3c3109a00',
@@ -104,6 +106,10 @@ const DIVERSE_PHOTOS = [
 ];
 
 export const getExerciseImage = (title: string, index?: number): string => {
+  // 1. Dynamic uploaded Cloudinary photo from backend / dataset studio
+  const dynamic = getDynamicExerciseImage(title);
+  if (dynamic) return dynamic;
+
   const t = title?.toLowerCase().trim() || '';
   const id = EXERCISE_IMAGES[t];
   

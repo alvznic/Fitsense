@@ -22,6 +22,7 @@ import { ExerciseDetailModal } from '../../../components/workout/ExerciseDetailM
 import {
     getExerciseDetails,
     fetchReferenceVideos,
+    fetchExerciseImages,
     resolveTrackerModelId,
 } from '../../../services/exerciseCatalog';
 
@@ -253,11 +254,12 @@ export default function WorkoutTrackingScreen() {
     const guidePauseStartedAtRef = useRef<number | null>(null);
 
     useEffect(() => {
-        fetchReferenceVideos()
-            .then(() => {
-                setReferenceVideosVersion((v) => v + 1);
-            })
-            .catch(() => { });
+        Promise.all([
+            fetchReferenceVideos().catch(() => { }),
+            fetchExerciseImages().catch(() => { }),
+        ]).then(() => {
+            setReferenceVideosVersion((v) => v + 1);
+        });
     }, [displayName, resolvedModelId]);
 
     const handleSafeBack = async () => {

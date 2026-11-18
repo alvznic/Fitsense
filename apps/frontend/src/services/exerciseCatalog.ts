@@ -3,6 +3,7 @@
  * Rich exercise metadata, muscular anatomy targets, pro coaching cues,
  * high-resolution fitness imagery, and computer vision tracking configurations.
  */
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 export interface FormMistake {
   name: string;
@@ -1584,6 +1585,119 @@ export const fetchReferenceVideos = async (): Promise<Record<string, any>> => {
   return RUNTIME_REFERENCE_VIDEOS;
 };
 
+// ── Dynamic Exercise Images Synchronization ─────────────────────────────────────
+let RUNTIME_EXERCISE_IMAGES: Record<string, string> = {};
+const exerciseImageListeners = new Set<() => void>();
+
+export const subscribeExerciseImages = (callback: () => void) => {
+  exerciseImageListeners.add(callback);
+  return () => {
+    exerciseImageListeners.delete(callback);
+  };
+};
+
+export const notifyExerciseImagesUpdated = () => {
+  exerciseImageListeners.forEach((cb) => {
+    try { cb(); } catch { }
+  });
+};
+
+export const setRuntimeExerciseImages = (map: Record<string, string>) => {
+  if (!map || typeof map !== 'object') return;
+  const next = { ...RUNTIME_EXERCISE_IMAGES };
+
+  Object.entries(map).forEach(([key, url]: [string, any]) => {
+    if (typeof url !== 'string' || !url.trim()) return;
+    const cleanUrl = url.trim();
+    const cleanKey = String(key).trim();
+    const norm = normalizeExerciseKey(cleanKey);
+
+    next[cleanKey] = cleanUrl;
+    if (norm) next[norm] = cleanUrl;
+
+    const aliases = getExerciseAliases(cleanKey);
+    aliases.forEach((alias) => {
+      next[alias] = cleanUrl;
+    });
+  });
+
+  RUNTIME_EXERCISE_IMAGES = next;
+  notifyExerciseImagesUpdated();
+};
+
+export const getRuntimeExerciseImages = () => RUNTIME_EXERCISE_IMAGES;
+
+export const getDynamicExerciseImage = (nameOrId: string = ''): string | null => {
+  const raw = String(nameOrId || '').trim();
+  if (!raw) return null;
+  const norm = normalizeExerciseKey(raw);
+
+  const candidateKeys = [
+    ...getExerciseAliases(raw),
+    raw,
+    norm,
+  ];
+
+  for (const k of candidateKeys) {
+    if (RUNTIME_EXERCISE_IMAGES[k]) {
+      return RUNTIME_EXERCISE_IMAGES[k];
+    }
+  }
+
+  // Resilient substring lookup
+  if (norm) {
+    for (const [key, url] of Object.entries(RUNTIME_EXERCISE_IMAGES)) {
+      if (key && (key === norm || key.includes(norm) || norm.includes(key))) {
+        return url;
+      }
+    }
+  }
+
+  return null;
+};
+
+const EXERCISE_IMAGES_STORAGE_KEY = '@fitsense_runtime_exercise_images';
+
+// Load cached exercise images from local storage on startup for immediate offline rendering
+AsyncStorage.getItem(EXERCISE_IMAGES_STORAGE_KEY)
+  .then((raw) => {
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          setRuntimeExerciseImages(parsed);
+        }
+      } catch {}
+    }
+  })
+  .catch(() => {});
+
+export const fetchExerciseImages = async (): Promise<Record<string, string>> => {
+  const timestamp = Date.now();
+  const backendUrl = process.env.EXPO_PUBLIC_API_URL || 'http://192.168.1.5:3000';
+
+  try {
+    const res = await fetch(`${backendUrl}/datasets/exercise-images?_t=${timestamp}`, { cache: 'no-store' });
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.success && data?.images) {
+        setRuntimeExerciseImages(data.images);
+        AsyncStorage.setItem(EXERCISE_IMAGES_STORAGE_KEY, JSON.stringify(data.images)).catch(() => {});
+      }
+    }
+  } catch {}
+
+  return RUNTIME_EXERCISE_IMAGES;
+};
+
+export const fetchExerciseMedia = async (): Promise<{ videos: Record<string, any>; images: Record<string, string> }> => {
+  const [videos, images] = await Promise.all([
+    fetchReferenceVideos().catch(() => ({})),
+    fetchExerciseImages().catch(() => ({})),
+  ]);
+  return { videos, images };
+};
+
 const DATASET_DEFAULT_VIDEOS: Record<string, { url: string; label: string }> = {
   // Push-ups
   bodyweightpushup: {
@@ -1838,15 +1952,18 @@ const DATASET_DEFAULT_VIDEOS: Record<string, { url: string; label: string }> = {
 };
 
 function enrichWithReferenceVideo(detail: ExerciseDetail): ExerciseDetail {
-  const norm = normalizeExerciseKey(detail.name || detail.id);
-  const modelNorm = normalizeExerciseKey(detail.modelId || '');
-  const idNorm = normalizeExerciseKey(detail.id || '');
+  const dynamicImage = getDynamicExerciseImage(detail.name || detail.id);
+  const baseDetail = dynamicImage ? { ...detail, imageUrl: dynamicImage } : detail;
+
+  const norm = normalizeExerciseKey(baseDetail.name || baseDetail.id);
+  const modelNorm = normalizeExerciseKey(baseDetail.modelId || '');
+  const idNorm = normalizeExerciseKey(baseDetail.id || '');
 
   // 1. Admin-assigned reference video has first priority (checked across all exercise aliases)
   const candidateKeys = [
-    ...getExerciseAliases(detail.id),
-    ...getExerciseAliases(detail.name),
-    ...getExerciseAliases(detail.modelId),
+    ...getExerciseAliases(baseDetail.id),
+    ...getExerciseAliases(baseDetail.name),
+    ...getExerciseAliases(baseDetail.modelId),
     norm,
     idNorm,
     modelNorm,
@@ -1864,13 +1981,13 @@ function enrichWithReferenceVideo(detail: ExerciseDetail): ExerciseDetail {
     const url = ref.video_url || ref.url;
     if (url) {
       return {
-        ...detail,
+        ...baseDetail,
         videoUrl: url,
         referenceVideo: {
           url,
           publicId: ref.public_id || ref.publicId,
           label: ref.label || 'Good Form',
-          exerciseName: ref.exercise_name || ref.exerciseName || detail.name,
+          exerciseName: ref.exercise_name || ref.exerciseName || baseDetail.name,
         },
       };
     }
@@ -1879,17 +1996,17 @@ function enrichWithReferenceVideo(detail: ExerciseDetail): ExerciseDetail {
   // 2. Official Cloudinary dataset video for this exercise (direct key match)
   const def =
     DATASET_DEFAULT_VIDEOS[norm] ||
-    DATASET_DEFAULT_VIDEOS[detail.id] ||
+    DATASET_DEFAULT_VIDEOS[baseDetail.id] ||
     DATASET_DEFAULT_VIDEOS[idNorm] ||
     DATASET_DEFAULT_VIDEOS[modelNorm];
   if (def?.url) {
     return {
-      ...detail,
+      ...baseDetail,
       videoUrl: def.url,
       referenceVideo: {
         url: def.url,
         label: def.label,
-        exerciseName: detail.name,
+        exerciseName: baseDetail.name,
       },
     };
   }
@@ -1902,18 +2019,18 @@ function enrichWithReferenceVideo(detail: ExerciseDetail): ExerciseDetail {
       (idNorm && (idNorm.includes(key) || key.includes(idNorm)))
     ) {
       return {
-        ...detail,
+        ...baseDetail,
         videoUrl: item.url,
         referenceVideo: {
           url: item.url,
           label: item.label,
-          exerciseName: detail.name,
+          exerciseName: baseDetail.name,
         },
       };
     }
   }
 
-  return detail;
+  return baseDetail;
 }
 
 /**

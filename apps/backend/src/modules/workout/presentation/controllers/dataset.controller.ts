@@ -2,14 +2,39 @@ import { Controller, Get, Post, Delete, Body, Query, Param, Req, Res, NotFoundEx
 import type { Request, Response } from 'express';
 import * as fs from 'fs';
 import * as path from 'path';
+import { PrismaService } from '../../../../database/prisma.service';
 import { AdminController, normalizeExerciseKey } from './admin.controller';
 
 @Controller('datasets')
 export class DatasetController {
+  constructor(private readonly prisma: PrismaService) {}
+
   @Get('reference-videos')
   getReferenceVideos() {
     AdminController.loadPersistence();
     return { success: true, referenceVideos: AdminController.referenceVideos || {} };
+  }
+
+  @Get('exercise-images')
+  async getExerciseImages() {
+    AdminController.loadPersistence();
+    const images: Record<string, string> = { ...AdminController.exerciseImages };
+    try {
+      const dbExercises = await this.prisma.exercise.findMany({
+        where: { imageUrl: { not: null } },
+        select: { id: true, name: true, imageUrl: true },
+      });
+      for (const ex of dbExercises) {
+        if (ex.imageUrl) {
+          images[String(ex.id)] = ex.imageUrl;
+          images[ex.name] = ex.imageUrl;
+          images[normalizeExerciseKey(ex.name)] = ex.imageUrl;
+        }
+      }
+    } catch (e) {
+      console.warn('Could not load exercise images from PostgreSQL:', e);
+    }
+    return { success: true, images };
   }
 
   @Post('reference-video')

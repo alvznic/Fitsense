@@ -1494,6 +1494,7 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
     if (!uploadingPictureEx) return;
     setIsSavingPicture(true);
     let finalImageUrl = picturePreview;
+    let cloudUploadFailed = false;
 
     try {
       const token = localStorage.getItem('fitsense_admin_token');
@@ -1515,6 +1516,7 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
           }
         } catch (uploadErr) {
           console.warn('Cloudinary upload via AI engine failed or offline, saving image locally:', uploadErr);
+          cloudUploadFailed = true;
           if (!finalImageUrl && picturePreview) {
             finalImageUrl = picturePreview;
           }
@@ -1529,18 +1531,22 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
         return;
       }
 
-      // 2. Persist locally
+      // 2. Persist locally in browser cache
       saveExerciseImage(uploadingPictureEx.id, finalImageUrl);
       saveExerciseImage(uploadingPictureEx.name, finalImageUrl);
 
-      // 3. Persist in backend API
+      // 3. Persist in shared backend database
+      let backendFailed = false;
+      let backendErrMsg = '';
       try {
         await axios.post(
           `${BACKEND_URL}/admin/exercises/${uploadingPictureEx.id}/image`,
           { imageUrl: finalImageUrl, name: uploadingPictureEx.name },
           { headers: { Authorization: `Bearer ${token}` } }
         );
-      } catch (beErr) {
+      } catch (beErr: any) {
+        backendFailed = true;
+        backendErrMsg = beErr.response?.data?.message || beErr.message || 'Server sync error';
         console.warn('Backend image sync warning:', beErr);
       }
 
@@ -1557,7 +1563,15 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
         setSelected({ ...selected, imageUrl: finalImageUrl });
       }
 
-      setToastMessage(`Picture updated for "${uploadingPictureEx.name}"!`);
+      if (backendFailed) {
+        alert(
+          `Image was saved in your local browser cache, but could not be synced to the shared database (${backendErrMsg}). Other team members will not see this image until the backend sync succeeds.`
+        );
+      } else if (cloudUploadFailed) {
+        setToastMessage(`Picture synced directly to shared database for "${uploadingPictureEx.name}".`);
+      } else {
+        setToastMessage(`Picture updated and synced for "${uploadingPictureEx.name}"!`);
+      }
       closeUploadPictureModal();
     } catch (err: any) {
       alert(`Failed to save exercise picture: ${err.message || 'Unknown error'}`);

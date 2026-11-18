@@ -388,7 +388,7 @@ export class AdminController {
   private static deletedExerciseKeys: Set<string> = new Set();
   private static deletedDatasetIds: Set<string> = new Set();
   private static customExercises: any[] = [];
-  private static exerciseImages: Record<string, string> = {};
+  public static exerciseImages: Record<string, string> = {};
   public static referenceVideos: Record<string, { url: string; publicId?: string; label?: string; exerciseName?: string; setAt?: string }> = {};
 
   private static getStoragePath(): string {
@@ -2345,6 +2345,15 @@ export class AdminController {
     if (key) {
       AdminController.deletedExerciseKeys.delete(key);
     }
+    if (body.imageUrl !== undefined) {
+      if (body.imageUrl) {
+        if (key) AdminController.exerciseImages[key] = body.imageUrl;
+        AdminController.exerciseImages[String(idStr)] = body.imageUrl;
+      } else {
+        if (key) delete AdminController.exerciseImages[key];
+        delete AdminController.exerciseImages[String(idStr)];
+      }
+    }
     if (existingIdx >= 0) {
       AdminController.customExercises[existingIdx] = {
         ...AdminController.customExercises[existingIdx],
@@ -2422,9 +2431,11 @@ export class AdminController {
     }
 
     const key = normalizeExerciseKey(body.name || idStr);
-    if (body.imageUrl) {
-      AdminController.exerciseImages[key] = body.imageUrl;
-      AdminController.exerciseImages[String(idStr)] = body.imageUrl;
+    const cleanedUrl = body.imageUrl?.trim() || '';
+
+    if (cleanedUrl) {
+      AdminController.exerciseImages[key] = cleanedUrl;
+      AdminController.exerciseImages[String(idStr)] = cleanedUrl;
     } else {
       delete AdminController.exerciseImages[key];
       delete AdminController.exerciseImages[String(idStr)];
@@ -2434,11 +2445,58 @@ export class AdminController {
       (c) => c.id === Number(idStr) || normalizeExerciseKey(c.name) === key
     );
     if (existing) {
-      existing.imageUrl = body.imageUrl || undefined;
+      existing.imageUrl = cleanedUrl || undefined;
     }
     AdminController.savePersistence();
 
-    return { success: true, imageUrl: body.imageUrl };
+    // Persist to PostgreSQL database Exercise catalog (prisma.exercise)
+    try {
+      const parsedId = parseNumericExerciseId(idStr);
+      let existingDb: any = null;
+      if (parsedId !== null) {
+        existingDb = await this.prisma.exercise.findUnique({ where: { id: parsedId } }).catch(() => null);
+      }
+      if (!existingDb && (body.name || idStr)) {
+        const candidate = getCanonicalExerciseName(body.name || idStr);
+        existingDb = await this.prisma.exercise
+          .findFirst({
+            where: {
+              OR: [
+                { name: { equals: (body.name || idStr).trim(), mode: 'insensitive' } },
+                ...(candidate ? [{ name: { equals: candidate, mode: 'insensitive' as const } }] : []),
+              ],
+            },
+          })
+          .catch(() => null);
+      }
+
+      if (existingDb) {
+        await this.prisma.exercise.update({
+          where: { id: existingDb.id },
+          data: { imageUrl: cleanedUrl || null },
+        });
+      } else if (body.name || idStr) {
+        const canonical = getCanonicalExerciseName(body.name || idStr) || (body.name || idStr).trim();
+        await this.prisma.exercise.upsert({
+          where: { name: canonical },
+          update: { imageUrl: cleanedUrl || null },
+          create: {
+            name: canonical,
+            category: 'Strength',
+            equipment: 'Bodyweight',
+            difficulty: 'Beginner',
+            movementType: 'Compound',
+            aiStatus: 'Active',
+            hasAiTracking: true,
+            imageUrl: cleanedUrl || null,
+          },
+        });
+      }
+    } catch (dbErr) {
+      console.warn('Failed to persist exercise image to PostgreSQL:', dbErr);
+    }
+
+    return { success: true, imageUrl: cleanedUrl };
   }
 
   // Reference Video REST Endpoints
