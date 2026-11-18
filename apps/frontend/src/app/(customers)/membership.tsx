@@ -9,6 +9,7 @@ import {
   Modal,
   Alert,
   DeviceEventEmitter,
+  TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -36,6 +37,13 @@ export default function MembershipScreen() {
   // Success Celebration Modal state
   const [isSuccessModalVisible, setIsSuccessModalVisible] = useState(false);
   const isPollingRef = useRef(false);
+
+  // Refund Flow state
+  const [isRefundModalVisible, setIsRefundModalVisible] = useState(false);
+  const [refundReason, setRefundReason] = useState<'requested_by_customer' | 'duplicate' | 'others'>('requested_by_customer');
+  const [refundNotes, setRefundNotes] = useState('');
+  const [isSubmittingRefund, setIsSubmittingRefund] = useState(false);
+  const [isWithdrawingRefund, setIsWithdrawingRefund] = useState(false);
 
   const fetchSubscriptionData = useCallback(async () => {
     try {
@@ -133,6 +141,75 @@ export default function MembershipScreen() {
       : isCurrentMonthly
       ? 30
       : 14;
+
+  const latestRefund = subscription?.latestRefund;
+  const hasPendingRefund = Boolean(
+    latestRefund &&
+    (latestRefund.status === 'REQUESTED' || latestRefund.status === 'PENDING')
+  );
+
+  const handleOpenRefundModal = () => {
+    setRefundReason('requested_by_customer');
+    setRefundNotes('');
+    setIsRefundModalVisible(true);
+  };
+
+  const handleSubmitRefund = async () => {
+    try {
+      setIsSubmittingRefund(true);
+      const res = await api.post('/subscription/refund/request', {
+        reason: refundReason,
+        notes: refundNotes.trim() || undefined,
+      });
+      setIsRefundModalVisible(false);
+      Alert.alert(
+        'Refund Request Submitted',
+        'Your refund request has been received by our admin team. If approved, your payment will be refunded to your original payment method via PayMongo.',
+        [{ text: 'OK' }]
+      );
+      if (res.data?.subscription) {
+        setSubscription(res.data.subscription);
+      }
+      DeviceEventEmitter.emit('subscription_updated');
+      await fetchSubscriptionData();
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || err?.message || 'Failed to submit refund request.';
+      Alert.alert('Unable to Request Refund', msg);
+    } finally {
+      setIsSubmittingRefund(false);
+    }
+  };
+
+  const handleWithdrawRefund = () => {
+    Alert.alert(
+      'Withdraw Refund Request',
+      'Are you sure you want to withdraw your pending refund request and keep your FitSense Pro membership?',
+      [
+        { text: 'Keep Request', style: 'cancel' },
+        {
+          text: 'Withdraw Request',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              setIsWithdrawingRefund(true);
+              const res = await api.post('/subscription/refund/withdraw', {});
+              Alert.alert('Request Withdrawn', 'Your refund request has been cancelled and your Pro access continues.', [{ text: 'OK' }]);
+              if (res.data?.subscription) {
+                setSubscription(res.data.subscription);
+              }
+              DeviceEventEmitter.emit('subscription_updated');
+              await fetchSubscriptionData();
+            } catch (err: any) {
+              const msg = err?.response?.data?.message || err?.message || 'Failed to withdraw refund request.';
+              Alert.alert('Withdrawal Error', msg);
+            } finally {
+              setIsWithdrawingRefund(false);
+            }
+          },
+        },
+      ]
+    );
+  };
 
   const handleCreateCheckoutSession = async () => {
     // If Yearly plan is the current active plan, do not allow checkout
@@ -370,6 +447,61 @@ export default function MembershipScreen() {
             </Text>
           </View>
         </View>
+
+        {/* 1b. PENDING REFUND REVIEW CARD */}
+        {hasPendingRefund && (
+          <View className="bg-amber-50 rounded-2xl p-4 mb-3 border border-amber-200 shadow-xs">
+            <View className="flex-row items-center justify-between mb-2">
+              <View className="flex-row items-center flex-1 mr-2">
+                <View className="w-8 h-8 rounded-xl bg-amber-100 border border-amber-300 items-center justify-center mr-2.5 shrink-0">
+                  <Ionicons name="time" size={16} color="#D97706" />
+                </View>
+                <View className="flex-1">
+                  <Text className="text-amber-900 text-xs font-black">
+                    Refund Request Under Review
+                  </Text>
+                  <Text className="text-amber-700 text-[11px] font-medium mt-0.5">
+                    ₱{(latestRefund?.amountPhp || (isCurrentYearly ? yearlyPrice : monthlyPrice)).toLocaleString()} · {latestRefund?.reason === 'requested_by_customer' ? 'Customer Request' : latestRefund?.reason || 'Pending Admin Approval'}
+                  </Text>
+                </View>
+              </View>
+              <View className="bg-amber-200 px-2 py-0.5 rounded-full">
+                <Text className="text-amber-900 text-[9px] font-black uppercase">PENDING</Text>
+              </View>
+            </View>
+            <Text className="text-amber-800 text-[11px] mb-3 leading-relaxed">
+              Your request is under review by our admin team. Once approved, the amount will be refunded directly to your original payment method via PayMongo.
+            </Text>
+            <TouchableOpacity
+              activeOpacity={0.7}
+              disabled={isWithdrawingRefund}
+              onPress={handleWithdrawRefund}
+              className="py-2.5 px-3 rounded-xl bg-white border border-amber-300 items-center justify-center flex-row shadow-2xs"
+            >
+              {isWithdrawingRefund ? (
+                <ActivityIndicator size="small" color="#D97706" />
+              ) : (
+                <>
+                  <Ionicons name="close-circle-outline" size={14} color="#B45309" style={{ marginRight: 4 }} />
+                  <Text className="text-amber-800 text-xs font-bold">Withdraw Request & Keep Pro</Text>
+                </>
+              )}
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {/* 1c. REFUNDED NOTICE CARD */}
+        {currentStatus === 'REFUNDED' && (
+          <View className="bg-purple-50 rounded-2xl p-4 mb-3 border border-purple-200 shadow-xs">
+            <View className="flex-row items-center mb-1.5">
+              <Ionicons name="checkmark-done-circle" size={18} color="#7C3AED" style={{ marginRight: 6 }} />
+              <Text className="text-purple-900 text-xs font-black">Subscription Refunded</Text>
+            </View>
+            <Text className="text-purple-800 text-[11px] leading-relaxed">
+              Your subscription has been refunded back to your original payment method via PayMongo. You can re-activate Pro access anytime below.
+            </Text>
+          </View>
+        )}
 
         {/* 2. BILLING TOGGLE */}
         <View className="mb-3.5">
@@ -669,6 +801,30 @@ export default function MembershipScreen() {
             </Text>
           </View>
         </View>
+
+        {/* 6. REFUND & CANCELLATION GUARANTEE / ACTION */}
+        {(isCurrentMonthly || isCurrentYearly || subscription?.refundEligible) && !hasPendingRefund && (
+          <View className="mb-4 p-4 rounded-2xl bg-white border border-slate-200/80 items-center shadow-xs">
+            <View className="flex-row items-center mb-1">
+              <Ionicons name="shield-checkmark-outline" size={15} color="#475569" style={{ marginRight: 6 }} />
+              <Text className="text-slate-700 text-xs font-black">
+                FitSense Satisfaction Guarantee
+              </Text>
+            </View>
+            <Text className="text-slate-500 text-[11px] text-center mb-3 px-2 leading-relaxed">
+              Not satisfied with your membership? You can request a refund back to your original payment method.
+            </Text>
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={handleOpenRefundModal}
+              className="px-4 py-2 rounded-xl bg-slate-100 active:bg-slate-200 border border-slate-200"
+            >
+              <Text className="text-rose-600 text-xs font-bold">
+                Request Subscription Refund
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </ScrollView>
 
       {/* ── STICKY BOTTOM CHECKOUT ACTION BAR ── */}
@@ -881,6 +1037,106 @@ export default function MembershipScreen() {
                 Back to Profile
               </Text>
             </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ── REFUND REQUEST MODAL ── */}
+      <Modal
+        visible={isRefundModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => !isSubmittingRefund && setIsRefundModalVisible(false)}
+      >
+        <View className="flex-1 bg-black/60 items-center justify-center p-4">
+          <View className="bg-white w-full max-w-sm rounded-[28px] p-5 shadow-2xl border border-slate-100">
+            <View className="flex-row items-center justify-between mb-3">
+              <View className="flex-row items-center">
+                <View className="w-8 h-8 rounded-xl bg-rose-50 border border-rose-200 items-center justify-center mr-2.5">
+                  <Ionicons name="arrow-undo" size={16} color="#E11D48" />
+                </View>
+                <Text className="text-slate-900 text-base font-black">Request a Refund</Text>
+              </View>
+              <TouchableOpacity
+                disabled={isSubmittingRefund}
+                onPress={() => setIsRefundModalVisible(false)}
+                className="p-1 rounded-full bg-slate-100"
+              >
+                <Ionicons name="close" size={16} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+
+            <Text className="text-slate-500 text-xs mb-3.5 leading-relaxed">
+              If approved by an administrator, the amount paid will be refunded directly back to your original payment method (GCash, Maya, or Card) via PayMongo.
+            </Text>
+
+            <Text className="text-slate-800 text-xs font-bold mb-1.5">Reason for Refund</Text>
+            <View className="mb-3" style={{ gap: 6 }}>
+              {[
+                { key: 'requested_by_customer', label: 'Changed mind / Not using often' },
+                { key: 'duplicate', label: 'Accidental / Duplicate payment' },
+                { key: 'others', label: 'Technical issue or other reason' },
+              ].map((item) => (
+                <TouchableOpacity
+                  key={item.key}
+                  activeOpacity={0.8}
+                  onPress={() => setRefundReason(item.key as any)}
+                  className={`p-2.5 rounded-xl border flex-row items-center justify-between ${
+                    refundReason === item.key
+                      ? 'bg-rose-50/80 border-rose-300'
+                      : 'bg-slate-50 border-slate-200'
+                  }`}
+                >
+                  <Text
+                    className={`text-xs font-semibold ${
+                      refundReason === item.key ? 'text-rose-900' : 'text-slate-700'
+                    }`}
+                  >
+                    {item.label}
+                  </Text>
+                  {refundReason === item.key && (
+                    <Ionicons name="checkmark-circle" size={16} color="#E11D48" />
+                  )}
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <Text className="text-slate-800 text-xs font-bold mb-1.5">Additional Notes (Optional)</Text>
+            <TextInput
+              value={refundNotes}
+              onChangeText={setRefundNotes}
+              placeholder="Tell us what happened so we can improve..."
+              placeholderTextColor="#94A3B8"
+              multiline
+              numberOfLines={3}
+              maxLength={255}
+              style={{ textAlignVertical: 'top' }}
+              className="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs text-slate-800 mb-4 h-20"
+            />
+
+            <View className="flex-row items-center" style={{ gap: 8 }}>
+              <TouchableOpacity
+                disabled={isSubmittingRefund}
+                onPress={() => setIsRefundModalVisible(false)}
+                className="flex-1 py-3 rounded-xl bg-slate-100 items-center justify-center"
+              >
+                <Text className="text-slate-700 text-xs font-bold">Cancel</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                disabled={isSubmittingRefund}
+                onPress={handleSubmitRefund}
+                className="flex-1 py-3 rounded-xl bg-rose-600 active:bg-rose-700 items-center justify-center flex-row shadow-sm shadow-rose-500/20"
+              >
+                {isSubmittingRefund ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text className="text-white text-xs font-black uppercase tracking-wider">
+                    Submit Request
+                  </Text>
+                )}
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>

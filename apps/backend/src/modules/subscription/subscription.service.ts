@@ -332,7 +332,7 @@ export class SubscriptionService {
     const isPaidTier = tier === 'MONTHLY' || tier === 'YEARLY';
     const cancelledPaidPlan =
       latestCancellation?.previousTier === 'MONTHLY' || latestCancellation?.previousTier === 'YEARLY';
-    const hasPendingRefund = latestRefund?.status === 'PENDING';
+    const hasPendingRefund = this.isPendingRefundStatus(latestRefund?.status);
     const refundEligible =
       status !== 'REFUNDED' &&
       !hasPendingRefund &&
