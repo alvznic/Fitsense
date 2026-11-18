@@ -2222,21 +2222,8 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                       </button>
                     </div>
 
-                    {/* Return to Landing Page Quick Action */}
+                    {/* Log out Action */}
                     <div className="pt-1.5 mt-1 border-t border-zinc-100 px-2 space-y-0.5">
-                      <button
-                        type="button"
-                        role="menuitem"
-                        onClick={() => {
-                          setIsProfileMenuOpen(false);
-                          handleLandingNavigate('home');
-                        }}
-                        className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900 transition-colors cursor-pointer text-left"
-                      >
-                        <Home className="w-4 h-4 text-zinc-400" />
-                        <span>Return to Landing Page</span>
-                      </button>
-
                       <button
                         type="button"
                         role="menuitem"
