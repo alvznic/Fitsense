@@ -79,6 +79,11 @@ export default function LoginScreen() {
       console.error('Google Login error:', error);
       if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
         Alert.alert('Error', 'Google Play Services not available or outdated.');
+      } else if (String(error?.message || '').includes('DEVELOPER_ERROR') || error?.code === '10') {
+        Alert.alert(
+          'Google Configuration Error',
+          'Google Sign-In is misconfigured (DEVELOPER_ERROR). Please ensure the debug SHA-1 fingerprint and package name (com.dreifinity0x.fitsense) are registered in Google Cloud Console.'
+        );
       } else if (error.code !== statusCodes.SIGN_IN_CANCELLED && error.code !== statusCodes.IN_PROGRESS) {
         const errorMessage = error.response?.data?.message || error.message || 'An unexpected error occurred';
         Alert.alert('Google Login Failed', errorMessage);

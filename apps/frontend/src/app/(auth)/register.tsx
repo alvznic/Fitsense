@@ -92,6 +92,11 @@ export default function RegisterScreen() {
         // operation (e.g. sign in) is in progress already
       } else if (error.code === statusCodes.PLAY_SERVICES_NOT_AVAILABLE) {
         Alert.alert('Error', 'Google Play Services not available or outdated.');
+      } else if (String(error?.message || '').includes('DEVELOPER_ERROR') || error?.code === '10') {
+        Alert.alert(
+          'Google Configuration Error',
+          'Google Sign-In is misconfigured (DEVELOPER_ERROR). Please ensure the debug SHA-1 fingerprint and package name (com.dreifinity0x.fitsense) are registered in Google Cloud Console.'
+        );
       } else {
         const errorMessage = error.response?.data?.message || error.message || 'An unexpected error occurred';
         Alert.alert('Google Sign Up Failed', errorMessage);
