@@ -89,8 +89,8 @@
     "bodyweightjumpingjacks": "https://res.cloudinary.com/sgqbcdfw/image/upload/v1792422329/fitsense_exercises/exercise_jumping_jacks_1792422329657.jpg",
     "Barbell Romanian Deadlift": "https://res.cloudinary.com/sgqbcdfw/image/upload/v1794993570/fitsense_exercises/exercise_barbell_romanian_deadlift_1794993568610.jpg",
     "barbellromaniandeadlift": "https://res.cloudinary.com/sgqbcdfw/image/upload/v1794993570/fitsense_exercises/exercise_barbell_romanian_deadlift_1794993568610.jpg",
-    "Bodyweight Plank": "https://res.cloudinary.com/sgqbcdfw/image/upload/v1792421699/fitsense_exercises/exercise_hollow_body_hold_1792421698736.jpg",
-    "bodyweightplank": "https://res.cloudinary.com/sgqbcdfw/image/upload/v1792421699/fitsense_exercises/exercise_hollow_body_hold_1792421698736.jpg",
+    "Bodyweight Plank": "https://res.cloudinary.com/sgqbcdfw/image/upload/v1794267320/fitsense_exercises/exercise_bodyweight_squats_1794267319335.avif",
+    "bodyweightplank": "https://res.cloudinary.com/sgqbcdfw/image/upload/v1794267320/fitsense_exercises/exercise_bodyweight_squats_1794267319335.avif",
     "Dumbbell Reverse Lunges": "https://res.cloudinary.com/sgqbcdfw/image/upload/v1794994163/fitsense_exercises/exercise_dumbbell_reverse_lunges_1794994162932.webp",
     "dumbbellreverselunges": "https://res.cloudinary.com/sgqbcdfw/image/upload/v1794994163/fitsense_exercises/exercise_dumbbell_reverse_lunges_1794994162932.webp",
     "Kettlebell Reverse Lunges": "https://res.cloudinary.com/sgqbcdfw/image/upload/v1794994183/fitsense_exercises/exercise_kettlebell_reverse_lunges_1794994183203.jpg",
@@ -272,7 +272,9 @@
     "walking_lunges": "https://res.cloudinary.com/sgqbcdfw/image/upload/v1792421348/fitsense_exercises/exercise_walking_lunges_1792421348371.avif",
     "walkinglunges": "https://res.cloudinary.com/sgqbcdfw/image/upload/v1792421348/fitsense_exercises/exercise_walking_lunges_1792421348371.avif",
     "squats": "https://images.unsplash.com/photo-1566241142559-40e1dab266c6?w=600&auto=format&fit=crop&q=80",
-    "squat": "https://images.unsplash.com/photo-1566241142559-40e1dab266c6?w=600&auto=format&fit=crop&q=80"
+    "squat": "https://images.unsplash.com/photo-1566241142559-40e1dab266c6?w=600&auto=format&fit=crop&q=80",
+    "bodyweight_plank": "https://res.cloudinary.com/sgqbcdfw/image/upload/v1794267320/fitsense_exercises/exercise_bodyweight_squats_1794267319335.avif",
+    "plank": "https://res.cloudinary.com/sgqbcdfw/image/upload/v1794267320/fitsense_exercises/exercise_bodyweight_squats_1794267319335.avif"
   },
   "referenceVideos": {},
   "uploadedDatasets": []

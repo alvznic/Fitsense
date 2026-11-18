@@ -81,7 +81,8 @@ export const DEFAULT_EXERCISE_IMAGES: Record<string, string> = {
   dumbbell_bulgarian_split_squats: 'https://res.cloudinary.com/sgqbcdfw/image/upload/v1794267915/fitsense_exercises/exercise_bulgarian_split_squats_1794267914510.jpg',
   pull_up_bar_pull_ups: 'https://res.cloudinary.com/sgqbcdfw/image/upload/v1792420852/fitsense_exercises/exercise_pull_up_1792420852243.jpg',
   bodyweight_jumping_jacks: 'https://res.cloudinary.com/sgqbcdfw/image/upload/v1792422329/fitsense_exercises/exercise_jumping_jacks_1792422329657.jpg',
-  bodyweight_plank: 'https://res.cloudinary.com/sgqbcdfw/image/upload/v1792421699/fitsense_exercises/exercise_hollow_body_hold_1792421698736.jpg',
+  bodyweight_plank: 'https://res.cloudinary.com/sgqbcdfw/image/upload/v1794267320/fitsense_exercises/exercise_bodyweight_squats_1794267319335.avif',
+  plank: 'https://res.cloudinary.com/sgqbcdfw/image/upload/v1794267320/fitsense_exercises/exercise_bodyweight_squats_1794267319335.avif',
   bodyweight_mountain_climbers: 'https://res.cloudinary.com/sgqbcdfw/image/upload/v1794325619/fitsense_exercises/exercise_mountain_climbers_1794325618986.avif',
   resistance_band_shoulder_press: 'https://res.cloudinary.com/sgqbcdfw/image/upload/v1792422693/fitsense_exercises/exercise_resistance_band_lateral_raises_1792422693108.jpg',
   bodyweight_bulgarian_split_squats: 'https://res.cloudinary.com/sgqbcdfw/image/upload/v1794267915/fitsense_exercises/exercise_bulgarian_split_squats_1794267914510.jpg',
@@ -220,7 +221,23 @@ const STORAGE_KEY = 'fitsense_exercise_images';
 export const getStoredExerciseImages = (): Record<string, string> => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : {};
+    const parsed: Record<string, string> = raw ? JSON.parse(raw) : {};
+
+    // Sanitize any accidentally corrupted plank image on bodyweight squats
+    const squatKeys = ['39', 'bodyweight_squats', 'bodyweightsquats', 'squats', 'squat', 'Bodyweight Squats'];
+    let modified = false;
+    for (const k of squatKeys) {
+      if (parsed[k] && parsed[k].includes('exercise_bodyweight_squats_1794267319335')) {
+        parsed[k] = DEFAULT_EXERCISE_IMAGES['bodyweight_squats'];
+        modified = true;
+      }
+    }
+    if (modified) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+      } catch {}
+    }
+    return parsed;
   } catch {
     return {};
   }

@@ -758,6 +758,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
             usedIds.add(id);
 
             const key = normalizeExerciseKey(name);
+            const imageUrl = e.imageUrl || getExerciseImageUrl({ id, name });
             if (!exMap.has(key)) {
               exMap.set(key, {
                 id,
@@ -767,6 +768,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                 targetMuscle: e.primaryMuscles || e.targetMuscle || 'Full Body',
                 equipment: e.equipment || 'Dumbbells',
                 aiStatus: e.aiStatus || 'Active',
+                imageUrl,
               });
             }
           });
@@ -783,12 +785,14 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
               const name = getCanonicalExerciseName(e.name);
               const id = e.id ? String(e.id) : getCanonicalExerciseId(name);
               const key = normalizeExerciseKey(name);
+              const imageUrl = e.imageUrl || getExerciseImageUrl({ id, name });
               if (!exMap.has(key)) {
                 exMap.set(key, {
                   id,
                   name,
                   category: 'Strength',
                   aiStatus: 'Active',
+                  imageUrl,
                 });
               }
             });
@@ -1343,13 +1347,23 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
       return eNorm === targetNorm || eSlug === targetSlug || eNorm === normalizeExerciseKey(targetId);
     });
     if (nameMatch) {
-      return { ...nameMatch, name: getCanonicalExerciseName(nameMatch.name) };
+      const canonicalName = getCanonicalExerciseName(nameMatch.name);
+      return {
+        ...nameMatch,
+        name: canonicalName,
+        imageUrl: nameMatch.imageUrl || getExerciseImageUrl({ ...nameMatch, name: canonicalName }),
+      };
     }
 
     // 2. Match by exact ID
     const idMatch = exercises.find((e) => String(e.id) === String(selectedExerciseId) || String(e.id) === String(targetId));
     if (idMatch) {
-      return { ...idMatch, name: getCanonicalExerciseName(idMatch.name) };
+      const canonicalName = getCanonicalExerciseName(idMatch.name);
+      return {
+        ...idMatch,
+        name: canonicalName,
+        imageUrl: idMatch.imageUrl || getExerciseImageUrl({ ...idMatch, name: canonicalName }),
+      };
     }
 
     // 3. Fallback synthesization
@@ -1361,6 +1375,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
       name: cleanName,
       category: 'Strength',
       aiStatus: 'Active',
+      imageUrl: getExerciseImageUrl(cleanName),
     } as ExerciseItem;
   }, [exercises, selectedExerciseId]);
 
@@ -1815,7 +1830,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
           <div className="flex items-start gap-3.5">
             <div className="w-14 h-14 rounded-2xl overflow-hidden bg-zinc-100 border border-zinc-200/80 flex-shrink-0 shadow-xs">
               <img
-                src={getExerciseImageUrl(activeSelectedExercise)}
+                src={activeSelectedExercise.imageUrl || getExerciseImageUrl(activeSelectedExercise)}
                 alt={activeSelectedExercise.name}
                 className="w-full h-full object-cover"
                 onError={(ev) => {
@@ -1988,7 +2003,7 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                         <div className="flex items-center gap-2.5 truncate flex-1">
                           <div className="w-7 h-7 rounded-lg overflow-hidden bg-zinc-200/80 flex-shrink-0 border border-black/5">
                             <img
-                              src={getExerciseImageUrl(ex)}
+                              src={ex.imageUrl || getExerciseImageUrl(ex)}
                               alt={ex.name}
                               className="w-full h-full object-cover"
                               onError={(ev) => {
