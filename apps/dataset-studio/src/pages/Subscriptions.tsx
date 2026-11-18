@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import type { FC } from 'react';
 import type { PageKey } from '../components/Sidebar';
 import {
@@ -18,11 +18,11 @@ import {
   Ban,
   RotateCcw,
   Receipt,
-  Copy,
-  ChevronDown,
-  ChevronUp,
   ArrowRight,
   Eye,
+  SlidersHorizontal,
+  ArrowUpDown,
+  Mail,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import axios from 'axios';
@@ -164,7 +164,22 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
   const [actionError, setActionError] = useState<string | null>(null);
   const [activeBackendUrl, setActiveBackendUrl] = useState<string>(getAdminCandidateUrls()[0] || DEFAULT_BACKEND_URL);
   const [search, setSearch] = useState('');
-  const [filterTab, setFilterTab] = useState<'all' | 'trial' | 'monthly' | 'yearly' | 'cancelled' | 'refunded' | 'expired'>('all');
+  const [planFilter, setPlanFilter] = useState<'All' | 'FREE_TRIAL' | 'MONTHLY' | 'YEARLY'>('All');
+  const [statusFilter, setStatusFilter] = useState<'All' | 'ACTIVE' | 'TRIALING' | 'REFUNDED' | 'CANCELLED' | 'EXPIRED'>('All');
+  const [accessFilter, setAccessFilter] = useState<'All' | 'FULL' | 'FREE'>('All');
+  const [sortBy, setSortBy] = useState<'newest' | 'days_asc' | 'name' | 'tier'>('newest');
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const filterRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (filterRef.current && !filterRef.current.contains(e.target as Node)) {
+        setIsFilterOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   // Admin Issue / Approve / View Refund Drawer
   const [refundDrawer, setRefundDrawer] = useState<{
@@ -180,9 +195,8 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
   const [refundPaymentId, setRefundPaymentId] = useState('');
   const [refundBusy, setRefundBusy] = useState(false);
 
-  // Pending banner review & Refund history disclosure
+  // Pending banner review & clipboard state
   const [showPendingReview, setShowPendingReview] = useState(false);
-  const [showRefundHistory, setShowRefundHistory] = useState(false);
   const [copiedRefId, setCopiedRefId] = useState<string | null>(null);
 
   // Admin Decline Refund Request Modal
@@ -426,13 +440,13 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
     setRefundDrawer({ mode: 'refund', subscriber: sub, existingRequest, paidAmountPhp });
   };
 
-  const openViewRefundDrawer = (sub: SubscriberItem, record: RefundRequestItem) => {
+  const openViewRefundDrawer = (sub: SubscriberItem, record?: RefundRequestItem | null) => {
     setActionError(null);
     setRefundDrawer({
       mode: 'view',
       subscriber: sub,
-      existingRequest: record,
-      paidAmountPhp: resolvePaidAmountPhp(sub, record),
+      existingRequest: record || undefined,
+      paidAmountPhp: resolvePaidAmountPhp(sub, record || undefined),
     });
   };
 
@@ -584,34 +598,82 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
   );
 
   const filteredSubscribers = useMemo(() => {
-    return subscribers.filter((s) => {
+    const q = search.toLowerCase().trim();
+    const list = subscribers.filter((s) => {
       const matchesSearch =
-        s.name.toLowerCase().includes(search.toLowerCase()) ||
-        s.email.toLowerCase().includes(search.toLowerCase());
-
+        !q ||
+        s.name.toLowerCase().includes(q) ||
+        s.email.toLowerCase().includes(q);
       if (!matchesSearch) return false;
 
-      if (filterTab === 'trial') {
-        return s.subscriptionTier === 'FREE_TRIAL' && (s.subscriptionStatus === 'TRIALING' || s.hasFullAccess);
+      if (planFilter === 'FREE_TRIAL' && s.subscriptionTier !== 'FREE_TRIAL') return false;
+      if (planFilter === 'MONTHLY' && s.subscriptionTier !== 'MONTHLY') return false;
+      if (planFilter === 'YEARLY' && s.subscriptionTier !== 'YEARLY') return false;
+
+      if (statusFilter === 'ACTIVE') {
+        if (!(s.subscriptionStatus === 'ACTIVE' && (s.subscriptionTier === 'MONTHLY' || s.subscriptionTier === 'YEARLY'))) {
+          return false;
+        }
+      } else if (statusFilter === 'TRIALING') {
+        if (!(s.subscriptionStatus === 'TRIALING' || (s.subscriptionTier === 'FREE_TRIAL' && s.hasFullAccess))) {
+          return false;
+        }
+      } else if (statusFilter === 'REFUNDED') {
+        if (s.subscriptionStatus !== 'REFUNDED') return false;
+      } else if (statusFilter === 'CANCELLED') {
+        if (s.subscriptionStatus !== 'CANCELLED') return false;
+      } else if (statusFilter === 'EXPIRED') {
+        if (
+          !(
+            s.subscriptionStatus === 'EXPIRED' ||
+            (!s.hasFullAccess && s.subscriptionStatus !== 'REFUNDED' && s.subscriptionStatus !== 'CANCELLED')
+          )
+        ) {
+          return false;
+        }
       }
-      if (filterTab === 'monthly') {
-        return s.subscriptionTier === 'MONTHLY' && s.subscriptionStatus !== 'CANCELLED' && s.subscriptionStatus !== 'REFUNDED';
-      }
-      if (filterTab === 'yearly') {
-        return s.subscriptionTier === 'YEARLY' && s.subscriptionStatus !== 'CANCELLED' && s.subscriptionStatus !== 'REFUNDED';
-      }
-      if (filterTab === 'cancelled') {
-        return s.subscriptionStatus === 'CANCELLED';
-      }
-      if (filterTab === 'refunded') {
-        return s.subscriptionStatus === 'REFUNDED';
-      }
-      if (filterTab === 'expired') {
-        return s.subscriptionStatus === 'EXPIRED' || (!s.hasFullAccess && s.subscriptionStatus !== 'REFUNDED' && s.subscriptionStatus !== 'CANCELLED');
-      }
+
+      if (accessFilter === 'FULL' && !s.hasFullAccess) return false;
+      if (accessFilter === 'FREE' && s.hasFullAccess) return false;
+
       return true;
     });
-  }, [subscribers, search, filterTab]);
+
+    const tierRank = (tier: string) => (tier === 'YEARLY' ? 3 : tier === 'MONTHLY' ? 2 : tier === 'FREE_TRIAL' ? 1 : 0);
+
+    return [...list].sort((a, b) => {
+      if (sortBy === 'name') {
+        return a.name.localeCompare(b.name);
+      }
+      if (sortBy === 'days_asc') {
+        return (a.daysRemaining ?? 0) - (b.daysRemaining ?? 0);
+      }
+      if (sortBy === 'tier') {
+        return tierRank(b.subscriptionTier) - tierRank(a.subscriptionTier) || b.id - a.id;
+      }
+      const dateA = a.registered ? new Date(a.registered).getTime() : a.id;
+      const dateB = b.registered ? new Date(b.registered).getTime() : b.id;
+      return (Number.isNaN(dateB) ? b.id : dateB) - (Number.isNaN(dateA) ? a.id : dateA);
+    });
+  }, [subscribers, search, planFilter, statusFilter, accessFilter, sortBy]);
+
+  const popoverActiveFilterCount =
+    (statusFilter !== 'All' ? 1 : 0) +
+    (accessFilter !== 'All' ? 1 : 0);
+
+  const hasAnyActiveFilters =
+    Boolean(search.trim()) ||
+    planFilter !== 'All' ||
+    statusFilter !== 'All' ||
+    accessFilter !== 'All';
+
+  const clearAllFilters = () => {
+    setSearch('');
+    setPlanFilter('All');
+    setStatusFilter('All');
+    setAccessFilter('All');
+    setIsFilterOpen(false);
+  };
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-6 relative">
@@ -804,53 +866,200 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
         </div>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="bg-white rounded-2xl shadow-sm border border-zinc-200/80 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-        {/* Search */}
-        <div className="relative flex-1 max-w-md">
-          <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search subscribers by name or email..."
-            className="w-full pl-9 pr-4 py-2 text-sm border border-zinc-200 rounded-lg bg-zinc-50 text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/20 transition-all"
-          />
-        </div>
+      {/* Progressive Search & Filter Control Bar (matches Workouts filter layout) */}
+      <div className="bg-white rounded-2xl border border-zinc-200 shadow-sm p-3.5 sm:p-4 space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          {/* Primary Search Input */}
+          <div className="relative flex-1 min-w-[260px]">
+            <Search className="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search subscribers by name or email..."
+              className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-zinc-200 bg-zinc-50 text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-[#8B0000] focus:ring-1 focus:ring-[#8B0000]/20 transition-all"
+            />
+          </div>
 
-        {/* Tab Filters */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          {[
-            { key: 'all', label: 'All Users', count: subscribers.length },
-            { key: 'trial', label: '14-Day Trials', count: stats.activeTrials },
-            { key: 'monthly', label: 'Monthly (₱299)', count: stats.monthlyCount },
-            { key: 'yearly', label: 'Yearly (₱2,399)', count: stats.yearlyCount },
-            { key: 'cancelled', label: 'Cancelled', count: stats.cancelledCount },
-            { key: 'refunded', label: 'Refunded', count: stats.refundedCount },
-            { key: 'expired', label: 'Expired', count: stats.expiredCount },
-          ].map((tab) => (
+          {/* Plan Select */}
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <select
+                value={planFilter}
+                onChange={(e) => setPlanFilter(e.target.value as any)}
+                aria-label="Filter by subscription plan"
+                className="text-sm border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-700 pl-3 pr-8 py-2.5 focus:outline-none focus:border-[#8B0000] transition-all cursor-pointer font-medium appearance-none shadow-xs"
+              >
+                <option value="All">All Plans ({subscribers.length})</option>
+                <option value="FREE_TRIAL">14-Day Trial ({stats.activeTrials})</option>
+                <option value="MONTHLY">Monthly · ₱299 ({stats.monthlyCount})</option>
+                <option value="YEARLY">Yearly · ₱2,399 ({stats.yearlyCount})</option>
+              </select>
+              <CreditCard className="w-3.5 h-3.5 text-zinc-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
+          </div>
+
+          {/* Filter Popover Button & Panel */}
+          <div className="relative" ref={filterRef}>
             <button
-              key={tab.key}
-              onClick={() => setFilterTab(tab.key as any)}
+              type="button"
+              onClick={() => setIsFilterOpen(!isFilterOpen)}
               className={cn(
-                'px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center gap-1.5',
-                filterTab === tab.key
-                  ? 'bg-[#8B0000] text-white shadow-xs'
-                  : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200'
+                'flex items-center gap-2 px-3.5 py-2.5 rounded-xl border text-sm font-semibold transition-all cursor-pointer shadow-xs',
+                isFilterOpen || popoverActiveFilterCount > 0
+                  ? 'bg-[#8B0000]/5 border-[#8B0000]/40 text-[#8B0000]'
+                  : 'bg-white border-zinc-200 text-zinc-700 hover:bg-zinc-50 hover:border-zinc-300'
               )}
             >
-              <span>{tab.label}</span>
-              <span
-                className={cn(
-                  'px-1.5 py-0.2 rounded-full text-[10px]',
-                  filterTab === tab.key ? 'bg-white/20 text-white' : 'bg-zinc-200 text-zinc-700'
-                )}
-              >
-                {tab.count}
-              </span>
+              <SlidersHorizontal className="w-4 h-4" />
+              <span>Filters</span>
+              {popoverActiveFilterCount > 0 && (
+                <span className="w-5 h-5 rounded-full bg-[#8B0000] text-white text-[11px] font-bold flex items-center justify-center leading-none">
+                  {popoverActiveFilterCount}
+                </span>
+              )}
             </button>
-          ))}
+
+            {/* Filter Popover Panel */}
+            {isFilterOpen && (
+              <div className="absolute right-0 top-full mt-2 w-[calc(100vw-2rem)] max-w-sm bg-white rounded-2xl border border-zinc-200 shadow-xl p-4 sm:p-5 z-40 animate-in fade-in zoom-in-95 duration-150">
+                <div className="flex items-center justify-between pb-3 border-b border-zinc-100">
+                  <div className="flex items-center gap-2">
+                    <SlidersHorizontal className="w-4 h-4 text-[#8B0000]" />
+                    <h4 className="text-sm font-bold text-zinc-900">Filter Subscribers</h4>
+                  </div>
+                  {popoverActiveFilterCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStatusFilter('All');
+                        setAccessFilter('All');
+                      }}
+                      className="text-xs font-semibold text-[#8B0000] hover:underline cursor-pointer flex items-center gap-1"
+                    >
+                      <RotateCcw className="w-3 h-3" /> Reset
+                    </button>
+                  )}
+                </div>
+
+                <div className="space-y-4 py-4 max-h-[60vh] overflow-y-auto pr-1">
+                  {/* Subscription Status */}
+                  <div>
+                    <label className="block text-xs font-bold text-zinc-700 mb-1.5">Subscription Status</label>
+                    <select
+                      value={statusFilter}
+                      onChange={(e) => setStatusFilter(e.target.value as any)}
+                      className="w-full text-xs border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-800 px-3 py-2 focus:outline-none focus:border-[#8B0000]"
+                    >
+                      <option value="All">All Statuses</option>
+                      <option value="ACTIVE">Active Paid</option>
+                      <option value="TRIALING">Trialing ({stats.activeTrials})</option>
+                      <option value="REFUNDED">Refunded ({stats.refundedCount})</option>
+                      <option value="CANCELLED">Cancelled ({stats.cancelledCount})</option>
+                      <option value="EXPIRED">Expired ({stats.expiredCount})</option>
+                    </select>
+                  </div>
+
+                  {/* Platform Access */}
+                  <div>
+                    <label className="block text-xs font-bold text-zinc-700 mb-1.5">Platform Access</label>
+                    <select
+                      value={accessFilter}
+                      onChange={(e) => setAccessFilter(e.target.value as any)}
+                      className="w-full text-xs border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-800 px-3 py-2 focus:outline-none focus:border-[#8B0000]"
+                    >
+                      <option value="All">All Access Tiers</option>
+                      <option value="FULL">Full Access (Pro &amp; Trial)</option>
+                      <option value="FREE">Free Tier Only</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="pt-3 border-t border-zinc-100 flex items-center justify-between">
+                  <span className="text-xs text-zinc-500 font-medium">
+                    {filteredSubscribers.length} matching
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIsFilterOpen(false)}
+                    className="px-4 py-1.5 bg-[#8B0000] text-white text-xs font-semibold rounded-xl hover:bg-[#720000] transition-colors cursor-pointer"
+                  >
+                    Apply Filters
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Sort By Dropdown */}
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as any)}
+                aria-label="Sort subscribers"
+                className="text-sm border border-zinc-200 rounded-xl bg-zinc-50 text-zinc-700 pl-3 pr-8 py-2.5 focus:outline-none focus:border-[#8B0000] transition-all cursor-pointer font-medium appearance-none shadow-xs"
+              >
+                <option value="newest">Sort: Newest</option>
+                <option value="days_asc">Sort: Expiring Soon</option>
+                <option value="name">Sort: Subscriber Name (A-Z)</option>
+                <option value="tier">Sort: Paid Plans First</option>
+              </select>
+              <ArrowUpDown className="w-3.5 h-3.5 text-zinc-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
+          </div>
         </div>
+
+        {/* Active Filter Chips */}
+        {hasAnyActiveFilters && (
+          <div className="flex flex-wrap items-center gap-2 pt-2.5 border-t border-zinc-100 text-xs">
+            <span className="text-zinc-400 font-semibold">Active:</span>
+
+            {search.trim() && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-100 border border-zinc-200 text-zinc-700 text-xs font-medium">
+                Search: &quot;{search}&quot;
+                <button type="button" onClick={() => setSearch('')} className="hover:text-red-600 p-0.5 rounded cursor-pointer">
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+
+            {planFilter !== 'All' && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-100 border border-zinc-200 text-zinc-700 text-xs font-medium">
+                Plan: {planFilter === 'FREE_TRIAL' ? '14-Day Trial' : planFilter === 'MONTHLY' ? 'Monthly (₱299)' : 'Yearly (₱2,399)'}
+                <button type="button" onClick={() => setPlanFilter('All')} className="hover:text-red-600 p-0.5 rounded cursor-pointer">
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+
+            {statusFilter !== 'All' && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-100 border border-zinc-200 text-zinc-700 text-xs font-medium">
+                Status: {statusFilter}
+                <button type="button" onClick={() => setStatusFilter('All')} className="hover:text-red-600 p-0.5 rounded cursor-pointer">
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+
+            {accessFilter !== 'All' && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-100 border border-zinc-200 text-zinc-700 text-xs font-medium">
+                Access: {accessFilter === 'FULL' ? 'Full Access' : 'Free Tier'}
+                <button type="button" onClick={() => setAccessFilter('All')} className="hover:text-red-600 p-0.5 rounded cursor-pointer">
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+
+            <button
+              type="button"
+              onClick={clearAllFilters}
+              className="font-bold text-[#8B0000] hover:underline cursor-pointer ml-auto text-xs"
+            >
+              Clear All
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Pending-Only Refund Requests Banner (takes zero space when nothing is pending) */}
@@ -963,7 +1172,16 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
           </div>
         ) : filteredSubscribers.length === 0 ? (
           <div className="py-16 text-center text-zinc-400">
-            <p className="text-sm">No subscribers found matching the current search or filter.</p>
+            <p className="text-sm font-medium text-zinc-700">No subscribers found matching the current search or filter.</p>
+            {hasAnyActiveFilters && (
+              <button
+                type="button"
+                onClick={clearAllFilters}
+                className="mt-3 px-4 py-1.5 bg-[#8B0000] text-white rounded-xl text-xs font-semibold hover:bg-[#720000] transition-colors cursor-pointer"
+              >
+                Reset Filters
+              </button>
+            )}
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -1082,21 +1300,9 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
                       <td className="py-3.5 px-4 text-right">
                         <div className="inline-flex items-center justify-end gap-2">
                           {isRefunded ? (
-                            <>
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                                Refunded
-                              </span>
-                              {customerRefund && (
-                                <button
-                                  type="button"
-                                  onClick={() => openViewRefundDrawer(sub, customerRefund)}
-                                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#8B0000] hover:underline cursor-pointer"
-                                >
-                                  <Eye className="w-3 h-3" />
-                                  <span>View</span>
-                                </button>
-                              )}
-                            </>
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                              Refunded
+                            </span>
                           ) : isProEligible ? (
                             <button
                               type="button"
@@ -1111,9 +1317,17 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
                               <RotateCcw className="w-3 h-3" />
                               <span>{failedReq ? 'Retry Refund' : pendingReq ? 'Review' : 'Refund'}</span>
                             </button>
-                          ) : (
-                            <span className="text-[11px] text-zinc-400">No actions</span>
-                          )}
+                          ) : null}
+
+                          <button
+                            type="button"
+                            onClick={() => openViewRefundDrawer(sub, customerRefund)}
+                            title={customerRefund ? 'View refund details' : 'View subscription details'}
+                            className="min-h-[34px] inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-zinc-700 bg-zinc-50 hover:bg-zinc-100 hover:text-zinc-900 border border-zinc-200 transition-colors cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5 text-zinc-500" />
+                            <span>View</span>
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -1125,155 +1339,242 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
         )}
       </div>
 
-      {/* Collapsible Refund History Panel (expanded automatically when Refunded chip is active) */}
-      {mergedRefunds.length > 0 && (
-        <section className="bg-white rounded-2xl shadow-sm border border-zinc-200/80 overflow-hidden">
-          <button
-            type="button"
-            onClick={() => setShowRefundHistory((prev) => !prev)}
-            className="w-full px-5 py-3.5 flex items-center justify-between text-left hover:bg-zinc-50/70 transition-colors cursor-pointer"
+      {/* Centered View Modal (Users.tsx layout — Subscription Details + conditional Refund Details) */}
+      {refundDrawer && refundDrawer.mode === 'view' && (() => {
+        const sub = refundDrawer.subscriber;
+        const req = refundDrawer.existingRequest;
+        const planLabel =
+          sub.subscriptionTier === 'YEARLY'
+            ? 'Pro Yearly (₱2,399)'
+            : sub.subscriptionTier === 'MONTHLY'
+            ? 'Pro Monthly (₱299)'
+            : sub.subscriptionTier === 'FREE_TRIAL'
+            ? '14-Day Free Trial'
+            : 'Free';
+        const isActiveAccess = sub.hasFullAccess && sub.subscriptionStatus !== 'REFUNDED' && sub.subscriptionStatus !== 'CANCELLED';
+
+        return (
+          <div
+            className="fixed inset-0 z-50 p-4 bg-black/60 backdrop-blur-sm flex items-center justify-center animate-in fade-in duration-150 overflow-y-auto"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="admin-sub-view-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setRefundDrawer(null);
+            }}
           >
-            <div className="flex items-center gap-2.5">
-              <Receipt className="w-4 h-4 text-zinc-600" />
-              <span className="text-sm font-bold text-zinc-900">Refund History</span>
-              <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-zinc-100 text-zinc-700 border border-zinc-200">
-                {mergedRefunds.length}
-              </span>
-            </div>
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-600">
-              {showRefundHistory || filterTab === 'refunded' ? (
-                <>
-                  <span>Hide</span>
-                  <ChevronUp className="w-4 h-4" />
-                </>
-              ) : (
-                <>
-                  <span>Show</span>
-                  <ChevronDown className="w-4 h-4" />
-                </>
-              )}
-            </span>
-          </button>
+            <div className="bg-zinc-50 rounded-3xl shadow-2xl border border-zinc-200 overflow-hidden w-full max-w-2xl max-h-[90vh] flex flex-col my-8 animate-in zoom-in-95 duration-150">
+              {/* Crimson Hero Header */}
+              <div className="relative flex-shrink-0 overflow-hidden bg-gradient-to-br from-[#9b0000] via-[#7a0000] to-[#430000] px-7 pt-7 pb-16 text-white">
+                <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-white/10 blur-2xl" />
+                <div className="pointer-events-none absolute -left-10 bottom-0 h-32 w-32 rounded-full bg-black/20 blur-2xl" />
+                <button
+                  type="button"
+                  onClick={() => setRefundDrawer(null)}
+                  className="absolute top-4 right-4 z-20 p-2 rounded-full bg-white/10 hover:bg-white/20 text-white/80 hover:text-white transition-colors cursor-pointer"
+                  aria-label="Close modal"
+                  title="Close"
+                >
+                  <X className="w-4 h-4" />
+                </button>
 
-          {(showRefundHistory || filterTab === 'refunded') && (
-            <div className="border-t border-zinc-100 divide-y divide-zinc-100">
-              {mergedRefunds.map((req) => {
-                const badge = getRefundStatusBadge(req.status);
-                const refToken = req.paymongoRefundId || req.id;
-                const linkedSub = subscribers.find((s) => s.id === req.customerId) || {
-                  id: req.customerId,
-                  userId: req.userId,
-                  name: req.customerName,
-                  email: req.customerEmail,
-                  subscriptionTier: req.plan,
-                  subscriptionStatus: req.status === 'REFUNDED' ? 'REFUNDED' : 'ACTIVE',
-                  hasFullAccess: req.status !== 'REFUNDED',
-                  daysRemaining: 0,
-                };
-
-                return (
-                  <div
-                    key={req.id}
-                    className="px-5 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 text-xs"
-                  >
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-zinc-700 min-w-0">
-                      <span className="font-bold text-zinc-900">{req.customerName}</span>
-                      <span className="text-zinc-400">·</span>
-                      <span className="font-mono font-semibold text-zinc-900">
-                        ₱{Number(req.amountPhp || 0).toLocaleString('en-PH')} {formatPlanShort(req.plan)}
+                <div className="relative flex items-center gap-5">
+                  <div className="h-[72px] w-[72px] aspect-square shrink-0 rounded-2xl bg-gradient-to-br from-white/30 to-white/5 border border-white/30 shadow-lg shadow-black/20 backdrop-blur-md flex items-center justify-center text-[34px] leading-none font-black uppercase">
+                    {(sub.name[0] || 'U').toUpperCase()}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 id="admin-sub-view-title" className="text-2xl font-bold leading-tight tracking-tight truncate">
+                      {sub.name}
+                    </h3>
+                    <p className="mt-0.5 flex items-center gap-1.5 text-sm text-white/75 truncate">
+                      <Mail className="w-3.5 h-3.5 shrink-0" />
+                      <span className="truncate">{sub.email}</span>
+                    </p>
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                      <span className="text-[10px] font-bold px-2.5 py-1 rounded-full bg-white/15 border border-white/25 uppercase tracking-wider">
+                        {planLabel}
                       </span>
-                      <span className="text-zinc-400">·</span>
                       <span
                         className={cn(
-                          'inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold border',
-                          badge.cls
+                          'inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider border',
+                          isActiveAccess
+                            ? 'bg-emerald-400/20 text-emerald-100 border-emerald-300/40'
+                            : 'bg-white/10 text-white/80 border-white/20'
                         )}
                       >
-                        {badge.label}
+                        <span
+                          className={cn(
+                            'w-1.5 h-1.5 rounded-full',
+                            isActiveAccess ? 'bg-emerald-300' : 'bg-white/60'
+                          )}
+                        />
+                        {sub.subscriptionStatus}
                       </span>
-                      <span className="text-zinc-400">·</span>
-                      <span className="text-zinc-600">
-                        {formatShortRefundDate(req.processedAt || req.requestedAt)}
-                      </span>
-                      <span className="text-zinc-400">·</span>
-                      <span className="font-mono text-[11px] text-zinc-600">{req.reason}</span>
-                      <span className="text-zinc-400">·</span>
-                      <span className="font-mono text-[11px] text-zinc-700">{formatShortRefId(refToken)}</span>
-                      <button
-                        type="button"
-                        onClick={() => handleCopyRefId(refToken)}
-                        aria-label={`Copy reference ${refToken}`}
-                        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-[10px] font-semibold cursor-pointer"
-                      >
-                        {copiedRefId === refToken ? (
-                          <>
-                            <Check className="w-2.5 h-2.5 text-emerald-700" />
-                            <span>copied</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-2.5 h-2.5" />
-                            <span>copy</span>
-                          </>
-                        )}
-                      </button>
-                      {req.status === 'FAILED' && req.failureReason && (
-                        <span className="w-full text-[11px] text-rose-700 mt-0.5">
-                          Error: {req.failureReason}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      {req.status === 'FAILED' ? (
-                        <button
-                          type="button"
-                          onClick={() => openIssueRefundDrawer(linkedSub, req)}
-                          className="px-3 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white font-bold inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <RotateCcw className="w-3 h-3" />
-                          <span>Retry</span>
-                        </button>
-                      ) : isPendingRefundStatus(req.status) ? (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => openIssueRefundDrawer(linkedSub, req)}
-                            className="px-3 py-1.5 rounded-lg bg-[#8B0000] hover:bg-[#a00000] text-white font-bold cursor-pointer"
-                          >
-                            Review
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setDeclineNote('');
-                              setDeclineTarget(req);
-                            }}
-                            className="px-2.5 py-1.5 rounded-lg bg-zinc-100 hover:bg-zinc-200 text-zinc-800 font-semibold border border-zinc-200 cursor-pointer"
-                          >
-                            Decline
-                          </button>
-                        </>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => openViewRefundDrawer(linkedSub, req)}
-                          className="text-xs font-semibold text-zinc-600 hover:text-zinc-900 hover:underline cursor-pointer"
-                        >
-                          View
-                        </button>
-                      )}
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      )}
+                </div>
+              </div>
 
-      {/* Right-Hand Confirmation / View Refund Drawer */}
-      {refundDrawer && (
+              {/* Scrollable Body */}
+              <div className="overflow-y-auto flex-1 px-6 pb-6 -mt-9 space-y-4">
+                {/* 4 Overlapping Stat Cards */}
+                <div className="relative grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  {[
+                    { label: 'Customer ID', value: `#${sub.id}`, mono: true },
+                    { label: 'Access', value: sub.hasFullAccess ? 'Full' : 'Free', mono: false },
+                    { label: 'Days Left', value: sub.hasFullAccess ? `${sub.daysRemaining}d` : '—', mono: true },
+                    { label: 'Registered', value: sub.registered || '—', mono: true },
+                  ].map((s) => (
+                    <div
+                      key={s.label}
+                      className="bg-white rounded-2xl border border-zinc-200 shadow-md shadow-zinc-900/5 px-4 py-3"
+                    >
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">{s.label}</p>
+                      <p className={cn('mt-0.5 text-base font-bold text-zinc-900 truncate', s.mono && 'font-mono')}>
+                        {s.value}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Subscription Details Card */}
+                <div className="bg-white rounded-2xl border border-zinc-200 p-5">
+                  <div className="flex items-center gap-2.5 pb-3 border-b border-zinc-100">
+                    <div className="w-8 h-8 rounded-xl bg-[#8B0000]/10 text-[#8B0000] flex items-center justify-center shrink-0">
+                      <CreditCard className="w-4 h-4" />
+                    </div>
+                    <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+                      Subscription Details
+                    </h4>
+                  </div>
+                  <div className="divide-y divide-zinc-100 text-xs mt-1">
+                    <div className="py-2.5 flex items-center justify-between gap-4">
+                      <span className="text-zinc-500">Plan</span>
+                      <span className="font-bold text-zinc-900">{planLabel}</span>
+                    </div>
+                    <div className="py-2.5 flex items-center justify-between gap-4">
+                      <span className="text-zinc-500">Subscription status</span>
+                      <span className="font-semibold text-zinc-900">{sub.subscriptionStatus}</span>
+                    </div>
+                    <div className="py-2.5 flex items-center justify-between gap-4">
+                      <span className="text-zinc-500">Platform access</span>
+                      <span className="font-semibold text-zinc-900">
+                        {sub.hasFullAccess ? 'Full Access' : 'Free'}
+                      </span>
+                    </div>
+                    <div className="py-2.5 flex items-center justify-between gap-4">
+                      <span className="text-zinc-500">Days remaining</span>
+                      <span className="font-mono font-semibold text-zinc-900">
+                        {sub.hasFullAccess ? `${sub.daysRemaining} days` : '—'}
+                      </span>
+                    </div>
+                    <div className="py-2.5 flex items-center justify-between gap-4">
+                      <span className="text-zinc-500">Valid until</span>
+                      <span className="font-semibold text-zinc-900">
+                        {sub.subscriptionEndDate || sub.trialEndDate
+                          ? formatShortRefundDate(sub.subscriptionEndDate || sub.trialEndDate || undefined)
+                          : '—'}
+                      </span>
+                    </div>
+                    <div className="py-2.5 flex items-center justify-between gap-4">
+                      <span className="text-zinc-500">Registered</span>
+                      <span className="font-mono text-zinc-800">{sub.registered || '—'}</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Refund Details Card (Only shown if a refund record exists) */}
+                {req && (
+                  <div className="bg-white rounded-2xl border border-zinc-200 p-5">
+                    <div className="flex items-center justify-between gap-2 pb-3 border-b border-zinc-100">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-8 h-8 rounded-xl bg-[#8B0000]/10 text-[#8B0000] flex items-center justify-center shrink-0">
+                          <Receipt className="w-4 h-4" />
+                        </div>
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+                          Refund Details
+                        </h4>
+                      </div>
+                      <span
+                        className={cn(
+                          'px-2.5 py-0.5 rounded-full text-[11px] font-bold border',
+                          getRefundStatusBadge(req.status).cls
+                        )}
+                      >
+                        {getRefundStatusBadge(req.status).label}
+                      </span>
+                    </div>
+
+                    <div className="divide-y divide-zinc-100 text-xs mt-1">
+                      <div className="py-2.5 flex items-center justify-between gap-4">
+                        <span className="text-zinc-500">Refund plan</span>
+                        <span className="font-bold text-zinc-900">Pro {formatPlanShort(req.plan)}</span>
+                      </div>
+                      <div className="py-2.5 flex items-center justify-between gap-4">
+                        <span className="text-zinc-500">Refund amount</span>
+                        <span className="font-mono font-bold text-zinc-900">
+                          ₱{Number(req.amountPhp || 0).toLocaleString('en-PH')}
+                        </span>
+                      </div>
+                      <div className="py-2.5 flex items-center justify-between gap-4">
+                        <span className="text-zinc-500">Reason</span>
+                        <span className="font-mono text-zinc-800">{req.reason}</span>
+                      </div>
+                      <div className="py-2.5 flex items-center justify-between gap-4">
+                        <span className="text-zinc-500">Date</span>
+                        <span className="text-zinc-800">
+                          {formatShortRefundDate(req.processedAt || req.requestedAt)}
+                        </span>
+                      </div>
+                      <div className="py-2.5 flex items-center justify-between gap-4">
+                        <span className="text-zinc-500">Reference</span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono text-zinc-800">
+                            {formatShortRefId(req.paymongoRefundId || req.id)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyRefId(req.paymongoRefundId || req.id)}
+                            className="px-2 py-0.5 rounded bg-zinc-50 border border-zinc-300 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-100 cursor-pointer"
+                          >
+                            {copiedRefId === (req.paymongoRefundId || req.id) ? 'copied' : 'copy'}
+                          </button>
+                        </div>
+                      </div>
+                      {(req.adminNote || req.notes) && (
+                        <div className="py-2.5 flex items-start justify-between gap-4">
+                          <span className="text-zinc-500 shrink-0">Notes</span>
+                          <span className="text-right text-zinc-700">{req.adminNote || req.notes}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {req.status === 'FAILED' && req.failureReason && (
+                      <div className="mt-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs">
+                        <strong>Refund error:</strong> {req.failureReason}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Sticky Footer */}
+              <div className="p-4 border-t border-zinc-200 bg-white flex items-center justify-end gap-3 flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setRefundDrawer(null)}
+                  className="py-2 px-4 rounded-xl border border-zinc-300 text-zinc-700 font-semibold text-xs hover:bg-zinc-100 transition-all cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Right-Hand Confirmation Refund Drawer */}
+      {refundDrawer && refundDrawer.mode === 'refund' && (
         <div
           className="fixed inset-0 z-50 bg-black/40 flex justify-end"
           role="dialog"
@@ -1288,9 +1589,7 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
             <div className="px-6 py-4 border-b border-zinc-100 flex items-center justify-between">
               <div>
                 <h3 id="admin-refund-title" className="text-base font-bold text-zinc-900">
-                  {refundDrawer.mode === 'view'
-                    ? 'Refund Details'
-                    : refundDrawer.existingRequest?.status === 'FAILED'
+                  {refundDrawer.existingRequest?.status === 'FAILED'
                     ? 'Retry PayMongo Refund'
                     : refundDrawer.existingRequest
                     ? 'Approve Refund Request'
@@ -1311,91 +1610,7 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
               </button>
             </div>
 
-            {refundDrawer.mode === 'view' && refundDrawer.existingRequest ? (
-              <div className="p-6 space-y-4 flex-1 overflow-y-auto text-xs">
-                <div className="rounded-xl bg-zinc-50 border border-zinc-200 p-4 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-zinc-500 font-semibold">Status</span>
-                    <span
-                      className={cn(
-                        'px-2.5 py-0.5 rounded-full text-[11px] font-bold border',
-                        getRefundStatusBadge(refundDrawer.existingRequest.status).cls
-                      )}
-                    >
-                      {getRefundStatusBadge(refundDrawer.existingRequest.status).label}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-zinc-500 font-semibold">Plan</span>
-                    <span className="font-bold text-zinc-900">
-                      Pro {formatPlanShort(refundDrawer.existingRequest.plan)}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-zinc-500 font-semibold">Amount</span>
-                    <span className="font-mono font-bold text-zinc-900">
-                      ₱{Number(refundDrawer.existingRequest.amountPhp || 0).toLocaleString('en-PH')}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-zinc-500 font-semibold">Reason</span>
-                    <span className="font-mono text-zinc-800">{refundDrawer.existingRequest.reason}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-zinc-500 font-semibold">Date</span>
-                    <span className="text-zinc-800">
-                      {formatShortRefundDate(
-                        refundDrawer.existingRequest.processedAt || refundDrawer.existingRequest.requestedAt
-                      )}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-2 pt-1 border-t border-zinc-200/80">
-                    <span className="text-zinc-500 font-semibold">Reference</span>
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-mono text-zinc-800">
-                        {formatShortRefId(
-                          refundDrawer.existingRequest.paymongoRefundId || refundDrawer.existingRequest.id
-                        )}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleCopyRefId(
-                            refundDrawer.existingRequest!.paymongoRefundId || refundDrawer.existingRequest!.id
-                          )
-                        }
-                        className="px-2 py-0.5 rounded bg-white border border-zinc-300 text-[11px] font-semibold text-zinc-700 hover:bg-zinc-100 cursor-pointer"
-                      >
-                        {copiedRefId ===
-                        (refundDrawer.existingRequest.paymongoRefundId || refundDrawer.existingRequest.id)
-                          ? 'copied'
-                          : 'copy'}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                {(refundDrawer.existingRequest.notes || refundDrawer.existingRequest.adminNote) && (
-                  <div className="rounded-xl bg-white border border-zinc-200 p-4 space-y-1">
-                    <div className="font-bold text-zinc-800">Notes</div>
-                    <p className="text-zinc-600 leading-relaxed">
-                      {refundDrawer.existingRequest.adminNote || refundDrawer.existingRequest.notes}
-                    </p>
-                  </div>
-                )}
-
-                <div className="pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setRefundDrawer(null)}
-                    className="w-full min-h-[42px] px-4 py-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-bold cursor-pointer"
-                  >
-                    Close
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <form onSubmit={handleConfirmAdminRefund} className="p-6 space-y-4 flex-1 overflow-y-auto flex flex-col">
+            <form onSubmit={handleConfirmAdminRefund} className="p-6 space-y-4 flex-1 overflow-y-auto flex flex-col">
                 {/* Summary: user, plan, amount paid */}
                 <div className="p-4 rounded-xl bg-zinc-50 border border-zinc-200 text-xs space-y-1.5">
                   <div className="flex items-center justify-between">
@@ -1567,7 +1782,6 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
                   </button>
                 </div>
               </form>
-            )}
           </div>
         </div>
       )}
