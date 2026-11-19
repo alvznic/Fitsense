@@ -20,6 +20,7 @@ import { api } from '../../services/api';
 import { persistAuthenticatedSession } from '../../services/auth';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 import { LinearGradient } from 'expo-linear-gradient';
+import { LegalModal, LegalTab } from '../../components/ui/LegalModal';
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -35,6 +36,16 @@ export default function RegisterScreen() {
   const [agreed, setAgreed] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // Legal Modal State
+  const [legalModalVisible, setLegalModalVisible] = useState(false);
+  const [legalModalTab, setLegalModalTab] = useState<LegalTab>('terms');
+
+  const openLegalModal = (tab: LegalTab) => {
+    Haptics.selectionAsync().catch(() => {});
+    setLegalModalTab(tab);
+    setLegalModalVisible(true);
+  };
 
   // Keyboard & Field Auto-Scroll State
   const scrollViewRef = useRef<ScrollView>(null);
@@ -750,6 +761,9 @@ export default function RegisterScreen() {
                 onPress={handleToggleAgreed}
                 activeOpacity={0.8}
                 hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: agreed }}
+                accessibilityLabel="Agree to Terms of Service and Privacy Policy"
                 className={`w-5 h-5 border rounded-md mt-0.5 mr-3 items-center justify-center ${
                   agreed ? 'bg-[#CC0000] border-[#CC0000]' : 'border-zinc-500 bg-black/40'
                 }`}
@@ -758,8 +772,22 @@ export default function RegisterScreen() {
               </TouchableOpacity>
               <Text className="text-zinc-400 text-xs flex-1 leading-5">
                 By creating an account, you agree to our{' '}
-                <Text className="text-[#EF4444] font-semibold">Terms of Service</Text> and{' '}
-                <Text className="text-[#EF4444] font-semibold">Privacy Policy</Text>.
+                <Text
+                  onPress={() => openLegalModal('terms')}
+                  suppressHighlighting={false}
+                  className="text-[#EF4444] font-semibold underline"
+                >
+                  Terms of Service
+                </Text>{' '}
+                and{' '}
+                <Text
+                  onPress={() => openLegalModal('privacy')}
+                  suppressHighlighting={false}
+                  className="text-[#EF4444] font-semibold underline"
+                >
+                  Privacy Policy
+                </Text>
+                .
               </Text>
             </View>
 
@@ -818,6 +846,18 @@ export default function RegisterScreen() {
           </TouchableOpacity>
         </ScrollView>
       </TouchableWithoutFeedback>
+
+      {/* Terms of Service & Privacy Policy Modal */}
+      <LegalModal
+        visible={legalModalVisible}
+        initialTab={legalModalTab}
+        onClose={() => setLegalModalVisible(false)}
+        onAccept={() => {
+          setAgreed(true);
+          setErrorMessage(null);
+        }}
+        showAcceptButton={true}
+      />
     </KeyboardAvoidingView>
   );
 }

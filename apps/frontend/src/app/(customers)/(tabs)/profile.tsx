@@ -22,6 +22,7 @@ import { clearAuthSession } from '../../../services/auth';
 import { getLatestScan, ScanResult } from '../../../services/bodyScanner';
 import { clearWorkoutRemindersOnLogout } from '../../../services/workoutReminders';
 import WorkoutReminderCard from '../../../components/customers/WorkoutReminderCard';
+import { LegalModal, LegalTab } from '../../../components/ui/LegalModal';
 
 const AVATAR_STORAGE_KEY = '@fitsense_custom_avatar_uri';
 const LOCAL_GYM_SAMPLE = require('../../../../assets/images/workout-hero.jpg');
@@ -37,6 +38,14 @@ export default function ProfileScreen() {
   const [isLoading, setIsLoading] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [customAvatarUri, setCustomAvatarUri] = useState<string | null>(null);
+  const [legalModalVisible, setLegalModalVisible] = useState(false);
+  const [legalModalTab, setLegalModalTab] = useState<LegalTab>('terms');
+
+  const openLegalModal = (tab: LegalTab) => {
+    Haptics.selectionAsync().catch(() => {});
+    setLegalModalTab(tab);
+    setLegalModalVisible(true);
+  };
 
   useEffect(() => {
     AsyncStorage.getItem(AVATAR_STORAGE_KEY)
@@ -932,7 +941,60 @@ export default function ProfileScreen() {
           </View>
         </View>
 
+        {/* 6. LEGAL & POLICIES CARD */}
+        <View className="bg-white rounded-[28px] p-5 mb-6 shadow-sm border border-slate-100">
+          <View className="flex-row items-center mb-4">
+            <View className="w-10 h-10 rounded-2xl bg-slate-100 items-center justify-center mr-3 border border-slate-200">
+              <Ionicons name="document-text-outline" size={20} color="#475569" />
+            </View>
+            <View>
+              <Text className="text-slate-900 text-xs font-black tracking-wider uppercase">
+                LEGAL & POLICIES
+              </Text>
+              <Text className="text-slate-400 text-xs font-medium">
+                FitSense terms, conditions & data privacy
+              </Text>
+            </View>
+          </View>
+
+          <TouchableOpacity
+            onPress={() => openLegalModal('terms')}
+            activeOpacity={0.7}
+            className="flex-row items-center justify-between py-3 border-b border-slate-100"
+            accessibilityRole="button"
+            accessibilityLabel="Open Terms of Service"
+          >
+            <View className="flex-row items-center">
+              <Ionicons name="newspaper-outline" size={17} color="#64748B" style={{ marginRight: 10 }} />
+              <Text className="text-slate-700 font-bold text-xs">Terms of Service</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => openLegalModal('privacy')}
+            activeOpacity={0.7}
+            className="flex-row items-center justify-between pt-3"
+            accessibilityRole="button"
+            accessibilityLabel="Open Privacy Policy"
+          >
+            <View className="flex-row items-center">
+              <Ionicons name="shield-outline" size={17} color="#64748B" style={{ marginRight: 10 }} />
+              <Text className="text-slate-700 font-bold text-xs">Privacy Policy</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
+          </TouchableOpacity>
+        </View>
+
       </ScrollView>
+
+      {/* Terms of Service & Privacy Policy Modal */}
+      <LegalModal
+        visible={legalModalVisible}
+        initialTab={legalModalTab}
+        onClose={() => setLegalModalVisible(false)}
+        showAcceptButton={false}
+      />
     </SafeAreaView>
   );
 }
