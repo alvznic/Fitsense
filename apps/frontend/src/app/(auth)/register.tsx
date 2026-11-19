@@ -314,7 +314,7 @@ export default function RegisterScreen() {
           className="px-6 pt-14"
         >
           {/* Top Bar with Back Navigation */}
-          <View className="flex-row items-center justify-between mb-4">
+          <View className="flex-row items-center justify-between mb-6">
             <TouchableOpacity
               onPress={() => router.back()}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
@@ -330,27 +330,12 @@ export default function RegisterScreen() {
             <View className="w-10" />
           </View>
 
-          {/* Step Progress Pill */}
-          <View className="mb-5">
-            <View className="flex-row items-center justify-between mb-2">
-              <Text className="text-[11px] font-bold tracking-widest text-[#CC0000] uppercase">
-                Step 1 of 3 • Account Creation
-              </Text>
-              <Text className="text-[11px] font-semibold text-zinc-400">
-                33%
-              </Text>
-            </View>
-            <View className="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden">
-              <View className="h-full w-1/3 bg-[#CC0000] rounded-full" />
-            </View>
-          </View>
-
           {/* Heading */}
-          <View className="mb-5">
+          <View className="mb-6">
             <Text className="text-3xl font-black text-white tracking-tight">
               Create Your Account
             </Text>
-            <Text className="text-zinc-400 text-sm mt-1 font-medium">
+            <Text className="text-zinc-400 text-sm mt-1.5 font-medium">
               Join the elite network for personalized AI motion tracking.
             </Text>
           </View>
