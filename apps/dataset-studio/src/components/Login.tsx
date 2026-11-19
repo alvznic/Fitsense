@@ -220,10 +220,10 @@ export async function redirectToPaymongoCheckout(
   // 2. Try backend PayMongo checkout endpoints
   const baseUrls = Array.from(
     new Set([
+      window.location.hostname === 'localhost' ? 'http://localhost:3000' : null,
       import.meta.env.VITE_API_URL,
       'https://api.178.128.124.121.sslip.io',
       'https://fit-sense-mobile-app-vsvn.onrender.com',
-      window.location.hostname === 'localhost' ? 'http://localhost:3000' : null,
     ])
   ).filter(Boolean) as string[];
 
@@ -1305,7 +1305,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                 <div className="text-xs leading-relaxed">
                   <p className="font-bold">
                     Selected Plan: FitSense Pro{' '}
-                    {pendingCheckoutPlan === 'YEARLY' ? 'Yearly (₱2,399/yr)' : 'Monthly (₱299/mo)'}
+                    {pendingCheckoutPlan === 'YEARLY' ? 'Yearly (₱2,388/yr)' : 'Monthly (₱299/mo)'}
                   </p>
                   <p className={isDark ? 'text-emerald-300/80 mt-0.5' : 'text-emerald-700 mt-0.5'}>
                     Sign in to proceed to PayMongo checkout. After paying, you will return to your Customer Profile.
@@ -1349,7 +1349,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
               <div className="flex items-center gap-2 mb-1">
                 <CreditCard className="w-4 h-4 text-[#EF4444]" />
                 <span className="text-xs font-bold text-white uppercase tracking-wider">
-                  PayMongo Checkout: {pendingCheckoutPlan === 'YEARLY' ? 'Pro Yearly (₱2,399/yr)' : 'Pro Monthly (₱299/mo)'}
+                  PayMongo Checkout: {pendingCheckoutPlan === 'YEARLY' ? 'Pro Yearly (₱2,388/yr)' : 'Pro Monthly (₱299/mo)'}
                 </span>
               </div>
               <p className="text-[11px] text-zinc-300">
@@ -1635,7 +1635,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                     <CreditCard className="w-4 h-4" />
                     <span>
                       Create Account &amp; Proceed to PayMongo (
-                      {pendingCheckoutPlan === 'YEARLY' ? '₱2,399' : '₱299'})
+                      {pendingCheckoutPlan === 'YEARLY' ? '₱2,388' : '₱299'})
                     </span>
                   </>
                 ) : (
@@ -1656,7 +1656,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                       <CreditCard className="w-4 h-4" />
                       <span>
                         Sign In &amp; Proceed to PayMongo (
-                        {pendingCheckoutPlan === 'YEARLY' ? '₱2,399' : '₱299'})
+                        {pendingCheckoutPlan === 'YEARLY' ? '₱2,388' : '₱299'})
                       </span>
                     </>
                   ) : (

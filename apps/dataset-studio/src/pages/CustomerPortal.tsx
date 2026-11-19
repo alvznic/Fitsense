@@ -39,6 +39,7 @@ import {
   estimateCompletedBurn,
   estimateCompletedDuration,
 } from '../utils/exerciseCalorie';
+import { RefundPolicyModal } from '../components/RefundPolicyModal';
 
 export interface ExercisePerformanceTelemetry {
   name: string;
@@ -554,6 +555,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   const [refundLoading, setRefundLoading] = useState(false);
   const [refundError, setRefundError] = useState<string | null>(null);
   const [withdrawLoading, setWithdrawLoading] = useState(false);
+  const [showRefundPolicyModal, setShowRefundPolicyModal] = useState(false);
 
   const getCandidateApiUrls = useCallback(() => {
     const isLocalhost = typeof window !== 'undefined' && window.location.hostname === 'localhost';
@@ -844,11 +846,11 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
       // 2. Try backend endpoints
       const baseUrls = Array.from(
         new Set([
+          window.location.hostname === 'localhost' ? 'http://localhost:3000' : null,
           apiBaseUrl,
           import.meta.env.VITE_API_URL,
           'https://api.178.128.124.121.sslip.io',
           'https://fit-sense-mobile-app-vsvn.onrender.com',
-          window.location.hostname === 'localhost' ? 'http://localhost:3000' : null,
         ])
       ).filter(Boolean) as string[];
 
@@ -2665,7 +2667,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                             : tier === 'NONE'
                             ? 'Select Monthly or Yearly below to activate'
                             : tier === 'YEARLY'
-                            ? '₱2,399 / year · Annual Billing'
+                            ? '₱2,388 / year · Annual Billing'
                             : tier === 'MONTHLY'
                             ? '₱299 / month · Monthly Billing'
                             : '₱0 · Full Trial Membership'}
@@ -2743,7 +2745,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                       {(tier === 'YEARLY'
                         ? [
                             'All features in Monthly Plan included',
-                            '2 Full Months Free (Save 33%)',
+                            '4 Full Months Free (Save 33%)',
                           ]
                         : tier === 'MONTHLY'
                         ? [
@@ -2770,45 +2772,53 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                 </div>
 
                 {/* Cancellation & Refund Actions Bar */}
-                {(canCancelPlan || canRequestRefund) && (
-                  <div className="mt-5 p-4 sm:p-5 rounded-2xl bg-zinc-50 border border-zinc-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                      <p className="text-xs font-bold text-zinc-900">Manage Subscription &amp; Billing</p>
-                      <p className="text-[11px] text-zinc-600 mt-0.5">
-                        Cancel auto-renewal anytime or request a refund for your recent paid charge via PayMongo.
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                      {canRequestRefund && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setRefundError(null);
-                            setShowRefundModal(true);
-                          }}
-                          className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-white border border-zinc-300 hover:border-zinc-400 hover:bg-zinc-100 text-zinc-800 text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900"
-                        >
-                          <RotateCcw className="w-3.5 h-3.5 text-zinc-700" />
-                          <span>Request Refund</span>
-                        </button>
-                      )}
-                      {canCancelPlan && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setCancelError(null);
-                            setCancelImmediately(true);
-                            setShowCancelModal(true);
-                          }}
-                          className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-800 text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-700"
-                        >
-                          <Ban className="w-3.5 h-3.5 text-rose-700" />
-                          <span>Cancel Subscription</span>
-                        </button>
-                      )}
-                    </div>
+                <div className="mt-5 p-4 sm:p-5 rounded-2xl bg-zinc-50 border border-zinc-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-bold text-zinc-900">Manage Subscription &amp; Billing</p>
+                    <p className="text-[11px] text-zinc-600 mt-0.5">
+                      {canCancelPlan || canRequestRefund
+                        ? 'Cancel auto-renewal anytime, request a PayMongo refund, or review our Refund Policy.'
+                        : 'Review how PayMongo billing, renewals, and refund eligibility work for FitSense Pro.'}
+                    </p>
                   </div>
-                )}
+                  <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setShowRefundPolicyModal(true)}
+                      className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-white border border-zinc-300 hover:border-zinc-400 hover:bg-zinc-100 text-zinc-700 text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900"
+                    >
+                      <Receipt className="w-3.5 h-3.5 text-zinc-600" />
+                      <span>Refund Policy</span>
+                    </button>
+                    {canRequestRefund && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRefundError(null);
+                          setShowRefundModal(true);
+                        }}
+                        className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-white border border-zinc-300 hover:border-zinc-400 hover:bg-zinc-100 text-zinc-800 text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-900"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5 text-zinc-700" />
+                        <span>Request Refund</span>
+                      </button>
+                    )}
+                    {canCancelPlan && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCancelError(null);
+                          setCancelImmediately(true);
+                          setShowCancelModal(true);
+                        }}
+                        className="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-800 text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-700"
+                      >
+                        <Ban className="w-3.5 h-3.5 text-rose-700" />
+                        <span>Cancel Subscription</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
 
                 {/* Upgrade / Subscribe via PayMongo Action Card */}
                 <div className="mt-6 pt-6 border-t border-zinc-100">
@@ -2869,10 +2879,10 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                         </span>
                         <div className="flex items-center justify-between mb-1.5 pr-14">
                           <span className="text-xs font-bold text-zinc-900">Pro Yearly</span>
-                          <span className="text-xs font-extrabold text-emerald-700">₱2,399 / yr</span>
+                          <span className="text-xs font-extrabold text-emerald-700">₱2,388 / yr</span>
                         </div>
                         <p className="text-[11px] text-zinc-500">
-                          Only ~₱199.90 / mo. 2 months free with full access all year.
+                          Only ₱199 / mo (₱199 × 12). Save ₱1,200/yr with full access.
                         </p>
                       </button>
                     </div>
@@ -2912,7 +2922,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                           <>
                             <CreditCard className="w-4 h-4" />
                             <span>
-                              Subscribe {selectedUpgradePlan === 'YEARLY' ? 'Yearly (₱2,399)' : 'Monthly (₱299)'}
+                              Subscribe {selectedUpgradePlan === 'YEARLY' ? 'Yearly (₱2,388)' : 'Monthly (₱299)'}
                             </span>
                           </>
                         )}
@@ -4360,7 +4370,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                 </h3>
                 <p className="text-xs text-zinc-600 mt-1">
                   {isPaidActive
-                    ? `Current plan: FitSense Pro ${tier === 'YEARLY' ? 'Yearly (₱2,399)' : 'Monthly (₱299)'} · ${daysRemaining} days left`
+                    ? `Current plan: FitSense Pro ${tier === 'YEARLY' ? 'Yearly (₱2,388)' : 'Monthly (₱299)'} · ${daysRemaining} days left`
                     : 'Current plan: 14-Day Free Trial'}
                 </p>
               </div>
@@ -4500,7 +4510,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                   Request Subscription Refund
                 </h3>
                 <p className="text-xs text-zinc-600 mt-1">
-                  Eligible refund amount: ₱{(previousPaidTier || tier) === 'YEARLY' ? '2,399' : '299'} via PayMongo
+                  Eligible refund amount: ₱{(previousPaidTier || tier) === 'YEARLY' ? '2,388' : '299'} via PayMongo
                 </p>
               </div>
               <button
@@ -4522,8 +4532,17 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                 </div>
               )}
 
-              <div className="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200 text-xs text-zinc-700 leading-relaxed">
-                Approved refunds are sent back to your original PayMongo payment method (GCash, Maya, GrabPay, or Card) and immediately end Pro subscription access.
+              <div className="p-3.5 rounded-xl bg-zinc-50 border border-zinc-200 text-xs text-zinc-700 leading-relaxed space-y-1.5">
+                <p>
+                  Approved refunds are sent back to your original PayMongo payment method (GCash, Maya, GrabPay, or Card) and immediately end Pro subscription access.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setShowRefundPolicyModal(true)}
+                  className="text-[#8B0000] font-bold underline underline-offset-2 hover:text-[#a00000] cursor-pointer"
+                >
+                  Read full Refund Policy
+                </button>
               </div>
 
               <div>
@@ -4586,6 +4605,11 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
           </div>
         </div>
       )}
+
+      <RefundPolicyModal
+        isOpen={showRefundPolicyModal}
+        onClose={() => setShowRefundPolicyModal(false)}
+      />
     </div>
   );
 };

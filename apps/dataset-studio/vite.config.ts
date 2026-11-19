@@ -19,7 +19,7 @@ function paymongoDevPlugin(): Plugin {
           try {
             const body = bodyStr ? JSON.parse(bodyStr) : {};
             const isYearly = body.plan === 'YEARLY';
-            const pricePhp = isYearly ? 2399 : 299;
+            const pricePhp = isYearly ? 2388 : 299;
             const amountInCentavos = pricePhp * 100;
             const planName = isYearly ? 'FitSense Pro Yearly' : 'FitSense Pro Monthly';
 

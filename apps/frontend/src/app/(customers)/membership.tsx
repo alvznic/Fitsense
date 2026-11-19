@@ -18,6 +18,7 @@ import { WebView } from 'react-native-webview';
 import { openBrowserAsync, WebBrowserPresentationStyle } from 'expo-web-browser';
 import axios from 'axios';
 import { api } from '../../services/api';
+import { LegalModal } from '../../components/ui/LegalModal';
 
 export default function MembershipScreen() {
   const router = useRouter();
@@ -44,6 +45,7 @@ export default function MembershipScreen() {
   const [refundNotes, setRefundNotes] = useState('');
   const [isSubmittingRefund, setIsSubmittingRefund] = useState(false);
   const [isWithdrawingRefund, setIsWithdrawingRefund] = useState(false);
+  const [isRefundPolicyVisible, setIsRefundPolicyVisible] = useState(false);
 
   const fetchSubscriptionData = useCallback(async () => {
     try {
@@ -74,7 +76,7 @@ export default function MembershipScreen() {
   const monthlyPlanDef = plansList.find((p) => p.billingCycle === 'monthly' || p.id === 'monthly');
   const yearlyPlanDef = plansList.find((p) => p.billingCycle === 'yearly' || p.id === 'yearly');
   const monthlyPrice = monthlyPlanDef?.price || 299;
-  const yearlyPrice = yearlyPlanDef?.price || 2399;
+  const yearlyPrice = yearlyPlanDef?.price || 2388;
   const yearlyMonthlyPrice = Math.round(yearlyPrice / 12);
   const yearlySavings = (monthlyPrice * 12) - yearlyPrice;
 
@@ -606,7 +608,7 @@ export default function MembershipScreen() {
                 ₱{yearlyPrice.toLocaleString()}
               </Text>
               <Text className="text-emerald-600 text-[11px] font-bold">
-                ≈ ₱{yearlyMonthlyPrice} / mo
+                ₱{yearlyMonthlyPrice} / mo
               </Text>
             </View>
           </View>
@@ -814,17 +816,46 @@ export default function MembershipScreen() {
             <Text className="text-slate-500 text-[11px] text-center mb-3 px-2 leading-relaxed">
               Not satisfied with your membership? You can request a refund back to your original payment method.
             </Text>
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={handleOpenRefundModal}
-              className="px-4 py-2 rounded-xl bg-slate-100 active:bg-slate-200 border border-slate-200"
-            >
-              <Text className="text-rose-600 text-xs font-bold">
-                Request Subscription Refund
-              </Text>
-            </TouchableOpacity>
+            <View className="flex-row items-center flex-wrap justify-center gap-2">
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={handleOpenRefundModal}
+                className="px-4 py-2 rounded-xl bg-slate-100 active:bg-slate-200 border border-slate-200"
+              >
+                <Text className="text-rose-600 text-xs font-bold">
+                  Request Subscription Refund
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={() => setIsRefundPolicyVisible(true)}
+                className="px-3 py-2 rounded-xl bg-white border border-slate-200"
+                accessibilityRole="button"
+                accessibilityLabel="Read Refund Policy"
+              >
+                <Text className="text-slate-600 text-xs font-semibold">
+                  Refund Policy
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
         )}
+
+        {/* Legal Notice Footer Link for All Users */}
+        <View className="mb-6 items-center">
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={() => setIsRefundPolicyVisible(true)}
+            className="flex-row items-center py-1.5 px-3"
+            accessibilityRole="button"
+            accessibilityLabel="View FitSense Refund Policy"
+          >
+            <Ionicons name="receipt-outline" size={13} color="#64748B" style={{ marginRight: 5 }} />
+            <Text className="text-slate-500 text-[11px] font-semibold underline">
+              View FitSense Refund Policy
+            </Text>
+          </TouchableOpacity>
+        </View>
       </ScrollView>
 
       {/* ── STICKY BOTTOM CHECKOUT ACTION BAR ── */}
@@ -1066,9 +1097,21 @@ export default function MembershipScreen() {
               </TouchableOpacity>
             </View>
 
-            <Text className="text-slate-500 text-xs mb-3.5 leading-relaxed">
-              If approved by an administrator, the amount paid will be refunded directly back to your original payment method (GCash, Maya, or Card) via PayMongo.
+            <Text className="text-slate-500 text-xs mb-2 leading-relaxed">
+              If approved by an administrator, the amount paid will be refunded directly back to your original payment method (GCash, Maya, or Card) via PayMongo and Pro access ends immediately.
             </Text>
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => {
+                setIsRefundModalVisible(false);
+                setIsRefundPolicyVisible(true);
+              }}
+              className="mb-3 self-start"
+            >
+              <Text className="text-rose-600 text-[11px] font-bold underline">
+                Read Refund Policy
+              </Text>
+            </TouchableOpacity>
 
             <Text className="text-slate-800 text-xs font-bold mb-1.5">Reason for Refund</Text>
             <View className="mb-3" style={{ gap: 6 }}>
@@ -1140,6 +1183,14 @@ export default function MembershipScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* Refund Policy Legal Document Modal */}
+      <LegalModal
+        visible={isRefundPolicyVisible}
+        initialTab="refund"
+        onClose={() => setIsRefundPolicyVisible(false)}
+        showAcceptButton={false}
+      />
     </SafeAreaView>
   );
 }

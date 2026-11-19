@@ -36,6 +36,7 @@ import {
   redirectToPaymongoCheckout,
   type CustomerSubscriptionInfo,
 } from '../components/Login';
+import { RefundPolicyModal } from '../components/RefundPolicyModal';
 
 interface LandingPageProps {
   onAdminLogin: () => void;
@@ -496,6 +497,12 @@ const FAQ_ITEMS: FaqItem[] = [
     answer:
       'After every workout, FitSense saves your completed exercises, sets, repetitions, and form feedback to your training history. You can review your past sessions anytime to stay consistent and see how your form and training volume progress week by week.',
   },
+  {
+    id: 'faq-refund-policy',
+    question: 'What is the FitSense Refund Policy for Pro subscriptions?',
+    answer:
+      'Paid Monthly (₱299/mo) and Yearly (₱2,388/yr) subscribers can request a refund anytime from Membership or the Web Customer Portal for admin review. Approved refunds are sent back to your original PayMongo payment method (GCash, Maya, GrabPay, or Card) and immediately revert Pro access back to Free. The 14-day Free Trial is unbilled and requires no payment method, so no refund applies.',
+  },
 ];
 
 export const LandingPage: React.FC<LandingPageProps> = ({
@@ -515,6 +522,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
+  const [showRefundPolicy, setShowRefundPolicy] = useState(false);
   const [loginModalMode, setLoginModalMode] = useState<'customer' | 'admin'>('admin');
   const [loginModalAuthMode, setLoginModalAuthMode] = useState<'login' | 'register'>('login');
   const [activeNavSection, setActiveNavSection] = useState('home');
@@ -2704,7 +2712,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                             }`}
                         >
                           <CreditCard className={`w-3.5 h-3.5 ${isDark ? 'text-[#F87171]' : 'text-[#C8102E]'}`} />
-                          <span>2 Months Free</span>
+                          <span>4 Months Free</span>
                         </span>
                         <span
                           className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold uppercase tracking-wider border ${isDark
@@ -2723,11 +2731,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
                       <div className="mt-5 mb-6 min-h-[74px] flex flex-col justify-center">
                         <div className="flex items-baseline gap-2">
-                          <span className={priceClass}>₱2,399</span>
+                          <span className={priceClass}>₱2,388</span>
                           <span className={unitClass}>/ year</span>
                         </div>
                         <p className={`text-[11px] font-semibold mt-1.5 ${isDark ? 'text-emerald-300' : 'text-emerald-700'}`}>
-                          Only ~₱199.90 / month, saves ₱1,189 annually
+                          Only ₱199 / month (₱199 × 12), saves ₱1,200 annually
                         </p>
                       </div>
 
@@ -2736,7 +2744,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         <ul className="space-y-2.5">
                           {[
                             'All features in Monthly Plan included',
-                            '2 Full Months Free (Save 33%)',
+                            '4 Full Months Free (Save 33%)',
                           ].map((item) => (
                             <li
                               key={item}
@@ -2763,7 +2771,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                             Subscribe Yearly - Save 33%
                           </button>
                         )}
-                        <p className={noteClass}>Billed annually (₱2,399/yr), cancel anytime</p>
+                        <p className={noteClass}>Billed annually (₱2,388/yr), cancel anytime</p>
                         {paymentRow}
                       </div>
                     </article>
@@ -2843,7 +2851,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     }`}
                 >
                   <span className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse" />
-                  <span>Knowledge Base · 05 Topics</span>
+                  <span>Knowledge Base · 06 Topics</span>
                 </span>
               </div>
               <h2
@@ -3152,15 +3160,33 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             className={`pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs ${isDark ? 'text-[#A1A1AA]' : 'text-[#475569]'
               }`}
           >
-            <p>© {new Date().getFullYear()} FitSense. All rights reserved.</p>
-            <img
-              src={activeLogo}
-              alt="FitSense"
-              className="h-5 w-auto object-contain opacity-90"
-            />
+              <p>© {new Date().getFullYear()} FitSense. All rights reserved.</p>
+              <div className="flex items-center gap-4">
+                <button
+                  type="button"
+                  onClick={() => setShowRefundPolicy(true)}
+                  className={`underline-offset-4 hover:underline transition-colors cursor-pointer font-semibold ${isDark
+                    ? 'text-[#D4D4D8] hover:text-[#F87171]'
+                    : 'text-[#334155] hover:text-[#C8102E]'
+                    }`}
+                >
+                  Refund Policy
+                </button>
+                <img
+                  src={activeLogo}
+                  alt="FitSense"
+                  className="h-5 w-auto object-contain opacity-90"
+                />
+              </div>
           </div>
         </div>
       </footer>
+
+      <RefundPolicyModal
+        isOpen={showRefundPolicy}
+        onClose={() => setShowRefundPolicy(false)}
+        isDark={isDark}
+      />
 
       <AdminLoginModal
         isOpen={isLoginModalOpen}

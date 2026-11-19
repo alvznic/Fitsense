@@ -316,7 +316,7 @@ export default function ProfileScreen() {
         tier: 'YEARLY',
         name: 'FitSense Pro Yearly',
         badge: 'PRO YEARLY',
-        billingCycle: '₱2,399 / year · Billed annually (Save 33%)',
+        billingCycle: '₱2,388 / year · Billed annually (Save 33%)',
         status: rawStatus === 'CANCELLED' ? 'CANCELLED' : isExp ? 'EXPIRED' : 'ACTIVE',
         isPaid: true,
         daysRemaining,
@@ -952,7 +952,7 @@ export default function ProfileScreen() {
                 LEGAL & POLICIES
               </Text>
               <Text className="text-slate-400 text-xs font-medium">
-                FitSense terms, conditions & data privacy
+                FitSense terms, privacy &amp; refund policy
               </Text>
             </View>
           </View>
@@ -974,13 +974,27 @@ export default function ProfileScreen() {
           <TouchableOpacity
             onPress={() => openLegalModal('privacy')}
             activeOpacity={0.7}
-            className="flex-row items-center justify-between pt-3"
+            className="flex-row items-center justify-between py-3 border-b border-slate-100"
             accessibilityRole="button"
             accessibilityLabel="Open Privacy Policy"
           >
             <View className="flex-row items-center">
               <Ionicons name="shield-outline" size={17} color="#64748B" style={{ marginRight: 10 }} />
               <Text className="text-slate-700 font-bold text-xs">Privacy Policy</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            onPress={() => openLegalModal('refund')}
+            activeOpacity={0.7}
+            className="flex-row items-center justify-between pt-3"
+            accessibilityRole="button"
+            accessibilityLabel="Open Refund Policy"
+          >
+            <View className="flex-row items-center">
+              <Ionicons name="receipt-outline" size={17} color="#64748B" style={{ marginRight: 10 }} />
+              <Text className="text-slate-700 font-bold text-xs">Refund Policy</Text>
             </View>
             <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
           </TouchableOpacity>

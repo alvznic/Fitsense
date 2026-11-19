@@ -92,7 +92,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
       paragraphs: [
         'FitSense provides free standard features as well as premium subscription tiers ("FitSense Pro", "Elite Athlete") that unlock advanced AI biometric analysis, unlimited routines, and specialized coaching modules.',
         'All subscription fees are billed in advance on a recurring monthly or annual basis via authorized PCI-DSS compliant payment gateways (including PayMongo, credit/debit cards, and mobile wallets).',
-        'Subscriptions automatically renew at the end of each billing cycle unless cancelled prior to the renewal date. You may cancel your subscription at any time via the in-app Membership portal. Cancellations take effect at the conclusion of the current prepaid billing period without partial prorated refunds, unless required by local consumer law.',
+        'Subscriptions automatically renew at the end of each billing cycle unless cancelled prior to the renewal date. You may cancel auto-renewal at any time via the in-app Membership screen or Web Customer Portal while keeping access through your current billing period. Paid FitSense Pro refund requests are processed through PayMongo under our Refund Policy.',
       ],
     },
     {
@@ -283,5 +283,81 @@ export const PRIVACY_POLICY: LegalDocument = {
     },
   ],
   contactEmail: 'privacy@fitsense.app',
+};
+
+export const REFUND_POLICY: LegalDocument = {
+  title: 'Refund Policy',
+  version: '2.1',
+  lastUpdated: 'November 19, 2026',
+  summary:
+    'FitSense provides transparent refund handling via PayMongo for paid Pro memberships. Review how eligibility, admin review, access revocation, and payment timelines work.',
+  callout: {
+    type: 'info',
+    title: 'PayMongo Original Payment Method Refunds',
+    message:
+      'Approved refunds are returned directly to your original PayMongo payment method (GCash, Maya, GrabPay, or Card) and immediately revert your account from Pro to the Free tier.',
+  },
+  sections: [
+    {
+      id: 'covered-plans',
+      title: '1. Covered Plans & 14-Day Free Trial',
+      paragraphs: [
+        'This Refund Policy applies to paid FitSense Pro plans processed through PayMongo: FitSense Pro Monthly (₱299/month) and FitSense Pro Yearly (₱2,388/year).',
+        'The 14-Day Free Trial grants full unrestricted access at no upfront charge and requires no card pre-authorization. Because no payment is collected during the trial, free trials are not eligible for a monetary refund.',
+      ],
+    },
+    {
+      id: 'how-to-request',
+      title: '2. Submitting a Refund Request',
+      paragraphs: [
+        'Eligible paid subscribers may request a refund anytime directly from your Membership screen in the FitSense app or from Profile & Subscription in the Web Customer Portal.',
+      ],
+      bulletPoints: [
+        'Select your refund reason: Requested by customer, Duplicate charge, Unauthorized/fraudulent charge, or Technical issue / Other.',
+        'Include optional notes so our billing administrator can review your case quickly.',
+        'You can withdraw a pending ("Requested") refund request anytime before admin approval to keep your Pro membership active.',
+      ],
+    },
+    {
+      id: 'review-lifecycle',
+      title: '3. Admin Review & Processing Lifecycle',
+      paragraphs: [
+        'Every request moves through a clear status lifecycle: Requested -> Approved -> Processing -> Refunded (or Failed / Declined).',
+        'If a PayMongo refund call encounters a temporary gateway failure ("Failed"), FitSense administrators can retry the PayMongo refund without requiring you to resubmit a request.',
+      ],
+    },
+    {
+      id: 'pro-access',
+      title: '4. Immediate Revocation Upon Refund',
+      paragraphs: [
+        'Once an administrator approves and submits a refund via PayMongo, your FitSense Pro access ends immediately and your account transitions back to the Free tier.',
+        'Your workout logs, posture scan history, and profile preferences remain preserved if you choose to subscribe again later.',
+      ],
+    },
+    {
+      id: 'timelines-and-amounts',
+      title: '5. Full vs. Partial Refunds & Clearing Times',
+      paragraphs: [
+        'Depending on the circumstance (such as duplicate charges or service issues), administrators may issue a full refund (₱299 or ₱2,388) or an appropriate partial refund.',
+        'E-wallet refunds (GCash, Maya, GrabPay) typically settle quickly once processed, while credit or debit card refunds generally reflect within 5 to 15 business days depending on your issuing bank.',
+      ],
+      bulletPoints: [
+        'Payments already refunded cannot be refunded a second time.',
+        'Accounts suspended for Terms of Service abuse or fraudulent chargebacks are ineligible.',
+      ],
+    },
+    {
+      id: 'billing-contact',
+      title: '6. Billing Support',
+      paragraphs: [
+        'Need help with a pending request, payment reference ID, or failed gateway settlement? Contact our billing support team:',
+      ],
+      bulletPoints: [
+        'Billing & Refund Support: support@fitsense.app',
+        'Legal Inquiries: legal@fitsense.app',
+      ],
+    },
+  ],
+  contactEmail: 'support@fitsense.app',
 };
 

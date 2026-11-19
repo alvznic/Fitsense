@@ -426,7 +426,7 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
   const resolvePaidAmountPhp = (sub: SubscriberItem, existing?: RefundRequestItem): number => {
     if (existing?.amountPhp && existing.amountPhp > 0) return existing.amountPhp;
     const tierUpper = String(sub.subscriptionTier || sub.latestCancellation?.previousTier || '').toUpperCase();
-    return tierUpper === 'YEARLY' ? 2399 : 299;
+    return tierUpper === 'YEARLY' ? 2388 : 299;
   };
 
   const openIssueRefundDrawer = (sub: SubscriberItem, existingRequest?: RefundRequestItem) => {
@@ -575,7 +575,7 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
     });
 
     const totalPaid = monthlyCount + yearlyCount;
-    const estMrr = monthlyCount * 299 + (yearlyCount * 2399) / 12;
+    const estMrr = monthlyCount * 299 + (yearlyCount * 2388) / 12;
 
     return {
       totalPaid,
@@ -690,7 +690,7 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
             </span>
           </div>
           <p className="text-sm text-zinc-500 mt-1">
-            Manage 14-day free trials, Monthly (₱299) and Yearly (₱2,399) memberships with full unrestricted access.
+            Manage 14-day free trials, Monthly (₱299) and Yearly (₱2,388) memberships with full unrestricted access.
           </p>
         </div>
 
@@ -780,7 +780,7 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
             <span className="text-emerald-700 font-bold">₱299</span> / mo
           </div>
           <div className="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 font-semibold">
-            <span>₱2,399</span> / yr (Save 33%)
+            <span>₱2,388</span> / yr (Save 33%)
           </div>
           <div className="px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-700 font-semibold">
             14-Day Free Trial
@@ -893,7 +893,7 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
                 <option value="All">All Plans ({subscribers.length})</option>
                 <option value="FREE_TRIAL">14-Day Trial ({stats.activeTrials})</option>
                 <option value="MONTHLY">Monthly · ₱299 ({stats.monthlyCount})</option>
-                <option value="YEARLY">Yearly · ₱2,399 ({stats.yearlyCount})</option>
+                <option value="YEARLY">Yearly · ₱2,388 ({stats.yearlyCount})</option>
               </select>
               <CreditCard className="w-3.5 h-3.5 text-zinc-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
@@ -1026,7 +1026,7 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
 
             {planFilter !== 'All' && (
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-zinc-100 border border-zinc-200 text-zinc-700 text-xs font-medium">
-                Plan: {planFilter === 'FREE_TRIAL' ? '14-Day Trial' : planFilter === 'MONTHLY' ? 'Monthly (₱299)' : 'Yearly (₱2,399)'}
+                Plan: {planFilter === 'FREE_TRIAL' ? '14-Day Trial' : planFilter === 'MONTHLY' ? 'Monthly (₱299)' : 'Yearly (₱2,388)'}
                 <button type="button" onClick={() => setPlanFilter('All')} className="hover:text-red-600 p-0.5 rounded cursor-pointer">
                   <X className="w-3 h-3" />
                 </button>
@@ -1226,7 +1226,7 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
                         {isYearly ? (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                             <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
-                            Pro Yearly (₱2,399)
+                            Pro Yearly (₱2,388)
                           </span>
                         ) : isMonthly ? (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-zinc-100 text-zinc-700 border border-zinc-200">
@@ -1345,7 +1345,7 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
         const req = refundDrawer.existingRequest;
         const planLabel =
           sub.subscriptionTier === 'YEARLY'
-            ? 'Pro Yearly (₱2,399)'
+            ? 'Pro Yearly (₱2,388)'
             : sub.subscriptionTier === 'MONTHLY'
             ? 'Pro Monthly (₱299)'
             : sub.subscriptionTier === 'FREE_TRIAL'

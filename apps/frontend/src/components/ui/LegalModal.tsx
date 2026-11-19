@@ -14,10 +14,23 @@ import * as Haptics from 'expo-haptics';
 import {
   TERMS_OF_SERVICE,
   PRIVACY_POLICY,
+  REFUND_POLICY,
   LegalDocument,
 } from '../../constants/legalContent';
 
-export type LegalTab = 'terms' | 'privacy';
+export type LegalTab = 'terms' | 'privacy' | 'refund';
+
+const LEGAL_DOC_MAP: Record<LegalTab, LegalDocument> = {
+  terms: TERMS_OF_SERVICE,
+  privacy: PRIVACY_POLICY,
+  refund: REFUND_POLICY,
+};
+
+const LEGAL_TABS: Array<{ key: LegalTab; label: string }> = [
+  { key: 'terms', label: 'Terms' },
+  { key: 'privacy', label: 'Privacy' },
+  { key: 'refund', label: 'Refund Policy' },
+];
 
 interface LegalModalProps {
   visible: boolean;
@@ -60,7 +73,7 @@ export const LegalModal: React.FC<LegalModalProps> = ({
     onClose();
   };
 
-  const doc: LegalDocument = activeTab === 'terms' ? TERMS_OF_SERVICE : PRIVACY_POLICY;
+  const doc: LegalDocument = LEGAL_DOC_MAP[activeTab] || TERMS_OF_SERVICE;
   const screenHeight = Dimensions.get('window').height;
   const modalHeight = Math.min(Math.round(screenHeight * 0.88), 750);
 
@@ -114,41 +127,30 @@ export const LegalModal: React.FC<LegalModalProps> = ({
           {/* Segmented Tab Switcher */}
           <View className="px-6 pt-4 pb-3">
             <View className="flex-row p-1 bg-zinc-900/90 rounded-2xl border border-zinc-800">
-              <TouchableOpacity
-                onPress={() => handleTabChange('terms')}
-                activeOpacity={0.8}
-                className={`flex-1 py-2.5 rounded-xl items-center justify-center ${
-                  activeTab === 'terms' ? 'bg-[#CC0000]' : 'bg-transparent'
-                }`}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: activeTab === 'terms' }}
-              >
-                <Text
-                  className={`text-xs font-bold tracking-wide ${
-                    activeTab === 'terms' ? 'text-white' : 'text-zinc-400'
-                  }`}
-                >
-                  Terms of Service
-                </Text>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                onPress={() => handleTabChange('privacy')}
-                activeOpacity={0.8}
-                className={`flex-1 py-2.5 rounded-xl items-center justify-center ${
-                  activeTab === 'privacy' ? 'bg-[#CC0000]' : 'bg-transparent'
-                }`}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: activeTab === 'privacy' }}
-              >
-                <Text
-                  className={`text-xs font-bold tracking-wide ${
-                    activeTab === 'privacy' ? 'text-white' : 'text-zinc-400'
-                  }`}
-                >
-                  Privacy Policy
-                </Text>
-              </TouchableOpacity>
+              {LEGAL_TABS.map((tab) => {
+                const isSelected = activeTab === tab.key;
+                return (
+                  <TouchableOpacity
+                    key={tab.key}
+                    onPress={() => handleTabChange(tab.key)}
+                    activeOpacity={0.8}
+                    className={`flex-1 py-2.5 px-1 rounded-xl items-center justify-center ${
+                      isSelected ? 'bg-[#CC0000]' : 'bg-transparent'
+                    }`}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: isSelected }}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      className={`text-[11px] font-bold tracking-wide ${
+                        isSelected ? 'text-white' : 'text-zinc-400'
+                      }`}
+                    >
+                      {tab.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
           </View>
 
@@ -169,6 +171,8 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                 className={`rounded-2xl p-4 mb-6 flex-row items-start border ${
                   doc.callout.type === 'warning'
                     ? 'bg-amber-950/40 border-amber-600/40'
+                    : doc.callout.type === 'info'
+                    ? 'bg-sky-950/40 border-sky-500/40'
                     : 'bg-emerald-950/40 border-emerald-600/40'
                 }`}
               >
@@ -176,10 +180,18 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                   name={
                     doc.callout.type === 'warning'
                       ? 'warning-outline'
+                      : doc.callout.type === 'info'
+                      ? 'receipt-outline'
                       : 'shield-checkmark-outline'
                   }
                   size={22}
-                  color={doc.callout.type === 'warning' ? '#FBBF24' : '#34D399'}
+                  color={
+                    doc.callout.type === 'warning'
+                      ? '#FBBF24'
+                      : doc.callout.type === 'info'
+                      ? '#38BDF8'
+                      : '#34D399'
+                  }
                   style={{ marginRight: 10, marginTop: 1 }}
                 />
                 <View className="flex-1">
@@ -187,6 +199,8 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                     className={`font-bold text-xs uppercase tracking-wider mb-1 ${
                       doc.callout.type === 'warning'
                         ? 'text-amber-300'
+                        : doc.callout.type === 'info'
+                        ? 'text-sky-300'
                         : 'text-emerald-300'
                     }`}
                   >
@@ -196,6 +210,8 @@ export const LegalModal: React.FC<LegalModalProps> = ({
                     className={`text-xs leading-5 ${
                       doc.callout.type === 'warning'
                         ? 'text-amber-100/90'
+                        : doc.callout.type === 'info'
+                        ? 'text-sky-100/90'
                         : 'text-emerald-100/90'
                     }`}
                   >

@@ -67,7 +67,7 @@ FitSense provides free standard features along with optional paid subscription t
 
 - **Billing & Gateways:** Paid subscriptions are processed securely through certified payment gateways (such as PayMongo). All fees are quoted inclusive of applicable statutory taxes unless stated otherwise.
 - **Recurring Billing:** Subscriptions automatically renew at the close of each billing cycle (monthly or annually) unless you cancel your subscription prior to the renewal date.
-- **Cancellations & Refunds:** You may cancel your subscription at any time via the in-app Membership screen. Cancellation stops future recurring charges while retaining your access through the remainder of your current billing period. Payments are non-refundable except where required by applicable consumer protection laws.
+- **Cancellations & Refunds:** You may cancel auto-renewal at any time via the in-app Membership screen or Web Customer Portal while keeping access through the end of your paid period (unless cancelled immediately). Paid FitSense Pro plans (Monthly ₱299 / Yearly ₱2,388) processed via PayMongo may be submitted for refund review under our [Refund Policy](./REFUND_POLICY.md). Approved refunds return to your original payment method and immediately revoke Pro access.
 
 ---
 

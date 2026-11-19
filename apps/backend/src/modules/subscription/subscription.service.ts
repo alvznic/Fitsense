@@ -116,12 +116,12 @@ const SUBSCRIPTION_PLANS: PlanDefinition[] = [
     id: 'yearly',
     name: 'Pro Yearly',
     billingCycle: 'yearly',
-    price: 2399,
+    price: 2388,
     currency: 'PHP',
     trialDays: 0,
     highlight: true,
-    savingsBadge: 'Save 33% (2 Months Free)',
-    description: 'Best value for dedicated fitness progress. Full year access for only ₱199.90/month.',
+    savingsBadge: 'Save 33% (4 Months Free)',
+    description: 'Best value for dedicated fitness progress. Full year access for only ₱199/month.',
     features: ALL_BENEFITS,
   },
 ];
@@ -206,7 +206,7 @@ export class SubscriptionService {
 
   private getPlanPricePhp(tier?: string | null): number {
     const normalized = (tier || '').toUpperCase();
-    if (normalized === SubscriptionPlanType.YEARLY) return 2399;
+    if (normalized === SubscriptionPlanType.YEARLY) return 2388;
     if (normalized === SubscriptionPlanType.MONTHLY) return 299;
     return 0;
   }
@@ -1089,7 +1089,7 @@ export class SubscriptionService {
     }
 
     const isYearly = dto.plan === SubscriptionPlanType.YEARLY;
-    const pricePhp = isYearly ? 2399 : 299;
+    const pricePhp = isYearly ? 2388 : 299;
     const amountInCentavos = pricePhp * 100;
     const planName = isYearly ? 'FitSense Pro Yearly' : 'FitSense Pro Monthly';
     const planDescription = isYearly
@@ -1560,7 +1560,7 @@ export class SubscriptionService {
     });
 
     const deduplicatedRefunds = this.getDeduplicatedRefundRecords();
-    const mrr = monthlySubscribers * 299 + (yearlySubscribers * 2399) / 12;
+    const mrr = monthlySubscribers * 299 + (yearlySubscribers * 2388) / 12;
     const pendingRefundsCount = deduplicatedRefunds.filter((r) => this.isPendingRefundStatus(r.status)).length;
     const totalRefundedPhp = deduplicatedRefunds
       .filter((r) => r.status === 'REFUNDED')
