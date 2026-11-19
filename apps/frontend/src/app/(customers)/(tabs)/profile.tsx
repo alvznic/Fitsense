@@ -135,7 +135,7 @@ export default function ProfileScreen() {
             try {
               setIsRecalibrating(true);
               await api.post('/workouts/generate', { forceRegenerate: true });
-              Alert.alert("Plan Recalibrated!", `Your workout routines have been successfully updated for your ${soma} profile.`);
+              Alert.alert("Plan Recalibrated!", `Your workout routines have been successfully updated for your ${soma} profile. Completed and in-progress exercises for today have been preserved.`);
             } catch (err: any) {
               Alert.alert("Update Notice", err.response?.data?.message || "Could not re-generate workout plan right now.");
             } finally {

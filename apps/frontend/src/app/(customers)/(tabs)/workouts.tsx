@@ -577,10 +577,51 @@ export default function WorkoutsTabScreen() {
     }, [params?.targetDay, params?.day])
   );
 
+  const getTodayInProgressPayload = () => {
+    const currentTodayPlan = weeklyPlans.find(
+      (p) => (p.day || '').trim().toLowerCase() === liveTodayName.toLowerCase()
+    );
+    const completedExerciseIds: number[] = [];
+    const inProgressExerciseNames: string[] = [];
+
+    if (currentTodayPlan) {
+      for (const ex of currentTodayPlan.exercises || []) {
+        const setsRequired = ex.sets || 3;
+        const hasCheckedSet = Array.from({ length: setsRequired }).some((_, sIdx) => {
+          return (
+            completedSets[`${ex.id}-${sIdx}`] === true ||
+            completedSets[`${ex.name}-${sIdx}`] === true ||
+            (ex.modelId && completedSets[`${ex.modelId}-${sIdx}`] === true)
+          );
+        });
+
+        const hasSession = weekSessions.some((s) => {
+          if (!s.completedAt) return false;
+          const sDate = new Date(s.completedAt);
+          const isToday = sDate.toDateString() === new Date().toDateString();
+          if (!isToday) return false;
+          return (s.exercises || []).some(
+            (e: any) =>
+              ((e.workoutExerciseId && e.workoutExerciseId === ex.id) ||
+                (e.exerciseName || '').trim().toLowerCase() === (ex.name || '').trim().toLowerCase()) &&
+              (e.repsCompleted || 0) > 0
+          );
+        });
+
+        if (hasCheckedSet || hasSession) {
+          completedExerciseIds.push(ex.id);
+          inProgressExerciseNames.push(ex.name);
+        }
+      }
+    }
+
+    return { completedExerciseIds, inProgressExerciseNames };
+  };
+
   const handleRegenerate = async () => {
     Alert.alert(
       "Regenerate AI Plan",
-      "This will create fresh routines for today and remaining days this week based on your profile (injuries, equipment, available days). Completed days will be kept safe.",
+      "This will update remaining exercises for today and future days based on your profile (injuries, equipment, schedule). Any exercises you already completed today will be kept safe.",
       [
         { text: "Cancel", style: "cancel" },
         {
@@ -589,7 +630,11 @@ export default function WorkoutsTabScreen() {
           onPress: async () => {
             try {
               setIsGenerating(true);
-              await api.post('/workouts/generate', { forceRegenerate: true });
+              const inFlightData = getTodayInProgressPayload();
+              await api.post('/workouts/generate', {
+                forceRegenerate: true,
+                ...inFlightData,
+              });
               await fetchPlans();
             } catch (e) {
               console.error("Failed to generate plan:", e);
@@ -714,7 +759,11 @@ export default function WorkoutsTabScreen() {
       };
       await api.post('/auth/onboarding', payload);
 
-      const genRes = await api.post('/workouts/generate', { forceRegenerate: true });
+      const inFlightData = getTodayInProgressPayload();
+      const genRes = await api.post('/workouts/generate', {
+        forceRegenerate: true,
+        ...inFlightData,
+      });
       let updatedPlans: any[] = [];
       if (Array.isArray(genRes.data)) {
         updatedPlans = genRes.data;
@@ -741,7 +790,7 @@ export default function WorkoutsTabScreen() {
       if (!finalInjuries.includes('None')) {
         Alert.alert(
           "Routines Adapted",
-          `Your workouts for today and remaining days have been automatically adapted to avoid ${finalInjuries.join(', ')} strain.`
+          `Your workouts for today and remaining days have been automatically adapted to avoid ${finalInjuries.join(', ')} strain. Any exercises already completed today have been preserved.`
         );
       }
     } catch (error: any) {
@@ -834,7 +883,11 @@ export default function WorkoutsTabScreen() {
 
       let updatedPlans: any[] = [];
       try {
-        const genRes = await api.post('/workouts/generate', { forceRegenerate: true });
+        const inFlightData = getTodayInProgressPayload();
+        const genRes = await api.post('/workouts/generate', {
+          forceRegenerate: true,
+          ...inFlightData,
+        });
         if (Array.isArray(genRes.data)) {
           updatedPlans = genRes.data;
         } else if (genRes.data?.data && Array.isArray(genRes.data.data)) {

@@ -356,7 +356,7 @@ export default function EditProfileScreen() {
 
       Alert.alert(
         "Profile & Routine Updated",
-        "Your athlete profile and weekly workout schedule have been updated successfully.",
+        "Your athlete profile and weekly workout schedule have been updated successfully. Any exercises already completed today have been preserved.",
         [{
           text: "OK", 
           onPress: () => {

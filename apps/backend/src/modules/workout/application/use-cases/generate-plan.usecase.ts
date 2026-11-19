@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../../../../database/prisma.service';
 import { AiGeneratorService } from '../../infrastructure/services/ai-generator.service';
+import { isExerciseCompatibleWithEquipment } from '../utils/equipment-constraints.util';
 
 const VALID_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -17,6 +18,8 @@ const DAY_ORDER: Record<string, number> = {
 
 export interface GeneratePlanOptions {
   forceRegenerate?: boolean;
+  completedExerciseIds?: number[];
+  inProgressExerciseNames?: string[];
 }
 
 @Injectable()
@@ -55,7 +58,13 @@ export class GeneratePlanUseCase {
     endOfWeek.setHours(23, 59, 59, 999);
 
     const todayName = WEEKDAY_NAMES[now.getDay()]; // e.g. "Wednesday"
-    const todayIndex = DAY_ORDER[todayName.toLowerCase()] ?? 3;
+    const todayNorm = todayName.toLowerCase();
+    const todayIndex = DAY_ORDER[todayNorm] ?? 3;
+
+    const startOfToday = new Date(now);
+    startOfToday.setHours(0, 0, 0, 0);
+    const endOfToday = new Date(now);
+    endOfToday.setHours(23, 59, 59, 999);
 
     // 3. Fetch existing workout plans and this week's completed sessions
     const [existingPlans, weekSessions] = await Promise.all([
@@ -68,22 +77,62 @@ export class GeneratePlanUseCase {
           customerId: customer.id,
           completedAt: { gte: startOfWeek, lte: endOfWeek },
         },
-        select: { workoutPlanId: true, completedAt: true },
+        include: {
+          exercises: true,
+        },
+        orderBy: { completedAt: 'asc' },
       }),
     ]);
 
-    // 4. Identify which days are locked:
-    // Any day that has ALREADY PASSED this week (before today) OR has completed sessions is LOCKED.
-    // Past workouts cannot be changed, deleted, or duplicated.
-    const completedPlanIds = new Set<number>();
-    const completedDays = new Set<string>();
+    // 4. Identify today's sessions and in-flight exercise progress
+    const todaySessions = weekSessions.filter((s) => {
+      if (!s.completedAt) return false;
+      const d = new Date(s.completedAt);
+      const isCalendarToday = d >= startOfToday && d <= endOfToday;
+      const isWeekdayToday = WEEKDAY_NAMES[d.getDay()].toLowerCase() === todayNorm && d >= startOfWeek;
+      return isCalendarToday || isWeekdayToday;
+    });
 
-    for (const s of weekSessions) {
-      if (s.workoutPlanId) completedPlanIds.add(s.workoutPlanId);
-      const sessionDay = WEEKDAY_NAMES[s.completedAt.getDay()].toLowerCase();
-      completedDays.add(sessionDay);
-    }
+    const clientStartedIds = new Set<number>(
+      (options?.completedExerciseIds || []).filter((id): id is number => typeof id === 'number')
+    );
+    const clientStartedNames = new Set<string>(
+      (options?.inProgressExerciseNames || [])
+        .map((n) => (n || '').trim().toLowerCase())
+        .filter(Boolean)
+    );
 
+    const todayPlan = existingPlans.find((p) => (p.day || '').trim().toLowerCase() === todayNorm);
+
+    const isExerciseStartedToday = (ex: { id: number; name: string }) => {
+      if (clientStartedIds.has(ex.id)) return true;
+      const cleanName = (ex.name || '').trim().toLowerCase();
+      if (clientStartedNames.has(cleanName)) return true;
+
+      return todaySessions.some((s) =>
+        (s.exercises || []).some((e) => {
+          const eName = (e.exerciseName || '').trim().toLowerCase();
+          const matches = (e.workoutExerciseId && e.workoutExerciseId === ex.id) || (eName && eName === cleanName);
+          return matches && (e.repsCompleted || 0) > 0;
+        })
+      );
+    };
+
+    const todayStartedExercises = todayPlan ? todayPlan.exercises.filter(isExerciseStartedToday) : [];
+    const todayUnstartedExercises = todayPlan ? todayPlan.exercises.filter((ex) => !isExerciseStartedToday(ex)) : [];
+
+    const isTodayFullyCompleted = Boolean(
+      todayPlan &&
+      todayPlan.exercises.length > 0 &&
+      todayStartedExercises.length === todayPlan.exercises.length
+    );
+    const isTodayInFlight = Boolean(
+      todayPlan &&
+      todayStartedExercises.length > 0 &&
+      !isTodayFullyCompleted
+    );
+
+    // Past days or fully completed days are locked to preserve history integrity
     const lockedPlans: typeof existingPlans = [];
     const lockedDays = new Set<string>();
 
@@ -92,10 +141,19 @@ export class GeneratePlanUseCase {
       const planDayIdx = DAY_ORDER[planDay] ?? 8;
       
       const isPastDay = planDayIdx < todayIndex;
-      const isCompleted = completedPlanIds.has(plan.id) || completedDays.has(planDay);
+      const isToday = planDay === todayNorm;
 
-      // Lock plans for past days or completed days to protect history data integrity
-      if (isPastDay || isCompleted) {
+      if (isPastDay) {
+        if (!lockedDays.has(planDay)) {
+          lockedPlans.push(plan);
+          lockedDays.add(planDay);
+        }
+      } else if (isToday && isTodayFullyCompleted) {
+        if (!lockedDays.has(planDay)) {
+          lockedPlans.push(plan);
+          lockedDays.add(planDay);
+        }
+      } else if (isToday && isTodayInFlight && !forceRegenerate) {
         if (!lockedDays.has(planDay)) {
           lockedPlans.push(plan);
           lockedDays.add(planDay);
@@ -104,6 +162,10 @@ export class GeneratePlanUseCase {
     }
 
     const lockedPlanIds = new Set(lockedPlans.map((p) => p.id));
+    if (isTodayInFlight && todayPlan) {
+      // In-flight today's plan must be protected from deletion
+      lockedPlanIds.add(todayPlan.id);
+    }
 
     // =========================================================================
     // BRANCH A: Force Regenerate Mode (Explicitly requested by user or injury changes)
@@ -116,12 +178,18 @@ export class GeneratePlanUseCase {
         return idx >= todayIndex;
       });
 
-      // If no remaining days left this week (e.g. today is Sunday rest day or all scheduled days have passed),
-      // recalibrate prepares the complete upcoming weekly cycle for all available days!
+      // If no remaining future days left this week, check if any available days are unlocked
       if (targetDaysToGenerate.length === 0) {
-        targetDaysToGenerate = availableDays;
-        lockedPlans.length = 0;
-        lockedPlanIds.clear();
+        targetDaysToGenerate = availableDays.filter((d) => !lockedDays.has(d.trim().toLowerCase()));
+      }
+
+      // If all scheduled days are already completed or locked, preserve them completely
+      if (targetDaysToGenerate.length === 0) {
+        return [...lockedPlans].sort((a, b) => {
+          const idxA = DAY_ORDER[(a.day || '').toLowerCase()] ?? 8;
+          const idxB = DAY_ORDER[(b.day || '').toLowerCase()] ?? 8;
+          return idxA - idxB;
+        });
       }
 
       const { programName, routines } = await this.aiService.generateWorkoutPlan({
@@ -151,6 +219,8 @@ export class GeneratePlanUseCase {
         }
 
         const createdList = [];
+        let mergedTodayPlanAdded = false;
+
         for (let i = 0; i < routines.length; i++) {
           const routine = routines[i];
           let assignedDay = routine.day?.trim();
@@ -167,6 +237,127 @@ export class GeneratePlanUseCase {
             } else if (targetDaysToGenerate.length > 0) {
               assignedDay = targetDaysToGenerate[i % targetDaysToGenerate.length];
             }
+          }
+
+          const assignedDayNorm = (assignedDay || '').trim().toLowerCase();
+
+          // ===================================================================
+          // HYBRID IN-FLIGHT MERGE FOR TODAY
+          // Preserve started exercises & replace only unstarted ones safely
+          // ===================================================================
+          if (assignedDayNorm === todayNorm && isTodayInFlight && todayPlan) {
+            // 1. Delete ONLY the unstarted exercises in todayPlan
+            const unstartedIds = todayUnstartedExercises.map((e) => e.id);
+            if (unstartedIds.length > 0) {
+              await tx.workoutExercise.deleteMany({
+                where: { id: { in: unstartedIds } },
+              });
+            }
+
+            // 2. Select safe replacements for unstarted exercises
+            const existingStartedNames = new Set(
+              todayStartedExercises.map((e) => e.name.trim().toLowerCase())
+            );
+            const activeInjuriesList = (customer.injuries || [])
+              .map((inj: string) => inj.trim().toLowerCase())
+              .filter((inj: string) => inj && inj !== 'none');
+            const userEquipments = customer.equipment || [];
+
+            const candidateExercises = (routine.exercises || []).filter((ex: any) => {
+              const cleanName = (ex.name || '').trim().toLowerCase();
+              if (existingStartedNames.has(cleanName)) return false;
+              const contra = this.aiService.getExerciseContraindications(ex.name);
+              const violatesInjury = activeInjuriesList.some((inj: string) => contra.includes(inj));
+              return !violatesInjury;
+            });
+
+            // If routine had duplicates or too few safe exercises, fallback to active safe DB catalog
+            const replacementCountNeeded = Math.max(1, todayUnstartedExercises.length);
+            const selectedReplacements: any[] = [];
+            const chosenNames = new Set(existingStartedNames);
+
+            for (const cand of candidateExercises) {
+              if (selectedReplacements.length >= replacementCountNeeded) break;
+              const cleanName = cand.name.trim().toLowerCase();
+              if (!chosenNames.has(cleanName)) {
+                chosenNames.add(cleanName);
+                selectedReplacements.push(cand);
+              }
+            }
+
+            if (selectedReplacements.length < replacementCountNeeded) {
+              try {
+                const dbCatalog = await this.aiService.getActiveDatabaseExercisesStrict();
+                const safeCatalog = dbCatalog.filter((dbEx) => {
+                  const cleanName = dbEx.name.trim().toLowerCase();
+                  if (chosenNames.has(cleanName)) return false;
+                  if (!isExerciseCompatibleWithEquipment(dbEx.name, dbEx.equipment, userEquipments)) return false;
+                  const contra = this.aiService.getExerciseContraindications(dbEx.name);
+                  if (activeInjuriesList.some((inj: string) => contra.includes(inj))) return false;
+                  return true;
+                });
+
+                for (const catEx of safeCatalog) {
+                  if (selectedReplacements.length >= replacementCountNeeded) break;
+                  const cleanName = catEx.name.trim().toLowerCase();
+                  if (!chosenNames.has(cleanName)) {
+                    chosenNames.add(cleanName);
+                    const targetWeight = this.aiService.calculateTargetWeight(customer, catEx.name);
+                    selectedReplacements.push({
+                      name: catEx.name,
+                      sets: 3,
+                      reps: 10,
+                      durationSecs: null,
+                      restSecs: 60,
+                      notes: 'Injury-calibrated alternative',
+                      targetWeight: targetWeight || null,
+                    });
+                  }
+                }
+              } catch {
+                // Ignore catalog fallback errors
+              }
+            }
+
+            // 3. Insert the new replacement exercises with order continuing after started exercises
+            const maxStartedOrder = todayStartedExercises.reduce((max, e) => Math.max(max, e.order), 0);
+            for (let rIdx = 0; rIdx < selectedReplacements.length; rIdx++) {
+              const rep = selectedReplacements[rIdx];
+              await tx.workoutExercise.create({
+                data: {
+                  workoutPlanId: todayPlan.id,
+                  name: rep.name,
+                  sets: rep.sets || 3,
+                  reps: rep.reps || 10,
+                  durationSecs: rep.durationSecs || null,
+                  restSecs: rep.restSecs || 60,
+                  order: maxStartedOrder + 1 + rIdx,
+                  notes: rep.notes || null,
+                  targetWeight: rep.targetWeight || null,
+                },
+              });
+            }
+
+            // 4. Update todayPlan metadata
+            await tx.workoutPlan.update({
+              where: { id: todayPlan.id },
+              data: {
+                name: routine.name || todayPlan.name,
+                programName: programName || customer.currentProgramName || todayPlan.programName,
+                description: routine.description || todayPlan.description,
+              },
+            });
+
+            // 5. Fetch updated todayPlan
+            const updatedTodayPlan = await tx.workoutPlan.findUnique({
+              where: { id: todayPlan.id },
+              include: { exercises: { orderBy: { order: 'asc' } } },
+            });
+            if (updatedTodayPlan) {
+              createdList.push(updatedTodayPlan);
+              mergedTodayPlanAdded = true;
+            }
+            continue;
           }
 
           const plan = await tx.workoutPlan.create({
@@ -193,6 +384,18 @@ export class GeneratePlanUseCase {
           });
           createdList.push(plan);
         }
+
+        // If today was in-flight but not in routines, preserve current todayPlan
+        if (isTodayInFlight && todayPlan && !mergedTodayPlanAdded) {
+          const freshTodayPlan = await tx.workoutPlan.findUnique({
+            where: { id: todayPlan.id },
+            include: { exercises: { orderBy: { order: 'asc' } } },
+          });
+          if (freshTodayPlan) {
+            createdList.push(freshTodayPlan);
+          }
+        }
+
         return createdList;
       });
 
