@@ -59,7 +59,7 @@ export default function Index() {
 
   if (isChecking) {
     return (
-      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#F3F4F6' }}>
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#0E0E10' }}>
         <ActivityIndicator size="large" color="#990F02" />
       </View>
     );

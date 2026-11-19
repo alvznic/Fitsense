@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -22,6 +22,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { LegalModal, LegalTab } from '../../components/ui/LegalModal';
+import { useKeyboardAutoScroll } from '../../hooks/useKeyboardAutoScroll';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -44,59 +45,17 @@ export default function LoginScreen() {
     setLegalModalVisible(true);
   };
 
-  // Keyboard & Field Auto-Scroll State
-  const scrollViewRef = useRef<ScrollView>(null);
-  const cardOffsetY = useRef<number>(0);
-  const inputOffsets = useRef<Record<string, number>>({});
-  const [focusedField, setFocusedField] = useState<string | null>(null);
-  const focusedFieldRef = useRef<string | null>(null);
-  focusedFieldRef.current = focusedField;
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
-
-  useEffect(() => {
-    const showSub = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
-      (e) => {
-        const kh = e.endCoordinates.height;
-        setKeyboardHeight(kh);
-        const current = focusedFieldRef.current;
-        if (current && typeof inputOffsets.current[current] === 'number') {
-          setTimeout(() => {
-            scrollViewRef.current?.scrollTo({
-              y: Math.max(0, inputOffsets.current[current] - 30),
-              animated: true,
-            });
-          }, 60);
-        }
-      }
-    );
-
-    const hideSub = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
-      () => {
-        setKeyboardHeight(0);
-      }
-    );
-
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
-
-  const handleFieldFocus = (fieldKey: string) => {
-    setFocusedField(fieldKey);
-    setErrorMessage(null);
-    const targetY = inputOffsets.current[fieldKey];
-    if (typeof targetY === 'number') {
-      setTimeout(() => {
-        scrollViewRef.current?.scrollTo({
-          y: Math.max(0, targetY - 30),
-          animated: true,
-        });
-      }, 60);
-    }
-  };
+  const {
+    scrollViewRef,
+    scrollViewportH,
+    focusedField,
+    keyboardHeight,
+    registerCardLayout,
+    registerFieldLayout,
+    registerActionLayout,
+    handleFieldFocus,
+    handleFieldBlur,
+  } = useKeyboardAutoScroll(() => setErrorMessage(null));
 
   const handleLogin = async () => {
     setErrorMessage(null);
@@ -183,36 +142,45 @@ export default function LoginScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      className="flex-1 bg-black"
-    >
-      {/* Athletic Background Image */}
+    <View style={{ flex: 1, backgroundColor: '#0A0A0A' }}>
+      {/* Fixed Athletic Background Image (never shifts or flashes white during keyboard resize) */}
       <ImageBackground
         source={{
           uri: 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?q=80&w=1000&auto=format&fit=crop',
         }}
-        className="absolute w-full h-full"
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#0A0A0A' }}
         resizeMode="cover"
       >
         <LinearGradient
-          colors={['rgba(0,0,0,0.45)', 'rgba(10,10,10,0.75)', 'rgba(10,10,10,0.95)', '#0A0A0A']}
-          locations={[0, 0.35, 0.65, 1]}
-          className="absolute w-full h-full"
+          colors={['rgba(0,0,0,0.38)', 'rgba(10,10,10,0.52)', 'rgba(10,10,10,0.68)', 'rgba(10,10,10,0.82)']}
+          locations={[0, 0.35, 0.72, 1]}
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
         />
       </ImageBackground>
 
-      <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-        <ScrollView
-          ref={scrollViewRef}
-          contentContainerStyle={{
-            flexGrow: 1,
-            paddingBottom: keyboardHeight > 0 ? keyboardHeight + 80 : 40,
-          }}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          className="px-6 pt-14"
-        >
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={{ flex: 1, backgroundColor: 'transparent' }}
+      >
+        <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+          <ScrollView
+            ref={scrollViewRef}
+            onLayout={(e) => {
+              scrollViewportH.current = e.nativeEvent.layout.height;
+            }}
+            style={{ flex: 1, backgroundColor: 'transparent' }}
+            overScrollMode="never"
+            contentContainerStyle={{
+              flexGrow: 1,
+              justifyContent: keyboardHeight > 0 ? 'flex-start' : 'center',
+              paddingTop: keyboardHeight > 0 ? 48 : 36,
+              paddingBottom: keyboardHeight > 0 ? keyboardHeight + 48 : 36,
+            }}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            showsVerticalScrollIndicator={false}
+            className="flex-1 px-6"
+          >
           {/* Top Branding Header */}
           <View className="items-center mb-6">
             <View className="bg-white/95 px-5 py-2.5 rounded-full shadow-xl border border-white/20 flex-row items-center">
@@ -226,13 +194,21 @@ export default function LoginScreen() {
 
           {/* Hero Typography */}
           <View className="mb-6">
-            <Text className="font-black text-white tracking-tighter uppercase text-[36px] leading-[38px]">
-              MOVE SMARTER.
+            <Text className="font-black text-white tracking-tighter text-[36px] leading-[40px]">
+              Train <Text style={{ color: '#EF4444' }}>Smarter.</Text>
             </Text>
-            <Text className="font-black text-[#CC0000] tracking-tighter uppercase text-[36px] leading-[38px]">
-              TRAIN BETTER.
+            <Text className="font-black text-white tracking-tighter text-[36px] leading-[40px]">
+              Move <Text style={{ color: '#EF4444' }}>Better.</Text>
             </Text>
-            <Text className="text-zinc-400 text-sm mt-2 font-medium">
+            <Text
+              className="text-sm mt-2 font-medium"
+              style={{
+                color: '#F4F4F5',
+                textShadowColor: 'rgba(0,0,0,0.9)',
+                textShadowOffset: { width: 0, height: 1 },
+                textShadowRadius: 6,
+              }}
+            >
               Sign in to continue your personalized AI workout training.
             </Text>
           </View>
@@ -249,16 +225,12 @@ export default function LoginScreen() {
 
           {/* Glassmorphic Form Card */}
           <View
-            onLayout={(e) => {
-              cardOffsetY.current = e.nativeEvent.layout.y;
-            }}
+            onLayout={registerCardLayout}
             className="bg-zinc-900/85 p-5 sm:p-6 rounded-3xl border border-white/10 shadow-2xl mb-6 backdrop-blur-md"
           >
             {/* Email Field */}
             <View
-              onLayout={(e) => {
-                inputOffsets.current['email'] = cardOffsetY.current + e.nativeEvent.layout.y;
-              }}
+              onLayout={registerFieldLayout('email')}
               className="mb-4"
             >
               <Text className="text-zinc-300 font-semibold text-xs mb-1.5 ml-1">
@@ -281,7 +253,7 @@ export default function LoginScreen() {
                   value={email}
                   onChangeText={setEmail}
                   onFocus={() => handleFieldFocus('email')}
-                  onBlur={() => setFocusedField(null)}
+                  onBlur={handleFieldBlur}
                   keyboardType="email-address"
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -292,9 +264,7 @@ export default function LoginScreen() {
 
             {/* Password Field */}
             <View
-              onLayout={(e) => {
-                inputOffsets.current['password'] = cardOffsetY.current + e.nativeEvent.layout.y;
-              }}
+              onLayout={registerFieldLayout('password')}
               className="mb-5"
             >
               <View className="flex-row items-center justify-between mb-1.5 ml-1">
@@ -329,7 +299,7 @@ export default function LoginScreen() {
                   value={password}
                   onChangeText={setPassword}
                   onFocus={() => handleFieldFocus('password')}
-                  onBlur={() => setFocusedField(null)}
+                  onBlur={handleFieldBlur}
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
                   className="flex-1 text-white text-base font-medium py-0"
@@ -350,6 +320,7 @@ export default function LoginScreen() {
 
             {/* Primary Sign In Button */}
             <TouchableOpacity
+              onLayout={registerActionLayout}
               onPress={handleLogin}
               disabled={isLoading}
               activeOpacity={0.85}
@@ -382,11 +353,11 @@ export default function LoginScreen() {
 
           {/* Divider */}
           <View className="flex-row items-center mb-5 px-2">
-            <View className="flex-1 h-[1px] bg-zinc-800" />
-            <Text className="text-zinc-500 text-[10px] font-bold tracking-widest px-4 uppercase">
+            <View className="flex-1 h-[1px] bg-zinc-700" />
+            <Text className="text-zinc-300 text-[10px] font-bold tracking-widest px-4 uppercase">
               Or Continue With
             </Text>
-            <View className="flex-1 h-[1px] bg-zinc-800" />
+            <View className="flex-1 h-[1px] bg-zinc-700" />
           </View>
 
           {/* Google Sign In Button */}
@@ -394,9 +365,9 @@ export default function LoginScreen() {
             onPress={handleGoogleLogin}
             disabled={isLoading}
             activeOpacity={0.85}
-            className="bg-white rounded-2xl flex-row items-center justify-center py-3.5 w-full shadow-lg border border-zinc-200"
+            className="bg-white rounded-2xl flex-row items-center justify-center py-3 w-full shadow-lg border border-zinc-200"
           >
-            <Ionicons name="logo-google" size={19} color="#000000" />
+            <Ionicons name="logo-google" size={18} color="#000000" />
             <Text className="text-black font-extrabold text-[14px] ml-2 tracking-wide">
               Continue with Google
             </Text>
@@ -404,7 +375,7 @@ export default function LoginScreen() {
 
           {/* Legal Terms & Privacy Notice */}
           <View className="flex-row items-center justify-center flex-wrap mt-6 mb-2 px-4">
-            <Text className="text-zinc-500 text-[11px] text-center">
+            <Text className="text-zinc-300 text-[11px] text-center">
               By continuing, you agree to FitSense's{' '}
             </Text>
             <TouchableOpacity
@@ -413,25 +384,26 @@ export default function LoginScreen() {
               accessibilityRole="link"
               accessibilityLabel="Open Terms of Service"
             >
-              <Text className="text-zinc-400 text-[11px] font-semibold underline">
+              <Text className="text-white text-[11px] font-semibold underline">
                 Terms of Service
               </Text>
             </TouchableOpacity>
-            <Text className="text-zinc-500 text-[11px]"> and </Text>
+            <Text className="text-zinc-300 text-[11px]"> and </Text>
             <TouchableOpacity
               onPress={() => openLegalModal('privacy')}
               hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
               accessibilityRole="link"
               accessibilityLabel="Open Privacy Policy"
             >
-              <Text className="text-zinc-400 text-[11px] font-semibold underline">
+              <Text className="text-white text-[11px] font-semibold underline">
                 Privacy Policy
               </Text>
             </TouchableOpacity>
-            <Text className="text-zinc-500 text-[11px]">.</Text>
+            <Text className="text-zinc-300 text-[11px]">.</Text>
           </View>
         </ScrollView>
       </TouchableWithoutFeedback>
+      </KeyboardAvoidingView>
 
       {/* Terms of Service & Privacy Policy Modal */}
       <LegalModal
@@ -440,6 +412,6 @@ export default function LoginScreen() {
         onClose={() => setLegalModalVisible(false)}
         showAcceptButton={false}
       />
-    </KeyboardAvoidingView>
+    </View>
   );
 }
