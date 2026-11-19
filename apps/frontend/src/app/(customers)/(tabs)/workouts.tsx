@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { api } from '../../../services/api';
-import { getCompletedSets, toggleSetCompleted, markSetCompleted } from '../../../services/workoutChecklist';
+import { getCompletedSets, markSetCompleted } from '../../../services/workoutChecklist';
 import {
   getExerciseDetails,
   fetchReferenceVideos,
@@ -874,52 +874,64 @@ export default function WorkoutsTabScreen() {
     }
   };
 
-  const toggleSet = async (key: string, exercise?: any, sIdx?: number, isCurrentlyDone?: boolean) => {
+  const handleSetCheckboxPress = (exercise: any, sIdx: number, isDone: boolean) => {
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    } catch {}
+
+    if (isDone) {
+      Alert.alert(
+        'Set Verified',
+        `Set ${sIdx + 1} has already been verified and completed with AI Camera Tracking.`,
+        [
+          { text: 'OK', style: 'cancel' },
+          {
+            text: 'Re-track Set',
+            onPress: () => {
+              if (!canTrackSelectedDay) {
+                showTrackingBlockedAlert();
+                return;
+              }
+              launchTrackerForExercise(exercise, sIdx);
+            },
+          },
+        ]
+      );
+      return;
+    }
+
     if (!canTrackSelectedDay) {
       showTrackingBlockedAlert();
       return;
     }
-    try {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    } catch { }
-    const newStatus = isCurrentlyDone !== undefined ? !isCurrentlyDone : !completedSets[key];
 
-    if (newStatus && sIdx !== undefined && sIdx > 0 && exercise?.setList) {
-      const firstUnfinishedIdx = exercise.setList.findIndex((_: any, idx: number) => {
-        if (idx >= sIdx) return false;
-        const pKey = `${exercise.id}-${idx}`;
-        const pKeyName = exercise.name ? `${exercise.name}-${idx}` : '';
-        const pKeyModel = exercise.modelId ? `${exercise.modelId}-${idx}` : '';
-        return !completedSets[pKey] && !completedSets[pKeyName] && !completedSets[pKeyModel];
-      });
-      if (firstUnfinishedIdx !== -1) {
-        Alert.alert(
-          'Incomplete Preceding Set',
-          `Please complete Set ${firstUnfinishedIdx + 1} before marking Set ${sIdx + 1} as completed.`,
-          [{ text: 'OK' }]
-        );
-        return;
-      }
+    const firstUnfinishedIdx = exercise?.setList?.findIndex((_: any, idx: number) => {
+      if (idx >= sIdx) return false;
+      const pKey = `${exercise.id}-${idx}`;
+      const pKeyName = exercise.name ? `${exercise.name}-${idx}` : '';
+      const pKeyModel = exercise.modelId ? `${exercise.modelId}-${idx}` : '';
+      return !completedSets[pKey] && !completedSets[pKeyName] && !completedSets[pKeyModel];
+    });
+    if (firstUnfinishedIdx !== -1 && firstUnfinishedIdx < sIdx) {
+      Alert.alert(
+        'Incomplete Preceding Set',
+        `Please complete Set ${firstUnfinishedIdx + 1} before starting Set ${sIdx + 1}.`,
+        [{ text: 'OK' }]
+      );
+      return;
     }
 
-    setCompletedSets(prev => ({
-      ...prev,
-      [key]: newStatus,
-      ...(exercise?.id !== undefined && sIdx !== undefined ? { [`${exercise.id}-${sIdx}`]: newStatus } : {}),
-      ...(exercise?.name && sIdx !== undefined ? { [`${exercise.name}-${sIdx}`]: newStatus } : {}),
-      ...(exercise?.modelId && sIdx !== undefined ? { [`${exercise.modelId}-${sIdx}`]: newStatus } : {}),
-    }));
-    const updated = await toggleSetCompleted(key);
-    if (updated) {
-      setCompletedSets(prev => ({
-        ...prev,
-        ...updated,
-        [key]: newStatus,
-        ...(exercise?.id !== undefined && sIdx !== undefined ? { [`${exercise.id}-${sIdx}`]: newStatus } : {}),
-        ...(exercise?.name && sIdx !== undefined ? { [`${exercise.name}-${sIdx}`]: newStatus } : {}),
-        ...(exercise?.modelId && sIdx !== undefined ? { [`${exercise.modelId}-${sIdx}`]: newStatus } : {}),
-      }));
-    }
+    Alert.alert(
+      'AI Tracking Required',
+      'Sets cannot be manually checked off. You must track and complete your reps using the AI Camera Tracker.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Track with Camera',
+          onPress: () => launchTrackerForExercise(exercise, sIdx),
+        },
+      ]
+    );
   };
 
   const safeGetExerciseDetail = (nameOrId: string = ''): ExerciseDetail => {
@@ -2110,16 +2122,13 @@ export default function WorkoutsTabScreen() {
                         </Text>
                       </View>
 
-                      {/* Segmented capsules: only completed sets are filled green */}
+                      {/* Segmented capsules: visual progress bar for completed sets */}
                       <View className="flex-row items-center gap-1.5">
                         {exercise.setList.map((_: any, sIdx: number) => {
                           const isDone = checkIsSetDone(sIdx);
                           return (
-                            <TouchableOpacity
+                            <View
                               key={sIdx}
-                              activeOpacity={0.7}
-                              onPress={() => toggleSet(`${exercise.id}-${sIdx}`, exercise, sIdx, isDone)}
-                              hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
                               className="flex-1"
                             >
                               <View
@@ -2128,7 +2137,7 @@ export default function WorkoutsTabScreen() {
                                     : 'bg-slate-200'
                                   }`}
                               />
-                            </TouchableOpacity>
+                            </View>
                           );
                         })}
                       </View>
@@ -2218,8 +2227,10 @@ export default function WorkoutsTabScreen() {
 
                               <TouchableOpacity
                                 activeOpacity={0.7}
-                                onPress={() => toggleSet(setKey, exercise, sIdx, isDone)}
+                                onPress={() => handleSetCheckboxPress(exercise, sIdx, isDone)}
                                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                                accessibilityRole="button"
+                                accessibilityLabel={isDone ? `Set ${sIdx + 1} completed via tracking` : `Set ${sIdx + 1} requires AI camera tracking`}
                                 className="w-12 items-end"
                               >
                                 <View

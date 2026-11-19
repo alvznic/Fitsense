@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View, StyleSheet, Platform, Text, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as WebBrowser from 'expo-web-browser';
@@ -43,6 +43,12 @@ const NativeVideoPlayer: React.FC<InlineVideoPlayerProps> = ({ videoUrl }) => {
     p.muted = true;
     p.play();
   });
+
+  useEffect(() => {
+    try {
+      player?.play();
+    } catch {}
+  }, [player]);
 
   const VideoViewComponent = ExpoVideo.VideoView;
 

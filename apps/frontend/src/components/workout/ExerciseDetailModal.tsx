@@ -44,17 +44,20 @@ export const ExerciseDetailModal: React.FC<ExerciseDetailModalProps> = ({
   hideSecondaryAction = false,
   statusBannerText = null,
 }) => {
-  const [isPlayingVideo, setIsPlayingVideo] = useState(false);
+  const hasVideo = Boolean(exercise?.videoUrl && exercise.videoUrl.trim().length > 0);
+  const [isPlayingVideo, setIsPlayingVideo] = useState(hasVideo);
 
   useEffect(() => {
-    setIsPlayingVideo(false);
+    if (visible && exercise?.videoUrl && exercise.videoUrl.trim().length > 0) {
+      setIsPlayingVideo(true);
+    } else {
+      setIsPlayingVideo(false);
+    }
   }, [exercise?.id, exercise?.videoUrl, visible]);
 
   if (!visible || !exercise) return null;
 
   const guideExtras = getExerciseGuideExtras(exercise);
-
-  const hasVideo = Boolean(exercise.videoUrl && exercise.videoUrl.trim().length > 0);
 
   const difficultyStyle = {
     Beginner: { bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200' },
