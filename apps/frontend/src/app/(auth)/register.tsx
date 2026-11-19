@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,7 @@ import {
   Keyboard,
   TouchableWithoutFeedback,
   ImageBackground,
+  Image,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -21,6 +22,7 @@ import { persistAuthenticatedSession } from '../../services/auth';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 import { LinearGradient } from 'expo-linear-gradient';
 import { LegalModal, LegalTab } from '../../components/ui/LegalModal';
+import { useKeyboardAutoScroll } from '../../hooks/useKeyboardAutoScroll';
 
 export default function RegisterScreen() {
   const router = useRouter();
@@ -48,59 +50,17 @@ export default function RegisterScreen() {
     setLegalModalVisible(true);
   };
 
-  // Keyboard & Field Auto-Scroll State
-  const scrollViewRef = useRef<ScrollView>(null);
-  const cardOffsetY = useRef<number>(0);
-  const inputOffsets = useRef<Record<string, number>>({});
-  const [focusedField, setFocusedField] = useState<string | null>(null);
-  const focusedFieldRef = useRef<string | null>(null);
-  focusedFieldRef.current = focusedField;
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
-
-  useEffect(() => {
-    const showSub = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
-      (e) => {
-        const kh = e.endCoordinates.height;
-        setKeyboardHeight(kh);
-        const current = focusedFieldRef.current;
-        if (current && typeof inputOffsets.current[current] === 'number') {
-          setTimeout(() => {
-            scrollViewRef.current?.scrollTo({
-              y: Math.max(0, inputOffsets.current[current] - 30),
-              animated: true,
-            });
-          }, 60);
-        }
-      }
-    );
-
-    const hideSub = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
-      () => {
-        setKeyboardHeight(0);
-      }
-    );
-
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
-
-  const handleFieldFocus = (fieldKey: string) => {
-    setFocusedField(fieldKey);
-    setErrorMessage(null);
-    const targetY = inputOffsets.current[fieldKey];
-    if (typeof targetY === 'number') {
-      setTimeout(() => {
-        scrollViewRef.current?.scrollTo({
-          y: Math.max(0, targetY - 30),
-          animated: true,
-        });
-      }, 60);
-    }
-  };
+  const {
+    scrollViewRef,
+    scrollViewportH,
+    focusedField,
+    keyboardHeight,
+    registerCardLayout,
+    registerFieldLayout,
+    registerActionLayout,
+    handleFieldFocus,
+    handleFieldBlur,
+  } = useKeyboardAutoScroll(() => setErrorMessage(null));
 
   // Real-time Email Validity
   const isEmailValid = useMemo(() => {
@@ -295,59 +255,79 @@ export default function RegisterScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      className="flex-1 bg-black"
-    >
-      {/* Background Graphic with Gradient */}
+    <View style={{ flex: 1, backgroundColor: '#0A0A0A' }}>
+      {/* Fixed Background Graphic (never shifts or flashes white during keyboard resize) */}
       <ImageBackground
         source={{
           uri: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=1000&auto=format&fit=crop',
         }}
-        className="absolute w-full h-full"
+        style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#0A0A0A' }}
         resizeMode="cover"
       >
         <LinearGradient
-          colors={['rgba(0,0,0,0.5)', 'rgba(10,10,10,0.85)', 'rgba(10,10,10,0.98)', '#0A0A0A']}
-          locations={[0, 0.3, 0.65, 1]}
-          className="absolute w-full h-full"
+          colors={['rgba(0,0,0,0.42)', 'rgba(10,10,10,0.56)', 'rgba(10,10,10,0.72)', 'rgba(10,10,10,0.85)']}
+          locations={[0, 0.35, 0.72, 1]}
+          style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }}
         />
       </ImageBackground>
 
-      <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-        <ScrollView
-          ref={scrollViewRef}
-          contentContainerStyle={{
-            flexGrow: 1,
-            paddingBottom: keyboardHeight > 0 ? keyboardHeight + 80 : 40,
-          }}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          className="px-6 pt-14"
-        >
-          {/* Top Bar with Back Navigation */}
-          <View className="flex-row items-center justify-between mb-6">
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={{ flex: 1, backgroundColor: 'transparent' }}
+      >
+        <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+          <ScrollView
+            ref={scrollViewRef}
+            onLayout={(e) => {
+              scrollViewportH.current = e.nativeEvent.layout.height;
+            }}
+            style={{ flex: 1, backgroundColor: 'transparent' }}
+            overScrollMode="never"
+            contentContainerStyle={{
+              flexGrow: 1,
+              paddingBottom: keyboardHeight > 0 ? keyboardHeight + 64 : 36,
+            }}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            showsVerticalScrollIndicator={false}
+            className="flex-1 px-6 pt-12"
+          >
+          {/* Top Bar with Back Navigation & Exact FitSense Logo */}
+          <View className="flex-row items-center justify-between mb-5">
             <TouchableOpacity
               onPress={() => router.back()}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              className="w-10 h-10 rounded-full bg-white/10 items-center justify-center border border-white/10"
+              accessibilityLabel="Go back"
+              className="w-10 h-10 rounded-full bg-black/50 items-center justify-center border border-white/20"
             >
               <Ionicons name="arrow-back" size={20} color="#FFFFFF" />
             </TouchableOpacity>
 
-            <Text className="text-xl font-black text-[#CC0000] tracking-tighter italic">
-              FITSENSE
-            </Text>
+            <View className="bg-white/95 px-4 py-2 rounded-full shadow-xl border border-white/25 flex-row items-center">
+              <Image
+                source={require('../../../assets/images/logo-fitsense.png')}
+                className="w-32 h-7"
+                resizeMode="contain"
+              />
+            </View>
 
             <View className="w-10" />
           </View>
 
           {/* Heading */}
-          <View className="mb-6">
+          <View className="mb-5">
             <Text className="text-3xl font-black text-white tracking-tight">
               Create Your Account
             </Text>
-            <Text className="text-zinc-400 text-sm mt-1.5 font-medium">
+            <Text
+              className="text-sm mt-1.5 font-medium"
+              style={{
+                color: '#F4F4F5',
+                textShadowColor: 'rgba(0,0,0,0.9)',
+                textShadowOffset: { width: 0, height: 1 },
+                textShadowRadius: 6,
+              }}
+            >
               Join the elite network for personalized AI motion tracking.
             </Text>
           </View>
@@ -364,17 +344,13 @@ export default function RegisterScreen() {
 
           {/* Glassmorphic Form Card */}
           <View
-            onLayout={(e) => {
-              cardOffsetY.current = e.nativeEvent.layout.y;
-            }}
-            className="bg-zinc-900/85 p-5 sm:p-6 rounded-3xl border border-white/10 shadow-2xl mb-6 backdrop-blur-md"
+            onLayout={registerCardLayout}
+            className="bg-zinc-900/90 p-5 sm:p-6 rounded-3xl border border-white/10 shadow-2xl mb-5 backdrop-blur-md"
           >
             {/* First Name & Last Name (Side-by-Side) */}
             <View
-              onLayout={(e) => {
-                inputOffsets.current['name'] = cardOffsetY.current + e.nativeEvent.layout.y;
-              }}
-              className="flex-row justify-between mb-4 gap-3"
+              onLayout={registerFieldLayout('name')}
+              className="flex-row justify-between mb-4 gap-3.5"
             >
               {/* First Name */}
               <View className="flex-1">
@@ -382,7 +358,7 @@ export default function RegisterScreen() {
                   First Name
                 </Text>
                 <View
-                  className={`flex-row items-center px-3.5 py-3.5 rounded-2xl bg-black/60 border ${
+                  className={`flex-row items-center px-3.5 py-3 rounded-2xl bg-black/60 border ${
                     focusedField === 'firstName'
                       ? 'border-[#CC0000] bg-black/80'
                       : firstName.trim().length >= 2
@@ -407,8 +383,8 @@ export default function RegisterScreen() {
                     placeholderTextColor="#6B7280"
                     value={firstName}
                     onChangeText={setFirstName}
-                    onFocus={() => handleFieldFocus('name')}
-                    onBlur={() => setFocusedField(null)}
+                    onFocus={() => handleFieldFocus('firstName', 'name')}
+                    onBlur={handleFieldBlur}
                     autoCapitalize="words"
                     className="flex-1 text-white text-base font-medium py-0"
                   />
@@ -421,7 +397,7 @@ export default function RegisterScreen() {
                   Last Name
                 </Text>
                 <View
-                  className={`flex-row items-center px-3.5 py-3.5 rounded-2xl bg-black/60 border ${
+                  className={`flex-row items-center px-3.5 py-3 rounded-2xl bg-black/60 border ${
                     focusedField === 'lastName'
                       ? 'border-[#CC0000] bg-black/80'
                       : lastName.trim().length >= 2
@@ -446,8 +422,8 @@ export default function RegisterScreen() {
                     placeholderTextColor="#6B7280"
                     value={lastName}
                     onChangeText={setLastName}
-                    onFocus={() => handleFieldFocus('name')}
-                    onBlur={() => setFocusedField(null)}
+                    onFocus={() => handleFieldFocus('lastName', 'name')}
+                    onBlur={handleFieldBlur}
                     autoCapitalize="words"
                     className="flex-1 text-white text-base font-medium py-0"
                   />
@@ -457,9 +433,7 @@ export default function RegisterScreen() {
 
             {/* Email Address */}
             <View
-              onLayout={(e) => {
-                inputOffsets.current['email'] = cardOffsetY.current + e.nativeEvent.layout.y;
-              }}
+              onLayout={registerFieldLayout('email')}
               className="mb-4"
             >
               <View className="flex-row items-center justify-between mb-1.5 ml-1">
@@ -477,7 +451,7 @@ export default function RegisterScreen() {
               </View>
 
               <View
-                className={`flex-row items-center px-4 py-3.5 rounded-2xl bg-black/60 border ${
+                className={`flex-row items-center px-4 py-3 rounded-2xl bg-black/60 border ${
                   focusedField === 'email'
                     ? 'border-[#CC0000] bg-black/80'
                     : isEmailValid === true
@@ -505,7 +479,7 @@ export default function RegisterScreen() {
                   value={email}
                   onChangeText={setEmail}
                   onFocus={() => handleFieldFocus('email')}
-                  onBlur={() => setFocusedField(null)}
+                  onBlur={handleFieldBlur}
                   keyboardType="email-address"
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -519,10 +493,8 @@ export default function RegisterScreen() {
 
             {/* Set Password Field */}
             <View
-              onLayout={(e) => {
-                inputOffsets.current['password'] = cardOffsetY.current + e.nativeEvent.layout.y;
-              }}
-              className="mb-3"
+              onLayout={registerFieldLayout('password')}
+              className="mb-4"
             >
               <View className="flex-row items-center justify-between mb-1.5 ml-1">
                 <Text className="text-zinc-300 font-semibold text-xs">Set Password</Text>
@@ -539,7 +511,7 @@ export default function RegisterScreen() {
               </View>
 
               <View
-                className={`flex-row items-center px-4 py-3.5 rounded-2xl bg-black/60 border ${
+                className={`flex-row items-center px-4 py-3 rounded-2xl bg-black/60 border ${
                   focusedField === 'password' ? 'border-[#CC0000] bg-black/80' : 'border-white/10'
                 }`}
               >
@@ -556,7 +528,7 @@ export default function RegisterScreen() {
                   value={password}
                   onChangeText={setPassword}
                   onFocus={() => handleFieldFocus('password')}
-                  onBlur={() => setFocusedField(null)}
+                  onBlur={handleFieldBlur}
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
                 />
@@ -689,10 +661,8 @@ export default function RegisterScreen() {
 
             {/* Confirm Password Field */}
             <View
-              onLayout={(e) => {
-                inputOffsets.current['confirmPassword'] = cardOffsetY.current + e.nativeEvent.layout.y;
-              }}
-              className="mb-5 mt-2"
+              onLayout={registerFieldLayout('confirmPassword')}
+              className="mb-5"
             >
               <View className="flex-row items-center justify-between mb-1.5 ml-1">
                 <Text className="text-zinc-300 font-semibold text-xs">Confirm Password</Text>
@@ -709,7 +679,7 @@ export default function RegisterScreen() {
               </View>
 
               <View
-                className={`flex-row items-center px-4 py-3.5 rounded-2xl bg-black/60 border ${
+                className={`flex-row items-center px-4 py-3 rounded-2xl bg-black/60 border ${
                   focusedField === 'confirmPassword'
                     ? 'border-[#CC0000] bg-black/80'
                     : passwordsMatch === true && confirmPassword.length >= 6
@@ -738,7 +708,7 @@ export default function RegisterScreen() {
                   value={confirmPassword}
                   onChangeText={setConfirmPassword}
                   onFocus={() => handleFieldFocus('confirmPassword')}
-                  onBlur={() => setFocusedField(null)}
+                  onBlur={handleFieldBlur}
                   secureTextEntry={!showConfirmPassword}
                   autoCapitalize="none"
                 />
@@ -773,7 +743,7 @@ export default function RegisterScreen() {
               </TouchableOpacity>
 
               <View className="flex-1">
-                <Text className="text-zinc-400 text-xs leading-5">
+                <Text className="text-zinc-300 text-xs leading-5">
                   By creating an account, you agree to our
                 </Text>
                 <View className="flex-row items-center flex-wrap mt-0.5">
@@ -788,7 +758,7 @@ export default function RegisterScreen() {
                       Terms of Service
                     </Text>
                   </TouchableOpacity>
-                  <Text className="text-zinc-400 text-xs leading-5 mx-1">and</Text>
+                  <Text className="text-zinc-300 text-xs leading-5 mx-1">and</Text>
                   <TouchableOpacity
                     onPress={() => openLegalModal('privacy')}
                     activeOpacity={0.7}
@@ -800,17 +770,18 @@ export default function RegisterScreen() {
                       Privacy Policy
                     </Text>
                   </TouchableOpacity>
-                  <Text className="text-zinc-400 text-xs leading-5">.</Text>
+                  <Text className="text-zinc-300 text-xs leading-5">.</Text>
                 </View>
               </View>
             </View>
 
             {/* Primary Create Account Button */}
             <TouchableOpacity
+              onLayout={registerActionLayout}
               onPress={handleRegister}
               disabled={isLoading}
               activeOpacity={0.85}
-              className="bg-[#CC0000] rounded-2xl flex-row items-center justify-center py-4 shadow-lg shadow-red-950/60"
+              className="bg-[#CC0000] rounded-2xl flex-row items-center justify-center py-3.5 shadow-lg shadow-red-950/60"
             >
               {isLoading ? (
                 <ActivityIndicator color="#FFFFFF" />
@@ -822,8 +793,8 @@ export default function RegisterScreen() {
             </TouchableOpacity>
 
             {/* Link to Login */}
-            <View className="flex-row justify-center items-center mt-5">
-              <Text className="text-zinc-400 text-xs font-medium mr-1.5">
+            <View className="flex-row justify-center items-center mt-4">
+              <Text className="text-zinc-300 text-xs font-medium mr-1.5">
                 Already have an account?
               </Text>
               <TouchableOpacity
@@ -838,12 +809,12 @@ export default function RegisterScreen() {
           </View>
 
           {/* Divider */}
-          <View className="flex-row items-center mb-5 px-2">
-            <View className="flex-1 h-[1px] bg-zinc-800" />
-            <Text className="text-zinc-500 text-[10px] font-bold tracking-widest px-4 uppercase">
+          <View className="flex-row items-center mb-4 px-2">
+            <View className="flex-1 h-[1px] bg-zinc-700" />
+            <Text className="text-zinc-300 text-[10px] font-bold tracking-widest px-4 uppercase">
               Or Sign Up With
             </Text>
-            <View className="flex-1 h-[1px] bg-zinc-800" />
+            <View className="flex-1 h-[1px] bg-zinc-700" />
           </View>
 
           {/* Social Sign Up Button */}
@@ -851,15 +822,17 @@ export default function RegisterScreen() {
             onPress={handleGoogleLogin}
             disabled={isLoading}
             activeOpacity={0.85}
-            className="bg-white rounded-2xl flex-row items-center justify-center py-3.5 w-full shadow-lg border border-zinc-200"
+            style={{ minHeight: 46 }}
+            className="bg-white rounded-2xl flex-row items-center justify-center py-2.5 w-full shadow-lg border border-zinc-200"
           >
-            <Ionicons name="logo-google" size={19} color="#000000" />
+            <Ionicons name="logo-google" size={18} color="#000000" />
             <Text className="text-black font-extrabold text-[14px] ml-2 tracking-wide">
               Continue with Google
             </Text>
           </TouchableOpacity>
         </ScrollView>
       </TouchableWithoutFeedback>
+      </KeyboardAvoidingView>
 
       {/* Terms of Service & Privacy Policy Modal */}
       <LegalModal
@@ -872,6 +845,6 @@ export default function RegisterScreen() {
         }}
         showAcceptButton={true}
       />
-    </KeyboardAvoidingView>
+    </View>
   );
 }

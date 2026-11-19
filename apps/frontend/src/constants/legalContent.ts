@@ -16,7 +16,7 @@ export interface LegalDocument {
     message: string;
   };
   sections: LegalSection[];
-  contactEmail: string;
+  contactEmail?: string;
 }
 
 export const TERMS_OF_SERVICE: LegalDocument = {
@@ -347,17 +347,13 @@ export const REFUND_POLICY: LegalDocument = {
       ],
     },
     {
-      id: 'billing-contact',
-      title: '6. Billing Support',
+      id: 'refund-tracking',
+      title: '6. Tracking Refund Status & Notifications',
       paragraphs: [
-        'Need help with a pending request, payment reference ID, or failed gateway settlement? Contact our billing support team:',
-      ],
-      bulletPoints: [
-        'Billing & Refund Support: support@fitsense.app',
-        'Legal Inquiries: legal@fitsense.app',
+        'Track your refund request status, notes, and PayMongo reference ID anytime in the app (Membership) or Web Customer Portal (Profile & Subscription).',
+        'All refund reviews and failed PayMongo gateway retries are handled directly by FitSense administrators, with status updates reflected in your account notifications.',
       ],
     },
   ],
-  contactEmail: 'support@fitsense.app',
 };
 

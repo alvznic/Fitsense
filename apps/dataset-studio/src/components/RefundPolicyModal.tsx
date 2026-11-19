@@ -12,7 +12,6 @@ interface PolicySection {
 export const REFUND_POLICY_META = {
   version: '2.1',
   lastUpdated: 'November 19, 2026',
-  supportEmail: 'support@fitsense.app',
 };
 
 export const REFUND_POLICY_SECTIONS: PolicySection[] = [
@@ -65,10 +64,11 @@ export const REFUND_POLICY_SECTIONS: PolicySection[] = [
     ],
   },
   {
-    id: 'billing-support',
-    title: '6. Billing Support',
+    id: 'refund-tracking',
+    title: '6. Tracking Refund Status & Notifications',
     paragraphs: [
-      `For questions about a pending refund, reference ID, or failed settlement, contact our billing support team at ${REFUND_POLICY_META.supportEmail}.`,
+      'Track your refund status, notes, and PayMongo reference ID anytime directly inside the Web Customer Portal (Profile & Subscription) or the FitSense mobile app (Membership).',
+      'All refund reviews and failed gateway retries are handled by FitSense administrators in the system, with updates reflected in your account notifications.',
     ],
   },
 ];
@@ -216,7 +216,7 @@ export const RefundPolicyModal: React.FC<RefundPolicyModalProps> = ({
           )}
         >
           <span className={cn('text-xs', isDark ? 'text-zinc-400' : 'text-zinc-500')}>
-            Questions? <strong className={isDark ? 'text-zinc-200' : 'text-zinc-800'}>{REFUND_POLICY_META.supportEmail}</strong>
+            Track status in <strong className={isDark ? 'text-zinc-200' : 'text-zinc-800'}>Profile &amp; Subscription</strong> or <strong className={isDark ? 'text-zinc-200' : 'text-zinc-800'}>Membership</strong>.
           </span>
           <button
             type="button"

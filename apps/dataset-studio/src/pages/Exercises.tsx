@@ -440,6 +440,44 @@ const emptyExerciseForm = {
 const EXERCISES_PER_PAGE = 8;
 let memoryCachedBackendDatasets: any[] = [];
 
+type ExerciseSortKey = 'usage' | 'datasets' | 'name' | 'difficulty';
+
+interface ExercisesViewState {
+  search: string;
+  categoryFilter: string;
+  difficultyFilter: string;
+  equipmentFilter: string;
+  targetMuscleFilter: string;
+  aiStatusFilter: string;
+  sortBy: ExerciseSortKey;
+  currentPage: number;
+  lastOpenedSlug: string | null;
+  scrollTop: number;
+}
+
+const EXERCISES_VIEW_STATE_KEY = 'fitsense_admin_exercises_view_state';
+const EXERCISE_SORT_KEYS: ExerciseSortKey[] = ['usage', 'datasets', 'name', 'difficulty'];
+
+const readExercisesViewState = (): Partial<ExercisesViewState> => {
+  try {
+    const raw = sessionStorage.getItem(EXERCISES_VIEW_STATE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+const writeExercisesViewState = (patch: Partial<ExercisesViewState>) => {
+  try {
+    sessionStorage.setItem(
+      EXERCISES_VIEW_STATE_KEY,
+      JSON.stringify({ ...readExercisesViewState(), ...patch })
+    );
+  } catch {}
+};
+
 export interface ExercisesProps {
   onNavigate?: (page: PageKey, exerciseId?: string | number) => void;
 }
@@ -474,6 +512,11 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
 
   const handleRowClick = (exercise: Exercise) => {
     const slug = getExerciseSlug(exercise.name);
+    writeExercisesViewState({
+      lastOpenedSlug: slug,
+      scrollTop: document.querySelector('main')?.scrollTop ?? 0,
+    });
+    setLastOpenedSlug(slug);
     try {
       localStorage.setItem('fitsense_admin_page', 'datasets');
       localStorage.setItem('fitsense_admin_selected_exercise', slug);
@@ -484,21 +527,30 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
     }
   };
 
-  // Search & Filter state
-  const [search, setSearch] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('All');
-  const [difficultyFilter, setDifficultyFilter] = useState('All');
-  const [equipmentFilter, setEquipmentFilter] = useState('All');
-  const [targetMuscleFilter, setTargetMuscleFilter] = useState('All');
-  const [aiStatusFilter, setAiStatusFilter] = useState('All');
-  const [sortBy, setSortBy] = useState<'usage' | 'datasets' | 'name' | 'difficulty'>('usage');
+  // Search & Filter state (restored from the last visit so returning from Datasets keeps the list view)
+  const [savedView] = useState<Partial<ExercisesViewState>>(readExercisesViewState);
+  const [search, setSearch] = useState(savedView.search ?? '');
+  const [categoryFilter, setCategoryFilter] = useState(savedView.categoryFilter ?? 'All');
+  const [difficultyFilter, setDifficultyFilter] = useState(savedView.difficultyFilter ?? 'All');
+  const [equipmentFilter, setEquipmentFilter] = useState(savedView.equipmentFilter ?? 'All');
+  const [targetMuscleFilter, setTargetMuscleFilter] = useState(savedView.targetMuscleFilter ?? 'All');
+  const [aiStatusFilter, setAiStatusFilter] = useState(savedView.aiStatusFilter ?? 'All');
+  const [sortBy, setSortBy] = useState<ExerciseSortKey>(
+    EXERCISE_SORT_KEYS.includes(savedView.sortBy as ExerciseSortKey)
+      ? (savedView.sortBy as ExerciseSortKey)
+      : 'usage'
+  );
+  const [lastOpenedSlug, setLastOpenedSlug] = useState<string | null>(savedView.lastOpenedSlug ?? null);
+  const pendingViewRestoreRef = useRef<boolean>(Boolean(savedView.lastOpenedSlug));
 
   // Filter Popover Open State
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const filterRef = useRef<HTMLDivElement>(null);
 
   // Pagination state
-  const [currentPage, setCurrentPage] = useState(1);
+  const [currentPage, setCurrentPage] = useState(
+    typeof savedView.currentPage === 'number' && savedView.currentPage >= 1 ? savedView.currentPage : 1
+  );
 
   // Modals state
   const [modalMode, setModalMode] = useState<'add' | 'edit' | 'view' | null>(null);
@@ -1302,10 +1354,36 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
     };
   }, [isFilterOpen]);
 
-  // Reset pagination when filter changes
+  // Reset pagination only when a filter value really changes (not on first mount, so a restored page survives)
+  const filterSignature = [
+    search,
+    categoryFilter,
+    difficultyFilter,
+    equipmentFilter,
+    targetMuscleFilter,
+    aiStatusFilter,
+    sortBy,
+  ].join('\u0001');
+  const filterSignatureRef = useRef(filterSignature);
   useEffect(() => {
+    if (filterSignatureRef.current === filterSignature) return;
+    filterSignatureRef.current = filterSignature;
     setCurrentPage(1);
-  }, [search, categoryFilter, difficultyFilter, equipmentFilter, targetMuscleFilter, aiStatusFilter, sortBy]);
+  }, [filterSignature]);
+
+  // Persist the list view so coming back from Datasets lands on the same page, filters, and sort
+  useEffect(() => {
+    writeExercisesViewState({
+      search,
+      categoryFilter,
+      difficultyFilter,
+      equipmentFilter,
+      targetMuscleFilter,
+      aiStatusFilter,
+      sortBy,
+      currentPage,
+    });
+  }, [search, categoryFilter, difficultyFilter, equipmentFilter, targetMuscleFilter, aiStatusFilter, sortBy, currentPage]);
 
   // Calculate active filter count for popover badge
   const popoverActiveFilterCount = useMemo(() => {
@@ -1424,6 +1502,43 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
     const start = (currentPage - 1) * EXERCISES_PER_PAGE;
     return filteredExercises.slice(start, start + EXERCISES_PER_PAGE);
   }, [filteredExercises, currentPage]);
+
+  // Once the library has loaded, keep the page valid and bring the last opened exercise back into view
+  const scrollRestoreRef = useRef<{ exactScrollTop: number | null } | null>(null);
+  useEffect(() => {
+    if (loading) return;
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+      return;
+    }
+    if (!pendingViewRestoreRef.current) return;
+    pendingViewRestoreRef.current = false;
+
+    const idx = lastOpenedSlug
+      ? filteredExercises.findIndex((ex) => getExerciseSlug(ex.name) === lastOpenedSlug)
+      : -1;
+    if (idx < 0) return;
+    const pageOfExercise = Math.floor(idx / EXERCISES_PER_PAGE) + 1;
+    scrollRestoreRef.current = {
+      exactScrollTop:
+        pageOfExercise === currentPage && typeof savedView.scrollTop === 'number' ? savedView.scrollTop : null,
+    };
+    if (pageOfExercise !== currentPage) setCurrentPage(pageOfExercise);
+  }, [loading, currentPage, totalPages, filteredExercises, lastOpenedSlug, savedView.scrollTop]);
+
+  useEffect(() => {
+    const pending = scrollRestoreRef.current;
+    if (loading || !pending || !lastOpenedSlug) return;
+    const row = document.querySelector<HTMLElement>(`tr[data-exercise-slug="${lastOpenedSlug}"]`);
+    if (!row) return;
+    scrollRestoreRef.current = null;
+    const scroller = document.querySelector('main');
+    if (pending.exactScrollTop !== null && scroller) {
+      scroller.scrollTop = pending.exactScrollTop;
+    } else {
+      row.scrollIntoView({ block: 'center' });
+    }
+  }, [loading, paginatedExercises, lastOpenedSlug]);
 
   // Modal Handlers
   const openAdd = () => {
@@ -2237,11 +2352,17 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                 <tbody className="divide-y divide-zinc-100 text-zinc-700">
                   {paginatedExercises.map((e) => {
                     const aiConfig = aiStatusConfig[e.aiStatus] || aiStatusConfig.Active;
+                    const rowSlug = getExerciseSlug(e.name);
+                    const isLastOpened = rowSlug === lastOpenedSlug;
                     return (
                       <tr
                         key={e.id}
+                        data-exercise-slug={rowSlug}
                         onClick={() => handleRowClick(e)}
-                        className="hover:bg-red-50/40 transition-colors group cursor-pointer"
+                        className={cn(
+                          'hover:bg-red-50/40 transition-colors group cursor-pointer',
+                          isLastOpened && 'bg-red-50/60'
+                        )}
                         title={`Click to view datasets for ${e.name}`}
                       >
                         {/* Name */}
@@ -3536,6 +3657,10 @@ export const Exercises: React.FC<ExercisesProps> = ({ onNavigate }) => {
                   <button
                     onClick={() => {
                       const slug = getExerciseSlug(selectingRefEx.name);
+                      writeExercisesViewState({
+                        lastOpenedSlug: slug,
+                        scrollTop: document.querySelector('main')?.scrollTop ?? 0,
+                      });
                       setSelectingRefEx(null);
                       if (onNavigate) onNavigate('datasets', slug);
                     }}

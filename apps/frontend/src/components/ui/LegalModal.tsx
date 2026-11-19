@@ -258,14 +258,16 @@ export const LegalModal: React.FC<LegalModalProps> = ({
             ))}
 
             {/* Official Contact Footer */}
-            <View className="mt-4 p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800">
-              <Text className="text-zinc-400 text-xs">
-                For formal legal notices or data inquiries, contact:{' '}
-                <Text className="text-white font-semibold">
-                  {doc.contactEmail}
+            {doc.contactEmail ? (
+              <View className="mt-4 p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800">
+                <Text className="text-zinc-400 text-xs">
+                  For formal legal notices or data inquiries, contact:{' '}
+                  <Text className="text-white font-semibold">
+                    {doc.contactEmail}
+                  </Text>
                 </Text>
-              </Text>
-            </View>
+              </View>
+            ) : null}
           </ScrollView>
 
           {/* Bottom Action Footer */}

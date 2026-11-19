@@ -1,10 +1,14 @@
 import '../global.css';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Platform, View } from 'react-native';
 import { NavigationBar } from 'expo-navigation-bar';
+import * as SystemUI from 'expo-system-ui';
 import { configureReanimatedLogger, ReanimatedLogLevel } from 'react-native-reanimated';
+import AnimatedSplashScreen from '../components/AnimatedSplashScreen';
+
+SystemUI.setBackgroundColorAsync('#0E0E10').catch(() => {});
 
 // Disable strict mode warning for reading shared values during render
 configureReanimatedLogger({
@@ -15,6 +19,8 @@ configureReanimatedLogger({
 import { GoogleSignin } from '@react-native-google-signin/google-signin';
 
 export default function RootLayout() {
+  const [showSplash, setShowSplash] = useState(true);
+
   useEffect(() => {
     if (Platform.OS === 'android') {
       NavigationBar.setHidden(true);
@@ -28,13 +34,16 @@ export default function RootLayout() {
   }, []);
 
   return (
-    <>
-      <Stack screenOptions={{ headerShown: false }}>
+    <View style={{ flex: 1, backgroundColor: '#0E0E10' }}>
+      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: '#0E0E10' } }}>
         <Stack.Screen name="(auth)" options={{ headerShown: false }} />
         <Stack.Screen name="(onboarding)" options={{ headerShown: false }} />
         <Stack.Screen name="(customers)" options={{ headerShown: false }} />
       </Stack>
+      {showSplash && (
+        <AnimatedSplashScreen onFinish={() => setShowSplash(false)} />
+      )}
       <StatusBar hidden={true} />
-    </>
+    </View>
   );
 }

@@ -205,6 +205,7 @@ export function App() {
       localStorage.removeItem('fitsense_admin_user');
       localStorage.removeItem('fitsense_admin_page');
       localStorage.removeItem('fitsense_admin_selected_exercise');
+      sessionStorage.removeItem('fitsense_admin_exercises_view_state');
     } catch {
       // Ignore storage errors when restricted
     }

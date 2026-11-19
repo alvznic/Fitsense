@@ -28,7 +28,6 @@ import logoDark from '../assets/logo-fitsense.png';
 import ctaBannerImg from '../assets/cta-banner.jpg';
 import scanFrontImg from '../assets/scan-front.jpg';
 import scanSideImg from '../assets/scan-side.jpg';
-import scanBackImg from '../assets/scan-back.jpg';
 import {
   AdminLoginModal,
   getCustomerActiveSubscription,
@@ -250,9 +249,9 @@ const SKELETON_EDGES: [number, number][] = [
 ];
 
 const HERO_STRIP_INDICATORS = [
-  { icon: Camera, label: '33-Point Pose Tracking' },
+  { icon: Camera, label: 'Pose Tracking' },
   { icon: Activity, label: 'Real-Time Form Cues' },
-  { icon: ScanLine, label: '3-Angle Body Scanner' },
+  { icon: ScanLine, label: '2-Angle Body Scanner' },
   { icon: Dumbbell, label: '7-Day Workout Plans' },
   { icon: TrendingUp, label: 'Workout Progress Logs' },
   { icon: ShieldCheck, label: 'No Wearables Needed' },
@@ -321,21 +320,21 @@ const CAPABILITY_CARDS: CapabilityCardData[] = [
   {
     id: 'body-scanning',
     category: 'Posture Assessment',
-    heroValue: '3-Angle',
+    heroValue: '2-Angle',
     heroUnit: 'Body Scan',
     icon: ScanLine,
     title: 'AI Body Scanning',
     subtitle:
-      'Uses front, side, and back photos to assess your posture and help tailor your training plan.',
+      'Uses front and side photos to assess your posture and help tailor your training plan.',
     liveSummary:
-      'Guides you through capturing front, side, and back views to review shoulder balance, back posture, and overall body proportions.',
+      'Guides you through capturing front and side views to review shoulder balance, spine posture, and overall body proportions.',
     specs: [
-      { label: 'Views', value: 'Front · Side · Back' },
+      { label: 'Views', value: 'Front · Side' },
       { label: 'Focus', value: 'Posture & Alignment' },
       { label: 'Purpose', value: 'Plan Personalization' },
     ],
     highlights: [
-      'Simple guided framing for front, side, and back views',
+      'Simple guided framing for front and side views',
       'Reviews shoulder balance and overall posture alignment',
       'Helps tailor weekly workout volume and focus areas',
       'Supports posture awareness alongside your workouts',
@@ -379,36 +378,36 @@ interface WorkflowStep {
 const WORKFLOW_STEPS: WorkflowStep[] = [
   {
     number: '01',
-    title: 'Set Your Fitness Goals',
+    title: 'Set Goals & Body Profile',
     summary:
-      'Tell FitSense about your fitness goals, available equipment, and preferred training days, with an optional 3-angle body scan.',
+      'Enter your fitness goals, available equipment, injury constraints, and training days, with an optional 2-angle body scan.',
     userInputs: [
-      'Choose your main goal: build muscle, gain strength, lose weight, or improve endurance',
-      'Select the equipment you have at home or in the gym',
-      'Pick the days of the week you want to work out',
+      'Choose your main goal, fitness level, and preferred weekly schedule',
+      'Select available home or gym gear and any joint sensitivities',
+      'Optionally capture front and side photos for posture calibration',
     ],
     systemOutput:
-      'Uses your preferences to match exercises, sets, and rest times to your fitness level and schedule.',
+      'Builds your personalized training profile so routines match your body metrics, safety limits, and equipment.',
     screenPreviewTitle: 'Your Training Profile',
     screenPreviewItems: [
       { label: 'Fitness Goal', value: 'Build Muscle & Improve Posture' },
       { label: 'Available Equipment', value: 'Dumbbells & Bodyweight' },
-      { label: 'Training Days', value: 'Your Chosen Training Days' },
-      { label: 'Optional Body Scan', value: 'Front, Side & Back Views Completed' },
+      { label: 'Safety Profile', value: 'Joint-Safe Exercise Filtering' },
+      { label: 'Optional Body Scan', value: 'Front & Side Views Completed' },
     ],
   },
   {
     number: '02',
     title: 'Receive Personalized Workouts',
     summary:
-      'Follow a clear 7-day workout plan with daily exercises, target sets and reps, rest timers, and demonstration videos.',
+      'Follow a structured 7-day workout plan with daily exercises, target sets and reps, rest timers, and demo videos.',
     userInputs: [
-      'Open your workout for the day on the 7-day schedule',
+      'Open your workout for the day on your 7-day schedule',
       'Watch short exercise demonstration videos and form tips',
-      'Log completed sets manually or start the AI camera coach',
+      'Log completed sets manually or launch the AI camera coach',
     ],
     systemOutput:
-      'Organizes your weekly workouts and rest days while keeping your completed sessions saved.',
+      'Organizes weekly training and recovery days while keeping your previously completed sessions saved.',
     screenPreviewTitle: 'Today’s Workout Plan',
     screenPreviewItems: [
       { label: '01. Dumbbell Shoulder Press', value: '4 sets × 12 reps · 60s rest' },
@@ -419,22 +418,42 @@ const WORKFLOW_STEPS: WorkflowStep[] = [
   },
   {
     number: '03',
-    title: 'Improve Your Exercise Form',
+    title: 'Train with AI Form Coach',
     summary:
-      'Use your phone camera during exercises to count repetitions automatically and get real-time tips on your posture and movement.',
+      'Use your phone camera during exercises to count repetitions automatically and receive real-time posture and pacing cues.',
     userInputs: [
-      'Place your phone so your full body is visible on screen',
-      'Get into your starting position to begin tracking',
-      'Follow live on-screen and voice cues as you complete each rep',
+      'Place your phone so your full body is visible in frame',
+      'Hold your starting position to begin pose tracking',
+      'Follow live on-screen and voice cues on every repetition',
     ],
     systemOutput:
-      'Counts completed reps, reminds you to use a full range of motion, and saves your workout summary.',
+      'Counts completed reps, checks range of motion, and alerts you when form deviations occur.',
     screenPreviewTitle: 'Live Camera Form Coach',
     screenPreviewItems: [
-      { label: 'Camera Tracking', value: 'Real-Time Joint & Posture Guide' },
+      { label: 'Pose Tracking', value: 'Real-Time Joint & Posture Guide' },
       { label: 'Rep Counting', value: 'Counts Full, Controlled Reps' },
-      { label: 'Live Coaching', value: 'Helpful Posture & Pace Reminders' },
-      { label: 'Workout Summary', value: 'Session Saved to Your History' },
+      { label: 'Voice Coaching', value: 'Hands-Free Posture Reminders' },
+      { label: 'Live Accuracy', value: 'Real-Time Movement Feedback' },
+    ],
+  },
+  {
+    number: '04',
+    title: 'Track Workouts & Progress',
+    summary:
+      'Review saved workout sessions, total sets and reps lifted, workout consistency, and post-set form summaries.',
+    userInputs: [
+      'Tap Finish Workout when your daily exercises are complete',
+      'Inspect completed sets, repetitions, and workout duration',
+      'Track form improvements and training volume across weeks',
+    ],
+    systemOutput:
+      'Stores every completed session in your history so you can monitor progression and adjust plans safely.',
+    screenPreviewTitle: 'Workout History & Progress',
+    screenPreviewItems: [
+      { label: 'Completed Sessions', value: 'Logged Automatically After Sets' },
+      { label: 'Training Volume', value: 'Sets, Reps & Weight History' },
+      { label: 'Form Feedback', value: 'Post-Set Form Summary Saved' },
+      { label: 'Weekly Consistency', value: 'Streak & Progress Tracking' },
     ],
   },
 ];
@@ -449,14 +468,8 @@ const SCAN_ANGLES = [
   {
     key: 'Side View',
     image: scanSideImg,
-    check: 'Back & Core Posture',
+    check: 'Spine & Pelvic Alignment',
     finding: 'Natural spine alignment · Core stability focus',
-  },
-  {
-    key: 'Back View',
-    image: scanBackImg,
-    check: 'Upper Back & Hip Balance',
-    finding: 'Even shoulder and hip level · Balanced upper-body plan',
   },
 ];
 
@@ -481,9 +494,9 @@ const FAQ_ITEMS: FaqItem[] = [
   },
   {
     id: 'faq-body-scan',
-    question: 'How does the 3-angle AI body scan work?',
+    question: 'How does the 2-angle AI body scan work?',
     answer:
-      'The mobile app guides you through taking front, side, and back full-body photos. It reviews your posture alignment and overall body frame to help recommend a balanced weekly workout routine tailored to your goals.',
+      'The mobile app guides you through taking front and side full-body photos. It reviews your posture alignment and overall body frame to help recommend a balanced weekly workout routine tailored to your goals.',
   },
   {
     id: 'faq-past-workouts',
@@ -864,7 +877,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
             <nav className="hidden md:flex items-center gap-1 lg:gap-2" aria-label="Primary Navigation">
               {[
-                { label: 'Home', id: 'home' },
                 { label: 'About', id: 'about' },
                 { label: 'Features', id: 'features' },
                 { label: 'How It Works', id: 'how-it-works' },
@@ -999,7 +1011,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 }`}
             >
               {[
-                { label: 'Home', id: 'home' },
                 { label: 'About', id: 'about' },
                 { label: 'Features', id: 'features' },
                 { label: 'How It Works', id: 'how-it-works' },
@@ -1103,7 +1114,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   }`}
               >
                 <span className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse" />
-                <span>AI Vision Engine · 33 Pose Keypoints</span>
+                <span>AI Vision Engine · Live Pose Tracking</span>
               </div>
 
               <h1
@@ -1241,7 +1252,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       className={`text-[11px] font-mono font-semibold ${isDark ? 'text-[#D4D4D8]' : 'text-[#0F172A]'
                         }`}
                     >
-                      33 Keypoints Active
+                      Pose Tracking Active
                     </span>
                   </div>
 
@@ -1567,7 +1578,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                         className={`text-xs font-bold tracking-wide ${isDark ? 'text-white' : 'text-[#0F172A]'
                           }`}
                       >
-                        3-Angle Body & Posture Scanner
+                        2-Angle Body & Posture Scanner
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
@@ -1578,7 +1589,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                           }`}
                       >
                         <span className="w-1.5 h-1.5 rounded-full bg-[#EF4444] animate-pulse" />
-                        <span>0{selectedScanAngleIdx + 1} / 03 · {activeScanAngle.key}</span>
+                        <span>0{selectedScanAngleIdx + 1} / 02 · {activeScanAngle.key}</span>
                       </span>
                     </div>
                   </div>
@@ -1624,7 +1635,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     </div>
 
                     <div
-                      className={`p-1.5 rounded-xl border grid grid-cols-3 gap-1.5 ${isDark
+                      className={`p-1.5 rounded-xl border grid grid-cols-2 gap-1.5 ${isDark
                         ? 'bg-[#08080C] border-white/10'
                         : 'bg-slate-100 border-slate-200/90'
                         }`}
@@ -2150,7 +2161,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     }`}
                 >
                   <span className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse" />
-                  <span>Training Workflow · {activeStep.number} / 03</span>
+                  <span>Training Workflow · {activeStep.number} / {String(WORKFLOW_STEPS.length).padStart(2, '0')}</span>
                 </span>
                 <h2
                   className={`text-3xl sm:text-4xl font-extrabold tracking-tight ${isDark ? 'text-white' : 'text-[#0F172A]'
@@ -2162,7 +2173,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                   className={`text-sm sm:text-base mt-2.5 leading-relaxed ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
                     }`}
                 >
-                  Get started in three simple steps: set your fitness goals, follow your personalized workout plan, and improve your exercise form.
+                  Follow four simple steps: set your profile, get your personalized workout plan, train with AI form coaching, and track your progress.
                 </p>
               </div>
 
@@ -2851,7 +2862,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     }`}
                 >
                   <span className="w-2 h-2 rounded-full bg-[#EF4444] animate-pulse" />
-                  <span>Knowledge Base · 06 Topics</span>
+                  <span>Knowledge Base</span>
                 </span>
               </div>
               <h2
@@ -2997,7 +3008,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       className={`text-xs sm:text-sm mt-1.5 leading-relaxed ${isDark ? 'text-[#D4D4D8]' : 'text-[#334155]'
                         }`}
                     >
-                      The FitSense mobile app for Android and iOS is in final preparation. Soon you will be able to download it to your phone for live AI repetition counting, form cues, and 3-angle posture scanning.
+                      The FitSense mobile app for Android and iOS is in final preparation. Soon you will be able to download it to your phone for live AI repetition counting, form cues, and 2-angle posture scanning.
                     </p>
 
                     <div className="grid grid-cols-2 gap-3 mt-5">

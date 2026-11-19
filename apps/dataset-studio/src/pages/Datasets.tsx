@@ -436,6 +436,37 @@ const remapLegacyDatasetFields = <T extends Record<string, any>>(item: T): T => 
 
 const DATASETS_PER_PAGE = 9;
 
+type PaginationItem = number | 'ellipsis-start' | 'ellipsis-end';
+
+const buildPaginationItems = (currentPage: number, totalPages: number): PaginationItem[] => {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+  if (currentPage <= 4) {
+    return [1, 2, 3, 4, 5, 'ellipsis-end', totalPages];
+  }
+  if (currentPage >= totalPages - 3) {
+    return [
+      1,
+      'ellipsis-start',
+      totalPages - 4,
+      totalPages - 3,
+      totalPages - 2,
+      totalPages - 1,
+      totalPages,
+    ];
+  }
+  return [
+    1,
+    'ellipsis-start',
+    currentPage - 1,
+    currentPage,
+    currentPage + 1,
+    'ellipsis-end',
+    totalPages,
+  ];
+};
+
 export interface DatasetsProps {
   initialExerciseId?: string | null;
   onClearExerciseFilter?: () => void;
@@ -1496,10 +1527,23 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
 
   // Paginated Datasets
   const totalPages = Math.max(1, Math.ceil(filteredDatasets.length / DATASETS_PER_PAGE));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
   const paginatedDatasets = useMemo(() => {
-    const start = (currentPage - 1) * DATASETS_PER_PAGE;
+    const start = (safeCurrentPage - 1) * DATASETS_PER_PAGE;
     return filteredDatasets.slice(start, start + DATASETS_PER_PAGE);
-  }, [filteredDatasets, currentPage]);
+  }, [filteredDatasets, safeCurrentPage]);
+
+  const paginationItems = useMemo(
+    () => buildPaginationItems(safeCurrentPage, totalPages),
+    [safeCurrentPage, totalPages]
+  );
 
   // Clear all filters handler
   const clearAllFilters = () => {
@@ -2507,49 +2551,81 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
 
       {/* ── 6. PAGINATION ── */}
       {filteredDatasets.length > 0 && (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-zinc-200 text-xs">
-          <span className="text-zinc-500 font-medium">
+        <nav
+          aria-label="Datasets pagination"
+          className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-zinc-200 text-xs"
+        >
+          <p className="text-zinc-600 font-medium whitespace-nowrap text-center sm:text-left">
             Showing{' '}
-            <strong className="text-zinc-900">
-              {(currentPage - 1) * DATASETS_PER_PAGE + 1}–
-              {Math.min(currentPage * DATASETS_PER_PAGE, filteredDatasets.length)}
+            <strong className="font-semibold text-zinc-900 tabular-nums">
+              {(safeCurrentPage - 1) * DATASETS_PER_PAGE + 1}–
+              {Math.min(safeCurrentPage * DATASETS_PER_PAGE, filteredDatasets.length)}
             </strong>{' '}
-            of <strong className="text-zinc-900">{filteredDatasets.length}</strong> datasets
-          </span>
+            of <strong className="font-semibold text-zinc-900 tabular-nums">{filteredDatasets.length}</strong>{' '}
+            {filteredDatasets.length === 1 ? 'dataset' : 'datasets'}
+          </p>
 
-          <div className="flex items-center gap-1">
-            <button
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              disabled={currentPage === 1}
-              className="px-3 py-1.5 rounded-lg border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 disabled:opacity-40 disabled:cursor-not-allowed font-semibold cursor-pointer shadow-2xs flex items-center gap-1"
-            >
-              <ChevronLeft className="w-3.5 h-3.5" /> Previous
-            </button>
-
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
+          {totalPages > 1 && (
+            <div className="flex sm:inline-flex items-center justify-between sm:justify-start gap-1 bg-white border border-zinc-200 rounded-xl p-1 shadow-xs">
               <button
-                key={pageNum}
-                onClick={() => setCurrentPage(pageNum)}
-                className={cn(
-                  'w-8 h-8 rounded-lg text-xs font-bold transition-all cursor-pointer shadow-2xs',
-                  currentPage === pageNum
-                    ? 'bg-[#8B0000] text-white border border-[#8B0000]'
-                    : 'bg-white border border-zinc-200 text-zinc-700 hover:bg-zinc-50'
-                )}
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={safeCurrentPage === 1}
+                aria-label="Previous page"
+                className="min-h-[44px] sm:min-h-0 sm:h-8 px-3 sm:px-2.5 rounded-lg text-xs font-semibold text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900 disabled:text-zinc-400 disabled:hover:bg-transparent disabled:cursor-not-allowed transition-colors cursor-pointer inline-flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B0000] focus-visible:ring-offset-1"
               >
-                {pageNum}
+                <ChevronLeft className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
+                <span>Prev</span>
               </button>
-            ))}
 
-            <button
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              disabled={currentPage === totalPages}
-              className="px-3 py-1.5 rounded-lg border border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 disabled:opacity-40 disabled:cursor-not-allowed font-semibold cursor-pointer shadow-2xs flex items-center gap-1"
-            >
-              Next <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
+              <span className="sm:hidden text-xs font-medium text-zinc-600 px-2 tabular-nums">
+                Page <strong className="font-semibold text-zinc-900">{safeCurrentPage}</strong> of{' '}
+                <strong className="font-semibold text-zinc-900">{totalPages}</strong>
+              </span>
+
+              <div className="hidden sm:flex items-center gap-1">
+                {paginationItems.map((item) =>
+                  typeof item === 'number' ? (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => setCurrentPage(item)}
+                      aria-label={`Page ${item}`}
+                      aria-current={safeCurrentPage === item ? 'page' : undefined}
+                      className={cn(
+                        'min-w-[32px] h-8 px-2 rounded-lg text-xs font-bold tabular-nums transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B0000] focus-visible:ring-offset-1',
+                        safeCurrentPage === item
+                          ? 'bg-[#8B0000] text-white shadow-xs'
+                          : 'text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900'
+                      )}
+                    >
+                      {item}
+                    </button>
+                  ) : (
+                    <span
+                      key={item}
+                      aria-hidden="true"
+                      className="w-7 h-8 inline-flex items-center justify-center text-xs font-semibold text-zinc-500 select-none"
+                    >
+                      ...
+                    </span>
+                  )
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                disabled={safeCurrentPage === totalPages}
+                aria-label="Next page"
+                className="min-h-[44px] sm:min-h-0 sm:h-8 px-3 sm:px-2.5 rounded-lg text-xs font-semibold text-zinc-700 hover:bg-zinc-100 hover:text-zinc-900 disabled:text-zinc-400 disabled:hover:bg-transparent disabled:cursor-not-allowed transition-colors cursor-pointer inline-flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B0000] focus-visible:ring-offset-1"
+              >
+                <span>Next</span>
+                <ChevronRight className="w-4 h-4 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </nav>
       )}
 
       {/* ── UPLOAD DATASET MODAL ── */}
