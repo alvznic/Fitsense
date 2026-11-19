@@ -20,6 +20,7 @@ import { persistAuthenticatedSession } from '../../services/auth';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -29,6 +30,7 @@ export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Keyboard & Field Auto-Scroll State
   const scrollViewRef = useRef<ScrollView>(null);
@@ -72,6 +74,7 @@ export default function LoginScreen() {
 
   const handleFieldFocus = (fieldKey: string) => {
     setFocusedField(fieldKey);
+    setErrorMessage(null);
     const targetY = inputOffsets.current[fieldKey];
     if (typeof targetY === 'number') {
       setTimeout(() => {
@@ -84,8 +87,11 @@ export default function LoginScreen() {
   };
 
   const handleLogin = async () => {
-    if (!email || !password) {
-      Alert.alert('Missing Fields', 'Please enter both your email address and password.');
+    setErrorMessage(null);
+
+    if (!email.trim() || !password) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+      setErrorMessage('Please enter both your email address and password.');
       return;
     }
 
@@ -98,6 +104,7 @@ export default function LoginScreen() {
         password,
       });
 
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       await persistAuthenticatedSession(response.data);
 
       if (response.data.user.hasCompletedOnboarding) {
@@ -107,9 +114,12 @@ export default function LoginScreen() {
       }
     } catch (error: any) {
       console.error('Local Auth error:', error);
-      const errorMessage =
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+      const rawMessage =
         error.response?.data?.message || 'Authentication failed. Please verify your credentials and try again.';
-      Alert.alert('Login Failed', Array.isArray(errorMessage) ? errorMessage.join('\n') : errorMessage);
+      const cleanMessage = Array.isArray(rawMessage) ? rawMessage.join('\n') : rawMessage;
+      setErrorMessage(cleanMessage);
+      Alert.alert('Login Failed', cleanMessage);
     } finally {
       setIsLoading(false);
     }
@@ -214,6 +224,16 @@ export default function LoginScreen() {
               Sign in to continue your personalized AI workout training.
             </Text>
           </View>
+
+          {/* Inline Error Alert Banner */}
+          {errorMessage && (
+            <View className="bg-rose-950/80 border border-rose-500/50 rounded-2xl p-4 mb-4 flex-row items-center">
+              <Ionicons name="alert-circle" size={22} color="#F43F5E" style={{ marginRight: 10 }} />
+              <Text className="text-rose-200 text-xs font-semibold flex-1 leading-5">
+                {errorMessage}
+              </Text>
+            </View>
+          )}
 
           {/* Glassmorphic Form Card */}
           <View
