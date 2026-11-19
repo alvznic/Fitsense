@@ -318,18 +318,26 @@ export default function MembershipScreen() {
     }
   };
 
-  // Sync paid subscription with backend database
+  // Sync paid subscription with backend database (single idempotent sync; fallback to /subscribe only if not yet active)
   const syncSubscriptionWithBackend = async (planToSync: 'MONTHLY' | 'YEARLY', sessId?: string | null) => {
     try {
-      // 1. Activate plan directly via subscribe endpoint
-      await api.post('/subscription/subscribe', { plan: planToSync }).catch((err) => {
-        console.warn('[Membership] Primary subscribe error:', err?.response?.data?.message || err?.message);
-      });
-
-      // 2. Verify PayMongo session if session ID is present
       const sessionIdToVerify = sessId || activeSessionId;
+      let activated = false;
+
       if (sessionIdToVerify && !sessionIdToVerify.startsWith('demo_session_')) {
-        await api.get(`/subscription/paymongo/session/${sessionIdToVerify}`).catch(() => {});
+        const syncRes = await api
+          .post('/subscription/paymongo/sync', { sessionId: sessionIdToVerify })
+          .catch(() => null);
+        const subData = syncRes?.data;
+        if (subData?.subscriptionStatus === 'ACTIVE' && subData?.subscriptionTier === planToSync) {
+          activated = true;
+        }
+      }
+
+      if (!activated) {
+        await api.post('/subscription/subscribe', { plan: planToSync }).catch((err) => {
+          console.warn('[Membership] Primary subscribe error:', err?.response?.data?.message || err?.message);
+        });
       }
     } catch (err: any) {
       console.warn('[Membership] Sync subscription error:', err?.message);

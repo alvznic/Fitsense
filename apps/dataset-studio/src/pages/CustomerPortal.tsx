@@ -1411,45 +1411,51 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
         console.error('Failed to cache subscription locally:', e);
       }
 
-      // Sync to backend database
+      // Sync to backend database (verify session first if present; avoid duplicate stacking calls)
       const syncSubscriptionToBackend = async () => {
         const baseUrls = Array.from(
           new Set([
+            window.location.hostname === 'localhost' ? 'http://localhost:3000' : null,
             apiBaseUrl,
             'https://api.178.128.124.121.sslip.io',
-            window.location.hostname === 'localhost' ? 'http://localhost:3000' : null,
           ])
         ).filter(Boolean) as string[];
 
-        for (const bUrl of baseUrls) {
-          try {
-            await axios.post(
-              `${bUrl}/subscription/subscribe`,
-              { plan: planPaid },
-              {
-                headers: {
-                  Authorization: `Bearer ${token}`,
-                  'Content-Type': 'application/json',
-                  'Bypass-Tunnel-Reminder': 'true',
-                },
-                timeout: 10000,
-              }
-            );
-            break;
-          } catch (e: any) {
-            console.warn(`[Sync Subscription] Failed on ${bUrl}:`, e.response?.data || e.message);
-          }
-        }
-
-        // Auto verify session if session_id is in URL
         const sessionId = params.get('session_id');
+        let verifiedBySession = false;
+
         if (sessionId && !sessionId.startsWith('demo_session_')) {
           for (const bUrl of baseUrls) {
             try {
-              await axios.get(`${bUrl}/subscription/paymongo/session/${sessionId}`, { timeout: 10000 });
+              const res = await axios.get(`${bUrl}/subscription/paymongo/session/${sessionId}`, { timeout: 10000 });
+              if (res.data?.status === 'paid') {
+                verifiedBySession = true;
+              }
               break;
             } catch {
               // Try next URL
+            }
+          }
+        }
+
+        if (!verifiedBySession) {
+          for (const bUrl of baseUrls) {
+            try {
+              await axios.post(
+                `${bUrl}/subscription/subscribe`,
+                { plan: planPaid },
+                {
+                  headers: {
+                    Authorization: `Bearer ${token}`,
+                    'Content-Type': 'application/json',
+                    'Bypass-Tunnel-Reminder': 'true',
+                  },
+                  timeout: 10000,
+                }
+              );
+              break;
+            } catch (e: any) {
+              console.warn(`[Sync Subscription] Failed on ${bUrl}:`, e.response?.data || e.message);
             }
           }
         }

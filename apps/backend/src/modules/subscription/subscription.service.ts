@@ -133,6 +133,7 @@ export class SubscriptionService {
   private refundRecords: RefundRecord[] = [];
   private cancellationRecords: CancellationRecord[] = [];
   private refundedPaymentIds: Set<string> = new Set();
+  private processedPaymentIds: Set<string> = new Set();
   private customerLastPaymentMap: Map<number, LastPaymentRecord> = new Map();
 
   constructor(private readonly prisma: PrismaService) {}
@@ -164,6 +165,9 @@ export class SubscriptionService {
         if (Array.isArray(data.refundedPaymentIds)) {
           this.refundedPaymentIds = new Set(data.refundedPaymentIds);
         }
+        if (Array.isArray(data.processedPaymentIds)) {
+          this.processedPaymentIds = new Set(data.processedPaymentIds);
+        }
         if (data.customerLastPaymentMap && typeof data.customerLastPaymentMap === 'object') {
           Object.entries(data.customerLastPaymentMap).forEach(([k, v]) => {
             const id = Number(k);
@@ -192,6 +196,7 @@ export class SubscriptionService {
             refundRecords: this.refundRecords,
             cancellationRecords: this.cancellationRecords,
             refundedPaymentIds: Array.from(this.refundedPaymentIds),
+            processedPaymentIds: Array.from(this.processedPaymentIds),
             customerLastPaymentMap: mapObj,
           },
           null,
@@ -426,23 +431,46 @@ export class SubscriptionService {
 
     const now = new Date();
     const durationDays = plan === SubscriptionPlanType.YEARLY ? 365 : 30;
+    const currentStatusUpper = String(
+      currentSub.subscriptionStatus || (customer as any).subscriptionStatus || ''
+    ).toUpperCase();
+    const currentTierUpper = String(
+      currentSub.subscriptionTier || (customer as any).subscriptionTier || ''
+    ).toUpperCase();
 
-    // Extend from existing active subscription end date if still valid, or start from now.
-    // If the user already has an active subscription (including upgrading from MONTHLY to YEARLY,
-    // or renewing their current tier), preserve all remaining days by stacking on top of subscriptionEndDate.
+    const currentEnd = currentSub.subscriptionEndDate
+      ? new Date(currentSub.subscriptionEndDate)
+      : (customer as any).subscriptionEndDate
+      ? new Date((customer as any).subscriptionEndDate)
+      : null;
+
+    const hasActivePaidSubscription =
+      currentStatusUpper === 'ACTIVE' &&
+      (currentTierUpper === SubscriptionPlanType.MONTHLY || currentTierUpper === SubscriptionPlanType.YEARLY) &&
+      Boolean(currentEnd && currentEnd > now);
+
+    // Idempotency guard: if the same paid plan is already active with a full period remaining
+    // (e.g. duplicate callback from subscribe + session verify + webhook + sync), do NOT stack extra days.
+    if (hasActivePaidSubscription && currentTierUpper === plan && currentEnd) {
+      const remainingDaysExact = (currentEnd.getTime() - now.getTime()) / (24 * 60 * 60 * 1000);
+      if (remainingDaysExact >= durationDays - 1) {
+        return {
+          message: `Your ${plan === SubscriptionPlanType.YEARLY ? 'Pro Yearly' : 'Pro Monthly'} plan is already active.`,
+          subscription: currentSub,
+        };
+      }
+    }
+
+    // Only stack remaining days when actively upgrading from MONTHLY -> YEARLY or legitimately renewing
+    // a nearly-expired active subscription. Refunded/cancelled/expired/trial accounts always start fresh from now.
     let baseDate = now;
-    const hasActiveSubscription =
-      currentSub.subscriptionEndDate &&
-      new Date(currentSub.subscriptionEndDate) > now &&
-      (currentSub.subscriptionStatus === 'ACTIVE' || (customer as any).subscriptionStatus === 'ACTIVE');
-
-    if (hasActiveSubscription && currentSub.subscriptionEndDate) {
-      baseDate = new Date(currentSub.subscriptionEndDate);
+    if (hasActivePaidSubscription && currentEnd) {
+      baseDate = currentEnd;
     }
     const subEnd = new Date(baseDate.getTime() + durationDays * 24 * 60 * 60 * 1000);
 
-    // Keep original subscriptionStartDate if they were already active, otherwise set to now
-    const subStart = hasActiveSubscription && (customer as any).subscriptionStartDate
+    // Keep original subscriptionStartDate only when extending an already-active paid plan
+    const subStart = hasActivePaidSubscription && (customer as any).subscriptionStartDate
       ? (customer as any).subscriptionStartDate
       : now;
 
@@ -963,16 +991,19 @@ export class SubscriptionService {
           subscriptionTier: 'NONE',
           subscriptionStatus: 'REFUNDED',
           isSubscribed: false,
+          subscriptionStartDate: completedAt,
           subscriptionEndDate: completedAt,
         } as any,
       });
     } catch (err: any) {
       this.logger.warn(`Prisma update fallback for processAdminRefund: ${err.message}`);
       await this.prisma.$executeRawUnsafe(
-        `UPDATE "customers" SET "subscriptionTier" = 'NONE', "subscriptionStatus" = 'REFUNDED', "isSubscribed" = false, "subscriptionEndDate" = NOW() WHERE "id" = $1;`,
+        `UPDATE "customers" SET "subscriptionTier" = 'NONE', "subscriptionStatus" = 'REFUNDED', "isSubscribed" = false, "subscriptionStartDate" = NOW(), "subscriptionEndDate" = NOW() WHERE "id" = $1;`,
         customer.id,
       );
     }
+
+    this.customerLastPaymentMap.delete(customer.id);
 
     finalRecord.status = 'REFUNDED';
     finalRecord.amountPhp = refundedAmountPhp;
@@ -1205,22 +1236,34 @@ export class SubscriptionService {
       const isPaid = Boolean(paidPayment) || attributes?.status === 'paid';
 
       if (isPaid && metadata.userId) {
+        this.loadPersistence();
         const userId = Number(metadata.userId);
         const plan = metadata.plan as SubscriptionPlanType;
+        const paymentKey = paidPayment?.id || sessionId;
+        const alreadyProcessed =
+          this.processedPaymentIds.has(sessionId) ||
+          (paidPayment?.id ? this.processedPaymentIds.has(paidPayment.id) : false);
+
         if (paidPayment?.id) {
           const customer = await this.prisma.customers.findFirst({ where: { userid: userId } });
           if (customer) {
-            this.loadPersistence();
             this.customerLastPaymentMap.set(customer.id, {
               paymentId: paidPayment.id,
               plan,
               amountPhp: Math.round((paidPayment.attributes?.amount || this.getPlanPricePhp(plan) * 100) / 100),
               paidAt: new Date().toISOString(),
             });
-            this.savePersistence();
           }
         }
-        await this.subscribe(userId, { plan });
+
+        if (!alreadyProcessed) {
+          this.processedPaymentIds.add(sessionId);
+          if (paymentKey) this.processedPaymentIds.add(paymentKey);
+          this.savePersistence();
+          await this.subscribe(userId, { plan });
+        } else {
+          this.savePersistence();
+        }
       }
 
       return {
@@ -1263,13 +1306,29 @@ export class SubscriptionService {
       const userEmail = (customer.User?.email || '').toLowerCase().trim();
       const customerName = `${customer.firstName || ''} ${customer.lastName || ''}`.toLowerCase().trim();
 
+      const latestRefund = this.getLatestCustomerRefund(customer.id);
+      const latestRefundMs =
+        latestRefund && latestRefund.status === 'REFUNDED'
+          ? new Date(latestRefund.processedAt || latestRefund.requestedAt).getTime()
+          : 0;
+
       const matchingPayment = payments.find((p: any) => {
         if (p.attributes?.status !== 'paid') return false;
 
-        // Never re-activate payments that have been refunded
+        // Never re-activate payments that have been refunded or already processed
         const amount = p.attributes?.amount || 0;
         const amountRefunded = p.attributes?.amount_refunded || 0;
-        if (amountRefunded >= amount || this.refundedPaymentIds.has(p.id)) {
+        if (
+          amountRefunded >= amount ||
+          this.refundedPaymentIds.has(p.id) ||
+          this.processedPaymentIds.has(p.id)
+        ) {
+          return false;
+        }
+
+        // Ignore historical payments made at or before the latest completed refund
+        const paidAtSec = p.attributes?.paid_at || p.attributes?.created_at || 0;
+        if (latestRefundMs > 0 && paidAtSec > 0 && paidAtSec * 1000 <= latestRefundMs) {
           return false;
         }
 
@@ -1318,15 +1377,31 @@ export class SubscriptionService {
           return false;
         }
 
-        // Preserve and stack remaining days if user has an active, unexpired subscription
+        // Only stack remaining days when upgrading MONTHLY -> YEARLY or renewing an active paid plan;
+        // never stack on top of an already-full period for the same tier.
+        const currentTierUpper = String((customer as any).subscriptionTier || '').toUpperCase();
+        const isActivePaid =
+          isActive &&
+          (currentTierUpper === SubscriptionPlanType.MONTHLY || currentTierUpper === SubscriptionPlanType.YEARLY) &&
+          Boolean(currentEnd && currentEnd > paidDate);
+
+        if (isActivePaid && currentTierUpper === plan && currentEnd) {
+          const remainingDaysExact = (currentEnd.getTime() - paidDate.getTime()) / (24 * 60 * 60 * 1000);
+          if (remainingDaysExact >= durationDays - 1) {
+            this.processedPaymentIds.add(matchingPayment.id);
+            this.savePersistence();
+            return false;
+          }
+        }
+
         let baseDate = paidDate;
-        if (currentEnd && currentEnd > paidDate && isActive) {
+        if (isActivePaid && currentEnd) {
           baseDate = currentEnd;
         }
         const expectedEnd = new Date(baseDate.getTime() + durationDays * 24 * 60 * 60 * 1000);
 
-        if (!currentEnd || currentEnd < paidDate || !isActive || (customer as any).subscriptionTier !== plan) {
-          const startDate = (customer as any).subscriptionStartDate && isActive ? (customer as any).subscriptionStartDate : paidDate;
+        if (!currentEnd || currentEnd < paidDate || !isActive || currentTierUpper !== plan) {
+          const startDate = (customer as any).subscriptionStartDate && isActivePaid ? (customer as any).subscriptionStartDate : paidDate;
           await this.prisma.customers.update({
             where: { id: customer.id },
             data: {
@@ -1337,6 +1412,8 @@ export class SubscriptionService {
               subscriptionEndDate: expectedEnd,
             } as any,
           });
+          this.processedPaymentIds.add(matchingPayment.id);
+          this.savePersistence();
           this.logger.log(`[Dynamic PayMongo Sync] Automatically activated ${plan} (expires: ${expectedEnd.toISOString()}) for customer ${customer.id} based on payment ${matchingPayment.id}`);
           return true;
         }
@@ -1374,7 +1451,17 @@ export class SubscriptionService {
       }
 
       if (userId && (plan === SubscriptionPlanType.MONTHLY || plan === SubscriptionPlanType.YEARLY)) {
-        await this.subscribe(userId, { plan });
+        this.loadPersistence();
+        const sessionId = eventData?.id;
+        const alreadyProcessed =
+          (paidPayment?.id ? this.processedPaymentIds.has(paidPayment.id) : false) ||
+          (sessionId ? this.processedPaymentIds.has(sessionId) : false);
+        if (!alreadyProcessed) {
+          if (paidPayment?.id) this.processedPaymentIds.add(paidPayment.id);
+          if (sessionId) this.processedPaymentIds.add(sessionId);
+          this.savePersistence();
+          await this.subscribe(userId, { plan });
+        }
       }
     }
 

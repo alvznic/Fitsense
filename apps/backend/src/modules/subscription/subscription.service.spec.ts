@@ -4,6 +4,7 @@ import * as path from 'path';
 import axios from 'axios';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { SubscriptionService } from './subscription.service';
+import { SubscriptionPlanType } from './dto/subscribe.dto';
 
 jest.mock('axios');
 const mockedAxios = axios as jest.Mocked<typeof axios>;
@@ -265,6 +266,88 @@ describe('SubscriptionService (Cancellation & Refund)', () => {
 
     expect(customerRecord.subscriptionStatus).toBe('ACTIVE');
     expect(customerRecord.subscriptionTier).toBe('MONTHLY');
+  });
+
+  it('does not stack days after refund + repurchase or across duplicate subscribe/session/webhook calls', async () => {
+    // 1. Refund existing MONTHLY subscription
+    mockedAxios.get.mockResolvedValueOnce({
+      data: {
+        data: [
+          {
+            id: 'pay_first_299',
+            attributes: {
+              status: 'paid',
+              amount: 29900,
+              amount_refunded: 0,
+              billing: { email: 'alex@fitsense.com', name: 'Alex Mercer' },
+              metadata: { userId: '501', customerId: '101' },
+            },
+          },
+        ],
+      },
+    } as any);
+    mockedAxios.post.mockResolvedValueOnce({
+      data: { data: { id: 'ref_first_299', attributes: { status: 'succeeded', amount: 29900 } } },
+    } as any);
+
+    await service.processAdminRefund(101, {});
+    expect(customerRecord.subscriptionStatus).toBe('REFUNDED');
+    expect(customerRecord.subscriptionTier).toBe('NONE');
+
+    // 2. Re-purchase MONTHLY via PayMongo session verification, duplicate subscribe(), and webhook
+    const paidSessionPayload = {
+      data: {
+        data: {
+          id: 'cs_repurchase_1',
+          attributes: {
+            status: 'paid',
+            metadata: { userId: '501', plan: 'MONTHLY' },
+            payments: [
+              {
+                id: 'pay_second_299',
+                attributes: { status: 'paid', amount: 29900, amount_refunded: 0 },
+              },
+            ],
+          },
+        },
+      },
+    };
+    mockedAxios.get.mockResolvedValueOnce(paidSessionPayload as any);
+    await service.verifyPaymongoSession('cs_repurchase_1');
+
+    // Duplicate session verification, direct subscribe call, and webhook for the same purchase
+    mockedAxios.get.mockResolvedValueOnce(paidSessionPayload as any);
+    await service.verifyPaymongoSession('cs_repurchase_1');
+    await service.subscribe(501, { plan: SubscriptionPlanType.MONTHLY });
+    await service.handlePaymongoWebhook({
+      data: {
+        attributes: {
+          type: 'checkout_session.payment.paid',
+          data: paidSessionPayload.data.data,
+        },
+      },
+    });
+
+    const sub = await service.getCustomerSubscription(501);
+    expect(sub.subscriptionStatus).toBe('ACTIVE');
+    expect(sub.subscriptionTier).toBe('MONTHLY');
+    expect(sub.daysRemaining).toBe(30);
+  });
+
+  it('stacks remaining days once on MONTHLY -> YEARLY upgrade and ignores duplicate YEARLY callbacks', async () => {
+    // Customer has 10 days left on MONTHLY
+    customerRecord.subscriptionStatus = 'ACTIVE';
+    customerRecord.subscriptionTier = 'MONTHLY';
+    customerRecord.subscriptionEndDate = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000);
+
+    await service.subscribe(501, { plan: SubscriptionPlanType.YEARLY });
+    // Duplicate YEARLY activation right after must NOT add another 365 days
+    await service.subscribe(501, { plan: SubscriptionPlanType.YEARLY });
+
+    const sub = await service.getCustomerSubscription(501);
+    expect(sub.subscriptionTier).toBe('YEARLY');
+    expect(sub.daysRemaining).toBeGreaterThanOrEqual(374);
+    expect(sub.daysRemaining).toBeLessThanOrEqual(376);
   });
 });
 
