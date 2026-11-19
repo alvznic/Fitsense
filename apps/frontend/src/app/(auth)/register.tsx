@@ -42,6 +42,7 @@ export default function RegisterScreen() {
   const [legalModalTab, setLegalModalTab] = useState<LegalTab>('terms');
 
   const openLegalModal = (tab: LegalTab) => {
+    console.log('[Register] Opening legal modal tab:', tab);
     Haptics.selectionAsync().catch(() => {});
     setLegalModalTab(tab);
     setLegalModalVisible(true);
@@ -755,7 +756,7 @@ export default function RegisterScreen() {
               </View>
             </View>
 
-            {/* Terms and Conditions Checkbox */}
+            {/* Terms and Conditions Checkbox & Legal Links */}
             <View className="flex-row items-start mb-6 px-1">
               <TouchableOpacity
                 onPress={handleToggleAgreed}
@@ -770,25 +771,38 @@ export default function RegisterScreen() {
               >
                 {agreed && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
               </TouchableOpacity>
-              <Text className="text-zinc-400 text-xs flex-1 leading-5">
-                By creating an account, you agree to our{' '}
-                <Text
-                  onPress={() => openLegalModal('terms')}
-                  suppressHighlighting={false}
-                  className="text-[#EF4444] font-semibold underline"
-                >
-                  Terms of Service
-                </Text>{' '}
-                and{' '}
-                <Text
-                  onPress={() => openLegalModal('privacy')}
-                  suppressHighlighting={false}
-                  className="text-[#EF4444] font-semibold underline"
-                >
-                  Privacy Policy
+
+              <View className="flex-1">
+                <Text className="text-zinc-400 text-xs leading-5">
+                  By creating an account, you agree to our
                 </Text>
-                .
-              </Text>
+                <View className="flex-row items-center flex-wrap mt-0.5">
+                  <TouchableOpacity
+                    onPress={() => openLegalModal('terms')}
+                    activeOpacity={0.7}
+                    hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+                    accessibilityRole="link"
+                    accessibilityLabel="Open Terms of Service"
+                  >
+                    <Text className="text-[#EF4444] text-xs font-bold underline">
+                      Terms of Service
+                    </Text>
+                  </TouchableOpacity>
+                  <Text className="text-zinc-400 text-xs leading-5 mx-1">and</Text>
+                  <TouchableOpacity
+                    onPress={() => openLegalModal('privacy')}
+                    activeOpacity={0.7}
+                    hitSlop={{ top: 10, bottom: 10, left: 6, right: 6 }}
+                    accessibilityRole="link"
+                    accessibilityLabel="Open Privacy Policy"
+                  >
+                    <Text className="text-[#EF4444] text-xs font-bold underline">
+                      Privacy Policy
+                    </Text>
+                  </TouchableOpacity>
+                  <Text className="text-zinc-400 text-xs leading-5">.</Text>
+                </View>
+              </View>
             </View>
 
             {/* Primary Create Account Button */}

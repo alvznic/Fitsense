@@ -5,6 +5,9 @@ import {
   Text,
   TouchableOpacity,
   ScrollView,
+  Dimensions,
+  StyleSheet,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
@@ -58,6 +61,8 @@ export const LegalModal: React.FC<LegalModalProps> = ({
   };
 
   const doc: LegalDocument = activeTab === 'terms' ? TERMS_OF_SERVICE : PRIVACY_POLICY;
+  const screenHeight = Dimensions.get('window').height;
+  const modalHeight = Math.min(Math.round(screenHeight * 0.88), 750);
 
   return (
     <Modal
@@ -67,15 +72,17 @@ export const LegalModal: React.FC<LegalModalProps> = ({
       onRequestClose={handleClose}
       statusBarTranslucent
     >
-      <View className="flex-1 bg-black/85 justify-end">
+      <View style={styles.modalOverlay}>
+        {/* Full-screen backdrop tap handler */}
         <TouchableOpacity
-          className="flex-1"
+          style={StyleSheet.absoluteFill}
           activeOpacity={1}
           onPress={handleClose}
           accessibilityLabel="Dismiss modal backdrop"
         />
 
-        <View className="bg-[#121215] border-t border-zinc-800 rounded-t-[32px] h-[90%] max-h-[92%] flex flex-col shadow-2xl">
+        {/* Modal Bottom Sheet */}
+        <View style={[styles.modalSheet, { height: modalHeight }]}>
           {/* Top Sheet Drag Indicator */}
           <View className="items-center pt-3 pb-1">
             <View className="w-12 h-1.5 rounded-full bg-zinc-700/80" />
@@ -147,103 +154,101 @@ export const LegalModal: React.FC<LegalModalProps> = ({
 
           {/* Scrollable Document Content */}
           <ScrollView
-            className="flex-1 px-6"
-            contentContainerStyle={{ paddingBottom: 36 }}
+            style={{ flex: 1 }}
+            contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 36, paddingTop: 8 }}
             showsVerticalScrollIndicator={true}
           >
-            <View className="py-2">
-              {/* Context Summary */}
-              <Text className="text-zinc-400 text-xs leading-5 mb-4 font-normal">
-                {doc.summary}
-              </Text>
+            {/* Context Summary */}
+            <Text className="text-zinc-400 text-xs leading-5 mb-4 font-normal">
+              {doc.summary}
+            </Text>
 
-              {/* Document Banner Callout */}
-              {doc.callout && (
-                <View
-                  className={`rounded-2xl p-4 mb-6 flex-row items-start border ${
+            {/* Document Banner Callout */}
+            {doc.callout && (
+              <View
+                className={`rounded-2xl p-4 mb-6 flex-row items-start border ${
+                  doc.callout.type === 'warning'
+                    ? 'bg-amber-950/40 border-amber-600/40'
+                    : 'bg-emerald-950/40 border-emerald-600/40'
+                }`}
+              >
+                <Ionicons
+                  name={
                     doc.callout.type === 'warning'
-                      ? 'bg-amber-950/40 border-amber-600/40'
-                      : 'bg-emerald-950/40 border-emerald-600/40'
-                  }`}
-                >
-                  <Ionicons
-                    name={
+                      ? 'warning-outline'
+                      : 'shield-checkmark-outline'
+                  }
+                  size={22}
+                  color={doc.callout.type === 'warning' ? '#FBBF24' : '#34D399'}
+                  style={{ marginRight: 10, marginTop: 1 }}
+                />
+                <View className="flex-1">
+                  <Text
+                    className={`font-bold text-xs uppercase tracking-wider mb-1 ${
                       doc.callout.type === 'warning'
-                        ? 'warning-outline'
-                        : 'shield-checkmark-outline'
-                    }
-                    size={22}
-                    color={doc.callout.type === 'warning' ? '#FBBF24' : '#34D399'}
-                    style={{ marginRight: 10, marginTop: 1 }}
-                  />
-                  <View className="flex-1">
-                    <Text
-                      className={`font-bold text-xs uppercase tracking-wider mb-1 ${
-                        doc.callout.type === 'warning'
-                          ? 'text-amber-300'
-                          : 'text-emerald-300'
-                      }`}
-                    >
-                      {doc.callout.title}
-                    </Text>
-                    <Text
-                      className={`text-xs leading-5 ${
-                        doc.callout.type === 'warning'
-                          ? 'text-amber-100/90'
-                          : 'text-emerald-100/90'
-                      }`}
-                    >
-                      {doc.callout.message}
-                    </Text>
-                  </View>
-                </View>
-              )}
-
-              {/* Document Sections */}
-              {doc.sections.map((section) => (
-                <View key={section.id} className="mb-6">
-                  <Text className="text-white font-bold text-sm uppercase tracking-wider mb-2 text-zinc-100">
-                    {section.title}
+                        ? 'text-amber-300'
+                        : 'text-emerald-300'
+                    }`}
+                  >
+                    {doc.callout.title}
                   </Text>
-
-                  {section.paragraphs.map((p, idx) => (
-                    <Text
-                      key={`${section.id}-p-${idx}`}
-                      className="text-zinc-300 text-xs leading-5 mb-2 font-normal"
-                    >
-                      {p}
-                    </Text>
-                  ))}
-
-                  {section.bulletPoints && section.bulletPoints.length > 0 && (
-                    <View className="pl-2 space-y-2 mt-1">
-                      {section.bulletPoints.map((point, bIdx) => (
-                        <View
-                          key={`${section.id}-b-${bIdx}`}
-                          className="flex-row items-start mb-1.5"
-                        >
-                          <Text className="text-[#CC0000] text-sm leading-5 mr-2">
-                            •
-                          </Text>
-                          <Text className="text-zinc-300 text-xs leading-5 flex-1">
-                            {point}
-                          </Text>
-                        </View>
-                      ))}
-                    </View>
-                  )}
-                </View>
-              ))}
-
-              {/* Official Contact Footer */}
-              <View className="mt-4 p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800">
-                <Text className="text-zinc-400 text-xs">
-                  For formal legal notices or data inquiries, contact:{' '}
-                  <Text className="text-white font-semibold">
-                    {doc.contactEmail}
+                  <Text
+                    className={`text-xs leading-5 ${
+                      doc.callout.type === 'warning'
+                        ? 'text-amber-100/90'
+                        : 'text-emerald-100/90'
+                    }`}
+                  >
+                    {doc.callout.message}
                   </Text>
-                </Text>
+                </View>
               </View>
+            )}
+
+            {/* Document Sections */}
+            {doc.sections.map((section) => (
+              <View key={section.id} className="mb-6">
+                <Text className="text-white font-bold text-sm uppercase tracking-wider mb-2 text-zinc-100">
+                  {section.title}
+                </Text>
+
+                {section.paragraphs.map((p, idx) => (
+                  <Text
+                    key={`${section.id}-p-${idx}`}
+                    className="text-zinc-300 text-xs leading-5 mb-2 font-normal"
+                  >
+                    {p}
+                  </Text>
+                ))}
+
+                {section.bulletPoints && section.bulletPoints.length > 0 && (
+                  <View className="pl-2 space-y-2 mt-1">
+                    {section.bulletPoints.map((point, bIdx) => (
+                      <View
+                        key={`${section.id}-b-${bIdx}`}
+                        className="flex-row items-start mb-1.5"
+                      >
+                        <Text className="text-[#CC0000] text-sm leading-5 mr-2">
+                          •
+                        </Text>
+                        <Text className="text-zinc-300 text-xs leading-5 flex-1">
+                          {point}
+                        </Text>
+                      </View>
+                    ))}
+                  </View>
+                )}
+              </View>
+            ))}
+
+            {/* Official Contact Footer */}
+            <View className="mt-4 p-4 rounded-2xl bg-zinc-900/60 border border-zinc-800">
+              <Text className="text-zinc-400 text-xs">
+                For formal legal notices or data inquiries, contact:{' '}
+                <Text className="text-white font-semibold">
+                  {doc.contactEmail}
+                </Text>
+              </Text>
             </View>
           </ScrollView>
 
@@ -292,3 +297,22 @@ export const LegalModal: React.FC<LegalModalProps> = ({
     </Modal>
   );
 };
+
+const styles = StyleSheet.create({
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    justifyContent: 'flex-end',
+  },
+  modalSheet: {
+    width: '100%',
+    backgroundColor: '#121215',
+    borderTopLeftRadius: 32,
+    borderTopRightRadius: 32,
+    borderTopWidth: 1,
+    borderColor: '#27272A',
+    overflow: 'hidden',
+    display: 'flex',
+    flexDirection: 'column',
+  },
+});

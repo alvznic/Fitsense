@@ -107,3 +107,4 @@ We reserve the right to amend these Terms at any time. When modifications occur,
 For questions, feedback, or legal notices concerning these Terms of Service, contact our team:
 - **Email:** [support@fitsense.app](mailto:support@fitsense.app)
 - **Legal Inquiries:** [legal@fitsense.app](mailto:legal@fitsense.app)
+

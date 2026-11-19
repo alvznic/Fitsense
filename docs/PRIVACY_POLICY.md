@@ -93,3 +93,4 @@ We may update this Privacy Policy periodically to reflect enhancements to our AI
 For any questions, clarifications, or requests regarding this Privacy Policy or your personal information, reach out to our data privacy team:
 - **Data Protection Officer:** [privacy@fitsense.app](mailto:privacy@fitsense.app)
 - **General Support:** [support@fitsense.app](mailto:support@fitsense.app)
+

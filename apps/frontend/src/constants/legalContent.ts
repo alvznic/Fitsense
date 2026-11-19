@@ -284,3 +284,4 @@ export const PRIVACY_POLICY: LegalDocument = {
   ],
   contactEmail: 'privacy@fitsense.app',
 };
+

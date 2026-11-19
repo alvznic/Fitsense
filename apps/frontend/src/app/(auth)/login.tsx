@@ -21,6 +21,7 @@ import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-si
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
+import { LegalModal, LegalTab } from '../../components/ui/LegalModal';
 
 export default function LoginScreen() {
   const router = useRouter();
@@ -31,6 +32,17 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // Legal Modal State
+  const [legalModalVisible, setLegalModalVisible] = useState(false);
+  const [legalModalTab, setLegalModalTab] = useState<LegalTab>('terms');
+
+  const openLegalModal = (tab: LegalTab) => {
+    console.log('[Login] Opening legal modal tab:', tab);
+    Haptics.selectionAsync().catch(() => {});
+    setLegalModalTab(tab);
+    setLegalModalVisible(true);
+  };
 
   // Keyboard & Field Auto-Scroll State
   const scrollViewRef = useRef<ScrollView>(null);
@@ -389,8 +401,45 @@ export default function LoginScreen() {
               Continue with Google
             </Text>
           </TouchableOpacity>
+
+          {/* Legal Terms & Privacy Notice */}
+          <View className="flex-row items-center justify-center flex-wrap mt-6 mb-2 px-4">
+            <Text className="text-zinc-500 text-[11px] text-center">
+              By continuing, you agree to FitSense's{' '}
+            </Text>
+            <TouchableOpacity
+              onPress={() => openLegalModal('terms')}
+              hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+              accessibilityRole="link"
+              accessibilityLabel="Open Terms of Service"
+            >
+              <Text className="text-zinc-400 text-[11px] font-semibold underline">
+                Terms of Service
+              </Text>
+            </TouchableOpacity>
+            <Text className="text-zinc-500 text-[11px]"> and </Text>
+            <TouchableOpacity
+              onPress={() => openLegalModal('privacy')}
+              hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+              accessibilityRole="link"
+              accessibilityLabel="Open Privacy Policy"
+            >
+              <Text className="text-zinc-400 text-[11px] font-semibold underline">
+                Privacy Policy
+              </Text>
+            </TouchableOpacity>
+            <Text className="text-zinc-500 text-[11px]">.</Text>
+          </View>
         </ScrollView>
       </TouchableWithoutFeedback>
+
+      {/* Terms of Service & Privacy Policy Modal */}
+      <LegalModal
+        visible={legalModalVisible}
+        initialTab={legalModalTab}
+        onClose={() => setLegalModalVisible(false)}
+        showAcceptButton={false}
+      />
     </KeyboardAvoidingView>
   );
 }
