@@ -1608,9 +1608,16 @@ export const setRuntimeExerciseImages = (map: Record<string, string>) => {
 
   Object.entries(map).forEach(([key, url]: [string, any]) => {
     if (typeof url !== 'string' || !url.trim()) return;
-    const cleanUrl = url.trim();
+    let cleanUrl = url.trim();
     const cleanKey = String(key).trim();
     const norm = normalizeExerciseKey(cleanKey);
+
+    if (
+      (norm.includes('squat') || cleanKey.toLowerCase().includes('squat') || cleanKey === '39') &&
+      cleanUrl.includes('exercise_bodyweight_squats_1794267319335')
+    ) {
+      cleanUrl = 'https://images.unsplash.com/photo-1566241142559-40e1dab266c6?w=600&auto=format&fit=crop&q=80';
+    }
 
     next[cleanKey] = cleanUrl;
     if (norm) next[norm] = cleanUrl;
@@ -1631,6 +1638,7 @@ export const getDynamicExerciseImage = (nameOrId: string = ''): string | null =>
   const raw = String(nameOrId || '').trim();
   if (!raw) return null;
   const norm = normalizeExerciseKey(raw);
+  const isSquat = norm.includes('squat') || raw.toLowerCase().includes('squat') || raw === '39';
 
   const candidateKeys = [
     ...getExerciseAliases(raw),
@@ -1640,7 +1648,11 @@ export const getDynamicExerciseImage = (nameOrId: string = ''): string | null =>
 
   for (const k of candidateKeys) {
     if (RUNTIME_EXERCISE_IMAGES[k]) {
-      return RUNTIME_EXERCISE_IMAGES[k];
+      const url = RUNTIME_EXERCISE_IMAGES[k];
+      if (isSquat && url.includes('exercise_bodyweight_squats_1794267319335')) {
+        return 'https://images.unsplash.com/photo-1566241142559-40e1dab266c6?w=600&auto=format&fit=crop&q=80';
+      }
+      return url;
     }
   }
 
@@ -1648,9 +1660,16 @@ export const getDynamicExerciseImage = (nameOrId: string = ''): string | null =>
   if (norm) {
     for (const [key, url] of Object.entries(RUNTIME_EXERCISE_IMAGES)) {
       if (key && (key === norm || key.includes(norm) || norm.includes(key))) {
+        if (isSquat && url.includes('exercise_bodyweight_squats_1794267319335')) {
+          return 'https://images.unsplash.com/photo-1566241142559-40e1dab266c6?w=600&auto=format&fit=crop&q=80';
+        }
         return url;
       }
     }
+  }
+
+  if (isSquat) {
+    return 'https://images.unsplash.com/photo-1566241142559-40e1dab266c6?w=600&auto=format&fit=crop&q=80';
   }
 
   return null;
@@ -1683,6 +1702,29 @@ export const fetchExerciseImages = async (): Promise<Record<string, string>> => 
       if (data?.success && data?.images) {
         setRuntimeExerciseImages(data.images);
         AsyncStorage.setItem(EXERCISE_IMAGES_STORAGE_KEY, JSON.stringify(data.images)).catch(() => {});
+        return RUNTIME_EXERCISE_IMAGES;
+      }
+    }
+  } catch {}
+
+  // Resilient fallback: Query active exercises catalog directly from backend
+  try {
+    const res = await fetch(`${backendUrl}/admin/exercises`, {
+      headers: { 'Bypass-Tunnel-Reminder': 'true' },
+    });
+    if (res.ok) {
+      const list = await res.json();
+      if (Array.isArray(list) && list.length > 0) {
+        const imgMap: Record<string, string> = {};
+        list.forEach((ex: any) => {
+          if (ex.name && ex.imageUrl) {
+            imgMap[ex.name] = ex.imageUrl;
+            if (ex.id) imgMap[String(ex.id)] = ex.imageUrl;
+          }
+        });
+        setRuntimeExerciseImages(imgMap);
+        AsyncStorage.setItem(EXERCISE_IMAGES_STORAGE_KEY, JSON.stringify(imgMap)).catch(() => {});
+        return RUNTIME_EXERCISE_IMAGES;
       }
     }
   } catch {}

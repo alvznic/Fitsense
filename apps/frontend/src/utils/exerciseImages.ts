@@ -33,8 +33,8 @@ const EXERCISE_IMAGES: Record<string, string> = {
   'tricep extensions': '1581009146145-b5ef050c2e1e',
   'triceps extensions': '1581009146145-b5ef050c2e1e',
   'dumbbell rows': '1541534741688-6078c6bfb5c5',
-  'dumbbell goblet squats': '1534438327276-14e5300c3a48',
-  'goblet squats': '1534438327276-14e5300c3a48',
+  'dumbbell goblet squats': '1566241142559-40e1dab266c6',
+  'goblet squats': '1566241142559-40e1dab266c6',
   'dumbbell forward lunges': '1583454110551-21f2fa2afe61',
   'dumbbell reverse lunges': '1583454110551-21f2fa2afe61',
   'dumbbell walking lunges': '1583454110551-21f2fa2afe61',
@@ -44,7 +44,7 @@ const EXERCISE_IMAGES: Record<string, string> = {
   'dumbbell calf raises': '1536922246292-22a483d20f17',
 
   // Kettlebell
-  'goblet squats kettlebell': '1534438327276-14e5300c3a48',
+  'goblet squats kettlebell': '1566241142559-40e1dab266c6',
   'kettlebell swings': '1518611012118-696072aa579a',
   'kettlebell forward lunges': '1583454110551-21f2fa2afe61',
   'kettlebell reverse lunges': '1583454110551-21f2fa2afe61',
@@ -57,8 +57,8 @@ const EXERCISE_IMAGES: Record<string, string> = {
   'barbell bench press': '1574680096145-d05b474e2155',
   'barbell overhead press': '1571019613454-1cb2f99b2d8b',
   'barbell bent-over row': '1541534741688-6078c6bfb5c5',
-  'barbell back squat': '1534438327276-14e5300c3a48',
-  'barbell back squats': '1534438327276-14e5300c3a48',
+  'barbell back squat': '1566241142559-40e1dab266c6',
+  'barbell back squats': '1566241142559-40e1dab266c6',
   'squats': '1566241142559-40e1dab266c6',
   'barbell deadlift': '1541534741688-6078c6bfb5c5',
   'barbell romanian deadlift': '1541534741688-6078c6bfb5c5',
@@ -136,7 +136,10 @@ export const getExerciseImage = (title: string, index?: number): string => {
   if (t.includes('row') || t.includes('pull') || t.includes('deadlift') || t.includes('back')) {
     return 'https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?q=80&w=600&auto=format&fit=crop';
   }
-  if (t.includes('squat') || t.includes('lunge') || t.includes('glute') || t.includes('leg') || t.includes('quad')) {
+  if (t.includes('squat')) {
+    return 'https://images.unsplash.com/photo-1566241142559-40e1dab266c6?q=80&w=600&auto=format&fit=crop';
+  }
+  if (t.includes('lunge') || t.includes('glute') || t.includes('leg') || t.includes('quad')) {
     return 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=600&auto=format&fit=crop';
   }
   if (t.includes('plank') || t.includes('crunch') || t.includes('core') || t.includes('ab')) {
@@ -162,7 +165,10 @@ export const getWorkoutImage = (title: string, index?: number): string => {
   if (t.includes('upper body') || t.includes('arm') || t.includes('bicep') || t.includes('curl')) {
     return 'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?q=80&w=600&auto=format&fit=crop';
   }
-  if (t.includes('lower body') || t.includes('leg') || t.includes('squat') || t.includes('quad')) {
+  if (t.includes('squat')) {
+    return 'https://images.unsplash.com/photo-1566241142559-40e1dab266c6?q=80&w=600&auto=format&fit=crop';
+  }
+  if (t.includes('lower body') || t.includes('leg') || t.includes('quad')) {
     return 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=600&auto=format&fit=crop';
   }
   if (t.includes('chest') || t.includes('push') || t.includes('blitz')) {

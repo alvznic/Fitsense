@@ -420,6 +420,17 @@ export class AdminController {
         }
         if (data.exerciseImages && typeof data.exerciseImages === 'object') {
           AdminController.exerciseImages = data.exerciseImages;
+          // Scrub mislabeled plank image from any squat key
+          for (const key of Object.keys(AdminController.exerciseImages)) {
+            const kn = key.toLowerCase();
+            if (
+              (kn.includes('squat') || kn === '39') &&
+              AdminController.exerciseImages[key]?.includes('exercise_bodyweight_squats_1794267319335')
+            ) {
+              AdminController.exerciseImages[key] =
+                'https://images.unsplash.com/photo-1566241142559-40e1dab266c6?w=600&auto=format&fit=crop&q=80';
+            }
+          }
         }
         if (data.referenceVideos && typeof data.referenceVideos === 'object') {
           AdminController.referenceVideos = data.referenceVideos;
@@ -2026,11 +2037,17 @@ export class AdminController {
         const meta = defaultMetaMap.get(key);
         const resolvedId = dbEx.id;
 
-        const imageUrl =
+        let imageUrl =
           AdminController.exerciseImages[key] ||
           AdminController.exerciseImages[String(resolvedId)] ||
           dbEx.imageUrl ||
           meta?.imageUrl;
+        if (
+          (key.includes('squat') || String(resolvedId) === '39' || canonicalName.toLowerCase().includes('squat')) &&
+          imageUrl?.includes('exercise_bodyweight_squats_1794267319335')
+        ) {
+          imageUrl = 'https://images.unsplash.com/photo-1566241142559-40e1dab266c6?w=600&auto=format&fit=crop&q=80';
+        }
         const refVideo =
           AdminController.referenceVideos[key] ||
           AdminController.referenceVideos[String(resolvedId)] ||

@@ -12,7 +12,9 @@ const EXERCISE_IMAGES: Record<string, string> = {
   'pike push-ups': '1571019614242-c5c5dee9f50b',
   'bodyweight triceps dips': '1598971484544-577cfa90a1dc',
   'dips': '1598971484544-577cfa90a1dc',
-  'bodyweight squats': '1534438327276-14e5300c3a48',
+  'bodyweight squats': '1566241142559-40e1dab266c6',
+  'squats': '1566241142559-40e1dab266c6',
+  'squat': '1566241142559-40e1dab266c6',
   'bodyweight bulgarian split squats': '1583454110551-21f2fa2afe61',
   'bodyweight forward lunges': '1583454110551-21f2fa2afe61',
   'forward lunges': '1583454110551-21f2fa2afe61',
@@ -108,9 +110,10 @@ const getExerciseImage = (title: string): string => {
   }
 
   // Fallback keyword logic for generated variations
+  if (t.includes('squat')) return 'https://images.unsplash.com/photo-1566241142559-40e1dab266c6?q=80&w=600&auto=format&fit=crop';
   if (t.includes('push-up') || t.includes('dip') || t.includes('press')) return 'https://images.unsplash.com/photo-1598971639058-fab3c3109a00?q=80&w=600&auto=format&fit=crop';
   if (t.includes('row') || t.includes('pull') || t.includes('deadlift')) return 'https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?q=80&w=600&auto=format&fit=crop';
-  if (t.includes('squat') || t.includes('lunge') || t.includes('glute') || t.includes('leg')) return 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=600&auto=format&fit=crop';
+  if (t.includes('lunge') || t.includes('glute') || t.includes('leg')) return 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=600&auto=format&fit=crop';
   if (t.includes('curl') || t.includes('tricep') || t.includes('extension')) return 'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?q=80&w=600&auto=format&fit=crop';
   if (t.includes('plank') || t.includes('crunch') || t.includes('core')) return 'https://images.unsplash.com/photo-1571019614242-c5c5dee9f50b?q=80&w=600&auto=format&fit=crop';
   if (t.includes('jump') || t.includes('cardio')) return 'https://images.unsplash.com/photo-1552674605-152f90786815?q=80&w=600&auto=format&fit=crop';

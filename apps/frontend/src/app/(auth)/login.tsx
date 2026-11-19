@@ -1,5 +1,19 @@
-import { View, Text, TouchableOpacity, Alert, ActivityIndicator, ImageBackground, Image, TextInput, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  Alert,
+  ActivityIndicator,
+  ImageBackground,
+  Image,
+  TextInput,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  Keyboard,
+  TouchableWithoutFeedback,
+} from 'react-native';
 import { useRouter } from 'expo-router';
 import { api } from '../../services/api';
 import { persistAuthenticatedSession } from '../../services/auth';
@@ -10,28 +24,79 @@ import { Ionicons } from '@expo/vector-icons';
 export default function LoginScreen() {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
-  
-  // Local Auth State
-  const [isRegistering, setIsRegistering] = useState(false);
+
+  // Form State
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
-  const handleLocalAuth = async () => {
-    if (!email || !password || (isRegistering && (!firstName || !lastName))) {
-      Alert.alert('Error', 'Please fill in all fields.');
+  // Keyboard & Field Auto-Scroll State
+  const scrollViewRef = useRef<ScrollView>(null);
+  const cardOffsetY = useRef<number>(0);
+  const inputOffsets = useRef<Record<string, number>>({});
+  const [focusedField, setFocusedField] = useState<string | null>(null);
+  const focusedFieldRef = useRef<string | null>(null);
+  focusedFieldRef.current = focusedField;
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  useEffect(() => {
+    const showSub = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
+      (e) => {
+        const kh = e.endCoordinates.height;
+        setKeyboardHeight(kh);
+        const current = focusedFieldRef.current;
+        if (current && typeof inputOffsets.current[current] === 'number') {
+          setTimeout(() => {
+            scrollViewRef.current?.scrollTo({
+              y: Math.max(0, inputOffsets.current[current] - 30),
+              animated: true,
+            });
+          }, 60);
+        }
+      }
+    );
+
+    const hideSub = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
+      () => {
+        setKeyboardHeight(0);
+      }
+    );
+
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  const handleFieldFocus = (fieldKey: string) => {
+    setFocusedField(fieldKey);
+    const targetY = inputOffsets.current[fieldKey];
+    if (typeof targetY === 'number') {
+      setTimeout(() => {
+        scrollViewRef.current?.scrollTo({
+          y: Math.max(0, targetY - 30),
+          animated: true,
+        });
+      }, 60);
+    }
+  };
+
+  const handleLogin = async () => {
+    if (!email || !password) {
+      Alert.alert('Missing Fields', 'Please enter both your email address and password.');
       return;
     }
 
     try {
       setIsLoading(true);
-      const endpoint = isRegistering ? '/auth/register' : '/auth/login';
-      const payload = isRegistering 
-        ? { email, password, firstName, lastName }
-        : { email, password };
+      Keyboard.dismiss();
 
-      const response = await api.post(endpoint, payload);
+      const response = await api.post('/auth/login', {
+        email: email.trim().toLowerCase(),
+        password,
+      });
 
       await persistAuthenticatedSession(response.data);
 
@@ -42,7 +107,8 @@ export default function LoginScreen() {
       }
     } catch (error: any) {
       console.error('Local Auth error:', error);
-      const errorMessage = error.response?.data?.message || 'Authentication failed. Please try again.';
+      const errorMessage =
+        error.response?.data?.message || 'Authentication failed. Please verify your credentials and try again.';
       Alert.alert('Login Failed', Array.isArray(errorMessage) ? errorMessage.join('\n') : errorMessage);
     } finally {
       setIsLoading(false);
@@ -52,19 +118,20 @@ export default function LoginScreen() {
   const handleGoogleLogin = async () => {
     try {
       setIsLoading(true);
+      Keyboard.dismiss();
       await GoogleSignin.hasPlayServices();
 
       const isSignedIn = GoogleSignin.hasPreviousSignIn();
       if (isSignedIn) {
         try {
           await GoogleSignin.signOut();
-        } catch (e) { }
+        } catch {}
       }
 
       const userInfo = await GoogleSignin.signIn();
       const idToken = userInfo.data?.idToken || (userInfo as any)?.idToken;
 
-      if (!idToken) throw new Error('No ID token found');
+      if (!idToken) throw new Error('No Google ID token received.');
 
       const response = await api.post('/auth/google', { idToken, intent: 'login' });
 
@@ -94,142 +161,216 @@ export default function LoginScreen() {
   };
 
   return (
-    <KeyboardAvoidingView 
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'} 
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       className="flex-1 bg-black"
     >
-      {/* Full Screen Background Image */}
+      {/* Athletic Background Image */}
       <ImageBackground
-        source={{ uri: 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?q=80&w=1000&auto=format&fit=crop' }}
+        source={{
+          uri: 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?q=80&w=1000&auto=format&fit=crop',
+        }}
         className="absolute w-full h-full"
         resizeMode="cover"
       >
-        {/* Dark Gradient Overlay */}
         <LinearGradient
-          colors={['transparent', 'rgba(0,0,0,0.6)', 'rgba(10,10,10,1)', 'rgba(10,10,10,1)']}
-          locations={[0, 0.4, 0.65, 1]}
+          colors={['rgba(0,0,0,0.45)', 'rgba(10,10,10,0.75)', 'rgba(10,10,10,0.95)', '#0A0A0A']}
+          locations={[0, 0.35, 0.65, 1]}
           className="absolute w-full h-full"
         />
       </ImageBackground>
 
-      <ScrollView contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false}>
-        <View className="flex-1 px-8 pt-16 pb-10 justify-between">
-          
-          {/* Top Centered Logo Pill */}
-          <View className="items-center mt-4">
-            <View className="bg-white/95 px-5 py-2 rounded-full shadow-lg border border-white/20 flex-row items-center">
+      <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
+        <ScrollView
+          ref={scrollViewRef}
+          contentContainerStyle={{
+            flexGrow: 1,
+            paddingBottom: keyboardHeight > 0 ? keyboardHeight + 80 : 40,
+          }}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          className="px-6 pt-14"
+        >
+          {/* Top Branding Header */}
+          <View className="items-center mb-6">
+            <View className="bg-white/95 px-5 py-2.5 rounded-full shadow-xl border border-white/20 flex-row items-center">
               <Image
                 source={require('../../../assets/images/logo-fitsense.png')}
-                className="w-40 h-10"
+                className="w-36 h-9"
                 resizeMode="contain"
               />
             </View>
           </View>
 
-          {/* Bottom Content Area */}
-          <View className="w-full mt-auto">
+          {/* Hero Typography */}
+          <View className="mb-6">
+            <Text className="font-black text-white tracking-tighter uppercase text-[36px] leading-[38px]">
+              MOVE SMARTER.
+            </Text>
+            <Text className="font-black text-[#CC0000] tracking-tighter uppercase text-[36px] leading-[38px]">
+              TRAIN BETTER.
+            </Text>
+            <Text className="text-zinc-400 text-sm mt-2 font-medium">
+              Sign in to continue your personalized AI workout training.
+            </Text>
+          </View>
 
-            {/* Bold Header Typography */}
-            <View className="mb-6">
-              <Text className="font-black text-white tracking-tighter uppercase text-[40px] leading-[40px]">
-                MOVE SMARTER.
+          {/* Glassmorphic Form Card */}
+          <View
+            onLayout={(e) => {
+              cardOffsetY.current = e.nativeEvent.layout.y;
+            }}
+            className="bg-zinc-900/85 p-5 sm:p-6 rounded-3xl border border-white/10 shadow-2xl mb-6 backdrop-blur-md"
+          >
+            {/* Email Field */}
+            <View
+              onLayout={(e) => {
+                inputOffsets.current['email'] = cardOffsetY.current + e.nativeEvent.layout.y;
+              }}
+              className="mb-4"
+            >
+              <Text className="text-zinc-300 font-semibold text-xs mb-1.5 ml-1">
+                Email Address
               </Text>
-              <Text className="font-black text-[#CC0000] tracking-tighter uppercase text-[40px] leading-[40px]">
-                TRAIN BETTER.
-              </Text>
+              <View
+                className={`flex-row items-center px-4 py-3.5 rounded-2xl bg-black/60 border ${
+                  focusedField === 'email' ? 'border-[#CC0000] bg-black/80' : 'border-white/10'
+                }`}
+              >
+                <Ionicons
+                  name="mail-outline"
+                  size={19}
+                  color={focusedField === 'email' ? '#CC0000' : '#9CA3AF'}
+                  style={{ marginRight: 10 }}
+                />
+                <TextInput
+                  placeholder="name@example.com"
+                  placeholderTextColor="#6B7280"
+                  value={email}
+                  onChangeText={setEmail}
+                  onFocus={() => handleFieldFocus('email')}
+                  onBlur={() => setFocusedField(null)}
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  className="flex-1 text-white text-base font-medium py-0"
+                />
+              </View>
             </View>
 
-            {/* Input Form */}
-            <View className="bg-white/10 p-5 rounded-3xl border border-white/10 mb-6">
-              {isRegistering && (
-                <View className="flex-row justify-between mb-3">
-                  <TextInput
-                    placeholder="First Name"
-                    placeholderTextColor="#9ca3af"
-                    value={firstName}
-                    onChangeText={setFirstName}
-                    className="bg-black/50 text-white flex-1 mr-2 rounded-xl px-4 py-3 font-semibold"
-                  />
-                  <TextInput
-                    placeholder="Last Name"
-                    placeholderTextColor="#9ca3af"
-                    value={lastName}
-                    onChangeText={setLastName}
-                    className="bg-black/50 text-white flex-1 ml-2 rounded-xl px-4 py-3 font-semibold"
-                  />
-                </View>
-              )}
+            {/* Password Field */}
+            <View
+              onLayout={(e) => {
+                inputOffsets.current['password'] = cardOffsetY.current + e.nativeEvent.layout.y;
+              }}
+              className="mb-5"
+            >
+              <View className="flex-row items-center justify-between mb-1.5 ml-1">
+                <Text className="text-zinc-300 font-semibold text-xs">Password</Text>
+                <TouchableOpacity
+                  onPress={() =>
+                    Alert.alert(
+                      'Reset Password',
+                      'Please contact your administrator or check your registered email for password recovery instructions.'
+                    )
+                  }
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                >
+                  <Text className="text-zinc-400 text-xs font-semibold">Forgot Password?</Text>
+                </TouchableOpacity>
+              </View>
 
-              <TextInput
-                placeholder="Email Address"
-                placeholderTextColor="#9ca3af"
-                value={email}
-                onChangeText={setEmail}
-                keyboardType="email-address"
-                autoCapitalize="none"
-                className="bg-black/50 text-white rounded-xl px-4 py-3 font-semibold mb-3"
-              />
-
-              <TextInput
-                placeholder="Password"
-                placeholderTextColor="#9ca3af"
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry
-                className="bg-black/50 text-white rounded-xl px-4 py-3 font-semibold mb-5"
-              />
-
-              <TouchableOpacity
-                onPress={handleLocalAuth}
-                disabled={isLoading}
-                activeOpacity={0.8}
-                className="bg-[#CC0000] rounded-xl flex-row items-center justify-center py-4 shadow-lg"
+              <View
+                className={`flex-row items-center px-4 py-3.5 rounded-2xl bg-black/60 border ${
+                  focusedField === 'password' ? 'border-[#CC0000] bg-black/80' : 'border-white/10'
+                }`}
               >
-                {isLoading ? (
-                  <ActivityIndicator color="#ffffff" />
-                ) : (
-                  <Text className="text-white font-extrabold text-[15px] tracking-wide">
-                    {isRegistering ? 'CREATE ACCOUNT' : 'SIGN IN'}
-                  </Text>
-                )}
-              </TouchableOpacity>
-
-              <View className="flex-row justify-center items-center mt-4">
-                <Text className="text-gray-400 text-xs font-semibold mr-1">
-                  {isRegistering ? 'Already have an account?' : "Don't have an account?"}
-                </Text>
-                <TouchableOpacity onPress={() => setIsRegistering(!isRegistering)}>
-                  <Text className="text-white text-xs font-bold underline">
-                    {isRegistering ? 'Log in' : 'Sign up'}
-                  </Text>
+                <Ionicons
+                  name="lock-closed-outline"
+                  size={19}
+                  color={focusedField === 'password' ? '#CC0000' : '#9CA3AF'}
+                  style={{ marginRight: 10 }}
+                />
+                <TextInput
+                  placeholder="Enter your password"
+                  placeholderTextColor="#6B7280"
+                  value={password}
+                  onChangeText={setPassword}
+                  onFocus={() => handleFieldFocus('password')}
+                  onBlur={() => setFocusedField(null)}
+                  secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                  className="flex-1 text-white text-base font-medium py-0"
+                />
+                <TouchableOpacity
+                  onPress={() => setShowPassword(!showPassword)}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  className="p-1"
+                >
+                  <Ionicons
+                    name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                    size={20}
+                    color="#9CA3AF"
+                  />
                 </TouchableOpacity>
               </View>
             </View>
 
-            {/* Divider */}
-            <View className="flex-row items-center mb-6">
-              <View className="flex-1 h-[1px] bg-gray-800" />
-              <Text className="text-gray-500 text-[10px] font-bold tracking-widest px-4">OR CONTINUE WITH</Text>
-              <View className="flex-1 h-[1px] bg-gray-800" />
-            </View>
-
-            {/* Google Button */}
+            {/* Primary Sign In Button */}
             <TouchableOpacity
-              onPress={handleGoogleLogin}
+              onPress={handleLogin}
               disabled={isLoading}
-              activeOpacity={0.8}
-              className="bg-white rounded-2xl flex-row items-center justify-center py-3 w-full shadow-lg"
+              activeOpacity={0.85}
+              className="bg-[#CC0000] rounded-2xl flex-row items-center justify-center py-4 shadow-lg shadow-red-950/60"
             >
-              <Ionicons name="logo-google" size={20} color="#000000" />
-              <Text className="text-black font-extrabold text-[14px] ml-2 tracking-wide">
-                Google
-              </Text>
+              {isLoading ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text className="text-white font-extrabold text-[15px] tracking-wider uppercase">
+                  Sign In
+                </Text>
+              )}
             </TouchableOpacity>
 
+            {/* Switch to Register Screen */}
+            <View className="flex-row justify-center items-center mt-5">
+              <Text className="text-zinc-400 text-xs font-medium mr-1.5">
+                Don't have an account?
+              </Text>
+              <TouchableOpacity
+                onPress={() => router.push('/(auth)/register')}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Text className="text-[#EF4444] text-xs font-bold underline">
+                  Create Account
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
-        </View>
-      </ScrollView>
+
+          {/* Divider */}
+          <View className="flex-row items-center mb-5 px-2">
+            <View className="flex-1 h-[1px] bg-zinc-800" />
+            <Text className="text-zinc-500 text-[10px] font-bold tracking-widest px-4 uppercase">
+              Or Continue With
+            </Text>
+            <View className="flex-1 h-[1px] bg-zinc-800" />
+          </View>
+
+          {/* Google Sign In Button */}
+          <TouchableOpacity
+            onPress={handleGoogleLogin}
+            disabled={isLoading}
+            activeOpacity={0.85}
+            className="bg-white rounded-2xl flex-row items-center justify-center py-3.5 w-full shadow-lg border border-zinc-200"
+          >
+            <Ionicons name="logo-google" size={19} color="#000000" />
+            <Text className="text-black font-extrabold text-[14px] ml-2 tracking-wide">
+              Continue with Google
+            </Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </TouchableWithoutFeedback>
     </KeyboardAvoidingView>
   );
 }
-

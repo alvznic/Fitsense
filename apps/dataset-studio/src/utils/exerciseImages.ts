@@ -223,11 +223,15 @@ export const getStoredExerciseImages = (): Record<string, string> => {
     const raw = localStorage.getItem(STORAGE_KEY);
     const parsed: Record<string, string> = raw ? JSON.parse(raw) : {};
 
-    // Sanitize any accidentally corrupted plank image on bodyweight squats
-    const squatKeys = ['39', 'bodyweight_squats', 'bodyweightsquats', 'squats', 'squat', 'Bodyweight Squats'];
+    // Sanitize any accidentally corrupted plank image on bodyweight squats across all stored keys
     let modified = false;
-    for (const k of squatKeys) {
-      if (parsed[k] && parsed[k].includes('exercise_bodyweight_squats_1794267319335')) {
+    for (const k of Object.keys(parsed)) {
+      const kNorm = normalizeExerciseKey(k);
+      if (
+        (kNorm.includes('squat') || k === '39') &&
+        parsed[k] &&
+        parsed[k].includes('exercise_bodyweight_squats_1794267319335')
+      ) {
         parsed[k] = DEFAULT_EXERCISE_IMAGES['bodyweight_squats'];
         modified = true;
       }
@@ -235,7 +239,7 @@ export const getStoredExerciseImages = (): Record<string, string> => {
     if (modified) {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
-      } catch {}
+      } catch { }
     }
     return parsed;
   } catch {
@@ -300,24 +304,36 @@ export const getExerciseImageUrl = (
 ): string => {
   if (!exercise) return FALLBACK_EXERCISE_IMAGE;
 
-  // 1. Direct imageUrl property if already present on exercise object
-  if (typeof exercise === 'object' && exercise.imageUrl && exercise.imageUrl.trim()) {
-    return exercise.imageUrl.trim();
-  }
-
   const name = typeof exercise === 'object' ? exercise.name || String(exercise.id || '') : String(exercise);
   const idStr = typeof exercise === 'object' && exercise.id ? String(exercise.id) : '';
+  const norm = normalizeExerciseKey(name || idStr);
+  const slug = getCanonicalExerciseSlug(name || idStr);
+  const isSquat = norm.includes('squat') || slug.includes('squat') || idStr === '39';
+
+  // 1. Direct imageUrl property if already present on exercise object
+  if (typeof exercise === 'object' && exercise.imageUrl && exercise.imageUrl.trim()) {
+    const rawUrl = exercise.imageUrl.trim();
+    // Protect squats against accidental plank asset
+    if (isSquat && rawUrl.includes('exercise_bodyweight_squats_1794267319335')) {
+      return DEFAULT_EXERCISE_IMAGES['bodyweight_squats'];
+    }
+    return rawUrl;
+  }
 
   // 2. Check localStorage custom user uploads with exact lookups (ID, name, normalized key, slug)
   const stored = getStoredExerciseImages();
-  if (idStr && stored[idStr]) return stored[idStr];
-  if (name && stored[name]) return stored[name];
+  let candidate =
+    (idStr && stored[idStr]) ||
+    (name && stored[name]) ||
+    (norm && stored[norm]) ||
+    (slug && stored[slug]);
 
-  const norm = normalizeExerciseKey(name || idStr);
-  if (norm && stored[norm]) return stored[norm];
-
-  const slug = getCanonicalExerciseSlug(name || idStr);
-  if (slug && stored[slug]) return stored[slug];
+  if (candidate) {
+    if (isSquat && candidate.includes('exercise_bodyweight_squats_1794267319335')) {
+      return DEFAULT_EXERCISE_IMAGES['bodyweight_squats'];
+    }
+    return candidate;
+  }
 
   // 3. Check curated default images map by exact slug or exact normalized key
   if (slug && DEFAULT_EXERCISE_IMAGES[slug]) {

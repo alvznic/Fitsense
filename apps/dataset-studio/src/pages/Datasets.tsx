@@ -32,7 +32,7 @@ import {
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import { StatCard } from '../components/StatCard';
-import { getExerciseImageUrl } from '../utils/exerciseImages';
+import { getExerciseImageUrl, DEFAULT_EXERCISE_IMAGES } from '../utils/exerciseImages';
 
 const BACKEND_URL = import.meta.env.VITE_API_URL || 'https://fit-sense-mobile-app-vsvn.onrender.com';
 const AI_ENGINE_URL = import.meta.env.VITE_AI_ENGINE_URL || 'https://fit-sense-mobile-app.onrender.com';
@@ -77,7 +77,7 @@ const FALLBACK_EXERCISES: ExerciseItem[] = [
   { id: 'dumbbell_tricep_extensions', name: 'Dumbbell Tricep Extensions', category: 'Strength', targetMuscle: 'Arms', equipment: 'Dumbbells', aiStatus: 'Active' },
   { id: 'kettlebell_tricep_extensions', name: 'Kettlebell Tricep Extensions', category: 'Strength', targetMuscle: 'Arms', equipment: 'Kettlebell', aiStatus: 'Active' },
   { id: 'barbell_back_squat', name: 'Barbell Back Squat', category: 'Strength', targetMuscle: 'Legs', equipment: 'Barbell', aiStatus: 'Active' },
-  { id: 'bodyweight_squats', name: 'Bodyweight Squats', category: 'Bodyweight', targetMuscle: 'Legs', equipment: 'Bodyweight', aiStatus: 'Active' },
+  { id: 'bodyweight_squats', name: 'Bodyweight Squats', category: 'Bodyweight', targetMuscle: 'Legs', equipment: 'Bodyweight', aiStatus: 'Active', imageUrl: DEFAULT_EXERCISE_IMAGES['bodyweight_squats'] },
   { id: 'bodyweight_push_ups', name: 'Bodyweight Push-Ups', category: 'Bodyweight', targetMuscle: 'Chest', equipment: 'Bodyweight', aiStatus: 'Active' },
   { id: 'barbell_deadlift', name: 'Barbell Deadlift', category: 'Strength', targetMuscle: 'Back', equipment: 'Barbell', aiStatus: 'Active' },
   { id: 'dumbbell_bulgarian_split_squats', name: 'Dumbbell Bulgarian Split Squats', category: 'Strength', targetMuscle: 'Legs', equipment: 'Dumbbells', aiStatus: 'Training' },
@@ -758,7 +758,10 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
             usedIds.add(id);
 
             const key = normalizeExerciseKey(name);
-            const imageUrl = e.imageUrl || getExerciseImageUrl({ id, name });
+            let imageUrl = e.imageUrl || getExerciseImageUrl({ id, name });
+            if (key.includes('squat') && imageUrl?.includes('exercise_bodyweight_squats_1794267319335')) {
+              imageUrl = DEFAULT_EXERCISE_IMAGES['bodyweight_squats'];
+            }
             if (!exMap.has(key)) {
               exMap.set(key, {
                 id,
@@ -785,7 +788,10 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
               const name = getCanonicalExerciseName(e.name);
               const id = e.id ? String(e.id) : getCanonicalExerciseId(name);
               const key = normalizeExerciseKey(name);
-              const imageUrl = e.imageUrl || getExerciseImageUrl({ id, name });
+              let imageUrl = e.imageUrl || getExerciseImageUrl({ id, name });
+              if (key.includes('squat') && imageUrl?.includes('exercise_bodyweight_squats_1794267319335')) {
+                imageUrl = DEFAULT_EXERCISE_IMAGES['bodyweight_squats'];
+              }
               if (!exMap.has(key)) {
                 exMap.set(key, {
                   id,
@@ -1348,10 +1354,15 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
     });
     if (nameMatch) {
       const canonicalName = getCanonicalExerciseName(nameMatch.name);
+      const isSquat = normalizeExerciseKey(canonicalName).includes('squat');
+      let finalImg = nameMatch.imageUrl || getExerciseImageUrl({ ...nameMatch, name: canonicalName });
+      if (isSquat && finalImg?.includes('exercise_bodyweight_squats_1794267319335')) {
+        finalImg = DEFAULT_EXERCISE_IMAGES['bodyweight_squats'];
+      }
       return {
         ...nameMatch,
         name: canonicalName,
-        imageUrl: nameMatch.imageUrl || getExerciseImageUrl({ ...nameMatch, name: canonicalName }),
+        imageUrl: finalImg,
       };
     }
 
@@ -1359,10 +1370,15 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
     const idMatch = exercises.find((e) => String(e.id) === String(selectedExerciseId) || String(e.id) === String(targetId));
     if (idMatch) {
       const canonicalName = getCanonicalExerciseName(idMatch.name);
+      const isSquat = normalizeExerciseKey(canonicalName).includes('squat');
+      let finalImg = idMatch.imageUrl || getExerciseImageUrl({ ...idMatch, name: canonicalName });
+      if (isSquat && finalImg?.includes('exercise_bodyweight_squats_1794267319335')) {
+        finalImg = DEFAULT_EXERCISE_IMAGES['bodyweight_squats'];
+      }
       return {
         ...idMatch,
         name: canonicalName,
-        imageUrl: idMatch.imageUrl || getExerciseImageUrl({ ...idMatch, name: canonicalName }),
+        imageUrl: finalImg,
       };
     }
 
@@ -1830,11 +1846,17 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
           <div className="flex items-start gap-3.5">
             <div className="w-14 h-14 rounded-2xl overflow-hidden bg-zinc-100 border border-zinc-200/80 flex-shrink-0 shadow-xs">
               <img
-                src={activeSelectedExercise.imageUrl || getExerciseImageUrl(activeSelectedExercise)}
+                src={
+                  (activeSelectedExercise.name.toLowerCase().includes('squat') && activeSelectedExercise.imageUrl?.includes('exercise_bodyweight_squats_1794267319335'))
+                    ? DEFAULT_EXERCISE_IMAGES['bodyweight_squats']
+                    : (activeSelectedExercise.imageUrl || getExerciseImageUrl(activeSelectedExercise))
+                }
                 alt={activeSelectedExercise.name}
                 className="w-full h-full object-cover"
                 onError={(ev) => {
-                  (ev.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=600&auto=format&fit=crop&q=80';
+                  (ev.target as HTMLImageElement).src = activeSelectedExercise.name.toLowerCase().includes('squat')
+                    ? 'https://images.unsplash.com/photo-1566241142559-40e1dab266c6?w=600&auto=format&fit=crop&q=80'
+                    : 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=600&auto=format&fit=crop&q=80';
                 }}
               />
             </div>
@@ -2003,11 +2025,17 @@ export const Datasets: React.FC<DatasetsProps> = ({ initialExerciseId, onClearEx
                         <div className="flex items-center gap-2.5 truncate flex-1">
                           <div className="w-7 h-7 rounded-lg overflow-hidden bg-zinc-200/80 flex-shrink-0 border border-black/5">
                             <img
-                              src={ex.imageUrl || getExerciseImageUrl(ex)}
+                              src={
+                                (ex.name.toLowerCase().includes('squat') && ex.imageUrl?.includes('exercise_bodyweight_squats_1794267319335'))
+                                  ? DEFAULT_EXERCISE_IMAGES['bodyweight_squats']
+                                  : (ex.imageUrl || getExerciseImageUrl(ex))
+                              }
                               alt={ex.name}
                               className="w-full h-full object-cover"
                               onError={(ev) => {
-                                (ev.target as HTMLImageElement).src = 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=600&auto=format&fit=crop&q=80';
+                                (ev.target as HTMLImageElement).src = ex.name.toLowerCase().includes('squat')
+                                  ? 'https://images.unsplash.com/photo-1566241142559-40e1dab266c6?w=600&auto=format&fit=crop&q=80'
+                                  : 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=600&auto=format&fit=crop&q=80';
                               }}
                             />
                           </div>
