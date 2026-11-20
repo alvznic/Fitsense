@@ -348,7 +348,7 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
         const within2Hours = (startVal?: string | null) => {
           if (!startVal) return false;
           const t = new Date(startVal).getTime();
-          return !Number.isNaN(t) && Date.now() - t <= 5 * 60 * 1000;
+          return !Number.isNaN(t) && Date.now() - t <= 2 * 60 * 60 * 1000;
         };
         const refundEligible =
           u.refundEligible !== undefined
@@ -398,7 +398,7 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
               st !== 'REFUNDED' &&
               (tr === 'MONTHLY' || tr === 'YEARLY') &&
               Boolean(rec.subscriptionStartDate) &&
-              Date.now() - new Date(rec.subscriptionStartDate).getTime() <= 5 * 60 * 1000,
+              Date.now() - new Date(rec.subscriptionStartDate).getTime() <= 2 * 60 * 60 * 1000,
           });
         }
       });

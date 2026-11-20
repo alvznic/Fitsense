@@ -17,7 +17,7 @@ import {
 
 export const REFUND_PERCENTAGE = 85;
 export const REFUND_RETENTION_PERCENTAGE = 15;
-export const REFUND_WINDOW_MINUTES = 5; // 5 mins for live testing
+export const REFUND_WINDOW_MINUTES = 120; // 2 hours
 export const REFUND_WINDOW_HOURS = REFUND_WINDOW_MINUTES / 60;
 const REFUND_WINDOW_MS = REFUND_WINDOW_MINUTES * 60 * 1000;
 const REFUND_WINDOW_LABEL =
