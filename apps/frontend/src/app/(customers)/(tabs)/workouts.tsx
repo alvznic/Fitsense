@@ -400,10 +400,7 @@ export default function WorkoutsTabScreen() {
         try {
           setIsGenerating(true);
           const inFlightData = getTodayInProgressPayload();
-          const genRes = await api.post('/workouts/generate', {
-            forceRegenerate: true,
-            ...inFlightData,
-          });
+          const genRes = await callGeneratePlan(inFlightData);
           if (genRes.data && Array.isArray(genRes.data) && genRes.data.length > 0) {
             setWeeklyPlans(genRes.data);
           } else if (genRes.data?.data && genRes.data.data.length > 0) {
@@ -627,6 +624,32 @@ export default function WorkoutsTabScreen() {
     return { completedExerciseIds, inProgressExerciseNames };
   };
 
+  const callGeneratePlan = async (inFlightData: Record<string, any> = {}) => {
+    const hasInFlight =
+      (Array.isArray(inFlightData.completedExerciseIds) && inFlightData.completedExerciseIds.length > 0) ||
+      (Array.isArray(inFlightData.inProgressExerciseNames) && inFlightData.inProgressExerciseNames.length > 0);
+
+    const payload = hasInFlight
+      ? { forceRegenerate: true, ...inFlightData }
+      : { forceRegenerate: true };
+
+    try {
+      return await api.post('/workouts/generate', payload);
+    } catch (err: any) {
+      const isWhitelistError =
+        err?.response?.status === 400 &&
+        (Array.isArray(err?.response?.data?.message)
+          ? err.response.data.message.some((m: string) => m.includes('should not exist'))
+          : String(err?.response?.data?.message || '').includes('should not exist'));
+
+      if (isWhitelistError) {
+        console.warn('Backend schema mismatch for inFlightData; falling back to forceRegenerate');
+        return await api.post('/workouts/generate', { forceRegenerate: true });
+      }
+      throw err;
+    }
+  };
+
   const handleRegenerate = async () => {
     Alert.alert(
       "Regenerate AI Plan",
@@ -640,10 +663,7 @@ export default function WorkoutsTabScreen() {
             try {
               setIsGenerating(true);
               const inFlightData = getTodayInProgressPayload();
-              await api.post('/workouts/generate', {
-                forceRegenerate: true,
-                ...inFlightData,
-              });
+              await callGeneratePlan(inFlightData);
               await fetchPlans();
             } catch (e: any) {
               console.error("Failed to generate plan:", e?.response?.data || e);
@@ -709,10 +729,7 @@ export default function WorkoutsTabScreen() {
       await api.post('/auth/onboarding', payload);
 
       const inFlightData = getTodayInProgressPayload();
-      const genRes = await api.post('/workouts/generate', {
-        forceRegenerate: true,
-        ...inFlightData,
-      });
+      const genRes = await callGeneratePlan(inFlightData);
       let updatedPlans: any[] = [];
       if (Array.isArray(genRes.data)) {
         updatedPlans = genRes.data;
@@ -777,10 +794,7 @@ export default function WorkoutsTabScreen() {
       await api.post('/auth/onboarding', payload);
 
       const inFlightData = getTodayInProgressPayload();
-      const genRes = await api.post('/workouts/generate', {
-        forceRegenerate: true,
-        ...inFlightData,
-      });
+      const genRes = await callGeneratePlan(inFlightData);
       let updatedPlans: any[] = [];
       if (Array.isArray(genRes.data)) {
         updatedPlans = genRes.data;
@@ -901,10 +915,7 @@ export default function WorkoutsTabScreen() {
       let updatedPlans: any[] = [];
       try {
         const inFlightData = getTodayInProgressPayload();
-        const genRes = await api.post('/workouts/generate', {
-          forceRegenerate: true,
-          ...inFlightData,
-        });
+        const genRes = await callGeneratePlan(inFlightData);
         if (Array.isArray(genRes.data)) {
           updatedPlans = genRes.data;
         } else if (genRes.data?.data && Array.isArray(genRes.data.data)) {
