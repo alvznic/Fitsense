@@ -438,8 +438,7 @@ export default function HistoryScreen() {
           const exName = ex.exerciseName;
           const pex = findMatchingPrescribedExercise(workoutPlans.flatMap((p: any) => p.exercises || []), exName, ex.workoutExerciseId);
           const tReps = pex?.reps || 10;
-          const minR = Math.max(1, Math.ceil(tReps * 0.8));
-          if ((ex.repsCompleted || 0) < minR) {
+          if ((ex.repsCompleted || 0) <= 0) {
             continue;
           }
 
@@ -539,7 +538,17 @@ export default function HistoryScreen() {
           }
         }
 
-        // 2. If no target day yet, check if any plan prescribes the exercise in this session
+        // 2. If session has scheduledDay, use it
+        if (!targetDayKey && s.scheduledDay) {
+          targetDayKey = s.scheduledDay.toLowerCase().trim();
+        }
+
+        // 3. Use the actual calendar day of completion (matches Web Studio!)
+        if (!targetDayKey && actualDay) {
+          targetDayKey = actualDay;
+        }
+
+        // 4. As fallback, check if any plan prescribes the exercise in this session
         if (!targetDayKey && workoutPlans && workoutPlans.length > 0 && s.exercises && s.exercises.length > 0) {
           const exNames = s.exercises.map((e: any) => (e.exerciseName || '').trim().toLowerCase());
           const planWithEx = workoutPlans.find((p) =>
@@ -548,16 +557,6 @@ export default function HistoryScreen() {
           if (planWithEx && planWithEx.day) {
             targetDayKey = planWithEx.day.toLowerCase().trim();
           }
-        }
-
-        // 3. If session has scheduledDay, use it
-        if (!targetDayKey && s.scheduledDay) {
-          targetDayKey = s.scheduledDay.toLowerCase().trim();
-        }
-
-        // 4. Fall back to the actual day of completion
-        if (!targetDayKey && actualDay) {
-          targetDayKey = actualDay;
         }
 
         if (!targetDayKey) {
@@ -686,10 +685,7 @@ export default function HistoryScreen() {
             for (const ex of sess.exercises) {
               const matchedPex = findMatchingPrescribedExercise(d.prescribedExercises, ex.exerciseName, ex.workoutExerciseId);
               const targetReps = matchedPex?.reps || 10;
-              const minRepsForSet = Math.max(1, Math.ceil(targetReps * 0.8));
-
-              // Strict 80% Rule: Only count set and reps if it reached at least 80% of target reps
-              if ((ex.repsCompleted || 0) < minRepsForSet) {
+              if ((ex.repsCompleted || 0) <= 0) {
                 continue;
               }
 
@@ -1181,10 +1177,7 @@ export default function HistoryScreen() {
           };
           const matchedPex = findMatchingPrescribedExercise(prescribedExercises, exName, ex.workoutExerciseId);
           const targetReps = matchedPex?.reps || 10;
-          const minRepsForSet = Math.max(1, Math.ceil(targetReps * 0.8));
-
-          // Strict 80% Rule: Incomplete sets (< 80% target reps) are never counted or displayed in history reports
-          if ((ex.repsCompleted || 0) < minRepsForSet) {
+          if ((ex.repsCompleted || 0) <= 0) {
             return;
           }
 
