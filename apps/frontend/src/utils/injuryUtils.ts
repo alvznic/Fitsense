@@ -140,7 +140,7 @@ export function normalizeInjury(raw: string): string | null {
   }
 
   // Core / Abs
-  if (clean === 'abs' || clean === 'ab' || clean.includes('abdominal')) {
+  if (clean === 'abs' || clean === 'ab' || clean.includes('abdominal') || clean === 'core') {
     return 'Abs';
   }
 

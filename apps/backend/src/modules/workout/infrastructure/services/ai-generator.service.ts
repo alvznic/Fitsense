@@ -145,13 +145,13 @@ export class AiGeneratorService {
               .map((item: any) =>
                 item.category && item.equipment && item.movementType
                   ? {
-                      name: item.name,
-                      category: item.category,
-                      equipment: item.equipment,
-                      movementType: item.movementType,
-                      primaryMuscles: item.primaryMuscles ?? null,
-                      hasAiTracking: item.hasAiTracking !== false,
-                    }
+                    name: item.name,
+                    category: item.category,
+                    equipment: item.equipment,
+                    movementType: item.movementType,
+                    primaryMuscles: item.primaryMuscles ?? null,
+                    hasAiTracking: item.hasAiTracking !== false,
+                  }
                   : this.inferExerciseMetadata(item.name || item.id),
               );
           }
@@ -241,10 +241,10 @@ export class AiGeneratorService {
       category: isCardio
         ? 'Cardio'
         : clean.includes('crunch') || clean.includes('twist') || clean.includes('plank') || clean.includes('hollow') || clean.includes('superman') || clean.includes('leg raise')
-        ? 'Core'
-        : clean.includes('squat') || clean.includes('lunge') || clean.includes('deadlift') || clean.includes('calf') || clean.includes('bridge')
-        ? 'Lower Body'
-        : 'Upper Body',
+          ? 'Core'
+          : clean.includes('squat') || clean.includes('lunge') || clean.includes('deadlift') || clean.includes('calf') || clean.includes('bridge')
+            ? 'Lower Body'
+            : 'Upper Body',
       equipment,
       movementType: isCardio ? 'Cardio' : isIsolation ? 'Isolation' : 'Compound',
       primaryMuscles,
@@ -520,8 +520,8 @@ export class AiGeneratorService {
       Array.isArray(rawEquip)
         ? rawEquip
         : typeof rawEquip === 'string'
-        ? rawEquip.split(',')
-        : []
+          ? rawEquip.split(',')
+          : []
     ).map((eq: string) => eq.toLowerCase().trim()).filter(Boolean);
 
     const hasFullGym =
@@ -548,8 +548,8 @@ export class AiGeneratorService {
           bodyweightOnlySafe.length > 0
             ? bodyweightOnlySafe
             : dbCatalog.filter((ex) =>
-                isExerciseCompatibleWithEquipment(ex.name, ex.equipment, ['Bodyweight only']),
-              );
+              isExerciseCompatibleWithEquipment(ex.name, ex.equipment, ['Bodyweight only']),
+            );
         this.logger.warn(`Zero equipment matches after filtering; falling back strictly to ${bodyweightFallback.length} bodyweight exercises.`);
         safeCatalog = bodyweightFallback;
       }
@@ -781,7 +781,7 @@ ${formattedCatalog}
           retries--;
           continue;
         }
-        
+
         this.logger.error('Error generating workout plan from Gemini', error);
         throw error;
       }
