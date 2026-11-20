@@ -907,8 +907,9 @@ export class AdminController {
 
     return sessions.map((s) => {
       const prescribedExercises = s.workoutPlan?.exercises ?? [];
-      const prescribedCount = prescribedExercises.length;
+      const rawPrescribedCount = prescribedExercises.length;
       const completedCount = s.exercises.length;
+      const prescribedCount = rawPrescribedCount > 0 ? rawPrescribedCount : completedCount;
       const complianceRate = prescribedCount > 0
         ? Math.min(100, Math.round((completedCount / prescribedCount) * 100))
         : 100;

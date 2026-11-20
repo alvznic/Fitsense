@@ -527,7 +527,9 @@ export const Performance: React.FC = () => {
           : matchedRoutine?.exercises || [];
 
       const exercises = item.exercises || [];
-      const prescribedCount = item.prescribedCount ?? (prescribedExercises.length || exercises.length || 1);
+      const prescribedCount = (typeof item.prescribedCount === 'number' && item.prescribedCount > 0)
+        ? item.prescribedCount
+        : (prescribedExercises.length || exercises.length || 1);
       const completedCount = item.completedCount ?? (exercises.length || 1);
       const complianceRate =
         item.complianceRate ??
@@ -2627,7 +2629,9 @@ export const Performance: React.FC = () => {
                             <div className="space-y-1">
                               <div className="flex items-center justify-between text-[11px]">
                                 <span className="font-bold text-zinc-700">
-                                  {row.completedCount} / {row.prescribedCount} Ex
+                                  {row.prescribedCount > 0
+                                    ? `${row.completedCount} / ${row.prescribedCount} Ex`
+                                    : `${row.completedCount} Ex (Freestyle)`}
                                 </span>
                                 <span className="font-mono text-zinc-500 font-semibold">{row.complianceRate}%</span>
                               </div>
