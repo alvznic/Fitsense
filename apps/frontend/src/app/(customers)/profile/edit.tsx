@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { api } from '../../../services/api';
-import { parseAndNormalizeInjuries, normalizeInjury } from '../../../utils/injuryUtils';
+import { COMMON_INJURIES, parseAndNormalizeInjuries, normalizeInjury } from '../../../utils/injuryUtils';
 
 const DAYS_OF_WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const DAY_ISO_MAP: Record<string, number> = {
@@ -17,7 +17,7 @@ const DAY_ISO_MAP: Record<string, number> = {
   Sunday: 7,
 };
 const COMMON_EQUIPMENT = ['Bodyweight only', 'Dumbbells', 'Barbells', 'Kettlebells', 'Resistance Bands', 'Pull-up Bar', 'Bench'];
-const COMMON_INJURIES = ['None', 'Lower Back', 'Knees', 'Shoulders', 'Wrists', 'Ankles', 'Neck', 'Chests', 'Elbows', 'Obliques', 'Abs', 'Hips'];
+// COMMON_INJURIES is imported from injuryUtils for 1:1 cross-screen consistency
 const TARGET_AREAS = ['Full Body', 'Upper Body', 'Lower Body', 'Core', 'Chest', 'Back', 'Arms', 'Legs'];
 const GOALS = ['I wanna lose weight', 'I wanna get lean', 'I wanna build muscle'];
 const FITNESS_LEVELS = [1, 2, 3, 4, 5];

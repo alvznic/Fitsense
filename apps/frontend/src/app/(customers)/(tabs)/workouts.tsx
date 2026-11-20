@@ -28,6 +28,7 @@ import {
 import {
   INJURY_LIST,
   parseAndNormalizeInjuries,
+  normalizeInjury,
   formatInjuriesText,
   getJointProtectionBadge,
 } from '../../../utils/injuryUtils';
@@ -2751,12 +2752,12 @@ export default function WorkoutsTabScreen() {
                   Flag any painful joints or injuries. The AI will remove aggravating exercises and substitute joint-friendly movements.
                 </Text>
 
-                <ScrollView className="max-h-[290px] mb-4" showsVerticalScrollIndicator={false}>
+                <ScrollView className="max-h-[340px] mb-4" showsVerticalScrollIndicator={false}>
                   <View className="gap-2">
                     {INJURY_LIST.map((item) => {
                       const isSelected = item.id === 'None'
                         ? tempSelectedInjuries.includes('None') || tempSelectedInjuries.length === 0
-                        : tempSelectedInjuries.some(i => i.toLowerCase() === item.id.toLowerCase());
+                        : tempSelectedInjuries.some(i => (normalizeInjury(i) || i).toLowerCase() === item.id.toLowerCase());
 
                       return (
                         <TouchableOpacity
@@ -2768,7 +2769,9 @@ export default function WorkoutsTabScreen() {
                               setTempSelectedInjuries(['None']);
                             } else {
                               setTempSelectedInjuries(prev => {
-                                const withoutNone = prev.filter(i => i !== 'None');
+                                const withoutNone = prev
+                                  .filter(i => i !== 'None')
+                                  .map(i => normalizeInjury(i) || i);
                                 const exists = withoutNone.some(i => i.toLowerCase() === item.id.toLowerCase());
                                 const updated = exists
                                   ? withoutNone.filter(i => i.toLowerCase() !== item.id.toLowerCase())

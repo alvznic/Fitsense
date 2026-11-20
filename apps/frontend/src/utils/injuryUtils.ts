@@ -18,12 +18,16 @@ export const INJURY_LIST: InjuryOption[] = [
   { id: 'Knees', label: 'Knees', desc: 'Avoids deep knee flexion strain and high impact', contraTag: 'knees' },
   { id: 'Shoulders', label: 'Shoulders', desc: 'Substitutes painful overhead presses & rotator cuff strain', contraTag: 'shoulders' },
   { id: 'Wrists', label: 'Wrists', desc: 'Favors neutral wrist positions over heavy hyperextension', contraTag: 'wrists' },
-  { id: 'Neck', label: 'Neck / Cervical', desc: 'Avoids cervical spinal stress and trap overload', contraTag: 'neck' },
-  { id: 'Elbows', label: 'Elbows', desc: 'Gentle tendon volume for tennis/golfer elbow', contraTag: 'elbows' },
-  { id: 'Hips', label: 'Hips', desc: 'Protects hip flexors, groin, and pelvic stabilizers', contraTag: 'hips' },
   { id: 'Ankles', label: 'Ankles', desc: 'Emphasizes stable, grounded athletic bases', contraTag: 'ankles' },
+  { id: 'Neck', label: 'Neck / Cervical', desc: 'Avoids cervical spinal stress and trap overload', contraTag: 'neck' },
   { id: 'Chest', label: 'Chest', desc: 'Reduces heavy pectoral pressing and deep flye stretching', contraTag: 'chest' },
+  { id: 'Elbows', label: 'Elbows', desc: 'Gentle tendon volume for tennis/golfer elbow', contraTag: 'elbows' },
+  { id: 'Obliques', label: 'Obliques', desc: 'Avoids aggressive rotational torque and lateral spine bending', contraTag: 'obliques' },
+  { id: 'Abs', label: 'Abs / Core', desc: 'Avoids heavy abdominal flexing and excessive spinal flexion', contraTag: 'abs' },
+  { id: 'Hips', label: 'Hips', desc: 'Protects hip flexors, groin, and pelvic stabilizers', contraTag: 'hips' },
 ];
+
+export const COMMON_INJURIES: string[] = INJURY_LIST.map((item) => item.id);
 
 /**
  * Normalizes any raw injury string into its canonical ID.

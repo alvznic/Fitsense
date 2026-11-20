@@ -334,6 +334,24 @@ export function getExerciseContraindications(name: string): string[] {
     tags.push('chest');
   }
 
+  if (
+    clean.includes('crunch') ||
+    clean.includes('situp') ||
+    clean.includes('legraise') ||
+    clean.includes('russiantwist') ||
+    clean.includes('flutterkick')
+  ) {
+    tags.push('abs');
+  }
+
+  if (
+    clean.includes('russiantwist') ||
+    clean.includes('sideplank') ||
+    clean.includes('bicyclecrunch')
+  ) {
+    tags.push('obliques');
+  }
+
   return tags;
 }
 

@@ -5,26 +5,25 @@ import React, { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useOnboarding } from '../../context/OnboardingContext';
 import { OnboardingProgressBar } from '../../components/OnboardingProgressBar';
+import { COMMON_INJURIES, parseAndNormalizeInjuries, normalizeInjury } from '../../utils/injuryUtils';
 
 export default function InjuriesScreen() {
   const router = useRouter();
   const { data, updateData } = useOnboarding();
   const [selected, setSelected] = useState<string[]>(() => {
     if (Array.isArray(data?.injuries) && data.injuries.length > 0) {
-      return data.injuries;
+      return parseAndNormalizeInjuries(data.injuries);
     }
     return [];
   });
 
   React.useEffect(() => {
     if (Array.isArray(data?.injuries) && data.injuries.length > 0 && selected.length === 0) {
-      setSelected(data.injuries);
+      setSelected(parseAndNormalizeInjuries(data.injuries));
     }
   }, [data?.injuries]);
 
-  const injuriesOptions = [
-    'None', 'Lower Back', 'Knees', 'Shoulders', 'Wrists', 'Ankles', 'Neck', 'Chests', 'Elbows', 'Obliques', 'Abs', 'Hips'
-  ];
+  const injuriesOptions = COMMON_INJURIES;
 
   const toggleSelection = (injury: string) => {
     if (injury === 'None') {
@@ -32,10 +31,13 @@ export default function InjuriesScreen() {
       return;
     }
 
-    const current = selected.filter((i) => i !== 'None');
+    const current = selected
+      .filter((i) => i !== 'None')
+      .map((i) => normalizeInjury(i) || i);
+    const exists = current.some((i) => i.toLowerCase() === injury.toLowerCase());
     let next: string[];
-    if (current.includes(injury)) {
-      next = current.filter((i) => i !== injury);
+    if (exists) {
+      next = current.filter((i) => i.toLowerCase() !== injury.toLowerCase());
     } else {
       next = [...current, injury];
     }
@@ -44,7 +46,8 @@ export default function InjuriesScreen() {
   };
 
   const handleNext = () => {
-    const finalSelection = selected.length === 0 ? ['None'] : selected;
+    const clean = selected.filter((i) => i !== 'None');
+    const finalSelection = clean.length === 0 ? ['None'] : parseAndNormalizeInjuries(clean);
     updateData({ injuries: finalSelection });
     router.push('/(onboarding)/workout-duration');
   };
@@ -76,7 +79,9 @@ export default function InjuriesScreen() {
         <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
           <View className="flex-row flex-wrap justify-between">
             {injuriesOptions.map((injury) => {
-              const isSelected = selected.includes(injury) || (injury === 'None' && (selected.length === 0 || selected.includes('None')));
+              const isSelected =
+                selected.some((s) => (normalizeInjury(s) || s).toLowerCase() === injury.toLowerCase()) ||
+                (injury === 'None' && (selected.length === 0 || selected.includes('None')));
               return (
                 <TouchableOpacity
                   key={injury}

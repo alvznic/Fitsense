@@ -379,6 +379,26 @@ export class AiGeneratorService {
       tags.push('chest');
     }
 
+    // Core / Abs: Crunches, sit-ups, hanging leg raises, flutter kicks
+    if (
+      clean.includes('crunch') ||
+      clean.includes('situp') ||
+      clean.includes('legraise') ||
+      clean.includes('russiantwist') ||
+      clean.includes('flutterkick')
+    ) {
+      tags.push('abs');
+    }
+
+    // Obliques: Russian twists, side planks, bicycle crunches
+    if (
+      clean.includes('russiantwist') ||
+      clean.includes('sideplank') ||
+      clean.includes('bicyclecrunch')
+    ) {
+      tags.push('obliques');
+    }
+
     return tags;
   }
 
@@ -471,6 +491,8 @@ export class AiGeneratorService {
         if (clean.includes('hip')) return 'hips';
         if (clean.includes('ankle') || clean.includes('ankel')) return 'ankles';
         if (clean.includes('chest')) return 'chest';
+        if (clean === 'abs' || clean === 'ab' || clean.includes('abdominal')) return 'abs';
+        if (clean.includes('oblique')) return 'obliques';
         return clean;
       })
       .filter((i: string) => i && i !== 'none');

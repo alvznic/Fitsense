@@ -278,6 +278,8 @@ export class GeneratePlanUseCase {
                 if (clean.includes('hip')) return 'hips';
                 if (clean.includes('ankle') || clean.includes('ankel')) return 'ankles';
                 if (clean.includes('chest')) return 'chest';
+                if (clean === 'abs' || clean === 'ab' || clean.includes('abdominal')) return 'abs';
+                if (clean.includes('oblique')) return 'obliques';
                 return clean;
               })
               .filter((inj: string) => inj && inj !== 'none');
