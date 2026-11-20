@@ -2635,44 +2635,55 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                     </div>
 
                     {/* Card 2: Days Left */}
-                    <div className="p-5 rounded-2xl bg-zinc-50 border border-zinc-200/80 space-y-3">
-                      <div className="flex items-center justify-between gap-4">
-                        <div>
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 block mb-1">
-                            Time Remaining
-                          </span>
-                          <div className="flex items-baseline gap-2">
-                            <p className="text-2xl font-extrabold text-zinc-900 font-mono leading-none">
-                              {daysRemaining} <span className="text-sm font-bold text-zinc-600">days left</span>
-                            </p>
-                            <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                              of {effectivePlanCleared ? '0' : tier === 'YEARLY' ? '365' : tier === 'MONTHLY' ? '30' : '14'} days
+                    {(() => {
+                      const baseTotalDays = tier === 'YEARLY' ? 365 : tier === 'MONTHLY' ? 30 : 14;
+                      const startMs = subscription?.subscriptionStartDate
+                        ? new Date(subscription.subscriptionStartDate).getTime()
+                        : NaN;
+                      const endMs = subscription?.subscriptionEndDate
+                        ? new Date(subscription.subscriptionEndDate).getTime()
+                        : NaN;
+                      const spanDays =
+                        !Number.isNaN(startMs) && !Number.isNaN(endMs) && endMs > startMs
+                          ? Math.round((endMs - startMs) / (1000 * 60 * 60 * 24))
+                          : 0;
+                      const totalCycleDays = effectivePlanCleared
+                        ? 0
+                        : Math.max(baseTotalDays, spanDays, daysRemaining);
+                      const progressPct =
+                        daysRemaining <= 0 || totalCycleDays <= 0
+                          ? 0
+                          : Math.min(100, Math.max(8, Math.round((daysRemaining / totalCycleDays) * 100)));
+
+                      return (
+                        <div className="p-5 rounded-2xl bg-zinc-50 border border-zinc-200/80 space-y-3">
+                          <div className="flex items-center justify-between gap-4">
+                            <div>
+                              <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 block mb-1">
+                                Time Remaining
+                              </span>
+                              <div className="flex items-baseline gap-2">
+                                <p className="text-2xl font-extrabold text-zinc-900 font-mono leading-none">
+                                  {daysRemaining} <span className="text-sm font-bold text-zinc-600">days left</span>
+                                </p>
+                                <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                                  of {totalCycleDays} days
+                                </span>
+                              </div>
+                            </div>
+                            <span className="p-2.5 rounded-xl bg-blue-50 text-blue-600 border border-blue-200 shrink-0">
+                              <Clock className="w-5 h-5" />
                             </span>
                           </div>
+                          <div className="w-full h-2 bg-zinc-200 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-[#8B0000] rounded-full transition-all"
+                              style={{ width: `${progressPct}%` }}
+                            />
+                          </div>
                         </div>
-                        <span className="p-2.5 rounded-xl bg-blue-50 text-blue-600 border border-blue-200 shrink-0">
-                          <Clock className="w-5 h-5" />
-                        </span>
-                      </div>
-                      <div className="w-full h-2 bg-zinc-200 rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-[#8B0000] rounded-full transition-all"
-                          style={{
-                            width: `${daysRemaining <= 0
-                              ? 0
-                              : Math.min(
-                                  100,
-                                  Math.max(
-                                    8,
-                                    Math.round(
-                                      (daysRemaining / (tier === 'YEARLY' ? 365 : tier === 'MONTHLY' ? 30 : 14)) * 100
-                                    )
-                                  )
-                                )}%`,
-                          }}
-                        />
-                      </div>
-                    </div>
+                      );
+                    })()}
                   </div>
 
                   {/* Right Column: Plan Entitlements */}
