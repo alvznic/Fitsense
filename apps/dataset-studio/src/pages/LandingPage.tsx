@@ -3171,24 +3171,24 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             className={`pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs ${isDark ? 'text-[#A1A1AA]' : 'text-[#475569]'
               }`}
           >
-              <p>© {new Date().getFullYear()} FitSense. All rights reserved.</p>
-              <div className="flex items-center gap-4">
-                <button
-                  type="button"
-                  onClick={() => setShowRefundPolicy(true)}
-                  className={`underline-offset-4 hover:underline transition-colors cursor-pointer font-semibold ${isDark
-                    ? 'text-[#D4D4D8] hover:text-[#F87171]'
-                    : 'text-[#334155] hover:text-[#C8102E]'
-                    }`}
-                >
-                  Refund Policy
-                </button>
-                <img
-                  src={activeLogo}
-                  alt="FitSense"
-                  className="h-5 w-auto object-contain opacity-90"
-                />
-              </div>
+            <p>© {new Date().getFullYear()} FitSense. All rights reserved.</p>
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => setShowRefundPolicy(true)}
+                className={`underline-offset-4 hover:underline transition-colors cursor-pointer font-semibold ${isDark
+                  ? 'text-[#D4D4D8] hover:text-[#F87171]'
+                  : 'text-[#334155] hover:text-[#C8102E]'
+                  }`}
+              >
+                Refund Policy
+              </button>
+              <img
+                src={activeLogo}
+                alt="FitSense"
+                className="h-5 w-auto object-contain opacity-90"
+              />
+            </div>
           </div>
         </div>
       </footer>

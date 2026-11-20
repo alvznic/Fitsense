@@ -193,15 +193,15 @@ export default function LoginScreen() {
           </View>
 
           {/* Hero Typography */}
-          <View className="mb-6">
-            <Text className="font-black text-white tracking-tighter text-[36px] leading-[40px]">
+          <View className="mb-6 items-center">
+            <Text className="font-black text-white tracking-tighter text-[36px] leading-[40px] text-center">
               Train <Text style={{ color: '#EF4444' }}>Smarter.</Text>
             </Text>
-            <Text className="font-black text-white tracking-tighter text-[36px] leading-[40px]">
+            <Text className="font-black text-white tracking-tighter text-[36px] leading-[40px] text-center">
               Move <Text style={{ color: '#EF4444' }}>Better.</Text>
             </Text>
             <Text
-              className="text-sm mt-2 font-medium"
+              className="text-sm mt-2 font-medium text-center px-2"
               style={{
                 color: '#F4F4F5',
                 textShadowColor: 'rgba(0,0,0,0.9)',

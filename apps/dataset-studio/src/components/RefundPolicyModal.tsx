@@ -27,7 +27,7 @@ export const REFUND_POLICY_SECTIONS: PolicySection[] = [
     id: 'how-to-request',
     title: '2. Submitting a Refund Request',
     paragraphs: [
-      'Paid subscribers can submit a refund request anytime from the Web Customer Portal (Profile & Subscription -> Request Refund) or the FitSense mobile app (Membership -> Request Subscription Refund).',
+      'Paid subscribers can submit a refund request anytime from the Web Customer Portal (Profile & Subscription -> Request Refund) or inside the FitSense mobile app.',
     ],
     bullets: [
       'Select the applicable reason: Requested by customer, Duplicate charge, Unauthorized or fraudulent charge, or Technical issue / Other.',
@@ -67,7 +67,7 @@ export const REFUND_POLICY_SECTIONS: PolicySection[] = [
     id: 'refund-tracking',
     title: '6. Tracking Refund Status & Notifications',
     paragraphs: [
-      'Track your refund status, notes, and PayMongo reference ID anytime directly inside the Web Customer Portal (Profile & Subscription) or the FitSense mobile app (Membership).',
+      'Track your refund status, notes, and PayMongo reference ID anytime directly inside the Web Customer Portal (Profile & Subscription) or your FitSense mobile app account.',
       'All refund reviews and failed gateway retries are handled by FitSense administrators in the system, with updates reflected in your account notifications.',
     ],
   },
@@ -216,7 +216,7 @@ export const RefundPolicyModal: React.FC<RefundPolicyModalProps> = ({
           )}
         >
           <span className={cn('text-xs', isDark ? 'text-zinc-400' : 'text-zinc-500')}>
-            Track status in <strong className={isDark ? 'text-zinc-200' : 'text-zinc-800'}>Profile &amp; Subscription</strong> or <strong className={isDark ? 'text-zinc-200' : 'text-zinc-800'}>Membership</strong>.
+            Track status in <strong className={isDark ? 'text-zinc-200' : 'text-zinc-800'}>Profile &amp; Subscription</strong>.
           </span>
           <button
             type="button"

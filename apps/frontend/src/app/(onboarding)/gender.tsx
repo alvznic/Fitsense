@@ -40,7 +40,7 @@ export default function GenderScreen() {
         </View>
 
         {/* Title */}
-        <View className="items-center mb-16">
+        <View className="items-center mb-10">
           <Text className="text-2xl font-bold text-[#990F02] mb-3">Tell us about yourself!</Text>
           <Text className="text-gray-500 text-sm text-center px-4">
             To give you a better experience we need to know your gender
@@ -48,7 +48,7 @@ export default function GenderScreen() {
         </View>
 
         {/* Gender Selection Buttons */}
-        <View className="items-center space-y-12">
+        <View className="items-center" style={{ gap: 28 }}>
           
           {/* Male Button */}
           <TouchableOpacity 

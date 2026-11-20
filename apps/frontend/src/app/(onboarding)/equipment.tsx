@@ -1,7 +1,18 @@
-import { View, Text, TouchableOpacity, ScrollView, Pressable, Alert } from 'react-native';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  ScrollView,
+  Pressable,
+  Alert,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 
 import { useOnboarding } from '../../context/OnboardingContext';
@@ -9,13 +20,35 @@ import { OnboardingProgressBar } from '../../components/OnboardingProgressBar';
 
 type EquipmentType = 'Bodyweight only' | 'Dumbbells' | 'Barbells' | 'Resistance Bands' | 'Kettlebells' | 'Pull-up Bar' | 'Bench';
 
-const DUMBBELL_SIZES_KG = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22.5, 25, 27.5, 30, 35, 40];
-const DUMBBELL_SIZES_LBS = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 80, 90, 100];
 const BARBELL_PLATES_KG = [1.25, 2.5, 5, 10, 15, 20, 25];
 const BARBELL_PLATES_LBS = [2.5, 5, 10, 25, 35, 45];
 const BENCH_TYPES = ['Flat', 'Incline', 'Decline', 'Adjustable'];
 const KETTLEBELL_SIZES_KG = [4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 36, 40];
 const KETTLEBELL_SIZES_LBS = [9, 13, 18, 22, 26, 31, 35, 44, 53, 62, 70, 79, 88];
+
+function parseManualWeights(raw: string): number[] {
+  const parts = raw
+    .split(/[\s,]+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const parsed: number[] = [];
+  for (const part of parts) {
+    if (!/^\d+(?:\.\d{1,2})?$/.test(part)) return [];
+    const num = Number(part);
+    if (Number.isNaN(num) || num <= 0 || num > 500) return [];
+    parsed.push(Math.round(num * 100) / 100);
+  }
+  return Array.from(new Set(parsed));
+}
+
+function convertManualWeightList(values: number[], fromUnit: 'kg' | 'lbs', toUnit: 'kg' | 'lbs'): number[] {
+  if (fromUnit === toUnit) return values;
+  const converted = values.map((v) => {
+    const raw = fromUnit === 'kg' ? v * 2.20462 : v / 2.20462;
+    return Math.round(raw * 2) / 2;
+  });
+  return Array.from(new Set(converted.filter((n) => n > 0))).sort((a, b) => a - b);
+}
 
 const KNOWN_LABELS: EquipmentType[] = [
   'Bodyweight only',
@@ -113,11 +146,32 @@ export default function EquipmentScreen() {
 
   const [selected, setSelected] = useState<EquipmentType[]>(initial.selected);
   const [selectedDumbbells, setSelectedDumbbells] = useState<number[]>(initial.dumbbells);
+  const [dumbbellInput, setDumbbellInput] = useState('');
+  const [dumbbellInputError, setDumbbellInputError] = useState<string | null>(null);
   const [plateCounts, setPlateCounts] = useState<Record<number, number>>(initial.plates);
   const [selectedBenches, setSelectedBenches] = useState<string[]>(initial.benches);
   const [selectedKettlebells, setSelectedKettlebells] = useState<number[]>(initial.kettlebells);
   const [localUnit, setLocalUnit] = useState<'kg' | 'lbs'>(initial.unit);
   const [validationErrorFor, setValidationErrorFor] = useState<'Kettlebells' | 'Dumbbells' | null>(null);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  useEffect(() => {
+    const showSub = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
+      (e) => {
+        setKeyboardHeight(e.endCoordinates.height);
+        setTimeout(() => scrollToEquipmentSection('Dumbbells'), 80);
+      }
+    );
+    const hideSub = Keyboard.addListener(
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
+      () => setKeyboardHeight(0)
+    );
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   const scrollToEquipmentSection = (item: EquipmentType) => {
     const y = sectionYRef.current[item];
@@ -140,9 +194,7 @@ export default function EquipmentScreen() {
   const handleUnitToggle = (unit: 'kg' | 'lbs') => {
     if (unit === localUnit) return;
     if (selectedDumbbells.length > 0) {
-      setSelectedDumbbells(
-        convertWeightList(selectedDumbbells, localUnit, unit, unit === 'kg' ? DUMBBELL_SIZES_KG : DUMBBELL_SIZES_LBS)
-      );
+      setSelectedDumbbells(convertManualWeightList(selectedDumbbells, localUnit, unit));
     }
     if (selectedKettlebells.length > 0) {
       setSelectedKettlebells(
@@ -162,10 +214,25 @@ export default function EquipmentScreen() {
     setLocalUnit(unit);
   };
 
-  const toggleDumbbell = (w: number) => {
+  const handleAddDumbbellWeight = () => {
+    const trimmed = dumbbellInput.trim();
+    if (!trimmed) {
+      setDumbbellInputError(`Enter a valid weight in ${localUnit} (e.g. 5 or 12.5).`);
+      return;
+    }
+    const parsed = parseManualWeights(trimmed);
+    if (parsed.length === 0) {
+      setDumbbellInputError(`Enter a positive number up to 500 ${localUnit}.`);
+      return;
+    }
+    setDumbbellInputError(null);
     if (validationErrorFor === 'Dumbbells') setValidationErrorFor(null);
-    if (selectedDumbbells.includes(w)) setSelectedDumbbells(selectedDumbbells.filter(x => x !== w));
-    else setSelectedDumbbells([...selectedDumbbells, w].sort((a, b) => a - b));
+    setSelectedDumbbells((prev) => Array.from(new Set([...prev, ...parsed])).sort((a, b) => a - b));
+    setDumbbellInput('');
+  };
+
+  const removeDumbbellWeight = (w: number) => {
+    setSelectedDumbbells((prev) => prev.filter((x) => x !== w));
   };
 
   const togglePlate = (w: number) => {
@@ -210,7 +277,7 @@ export default function EquipmentScreen() {
     if (label === 'Dumbbells') {
       return selectedDumbbells.length > 0
         ? { text: `${[...selectedDumbbells].sort((a, b) => a - b).join(', ')} ${localUnit}`, needsAction: false }
-        : { text: 'Select weight below', needsAction: true };
+        : { text: 'Enter weight below', needsAction: true };
     }
     if (label === 'Barbells' && Object.keys(plateCounts).length > 0) {
       const count = Object.keys(plateCounts).length;
@@ -252,19 +319,34 @@ export default function EquipmentScreen() {
       return;
     }
 
-    if (selected.includes('Dumbbells') && selectedDumbbells.length === 0) {
+    let effectiveDumbbells = selectedDumbbells;
+    if (selected.includes('Dumbbells') && dumbbellInput.trim().length > 0) {
+      const pendingWeights = parseManualWeights(dumbbellInput.trim());
+      if (pendingWeights.length === 0) {
+        setDumbbellInputError(`Enter a positive number up to 500 ${localUnit}.`);
+        setValidationErrorFor('Dumbbells');
+        scrollToEquipmentSection('Dumbbells');
+        return;
+      }
+      effectiveDumbbells = Array.from(new Set([...selectedDumbbells, ...pendingWeights])).sort((a, b) => a - b);
+      setSelectedDumbbells(effectiveDumbbells);
+      setDumbbellInput('');
+      setDumbbellInputError(null);
+    }
+
+    if (selected.includes('Dumbbells') && effectiveDumbbells.length === 0) {
       setValidationErrorFor('Dumbbells');
       scrollToEquipmentSection('Dumbbells');
       Alert.alert(
         'Dumbbell Weight Required',
-        'Please select at least one dumbbell pair weight you have available before continuing.'
+        'Please enter at least one dumbbell pair weight you have available before continuing.'
       );
       return;
     }
 
     const formattedEquipment = selected.map(item => {
-      if (item === 'Dumbbells' && selectedDumbbells.length > 0) {
-        const sorted = [...selectedDumbbells].sort((a, b) => a - b);
+      if (item === 'Dumbbells' && effectiveDumbbells.length > 0) {
+        const sorted = [...effectiveDumbbells].sort((a, b) => a - b);
         return `Dumbbells (Pairs of ${sorted.join(', ')} ${localUnit})`;
       }
       if (item === 'Barbells' && Object.keys(plateCounts).length > 0) {
@@ -288,6 +370,10 @@ export default function EquipmentScreen() {
 
   return (
     <SafeAreaView className="flex-1 bg-[#F5F5F5]">
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        className="flex-1"
+      >
       <View className="px-6 pt-16 flex-1">
 
         {/* Progress Bar */}
@@ -346,7 +432,14 @@ export default function EquipmentScreen() {
         </View>
 
         {/* Equipment Grid */}
-        <ScrollView ref={scrollViewRef} className="flex-1" showsVerticalScrollIndicator={false}>
+        <ScrollView
+          ref={scrollViewRef}
+          className="flex-1"
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          contentContainerStyle={{ paddingBottom: keyboardHeight > 0 ? keyboardHeight + 24 : 12 }}
+        >
           <View className="flex-row flex-wrap justify-between">
             {equipmentOptions.map((item) => {
               const isSelected = selected.includes(item.label);
@@ -416,31 +509,78 @@ export default function EquipmentScreen() {
                 validationErrorFor === 'Dumbbells' ? 'border-[#990F02]' : 'border-[#E5E7EB]'
               }`}
             >
-              <Text className="text-gray-800 font-bold mb-1 text-center text-lg">Select Your Dumbbells ({localUnit})</Text>
-              <Text className="text-gray-600 font-medium mb-4 text-center text-xs">(Assuming you have pairs)</Text>
+              <Text className="text-gray-800 font-bold mb-1 text-center text-lg">
+                Enter Your Dumbbell Weight ({localUnit})
+              </Text>
+              <Text className="text-gray-600 font-medium mb-4 text-center text-xs">
+                Assuming you have pairs. Add each dumbbell weight you own.
+              </Text>
 
               {validationErrorFor === 'Dumbbells' && (
                 <View className="mb-4 px-3 py-2.5 rounded-xl bg-[#FEF2F2] border border-[#990F02]">
                   <Text className="text-[#991B1B] text-xs font-semibold text-center">
-                    Required: select at least one dumbbell pair weight before tapping Next.
+                    Required: enter at least one dumbbell pair weight before tapping Next.
                   </Text>
                 </View>
               )}
 
-              <View className="flex-row flex-wrap justify-center">
-                {(localUnit === 'kg' ? DUMBBELL_SIZES_KG : DUMBBELL_SIZES_LBS).map(w => {
-                  const isActive = selectedDumbbells.includes(w);
-                  return (
+              <View className="flex-row items-center gap-2">
+                <View className="flex-1 flex-row items-center bg-gray-50 border-2 border-gray-200 rounded-2xl px-3.5 min-h-[48px]">
+                  <TextInput
+                    value={dumbbellInput}
+                    onChangeText={(text) => {
+                      setDumbbellInput(text);
+                      if (dumbbellInputError) setDumbbellInputError(null);
+                      if (validationErrorFor === 'Dumbbells') setValidationErrorFor(null);
+                    }}
+                    onFocus={() => setTimeout(() => scrollToEquipmentSection('Dumbbells'), 100)}
+                    onSubmitEditing={handleAddDumbbellWeight}
+                    keyboardType="decimal-pad"
+                    returnKeyType="done"
+                    placeholder={localUnit === 'kg' ? 'e.g. 5 or 12.5' : 'e.g. 10 or 25'}
+                    placeholderTextColor="#9CA3AF"
+                    accessibilityLabel={`Dumbbell weight in ${localUnit}`}
+                    className="flex-1 text-gray-900 font-bold text-base py-2"
+                  />
+                  <Text className="text-gray-500 font-bold text-xs ml-2 uppercase">{localUnit}</Text>
+                </View>
+
+                <TouchableOpacity
+                  onPress={handleAddDumbbellWeight}
+                  activeOpacity={0.85}
+                  accessibilityRole="button"
+                  accessibilityLabel="Add dumbbell weight"
+                  className="bg-[#990F02] rounded-2xl px-4 min-h-[48px] flex-row items-center justify-center"
+                >
+                  <Ionicons name="add" size={18} color="#FFFFFF" />
+                  <Text className="text-white font-bold text-sm ml-1">Add</Text>
+                </TouchableOpacity>
+              </View>
+
+              {dumbbellInputError && (
+                <Text className="text-[#991B1B] text-xs font-semibold mt-2 ml-1">
+                  {dumbbellInputError}
+                </Text>
+              )}
+
+              {selectedDumbbells.length > 0 && (
+                <View className="mt-4 flex-row flex-wrap">
+                  {selectedDumbbells.map((w) => (
                     <TouchableOpacity
                       key={w}
-                      onPress={() => toggleDumbbell(w)}
-                      className={`w-14 h-14 rounded-2xl m-1 items-center justify-center border-2 ${isActive ? 'bg-[#990F02] border-[#990F02]' : 'bg-gray-50 border-gray-200'}`}
+                      onPress={() => removeDumbbellWeight(w)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove ${w} ${localUnit} dumbbell`}
+                      className="flex-row items-center bg-[#990F02] rounded-full px-3.5 py-2 mr-2 mb-2 min-h-[40px]"
                     >
-                      <Text className={`font-bold text-base ${isActive ? 'text-white' : 'text-gray-700'}`}>{w}</Text>
+                      <Text className="text-white font-bold text-sm mr-1.5">
+                        {w} {localUnit}
+                      </Text>
+                      <Ionicons name="close-circle" size={16} color="#FFFFFF" />
                     </TouchableOpacity>
-                  );
-                })}
-              </View>
+                  ))}
+                </View>
+              )}
             </View>
           )}
 
@@ -574,6 +714,7 @@ export default function EquipmentScreen() {
         </View>
 
       </View>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
