@@ -2664,7 +2664,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
                       <h3 className={titleClass}>Pro Monthly</h3>
                       <p className={descClass}>
-                        Month-to-month freedom. Complete access with the flexibility to cancel anytime.
+                        Month-to-month access with full Pro features and 2-hour 85% refund protection.
                       </p>
 
                       <div className="mt-5 mb-6 min-h-[74px] flex flex-col justify-center">
@@ -2701,7 +2701,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                             Subscribe Monthly
                           </button>
                         )}
-                        <p className={noteClass}>Billed monthly (₱299/mo), cancel anytime</p>
+                        <p className={noteClass}>Billed monthly (₱299/mo) · 2-hour 85% refund policy</p>
                         {paymentRow}
                       </div>
                     </article>
@@ -2782,7 +2782,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                             Subscribe Yearly - Save 33%
                           </button>
                         )}
-                        <p className={noteClass}>Billed annually (₱2,388/yr), cancel anytime</p>
+                        <p className={noteClass}>Billed annually (₱2,388/yr) · 2-hour 85% refund policy</p>
                         {paymentRow}
                       </div>
                     </article>

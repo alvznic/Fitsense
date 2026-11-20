@@ -132,6 +132,20 @@ const dedupeRefundRecords = (items: RefundRequestItem[]): RefundRequestItem[] =>
   return merged;
 };
 
+export interface TransactionHistoryItem {
+  id: string;
+  customerId: number;
+  type: 'PAYMENT' | 'REFUND';
+  plan: string;
+  amountPhp: number;
+  paidAmountPhp?: number;
+  retainedFeePhp?: number;
+  status: string;
+  referenceId?: string;
+  notes?: string;
+  createdAt: string;
+}
+
 export interface SubscriberItem {
   id: number;
   userId?: number;
@@ -142,12 +156,14 @@ export interface SubscriberItem {
   hasFullAccess: boolean;
   daysRemaining: number;
   trialEndDate?: string | null;
+  subscriptionStartDate?: string | null;
   subscriptionEndDate?: string | null;
   registered?: string;
   latestRefund?: RefundRequestItem | null;
   latestCancellation?: any;
   refundEligible?: boolean;
   lastPaymentId?: string | null;
+  transactions?: TransactionHistoryItem[];
 }
 
 interface SubscriptionsPageProps {
@@ -188,8 +204,6 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
     existingRequest?: RefundRequestItem;
     paidAmountPhp: number;
   } | null>(null);
-  const [refundType, setRefundType] = useState<'full' | 'partial'>('full');
-  const [refundAmountPhp, setRefundAmountPhp] = useState('');
   const [refundReason, setRefundReason] = useState<'requested_by_customer' | 'duplicate' | 'fraudulent' | 'others'>('requested_by_customer');
   const [refundNotes, setRefundNotes] = useState('');
   const [refundPaymentId, setRefundPaymentId] = useState('');
@@ -331,10 +345,15 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
         }
 
         const isPaidTier = tier === 'MONTHLY' || tier === 'YEARLY';
+        const within2Hours = (startVal?: string | null) => {
+          if (!startVal) return false;
+          const t = new Date(startVal).getTime();
+          return !Number.isNaN(t) && Date.now() - t <= 5 * 60 * 1000;
+        };
         const refundEligible =
           u.refundEligible !== undefined
             ? Boolean(u.refundEligible)
-            : status !== 'REFUNDED' && isPaidTier;
+            : status !== 'REFUNDED' && isPaidTier && within2Hours(u.subscriptionStartDate);
 
         return {
           id: u.id,
@@ -346,12 +365,14 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
           hasFullAccess,
           daysRemaining,
           trialEndDate: trialEnd.toISOString(),
+          subscriptionStartDate: u.subscriptionStartDate || null,
           subscriptionEndDate: subEnd ? subEnd.toISOString() : null,
           registered: u.registered || u.createdAt?.split('T')[0] || '-',
           latestRefund: u.latestRefund || null,
           latestCancellation: u.latestCancellation || null,
           refundEligible,
           lastPaymentId: u.lastPaymentId || null,
+          transactions: Array.isArray(u.transactions) ? u.transactions : undefined,
         };
       });
 
@@ -373,7 +394,11 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
             trialEndDate: null,
             subscriptionEndDate: rec.subscriptionEndDate,
             registered: rec.subscribedAt?.split('T')[0] || new Date().toISOString().split('T')[0],
-            refundEligible: st !== 'REFUNDED' && (tr === 'MONTHLY' || tr === 'YEARLY'),
+            refundEligible:
+              st !== 'REFUNDED' &&
+              (tr === 'MONTHLY' || tr === 'YEARLY') &&
+              Boolean(rec.subscriptionStartDate) &&
+              Date.now() - new Date(rec.subscriptionStartDate).getTime() <= 5 * 60 * 1000,
           });
         }
       });
@@ -423,17 +448,20 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
     } catch {}
   };
 
+  const calculatePolicyRefundPhp = (paidPhp: number): number =>
+    Math.max(1, Math.round(paidPhp * 0.85));
+
   const resolvePaidAmountPhp = (sub: SubscriberItem, existing?: RefundRequestItem): number => {
-    if (existing?.amountPhp && existing.amountPhp > 0) return existing.amountPhp;
-    const tierUpper = String(sub.subscriptionTier || sub.latestCancellation?.previousTier || '').toUpperCase();
+    if ((existing as any)?.paidAmountPhp && (existing as any).paidAmountPhp > 0) {
+      return (existing as any).paidAmountPhp;
+    }
+    const tierUpper = String(sub.subscriptionTier || sub.latestCancellation?.previousTier || existing?.plan || '').toUpperCase();
     return tierUpper === 'YEARLY' ? 2388 : 299;
   };
 
   const openIssueRefundDrawer = (sub: SubscriberItem, existingRequest?: RefundRequestItem) => {
     setActionError(null);
     const paidAmountPhp = resolvePaidAmountPhp(sub, existingRequest);
-    setRefundType('full');
-    setRefundAmountPhp(String(paidAmountPhp));
     setRefundReason((existingRequest?.reason as any) || 'requested_by_customer');
     setRefundNotes(existingRequest?.notes || '');
     setRefundPaymentId(existingRequest?.paymongoPaymentId || sub.lastPaymentId || '');
@@ -457,8 +485,7 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
     setActionError(null);
     setActionNotice(null);
 
-    const parsedAmount = refundType === 'full' ? refundDrawer.paidAmountPhp : Number(refundAmountPhp);
-    const amountPhp = !Number.isNaN(parsedAmount) && parsedAmount > 0 ? parsedAmount : refundDrawer.paidAmountPhp;
+    const amountPhp = calculatePolicyRefundPhp(refundDrawer.paidAmountPhp);
 
     try {
       const token = localStorage.getItem('fitsense_admin_token');
@@ -591,6 +618,26 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
   }, [subscribers]);
 
   const mergedRefunds = useMemo(() => dedupeRefundRecords(refundRequests), [refundRequests]);
+
+  const financialStats = useMemo(() => {
+    const refundedItems = mergedRefunds.filter((r) => r.status === 'REFUNDED');
+    const totalRefundedPhp = refundedItems.reduce((acc, r) => acc + Number(r.amountPhp || 0), 0);
+    const totalRetainedFeesPhp = refundedItems.reduce((acc, r) => {
+      const paidPhp =
+        Number((r as any).paidAmountPhp || 0) ||
+        (String(r.plan || '').toUpperCase() === 'YEARLY' ? 2388 : 299);
+      const refundedPhp = Number(r.amountPhp || 0);
+      return acc + Math.max(0, paidPhp - refundedPhp);
+    }, 0);
+    const activeGrossPhp = stats.monthlyCount * 299 + stats.yearlyCount * 2388;
+    const totalRevenuePhp = activeGrossPhp + totalRetainedFeesPhp;
+    return {
+      totalRefundedPhp,
+      refundedTxCount: refundedItems.length,
+      totalRetainedFeesPhp,
+      totalRevenuePhp,
+    };
+  }, [mergedRefunds, stats.monthlyCount, stats.yearlyCount]);
 
   const pendingRefundItems = useMemo(
     () => mergedRefunds.filter((r) => isPendingRefundStatus(r.status)),
@@ -789,7 +836,7 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
       </div>
 
       {/* Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {/* Card 1: Active Paid Subscribers */}
         <div className="bg-white rounded-2xl p-5 border border-zinc-200/80 shadow-sm hover:shadow-md hover:border-zinc-300 transition-all group">
           <div className="flex items-center justify-between">
@@ -862,6 +909,48 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
               Monthly Recurring
             </span>
             <span className="text-zinc-400">Projected Run Rate</span>
+          </div>
+        </div>
+
+        {/* Card 5: Total Revenue */}
+        <div className="bg-white rounded-2xl p-5 border border-zinc-200/80 shadow-sm hover:shadow-md hover:border-zinc-300 transition-all group">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Total Revenue</span>
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 group-hover:scale-110 transition-transform">
+              <CreditCard className="w-5 h-5" />
+            </div>
+          </div>
+          <p className="text-3xl font-bold text-zinc-900 mt-2 tracking-tight">
+            ₱{financialStats.totalRevenuePhp.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </p>
+          <div className="flex items-center gap-1.5 mt-2 text-xs">
+            <span className="text-emerald-700 bg-emerald-50 font-semibold px-1.5 py-0.5 rounded">
+              Net Revenue
+            </span>
+            <span className="text-zinc-400">
+              {financialStats.totalRetainedFeesPhp > 0
+                ? `Includes ₱${financialStats.totalRetainedFeesPhp.toLocaleString('en-PH')} fees`
+                : 'Active Subscriptions'}
+            </span>
+          </div>
+        </div>
+
+        {/* Card 6: Total Refunded */}
+        <div className="bg-white rounded-2xl p-5 border border-zinc-200/80 shadow-sm hover:shadow-md hover:border-zinc-300 transition-all group">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Total Refunded</span>
+            <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600 group-hover:scale-110 transition-transform">
+              <RotateCcw className="w-5 h-5" />
+            </div>
+          </div>
+          <p className="text-3xl font-bold text-zinc-900 mt-2 tracking-tight">
+            ₱{financialStats.totalRefundedPhp.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </p>
+          <div className="flex items-center gap-1.5 mt-2 text-xs">
+            <span className="text-rose-700 bg-rose-50 font-semibold px-1.5 py-0.5 rounded">
+              {financialStats.refundedTxCount} {financialStats.refundedTxCount === 1 ? 'Refund' : 'Refunds'}
+            </span>
+            <span className="text-zinc-400">Returned via PayMongo</span>
           </div>
         </div>
       </div>
@@ -1208,10 +1297,6 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
                     customerRefund && isPendingRefundStatus(customerRefund.status) ? customerRefund : undefined;
                   const failedReq =
                     customerRefund && customerRefund.status === 'FAILED' ? customerRefund : undefined;
-                  const isProEligible =
-                    !isRefunded &&
-                    !isTrial &&
-                    (isMonthly || isYearly || Boolean(sub.refundEligible) || Boolean(pendingReq) || Boolean(failedReq));
 
                   return (
                     <tr key={sub.id} className="hover:bg-zinc-50/80 transition-colors">
@@ -1299,11 +1384,7 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
                       {/* Row Actions */}
                       <td className="py-3.5 px-4 text-right">
                         <div className="inline-flex items-center justify-end gap-2">
-                          {isRefunded ? (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                              Refunded
-                            </span>
-                          ) : isProEligible ? (
+                          {!isRefunded && (pendingReq || failedReq) ? (
                             <button
                               type="button"
                               onClick={() => openIssueRefundDrawer(sub, pendingReq || failedReq)}
@@ -1315,7 +1396,7 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
                               )}
                             >
                               <RotateCcw className="w-3 h-3" />
-                              <span>{failedReq ? 'Retry Refund' : pendingReq ? 'Review' : 'Refund'}</span>
+                              <span>{failedReq ? 'Retry Refund' : 'Review'}</span>
                             </button>
                           ) : null}
 
@@ -1483,6 +1564,128 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
                   </div>
                 </div>
 
+                {/* Transaction History Card */}
+                {(() => {
+                  const txItems: TransactionHistoryItem[] =
+                    Array.isArray(sub.transactions) && sub.transactions.length > 0
+                      ? sub.transactions
+                      : (() => {
+                          const list: TransactionHistoryItem[] = [];
+                          const tierUpper = String(sub.subscriptionTier || '').toUpperCase();
+                          if (tierUpper === 'MONTHLY' || tierUpper === 'YEARLY') {
+                            list.push({
+                              id: `tx_sub_${sub.id}`,
+                              customerId: sub.id,
+                              type: 'PAYMENT',
+                              plan: tierUpper,
+                              amountPhp: tierUpper === 'YEARLY' ? 2388 : 299,
+                              status: 'SUCCEEDED',
+                              referenceId: sub.lastPaymentId || undefined,
+                              createdAt: sub.subscriptionStartDate || sub.registered || new Date().toISOString(),
+                            });
+                          }
+                          const customerRefundRows = mergedRefunds.filter((r) => r.customerId === sub.id);
+                          customerRefundRows.forEach((r) => {
+                            list.push({
+                              id: `tx_ref_${r.id}`,
+                              customerId: sub.id,
+                              type: 'REFUND',
+                              plan: r.plan,
+                              amountPhp: r.amountPhp,
+                              status: r.status,
+                              referenceId: r.paymongoRefundId || r.id,
+                              notes: r.adminNote || r.notes,
+                              createdAt: r.processedAt || r.requestedAt,
+                            });
+                          });
+                          return list.sort(
+                            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+                          );
+                        })();
+
+                  return (
+                    <div className="bg-white rounded-2xl border border-zinc-200 p-5">
+                      <div className="flex items-center justify-between gap-2 pb-3 border-b border-zinc-100">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-8 h-8 rounded-xl bg-[#8B0000]/10 text-[#8B0000] flex items-center justify-center shrink-0">
+                            <Receipt className="w-4 h-4" />
+                          </div>
+                          <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-500">
+                            Transaction History
+                          </h4>
+                        </div>
+                        <span className="text-[11px] font-mono font-semibold text-zinc-400">
+                          {txItems.length} {txItems.length === 1 ? 'entry' : 'entries'}
+                        </span>
+                      </div>
+
+                      {txItems.length === 0 ? (
+                        <p className="py-5 text-center text-xs text-zinc-400">
+                          No payment or refund transactions recorded for this account.
+                        </p>
+                      ) : (
+                        <div className="divide-y divide-zinc-100 text-xs mt-1">
+                          {txItems.map((tx) => {
+                            const isRefundTx = tx.type === 'REFUND';
+                            return (
+                              <div key={tx.id} className="py-3 flex items-start justify-between gap-3">
+                                <div className="min-w-0 space-y-1">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span
+                                      className={cn(
+                                        'px-2 py-0.5 rounded-full text-[10px] font-bold border uppercase tracking-wide',
+                                        isRefundTx
+                                          ? 'bg-rose-50 text-rose-700 border-rose-200'
+                                          : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                      )}
+                                    >
+                                      {isRefundTx ? 'Refund' : 'Payment'}
+                                    </span>
+                                    <span className="font-bold text-zinc-900">
+                                      Pro {formatPlanShort(tx.plan)}
+                                    </span>
+                                    <span className="text-[11px] text-zinc-400">
+                                      {formatShortRefundDate(tx.createdAt)}
+                                    </span>
+                                  </div>
+                                  {tx.referenceId && (
+                                    <div className="flex items-center gap-1.5">
+                                      <span className="text-[11px] font-mono text-zinc-500">
+                                        {formatShortRefId(tx.referenceId)}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleCopyRefId(tx.referenceId!)}
+                                        className="px-1.5 py-0.5 rounded bg-zinc-50 border border-zinc-200 text-[10px] font-semibold text-zinc-600 hover:bg-zinc-100 cursor-pointer"
+                                      >
+                                        {copiedRefId === tx.referenceId ? 'copied' : 'copy'}
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+
+                                <div className="text-right shrink-0">
+                                  <p
+                                    className={cn(
+                                      'font-mono font-bold text-xs',
+                                      isRefundTx ? 'text-rose-700' : 'text-emerald-700'
+                                    )}
+                                  >
+                                    {isRefundTx ? '-' : '+'}₱{Number(tx.amountPhp || 0).toLocaleString('en-PH')}
+                                  </p>
+                                  <p className="text-[10px] font-semibold text-zinc-400 uppercase mt-0.5">
+                                    {tx.status}
+                                  </p>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
                 {/* Refund Details Card (Only shown if a refund record exists) */}
                 {req && (
                   <div className="bg-white rounded-2xl border border-zinc-200 p-5">
@@ -1629,6 +1832,18 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
                       ₱{refundDrawer.paidAmountPhp.toLocaleString('en-PH')}
                     </span>
                   </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-zinc-500 font-semibold">15% FitSense fee (retained)</span>
+                    <span className="font-mono font-bold text-zinc-700">
+                      ₱{(refundDrawer.paidAmountPhp - calculatePolicyRefundPhp(refundDrawer.paidAmountPhp)).toLocaleString('en-PH')}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-zinc-500 font-semibold">Refundable (85%)</span>
+                    <span className="font-mono font-bold text-emerald-700">
+                      ₱{calculatePolicyRefundPhp(refundDrawer.paidAmountPhp).toLocaleString('en-PH')}
+                    </span>
+                  </div>
                 </div>
 
                 {refundDrawer.existingRequest?.status === 'FAILED' && refundDrawer.existingRequest.failureReason && (
@@ -1636,54 +1851,6 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
                     <strong>Previous attempt failed:</strong> {refundDrawer.existingRequest.failureReason}
                   </div>
                 )}
-
-                {/* Full vs. Partial refund */}
-                <div>
-                  <span className="block text-xs font-bold text-zinc-800 mb-1.5">Refund amount</span>
-                  <div className="grid grid-cols-2 gap-2 mb-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRefundType('full');
-                        setRefundAmountPhp(String(refundDrawer.paidAmountPhp));
-                      }}
-                      className={cn(
-                        'py-2 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer',
-                        refundType === 'full'
-                          ? 'bg-zinc-900 text-white border-zinc-900'
-                          : 'bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100'
-                      )}
-                    >
-                      Full (₱{refundDrawer.paidAmountPhp.toLocaleString('en-PH')})
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setRefundType('partial')}
-                      className={cn(
-                        'py-2 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer',
-                        refundType === 'partial'
-                          ? 'bg-zinc-900 text-white border-zinc-900'
-                          : 'bg-zinc-50 text-zinc-700 border-zinc-200 hover:bg-zinc-100'
-                      )}
-                    >
-                      Partial refund
-                    </button>
-                  </div>
-                  {refundType === 'partial' && (
-                    <input
-                      id="admin-refund-amount"
-                      type="number"
-                      min={1}
-                      max={refundDrawer.paidAmountPhp}
-                      step="1"
-                      required
-                      value={refundAmountPhp}
-                      onChange={(e) => setRefundAmountPhp(e.target.value)}
-                      placeholder="Enter partial amount in PHP"
-                      className="w-full px-3 py-2 text-xs font-mono font-bold text-zinc-900 bg-zinc-50 border border-zinc-300 rounded-xl focus:outline-none focus:border-[#8B0000]"
-                    />
-                  )}
-                </div>
 
                 {/* Reason dropdown */}
                 <div>
@@ -1773,11 +1940,7 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
                     <span>
                       {refundBusy
                         ? 'Processing...'
-                        : `Refund ₱${(
-                            refundType === 'full'
-                              ? refundDrawer.paidAmountPhp
-                              : Math.max(1, Number(refundAmountPhp) || refundDrawer.paidAmountPhp)
-                          ).toLocaleString('en-PH')}`}
+                        : `Refund ₱${calculatePolicyRefundPhp(refundDrawer.paidAmountPhp).toLocaleString('en-PH')}`}
                     </span>
                   </button>
                 </div>

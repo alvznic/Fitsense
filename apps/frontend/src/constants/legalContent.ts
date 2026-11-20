@@ -287,15 +287,15 @@ export const PRIVACY_POLICY: LegalDocument = {
 
 export const REFUND_POLICY: LegalDocument = {
   title: 'Refund Policy',
-  version: '2.1',
-  lastUpdated: 'November 19, 2026',
+  version: '2.2',
+  lastUpdated: 'November 20, 2026',
   summary:
-    'FitSense provides transparent refund handling via PayMongo for paid Pro memberships. Review how eligibility, admin review, access revocation, and payment timelines work.',
+    'FitSense provides transparent refund handling via PayMongo for paid Pro memberships. Requests must be submitted within 2 hours of purchase, with 85% refunded and 15% retained as a platform fee.',
   callout: {
     type: 'info',
-    title: 'PayMongo Original Payment Method Refunds',
+    title: 'PayMongo Refunds (85% Back · 2-Hour Window)',
     message:
-      'Approved refunds are returned directly to your original PayMongo payment method (GCash, Maya, GrabPay, or Card) and immediately revert your account from Pro to the Free tier.',
+      'Refund requests must be submitted within 2 hours of purchase. Approved refunds return 85% to your original PayMongo payment method (15% retained by FitSense) and immediately revert Pro access to Free.',
   },
   sections: [
     {
@@ -308,9 +308,10 @@ export const REFUND_POLICY: LegalDocument = {
     },
     {
       id: 'how-to-request',
-      title: '2. Submitting a Refund Request',
+      title: '2. 2-Hour Refund Window & Submitting a Request',
       paragraphs: [
-        'Eligible paid subscribers may request a refund anytime directly from your Membership screen in the FitSense app or from Profile & Subscription in the Web Customer Portal.',
+        'Paid subscribers may request a refund within 2 hours of purchase directly from the Membership screen in the FitSense app or from Profile & Subscription in the Web Customer Portal.',
+        'Once the 2-hour window from your payment timestamp has passed, the subscription is no longer eligible for a refund.',
       ],
       bulletPoints: [
         'Select your refund reason: Requested by customer, Duplicate charge, Unauthorized/fraudulent charge, or Technical issue / Other.',
@@ -336,12 +337,13 @@ export const REFUND_POLICY: LegalDocument = {
     },
     {
       id: 'timelines-and-amounts',
-      title: '5. Full vs. Partial Refunds & Clearing Times',
+      title: '5. 85% / 15% Refund Split & Clearing Times',
       paragraphs: [
-        'Depending on the circumstance (such as duplicate charges or service issues), administrators may issue a full refund (₱299 or ₱2,388) or an appropriate partial refund.',
+        'Approved refunds return 85% of the plan payment (₱254 for Pro Monthly ₱299; ₱2,030 for Pro Yearly ₱2,388) to your original PayMongo payment method. The remaining 15% (₱45 Monthly; ₱358 Yearly) is retained by FitSense as a non-refundable platform and processing fee.',
         'E-wallet refunds (GCash, Maya, GrabPay) typically settle quickly once processed, while credit or debit card refunds generally reflect within 5 to 15 business days depending on your issuing bank.',
       ],
       bulletPoints: [
+        'Requests submitted after the 2-hour purchase window are not eligible for a refund.',
         'Payments already refunded cannot be refunded a second time.',
         'Accounts suspended for Terms of Service abuse or fraudulent chargebacks are ineligible.',
       ],

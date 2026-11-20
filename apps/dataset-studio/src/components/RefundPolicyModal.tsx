@@ -10,8 +10,8 @@ interface PolicySection {
 }
 
 export const REFUND_POLICY_META = {
-  version: '2.1',
-  lastUpdated: 'November 19, 2026',
+  version: '2.2',
+  lastUpdated: 'November 20, 2026',
 };
 
 export const REFUND_POLICY_SECTIONS: PolicySection[] = [
@@ -25,9 +25,10 @@ export const REFUND_POLICY_SECTIONS: PolicySection[] = [
   },
   {
     id: 'how-to-request',
-    title: '2. Submitting a Refund Request',
+    title: '2. 2-Hour Refund Window & Submitting a Request',
     paragraphs: [
-      'Paid subscribers can submit a refund request anytime from the Web Customer Portal (Profile & Subscription -> Request Refund) or inside the FitSense mobile app.',
+      'Paid subscribers may submit a refund request within 2 hours of purchase from the Web Customer Portal (Profile & Subscription -> Request Refund) or inside the FitSense mobile app.',
+      'Requests submitted after the 2-hour window from your payment timestamp are no longer eligible for a refund.',
     ],
     bullets: [
       'Select the applicable reason: Requested by customer, Duplicate charge, Unauthorized or fraudulent charge, or Technical issue / Other.',
@@ -53,14 +54,15 @@ export const REFUND_POLICY_SECTIONS: PolicySection[] = [
   },
   {
     id: 'payment-timelines',
-    title: '5. Original Payment Method & Clearing Times',
+    title: '5. 85% / 15% Refund Split & Clearing Times',
     paragraphs: [
-      'Approved refunds are returned exclusively back to your original PayMongo payment method. Depending on the circumstance, administrators may issue a full refund (₱299 or ₱2,388) or an appropriate partial refund.',
+      'Approved refunds return 85% of the plan payment (₱254 for Pro Monthly ₱299; ₱2,030 for Pro Yearly ₱2,388) exclusively back to your original PayMongo payment method. The remaining 15% (₱45 Monthly; ₱358 Yearly) is retained by FitSense as a non-refundable platform and processing fee.',
     ],
     bullets: [
+      'Eligibility Limit: Refund requests must be submitted within 2 hours of purchase.',
       'E-Wallets (GCash, Maya, GrabPay): Typically reflect immediately or within a few business days after PayMongo settlement.',
       'Credit / Debit Cards: Typically take 5 to 15 business days depending on your issuing bank.',
-      'Already refunded transactions, unbilled Free Trial accounts, and accounts suspended for Terms of Service abuse are ineligible.',
+      'Requests past the 2-hour window, already refunded transactions, unbilled Free Trial accounts, and accounts suspended for Terms of Service abuse are ineligible.',
     ],
   },
   {
@@ -167,9 +169,9 @@ export const RefundPolicyModal: React.FC<RefundPolicyModalProps> = ({
           >
             <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
             <div>
-              <p className="font-bold">PayMongo Original Payment Method Refunds</p>
+              <p className="font-bold">PayMongo Refunds (85% Back · 2-Hour Window)</p>
               <p className="mt-0.5 opacity-90 leading-relaxed">
-                Approved refunds return directly to your original PayMongo payment method (GCash, Maya, GrabPay, or Card) and immediately revert Pro access back to Free.
+                Eligible requests must be submitted within 2 hours of purchase. Approved refunds return 85% to your original PayMongo payment method (15% platform fee retained) and immediately revert Pro access back to Free.
               </p>
             </div>
           </div>

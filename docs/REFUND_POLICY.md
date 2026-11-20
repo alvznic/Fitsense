@@ -1,14 +1,14 @@
 # FitSense Refund Policy
 
-**Last Updated:** November 19, 2026  
-**Version:** 2.1  
+**Last Updated:** November 20, 2026  
+**Version:** 2.2  
 **Contact:** [support@fitsense.app](mailto:support@fitsense.app)
 
 ---
 
 ## Overview
 
-FitSense offers transparent refund handling for paid memberships processed through PayMongo. Approved refunds return directly to your original payment method and immediately end paid Pro access on your account.
+FitSense offers transparent refund handling for paid memberships processed through PayMongo. Eligible refund requests must be submitted within **2 hours** of purchase. Approved refunds return **85%** of the subscription payment directly to your original payment method (**15%** is retained by FitSense as a non-refundable platform and processing fee) and immediately end paid Pro access on your account.
 
 ---
 
@@ -23,14 +23,14 @@ This Refund Policy applies to paid FitSense Pro plans billed via PayMongo:
 
 ---
 
-## 2. How to Request a Refund
+## 2. 2-Hour Refund Window & How to Request
 
-Paid subscribers can submit a refund request directly from either platform:
+Paid subscribers can submit a refund request within **2 hours** of their PayMongo payment timestamp directly from either platform:
 
 - **Mobile App:** Open **Membership** -> tap **Request Subscription Refund**.
 - **Web Customer Portal:** Open **Profile & Subscription** -> click **Request Refund**.
 
-When submitting a request, select the applicable reason (`Requested by customer`, `Duplicate charge`, `Unauthorized or fraudulent charge`, or `Technical issue / Other`) and optionally add context notes for our billing review team.
+Requests cannot be submitted once the **2-hour eligibility window** has elapsed. When submitting an eligible request, select the applicable reason (`Requested by customer`, `Duplicate charge`, `Unauthorized or fraudulent charge`, or `Technical issue / Other`) and optionally add context notes for our billing review team.
 
 ---
 
@@ -68,10 +68,11 @@ Refunds are returned **exclusively to the original PayMongo payment method** use
 
 ---
 
-## 6. Full vs. Partial Refunds & Non-Refundable Cases
+## 6. 85% / 15% Refund Split & Non-Refundable Cases
 
-- Administrators may issue a **full refund** (₱299 or ₱2,388) or an appropriate **partial refund** depending on duplicate charges, service disruptions, or account history.
-- Refunds cannot be issued for unbilled **14-Day Free Trial** accounts, transactions that have already been refunded, or accounts suspended for violating the [Terms of Service](./TERMS_OF_SERVICE.md).
+- **85% Refunded / 15% Retained:** Approved refunds return **85%** of the plan payment (**₱254** for Pro Monthly ₱299; **₱2,030** for Pro Yearly ₱2,388) to your original payment method, while **15%** (**₱45** for Monthly; **₱358** for Yearly) is retained by FitSense as a non-refundable platform and payment-processing fee.
+- **2-Hour Limit:** Only paid subscriptions requested within **2 hours** of purchase are eligible for a refund.
+- Refunds cannot be issued for requests submitted after 2 hours, unbilled **14-Day Free Trial** accounts, transactions that have already been refunded, or accounts suspended for violating the [Terms of Service](./TERMS_OF_SERVICE.md).
 
 ---
 

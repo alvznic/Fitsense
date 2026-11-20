@@ -15,6 +15,16 @@ import {
   PaymongoRefundReason,
 } from './dto/subscribe.dto';
 
+export const REFUND_PERCENTAGE = 85;
+export const REFUND_RETENTION_PERCENTAGE = 15;
+export const REFUND_WINDOW_MINUTES = 5; // 5 mins for live testing
+export const REFUND_WINDOW_HOURS = REFUND_WINDOW_MINUTES / 60;
+const REFUND_WINDOW_MS = REFUND_WINDOW_MINUTES * 60 * 1000;
+const REFUND_WINDOW_LABEL =
+  REFUND_WINDOW_MINUTES >= 60 && REFUND_WINDOW_MINUTES % 60 === 0
+    ? `${REFUND_WINDOW_MINUTES / 60}-hour`
+    : `${REFUND_WINDOW_MINUTES}-minute`;
+
 export type RefundStatus =
   | 'REQUESTED'
   | 'PENDING'
@@ -32,6 +42,8 @@ export interface RefundRecord {
   customerEmail: string;
   plan: string;
   amountPhp: number;
+  paidAmountPhp?: number;
+  retainedFeePhp?: number;
   reason: PaymongoRefundReason;
   notes?: string;
   status: RefundStatus;
@@ -61,6 +73,20 @@ export interface LastPaymentRecord {
   plan: string;
   amountPhp: number;
   paidAt: string;
+}
+
+export interface TransactionRecord {
+  id: string;
+  customerId: number;
+  type: 'PAYMENT' | 'REFUND';
+  plan: string;
+  amountPhp: number;
+  paidAmountPhp?: number;
+  retainedFeePhp?: number;
+  status: string;
+  referenceId?: string;
+  notes?: string;
+  createdAt: string;
 }
 
 export interface PlanBenefit {
@@ -109,7 +135,7 @@ const SUBSCRIPTION_PLANS: PlanDefinition[] = [
     price: 299,
     currency: 'PHP',
     trialDays: 0,
-    description: 'Flexible month-to-month access to all features. Cancel anytime.',
+    description: 'Flexible month-to-month access to all features. 2-hour 85% refund policy.',
     features: ALL_BENEFITS,
   },
   {
@@ -132,6 +158,7 @@ export class SubscriptionService {
   private persistenceLoaded = false;
   private refundRecords: RefundRecord[] = [];
   private cancellationRecords: CancellationRecord[] = [];
+  private transactionHistory: TransactionRecord[] = [];
   private refundedPaymentIds: Set<string> = new Set();
   private processedPaymentIds: Set<string> = new Set();
   private customerLastPaymentMap: Map<number, LastPaymentRecord> = new Map();
@@ -161,6 +188,9 @@ export class SubscriptionService {
         }
         if (Array.isArray(data.cancellationRecords)) {
           this.cancellationRecords = data.cancellationRecords;
+        }
+        if (Array.isArray(data.transactionHistory)) {
+          this.transactionHistory = data.transactionHistory;
         }
         if (Array.isArray(data.refundedPaymentIds)) {
           this.refundedPaymentIds = new Set(data.refundedPaymentIds);
@@ -195,6 +225,7 @@ export class SubscriptionService {
           {
             refundRecords: this.refundRecords,
             cancellationRecords: this.cancellationRecords,
+            transactionHistory: this.transactionHistory,
             refundedPaymentIds: Array.from(this.refundedPaymentIds),
             processedPaymentIds: Array.from(this.processedPaymentIds),
             customerLastPaymentMap: mapObj,
@@ -207,6 +238,84 @@ export class SubscriptionService {
     } catch (e: any) {
       this.logger.warn(`Could not save subscription persistence: ${e?.message || e}`);
     }
+  }
+
+  private recordTransaction(entry: TransactionRecord): void {
+    const exists = this.transactionHistory.some(
+      (t) =>
+        t.id === entry.id ||
+        (Boolean(entry.referenceId) &&
+          t.customerId === entry.customerId &&
+          t.type === entry.type &&
+          t.referenceId === entry.referenceId),
+    );
+    if (exists) return;
+    this.transactionHistory.unshift(entry);
+  }
+
+  private getCustomerTransactions(
+    customer: any,
+    lastPayment: LastPaymentRecord | null,
+  ): TransactionRecord[] {
+    const existing = this.transactionHistory.filter((t) => t.customerId === customer.id);
+    const items: TransactionRecord[] = [...existing];
+
+    const tierUpper = String((customer as any).subscriptionTier || '').toUpperCase();
+    const hasPaidTier = tierUpper === 'MONTHLY' || tierUpper === 'YEARLY';
+    const hasPaymentRecorded = items.some((t) => t.type === 'PAYMENT');
+
+    if (!hasPaymentRecorded && lastPayment) {
+      items.push({
+        id: `tx_pay_${customer.id}_${lastPayment.paymentId}`,
+        customerId: customer.id,
+        type: 'PAYMENT',
+        plan: lastPayment.plan || (hasPaidTier ? tierUpper : 'MONTHLY'),
+        amountPhp: lastPayment.amountPhp || this.getPlanPricePhp(lastPayment.plan || tierUpper) || 299,
+        status: 'SUCCEEDED',
+        referenceId: lastPayment.paymentId,
+        createdAt: lastPayment.paidAt || new Date().toISOString(),
+      });
+    } else if (!hasPaymentRecorded && hasPaidTier) {
+      const startIso = (customer as any).subscriptionStartDate
+        ? new Date((customer as any).subscriptionStartDate).toISOString()
+        : (customer as any).User?.createdAt
+          ? new Date((customer as any).User.createdAt).toISOString()
+          : new Date().toISOString();
+      items.push({
+        id: `tx_sub_${customer.id}_${tierUpper}`,
+        customerId: customer.id,
+        type: 'PAYMENT',
+        plan: tierUpper,
+        amountPhp: this.getPlanPricePhp(tierUpper) || 299,
+        status: 'SUCCEEDED',
+        createdAt: startIso,
+      });
+    }
+
+    const customerRefunds = this.refundRecords.filter((r) => r.customerId === customer.id);
+    for (const r of customerRefunds) {
+      const refId = r.paymongoRefundId || r.id;
+      const alreadyHasRefund = items.some(
+        (t) => t.type === 'REFUND' && (t.referenceId === refId || t.id === `tx_ref_${r.id}`),
+      );
+      if (!alreadyHasRefund) {
+        items.push({
+          id: `tx_ref_${r.id}`,
+          customerId: customer.id,
+          type: 'REFUND',
+          plan: r.plan,
+          amountPhp: r.amountPhp,
+          paidAmountPhp: r.paidAmountPhp,
+          retainedFeePhp: r.retainedFeePhp,
+          status: r.status,
+          referenceId: refId,
+          notes: r.adminNote || r.notes,
+          createdAt: r.processedAt || r.requestedAt,
+        });
+      }
+    }
+
+    return items.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   }
 
   private getPlanPricePhp(tier?: string | null): number {
@@ -337,13 +446,25 @@ export class SubscriptionService {
     const isPaidTier = tier === 'MONTHLY' || tier === 'YEARLY';
     const cancelledPaidPlan =
       latestCancellation?.previousTier === 'MONTHLY' || latestCancellation?.previousTier === 'YEARLY';
+    const hasPaidSource =
+      isPaidTier ||
+      cancelledPaidPlan ||
+      Boolean(lastPayment && !this.refundedPaymentIds.has(lastPayment.paymentId));
     const hasPendingRefund = this.isPendingRefundStatus(latestRefund?.status);
+    const paymentDate = this.getPaymentDate(customer, lastPayment);
+    const refundWindow = this.resolveRefundWindow(paymentDate);
     const refundEligible =
       status !== 'REFUNDED' &&
       !hasPendingRefund &&
-      (isPaidTier ||
-        cancelledPaidPlan ||
-        Boolean(lastPayment && !this.refundedPaymentIds.has(lastPayment.paymentId)));
+      hasPaidSource &&
+      refundWindow.withinRefundWindow;
+    const paidPlan = isPaidTier
+      ? tier
+      : cancelledPaidPlan
+        ? latestCancellation?.previousTier
+        : lastPayment?.plan;
+    const paidPricePhp = lastPayment?.amountPhp || this.getPlanPricePhp(paidPlan) || 0;
+    const refundBreakdown = paidPricePhp > 0 ? this.calculateRefundBreakdown(paidPricePhp) : null;
 
     return {
       customerId: customer.id,
@@ -360,6 +481,13 @@ export class SubscriptionService {
       latestRefund,
       latestCancellation,
       refundEligible,
+      refundDeadline: refundWindow.refundDeadline ? refundWindow.refundDeadline.toISOString() : null,
+      refundWindowExpired: hasPaidSource && !refundWindow.withinRefundWindow,
+      refundWindowHours: REFUND_WINDOW_HOURS,
+      refundPercentage: REFUND_PERCENTAGE,
+      retainedPercentage: REFUND_RETENTION_PERCENTAGE,
+      refundableAmountPhp: refundBreakdown?.refundAmountPhp ?? 0,
+      retainedFeePhp: refundBreakdown?.retainedFeePhp ?? 0,
       lastPaymentId: lastPayment?.paymentId || null,
       unlockedFeatures: ALL_BENEFITS,
       allBenefits: ALL_BENEFITS,
@@ -732,6 +860,53 @@ export class SubscriptionService {
     }
   }
 
+  private calculateRefundBreakdown(paidAmountPhp: number): {
+    paidAmountPhp: number;
+    refundAmountPhp: number;
+    retainedFeePhp: number;
+  } {
+    const normalizedPaid = Math.max(1, Math.round(paidAmountPhp));
+    const refundAmountPhp = Math.max(1, Math.round(normalizedPaid * (REFUND_PERCENTAGE / 100)));
+    const retainedFeePhp = Math.max(0, normalizedPaid - refundAmountPhp);
+    return { paidAmountPhp: normalizedPaid, refundAmountPhp, retainedFeePhp };
+  }
+
+  private getPaymentDate(
+    customer: any,
+    lastPayment?: LastPaymentRecord | null,
+    livePayment?: any,
+  ): Date | null {
+    const livePaidAt = livePayment?.attributes?.paid_at ?? livePayment?.attributes?.created_at;
+    if (typeof livePaidAt === 'number' && livePaidAt > 0) {
+      return new Date(livePaidAt * 1000);
+    }
+    if (lastPayment?.paidAt) {
+      const parsed = new Date(lastPayment.paidAt);
+      if (!Number.isNaN(parsed.getTime())) return parsed;
+    }
+    if (customer?.subscriptionStartDate) {
+      const parsed = new Date(customer.subscriptionStartDate);
+      if (!Number.isNaN(parsed.getTime())) return parsed;
+    }
+    return null;
+  }
+
+  private resolveRefundWindow(paymentDate: Date | null, now: Date = new Date()): {
+    paidAt: Date | null;
+    refundDeadline: Date | null;
+    withinRefundWindow: boolean;
+  } {
+    if (!paymentDate || Number.isNaN(paymentDate.getTime())) {
+      return { paidAt: null, refundDeadline: null, withinRefundWindow: false };
+    }
+    const refundDeadline = new Date(paymentDate.getTime() + REFUND_WINDOW_MS);
+    return {
+      paidAt: paymentDate,
+      refundDeadline,
+      withinRefundWindow: now.getTime() <= refundDeadline.getTime(),
+    };
+  }
+
   async requestRefund(userId: number, dto: RequestRefundDto = {}) {
     this.loadPersistence();
     const customer = await this.prisma.customers.findFirst({
@@ -777,9 +952,18 @@ export class SubscriptionService {
       throw new BadRequestException('Refund requests are only available for paid FitSense Pro subscriptions.');
     }
 
-    const amountPhp = livePayment?.attributes?.amount
+    const paymentDate = this.getPaymentDate(customer, lastPayment, livePayment);
+    const refundWindow = this.resolveRefundWindow(paymentDate);
+    if (!refundWindow.withinRefundWindow) {
+      throw new BadRequestException(
+        `Refund requests are only allowed within ${REFUND_WINDOW_LABEL.replace('-', ' ')}s of purchase. The ${REFUND_WINDOW_LABEL} refund window for this subscription has expired.`,
+      );
+    }
+
+    const paidAmountPhp = livePayment?.attributes?.amount
       ? Math.round((livePayment.attributes.amount - (livePayment.attributes.amount_refunded || 0)) / 100)
       : lastPayment?.amountPhp || this.getPlanPricePhp(resolvedPaidPlan) || 299;
+    const { refundAmountPhp, retainedFeePhp } = this.calculateRefundBreakdown(paidAmountPhp);
 
     const record: RefundRecord = {
       id: `ref_req_${Date.now()}_${customer.id}`,
@@ -788,7 +972,9 @@ export class SubscriptionService {
       customerName: `${customer.firstName || ''} ${customer.lastName || ''}`.trim() || 'FitSense Customer',
       customerEmail: customer.User?.email || '-',
       plan: resolvedPaidPlan || 'MONTHLY',
-      amountPhp,
+      amountPhp: refundAmountPhp,
+      paidAmountPhp,
+      retainedFeePhp,
       reason: dto.reason || 'requested_by_customer',
       notes: dto.notes?.trim() || undefined,
       status: 'REQUESTED',
@@ -804,7 +990,7 @@ export class SubscriptionService {
     this.savePersistence();
 
     return {
-      message: 'Refund request submitted. An admin will review and process it back to your original payment method.',
+      message: `Refund request submitted for ₱${refundAmountPhp.toLocaleString('en-PH')} (${REFUND_PERCENTAGE}% of ₱${paidAmountPhp.toLocaleString('en-PH')}; ${REFUND_RETENTION_PERCENTAGE}% platform fee retained). An admin will review and process it back to your original payment method.`,
       refundRequest: record,
       subscription: await this.getCustomerSubscription(userId),
     };
@@ -871,6 +1057,15 @@ export class SubscriptionService {
               r.status === 'FAILED'),
         );
 
+    if (!activeRecord) {
+      const refundWindow = this.resolveRefundWindow(this.getPaymentDate(customer, lastPayment));
+      if (!refundWindow.withinRefundWindow) {
+        throw new BadRequestException(
+          `Refunds are only allowed within ${REFUND_WINDOW_LABEL.replace('-', ' ')}s of purchase. The ${REFUND_WINDOW_LABEL} refund window for this subscriber has expired.`,
+        );
+      }
+    }
+
     const reason: PaymongoRefundReason = dto.reason || activeRecord?.reason || 'requested_by_customer';
     const notes =
       dto.notes?.trim() ||
@@ -881,8 +1076,12 @@ export class SubscriptionService {
       currentTier === 'MONTHLY' || currentTier === 'YEARLY'
         ? currentTier
         : activeRecord?.plan || lastPayment?.plan || 'MONTHLY';
+    const paidAmountPhp =
+      activeRecord?.paidAmountPhp ??
+      (this.getPlanPricePhp(planLabel) || lastPayment?.amountPhp || 299);
+    const defaultRefundBreakdown = this.calculateRefundBreakdown(paidAmountPhp);
     const initialAmountPhp =
-      dto.amountPhp ?? activeRecord?.amountPhp ?? (this.getPlanPricePhp(currentTier) || lastPayment?.amountPhp || 299);
+      dto.amountPhp ?? activeRecord?.amountPhp ?? defaultRefundBreakdown.refundAmountPhp;
 
     const now = new Date();
     let finalRecord: RefundRecord;
@@ -890,6 +1089,8 @@ export class SubscriptionService {
       activeRecord.status = 'APPROVED';
       activeRecord.approvedAt = activeRecord.approvedAt || now.toISOString();
       activeRecord.amountPhp = initialAmountPhp;
+      activeRecord.paidAmountPhp = activeRecord.paidAmountPhp ?? paidAmountPhp;
+      activeRecord.retainedFeePhp = Math.max(0, (activeRecord.paidAmountPhp ?? paidAmountPhp) - initialAmountPhp);
       activeRecord.reason = reason;
       activeRecord.notes = notes;
       activeRecord.adminNote = dto.notes?.trim() || undefined;
@@ -904,6 +1105,8 @@ export class SubscriptionService {
         customerEmail: customer.User?.email || '-',
         plan: planLabel,
         amountPhp: initialAmountPhp,
+        paidAmountPhp,
+        retainedFeePhp: Math.max(0, paidAmountPhp - initialAmountPhp),
         reason,
         notes,
         status: 'APPROVED',
@@ -955,9 +1158,11 @@ export class SubscriptionService {
           refundedAmountPhp = Math.round(paymentAmountCentavos / 100);
           this.refundedPaymentIds.add(paymongoPayment.id);
         } else {
-          const requestedCentavos = dto.amountPhp
-            ? Math.min(Math.round(dto.amountPhp * 100), remainingCentavos)
-            : remainingCentavos;
+          const targetRefundPhp =
+            dto.amountPhp ??
+            activeRecord?.amountPhp ??
+            this.calculateRefundBreakdown(Math.round(remainingCentavos / 100)).refundAmountPhp;
+          const requestedCentavos = Math.min(Math.round(targetRefundPhp * 100), remainingCentavos);
           const pmResult = await this.executePaymongoRefund(
             paymongoPayment.id,
             requestedCentavos,
@@ -1007,6 +1212,8 @@ export class SubscriptionService {
 
     finalRecord.status = 'REFUNDED';
     finalRecord.amountPhp = refundedAmountPhp;
+    finalRecord.paidAmountPhp = finalRecord.paidAmountPhp ?? paidAmountPhp;
+    finalRecord.retainedFeePhp = Math.max(0, (finalRecord.paidAmountPhp ?? paidAmountPhp) - refundedAmountPhp);
     finalRecord.reason = reason;
     finalRecord.paymongoPaymentId = resolvedPaymentId;
     finalRecord.paymongoRefundId = paymongoRefundId;
@@ -1014,6 +1221,20 @@ export class SubscriptionService {
     finalRecord.failureReason = undefined;
     finalRecord.processedAt = completedAt.toISOString();
     finalRecord.adminNote = dto.notes?.trim() || finalRecord.adminNote;
+
+    this.recordTransaction({
+      id: `tx_ref_${finalRecord.id}`,
+      customerId: customer.id,
+      type: 'REFUND',
+      plan: finalRecord.plan,
+      amountPhp: refundedAmountPhp,
+      paidAmountPhp: finalRecord.paidAmountPhp,
+      retainedFeePhp: finalRecord.retainedFeePhp,
+      status: 'REFUNDED',
+      referenceId: paymongoRefundId || finalRecord.id,
+      notes: finalRecord.adminNote || finalRecord.notes,
+      createdAt: completedAt.toISOString(),
+    });
 
     this.savePersistence();
 
@@ -1090,24 +1311,17 @@ export class SubscriptionService {
         if (customer) {
           const currentSub = await this.getCustomerSubscription(userId);
 
-          // Active Plan Protection: Prevent duplicate active subscription checkouts
+          // Active Plan Protection: Prevent subscribing while an active paid subscription is in progress
           if (
             currentSub.subscriptionStatus === 'ACTIVE' &&
+            (currentSub.subscriptionTier === SubscriptionPlanType.MONTHLY ||
+              currentSub.subscriptionTier === SubscriptionPlanType.YEARLY) &&
             currentSub.daysRemaining > 0
           ) {
-            if (
-              currentSub.subscriptionTier === SubscriptionPlanType.YEARLY &&
-              dto.plan === SubscriptionPlanType.MONTHLY
-            ) {
-              throw new BadRequestException(
-                `You already have an active FitSense Pro Yearly subscription (${currentSub.daysRemaining || 0} days remaining). You do not need to purchase Monthly until your annual plan expires.`
-              );
-            }
-            if (currentSub.subscriptionTier === dto.plan) {
-              throw new BadRequestException(
-                `You already have an active FitSense Pro ${currentSub.subscriptionTier === SubscriptionPlanType.YEARLY ? 'Yearly' : 'Monthly'} subscription (${currentSub.daysRemaining || 0} days remaining). Redirecting to your dashboard.`
-              );
-            }
+            const activeLabel = currentSub.subscriptionTier === SubscriptionPlanType.YEARLY ? 'Yearly' : 'Monthly';
+            throw new BadRequestException(
+              `You already have an active FitSense Pro ${activeLabel} subscription (${currentSub.daysRemaining || 0} days remaining). You cannot subscribe again until your current plan expires.`
+            );
           }
 
           this.logger.log(
@@ -1115,6 +1329,9 @@ export class SubscriptionService {
           );
         }
       } catch (err: any) {
+        if (err instanceof BadRequestException) {
+          throw err;
+        }
         this.logger.warn(`Could not lookup customer ${userId} for checkout: ${err.message}`);
       }
     }
@@ -1247,11 +1464,23 @@ export class SubscriptionService {
         if (paidPayment?.id) {
           const customer = await this.prisma.customers.findFirst({ where: { userid: userId } });
           if (customer) {
+            const amountPhp = Math.round((paidPayment.attributes?.amount || this.getPlanPricePhp(plan) * 100) / 100);
+            const paidAt = new Date().toISOString();
             this.customerLastPaymentMap.set(customer.id, {
               paymentId: paidPayment.id,
               plan,
-              amountPhp: Math.round((paidPayment.attributes?.amount || this.getPlanPricePhp(plan) * 100) / 100),
-              paidAt: new Date().toISOString(),
+              amountPhp,
+              paidAt,
+            });
+            this.recordTransaction({
+              id: `tx_pay_${customer.id}_${paidPayment.id}`,
+              customerId: customer.id,
+              type: 'PAYMENT',
+              plan,
+              amountPhp,
+              status: 'SUCCEEDED',
+              referenceId: paidPayment.id,
+              createdAt: paidAt,
             });
           }
         }
@@ -1354,11 +1583,22 @@ export class SubscriptionService {
         const plan = isYearly ? SubscriptionPlanType.YEARLY : SubscriptionPlanType.MONTHLY;
         const durationDays = isYearly ? 365 : 30;
 
+        const syncedAmountPhp = Math.round(amount / 100) || this.getPlanPricePhp(plan);
         this.customerLastPaymentMap.set(customer.id, {
           paymentId: matchingPayment.id,
           plan,
-          amountPhp: Math.round(amount / 100) || this.getPlanPricePhp(plan),
+          amountPhp: syncedAmountPhp,
           paidAt: paidDate.toISOString(),
+        });
+        this.recordTransaction({
+          id: `tx_pay_${customer.id}_${matchingPayment.id}`,
+          customerId: customer.id,
+          type: 'PAYMENT',
+          plan,
+          amountPhp: syncedAmountPhp,
+          status: 'SUCCEEDED',
+          referenceId: matchingPayment.id,
+          createdAt: paidDate.toISOString(),
         });
         this.savePersistence();
 
@@ -1440,11 +1680,23 @@ export class SubscriptionService {
         const customer = await this.prisma.customers.findFirst({ where: { userid: userId } });
         if (customer) {
           this.loadPersistence();
+          const webhookAmountPhp = Math.round((paidPayment.attributes?.amount || this.getPlanPricePhp(plan) * 100) / 100);
+          const webhookPaidAt = new Date().toISOString();
           this.customerLastPaymentMap.set(customer.id, {
             paymentId: paidPayment.id,
             plan: plan || SubscriptionPlanType.MONTHLY,
-            amountPhp: Math.round((paidPayment.attributes?.amount || this.getPlanPricePhp(plan) * 100) / 100),
-            paidAt: new Date().toISOString(),
+            amountPhp: webhookAmountPhp,
+            paidAt: webhookPaidAt,
+          });
+          this.recordTransaction({
+            id: `tx_pay_${customer.id}_${paidPayment.id}`,
+            customerId: customer.id,
+            type: 'PAYMENT',
+            plan: plan || SubscriptionPlanType.MONTHLY,
+            amountPhp: webhookAmountPhp,
+            status: 'SUCCEEDED',
+            referenceId: paidPayment.id,
+            createdAt: webhookPaidAt,
           });
           this.savePersistence();
         }
@@ -1621,11 +1873,15 @@ export class SubscriptionService {
       const isPaidTier = tier === 'MONTHLY' || tier === 'YEARLY';
       const cancelledPaidPlan =
         latestCancellation?.previousTier === 'MONTHLY' || latestCancellation?.previousTier === 'YEARLY';
+      const hasPaidSource =
+        isPaidTier ||
+        cancelledPaidPlan ||
+        Boolean(lastPayment && !this.refundedPaymentIds.has(lastPayment.paymentId));
+      const refundWindow = this.resolveRefundWindow(this.getPaymentDate(c, lastPayment));
       const refundEligible =
         status !== 'REFUNDED' &&
-        (isPaidTier ||
-          cancelledPaidPlan ||
-          Boolean(lastPayment && !this.refundedPaymentIds.has(lastPayment.paymentId)));
+        hasPaidSource &&
+        refundWindow.withinRefundWindow;
 
       return {
         id: c.id,
@@ -1637,12 +1893,15 @@ export class SubscriptionService {
         hasFullAccess,
         daysRemaining,
         trialEndDate: trialEnd.toISOString(),
+        subscriptionStartDate: (c as any).subscriptionStartDate ? new Date((c as any).subscriptionStartDate).toISOString() : null,
         subscriptionEndDate: subEnd ? subEnd.toISOString() : null,
         registered: c.User?.createdAt ? c.User.createdAt.toISOString().split('T')[0] : '-',
         latestRefund,
         latestCancellation,
         refundEligible,
+        refundDeadline: refundWindow.refundDeadline ? refundWindow.refundDeadline.toISOString() : null,
         lastPaymentId: lastPayment?.paymentId || null,
+        transactions: this.getCustomerTransactions(c, lastPayment),
       };
     });
 
