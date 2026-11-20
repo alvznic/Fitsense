@@ -347,6 +347,87 @@ describe('GeneratePlanUseCase - Hybrid In-Flight Merge', () => {
     );
   });
 
+  it('allows and prescribes Dumbbell Bench Press for user targeting Chest with Knee and Elbow injuries', async () => {
+    const customer = {
+      id: 106,
+      userid: 6,
+      availableDays: [todayName, 'Tuesday'],
+      injuries: ['Knees', 'Elbows'],
+      targetAreas: ['Chest'],
+      equipment: ['Dumbbells'],
+    };
+    mockPrisma.customers.findFirst.mockResolvedValue(customer);
+
+    const existingPlan = {
+      id: 70,
+      customerId: 106,
+      name: 'Chest Routine',
+      day: todayName,
+      exercises: [
+        { id: 701, workoutPlanId: 70, name: 'Dumbbell Bicep Curls', sets: 3, reps: 10, order: 1 }, // finished
+        { id: 702, workoutPlanId: 70, name: 'Dumbbell Skull Crushers', sets: 3, reps: 10, order: 2 }, // unstarted, violates elbows
+      ],
+    };
+
+    mockPrisma.workoutPlan.findMany.mockResolvedValue([existingPlan]);
+    mockPrisma.workoutSession.findMany.mockResolvedValue([
+      {
+        id: 102,
+        workoutPlanId: 70,
+        completedAt: new Date(),
+        exercises: [{ workoutExerciseId: 701, exerciseName: 'Dumbbell Bicep Curls', repsCompleted: 10 }],
+      },
+    ]);
+
+    mockAiService.getExerciseContraindications.mockImplementation((name: string) => {
+      const clean = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const tags: string[] = [];
+      if (clean.includes('skullcrusher') || clean.includes('tricepextension')) tags.push('elbows');
+      if (clean.includes('squat')) tags.push('knees');
+      return tags;
+    });
+
+    mockAiService.generateWorkoutPlan.mockResolvedValue({
+      programName: 'Chest Hypertrophy Phase',
+      routines: [
+        {
+          name: 'Chest & Arms',
+          day: todayName,
+          exercises: [
+            { name: 'Dumbbell Skull Crushers', sets: 3, reps: 10 }, // should be rejected (elbows)
+            { name: 'Dumbbell Bench Press', sets: 3, reps: 10 }, // SAFE & PREFERRED CHEST EXERCISE!
+          ],
+        },
+      ],
+    });
+
+    mockPrisma.workoutPlan.findUnique.mockResolvedValue({
+      ...existingPlan,
+      exercises: [
+        { id: 701, workoutPlanId: 70, name: 'Dumbbell Bicep Curls', sets: 3, reps: 10, order: 1 },
+        { id: 801, workoutPlanId: 70, name: 'Dumbbell Bench Press', sets: 3, reps: 10, order: 2 },
+      ],
+    });
+
+    await useCase.execute(6, { forceRegenerate: true });
+
+    expect(mockPrisma.workoutExercise.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          workoutPlanId: 70,
+          name: 'Dumbbell Bench Press',
+        }),
+      })
+    );
+    expect(mockPrisma.workoutExercise.create).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          name: 'Dumbbell Skull Crushers',
+        }),
+      })
+    );
+  });
+
   it('assigns correct incremental order for replacement exercises', async () => {
     const customer = {
       id: 104,

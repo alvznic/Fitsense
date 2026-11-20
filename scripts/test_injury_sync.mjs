@@ -130,6 +130,45 @@ assert.ok(exerciseSwapContent.includes("tags.push('lower back')"), 'exerciseSwap
 
 console.log('   PASS: Biomechanical contraindications align with all injury tags.\n');
 
+// TEST 6: User with Knee + Elbow injuries wanting Chest
+console.log('6. Testing Chest exercise availability with Knee & Elbow injuries...');
+const seedDataPath = path.join(rootDir, 'apps/backend/prisma/exercises-seed-data.json');
+const exercises = JSON.parse(fs.readFileSync(seedDataPath, 'utf8'));
+
+// Simulating the biomechanical filter
+function getContra(name) {
+  const clean = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const tags = [];
+  if (clean.includes('squat') || clean.includes('lunge') || clean.includes('deadlift') || clean.includes('burpee') || clean.includes('highknee') || clean.includes('jumpingjack') || clean.includes('mountainclimber') || clean.includes('swing')) {
+    tags.push('knees');
+  }
+  if (clean.includes('skullcrusher') || clean.includes('tricepextension') || clean.includes('tricepsextension') || clean.includes('pushdown') || clean.includes('tricepsdip') || clean.includes('pikepushup')) {
+    tags.push('elbows');
+  }
+  return tags;
+}
+
+const userInjuries = ['knees', 'elbows'];
+const availableForUser = exercises.filter((ex) => {
+  const c = getContra(ex.name);
+  return !userInjuries.some((inj) => c.includes(inj));
+});
+
+const chestExercises = availableForUser.filter((ex) =>
+  ex.name.includes('Bench Press') || ex.name.includes('Push-Up') || ex.name.includes('Pullover')
+);
+
+console.log('   Available Chest exercises for user with Knee & Elbow injuries:');
+chestExercises.forEach((ex) => console.log('     -', ex.name));
+
+assert.ok(chestExercises.some((e) => e.name === 'Dumbbell Bench Press'), 'Dumbbell Bench Press must be available for Chest target');
+assert.ok(chestExercises.some((e) => e.name === 'Bodyweight Push-Ups'), 'Bodyweight Push-Ups must be available for Chest target');
+assert.ok(chestExercises.some((e) => e.name === 'Barbell Bench Press'), 'Barbell Bench Press must be available for Chest target');
+assert.ok(!availableForUser.some((e) => e.name.includes('Skull Crusher')), 'Skull Crushers must be safely blocked');
+assert.ok(!availableForUser.some((e) => e.name.includes('Squat')), 'Squats must be safely blocked');
+
+console.log('   PASS: Chest exercises are fully available while knees & tricep lockouts remain protected.\n');
+
 console.log('====================================================');
 console.log('  ALL TESTS PASSED SUCCESSFULLY!                    ');
 console.log('====================================================');

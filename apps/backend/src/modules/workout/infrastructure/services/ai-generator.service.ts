@@ -320,17 +320,14 @@ export class AiGeneratorService {
       tags.push('wrists');
     }
 
-    // Elbows: Pressing movements and heavy triceps isolation
+    // Elbows: Direct high-shear triceps extension isolation and deep joint compression
     if (
-      clean.includes('benchpress') ||
-      clean.includes('overheadpress') ||
-      clean.includes('shoulderpress') ||
-      clean.includes('pikepushup') ||
-      clean.includes('pushup') ||
       clean.includes('skullcrusher') ||
       clean.includes('tricepextension') ||
+      clean.includes('tricepsextension') ||
       clean.includes('pushdown') ||
-      clean.includes('tricepsdip')
+      clean.includes('tricepsdip') ||
+      clean.includes('pikepushup')
     ) {
       tags.push('elbows');
     }
@@ -681,11 +678,15 @@ ${formattedCatalog}
       ${injuries.toLowerCase().includes('shoulder') ? `CRITICAL INJURY RULE: The user has a Shoulder injury. You MUST strictly AVOID all overhead presses, bench presses, push-ups, lateral raises, and dips. Maintain Split Integrity using safe Upper Body pulls and arm isolation (${dynamicSafeUpper}). NEVER place leg exercises on an Upper Body day!` : ""}
       ${injuries.toLowerCase().includes('neck') ? "CRITICAL INJURY RULE: The user has a Neck injury. You MUST strictly AVOID Barbell Back Squat, Bodyweight Pike Push-Ups, and Bodyweight Bicycle Crunches." : ""}
       ${injuries.toLowerCase().includes('chest') ? "CRITICAL INJURY RULE: The user has a Chest injury. You MUST strictly AVOID Bench Presses (all variants), Push-Ups, Dips, and Pullovers." : ""}
-      ${injuries.toLowerCase().includes('elbow') ? "CRITICAL INJURY RULE: The user has an Elbow injury. You MUST strictly AVOID Overhead Presses, Bench Presses, Push-Ups, Dumbbell Skull Crushers, and Tricep Extensions." : ""}
+      ${injuries.toLowerCase().includes('elbow') ? "CRITICAL INJURY RULE: The user has an Elbow injury. You MUST strictly AVOID high-shear triceps extension isolation and deep joint compression: Dumbbell Skull Crushers, Tricep Extensions, Push-downs, Bodyweight Triceps Dips, and Pike Push-Ups. For Chest and Shoulders, prioritize joint-friendly Dumbbell Bench Press, Push-Ups with neutral/45-degree elbow path, and lateral raises." : ""}
       ${injuries.toLowerCase().includes('oblique') || injuries.toLowerCase().includes('abs') ? "CRITICAL INJURY RULE: The user has an Abdominal/Oblique injury. You MUST strictly AVOID Crunches, Pull-Up Bar Hanging Leg Raises, Kettlebell Russian Twists, Heavy Squats, and Heavy Deadlifts." : ""}
       ${injuries.toLowerCase().includes('hip') ? "CRITICAL INJURY RULE: The user has a Hip injury. You MUST strictly AVOID Squats, Lunges, Deadlifts, and Bodyweight Mountain Climbers." : ""}
       ${injuries.toLowerCase().includes('wrist') ? "CRITICAL INJURY RULE: The user has a Wrist injury. You MUST strictly AVOID floor palm hyperextension movements like Bodyweight Push-Ups, Bodyweight Burpees, Bodyweight Mountain Climbers, Bodyweight Triceps Dips, and Bodyweight Pike Push-Ups." : ""}
       ${injuries.toLowerCase().includes('ankle') ? "CRITICAL INJURY RULE: The user has an Ankle injury. You MUST strictly AVOID high-impact jumping and running movements like Bodyweight Burpees, Bodyweight Jumping Jacks, Bodyweight High Knees, and Calf Raises." : ""}
+
+      TARGET AREA FOCUS RULE (MANDATORY):
+      The user's targeted focus areas are: "${targetAreas}".
+      If the user specified focus areas (such as "Chest", "Upper Body", "Arms", "Core"), you MUST ensure their routines actively feature core builder exercises targeting those specific muscle groups using safe exercises from the catalog above. For example, if "Chest" is a target, you MUST prescribe chest builders like "Dumbbell Bench Press" or "Bodyweight Push-Ups" on their upper body / push days.
 
       WEEKLY PROGRAM TITLE RULE:
       You MUST provide an inspiring, sports-science title for the entire weekly training program ('programName') that reflects the user's primary goal and target areas (e.g., 'Full-Body Hypertrophy Split', 'Push/Pull/Legs Strength Phase', 'Metabolic Definition & Core').

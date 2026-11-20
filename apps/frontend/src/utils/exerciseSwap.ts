@@ -280,16 +280,14 @@ export function getExerciseContraindications(name: string): string[] {
     tags.push('wrists');
   }
 
+  // Elbows: Direct high-shear triceps extension isolation and deep joint compression
   if (
-    clean.includes('benchpress') ||
-    clean.includes('overheadpress') ||
-    clean.includes('shoulderpress') ||
-    clean.includes('pikepushup') ||
-    clean.includes('pushup') ||
     clean.includes('skullcrusher') ||
     clean.includes('tricepextension') ||
+    clean.includes('tricepsextension') ||
     clean.includes('pushdown') ||
-    clean.includes('tricepsdip')
+    clean.includes('tricepsdip') ||
+    clean.includes('pikepushup')
   ) {
     tags.push('elbows');
   }
