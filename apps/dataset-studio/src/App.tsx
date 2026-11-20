@@ -4,7 +4,6 @@ import { Layout } from './components/Layout';
 import { LandingPage } from './pages/LandingPage';
 import { Dashboard } from './pages/Dashboard';
 import { Users } from './pages/Users';
-import { Workouts } from './pages/Workouts';
 import { Exercises } from './pages/Exercises';
 import { Datasets } from './pages/Datasets';
 import { Performance } from './pages/Performance';
@@ -12,7 +11,7 @@ import { Subscriptions } from './pages/Subscriptions';
 import { CustomerPortal } from './pages/CustomerPortal';
 import type { PageKey } from './components/Sidebar';
 
-const VALID_PAGES: PageKey[] = ['dashboard', 'users', 'subscriptions', 'workouts', 'exercises', 'datasets', 'activity', 'performance'];
+const VALID_PAGES: PageKey[] = ['dashboard', 'users', 'subscriptions', 'exercises', 'datasets', 'activity', 'performance'];
 const LOGIN_ROUTES = ['login', 'admin', 'admin-login'];
 
 type RouteMode = 'landing' | 'login' | 'admin' | 'customer';
@@ -356,7 +355,7 @@ export function App() {
       case 'subscriptions':
         return <Subscriptions onNavigate={handleNavigate} />;
       case 'workouts':
-        return <Workouts />;
+        return <Performance />;
       case 'exercises':
         return <Exercises onNavigate={handleNavigate} />;
       case 'datasets':

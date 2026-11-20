@@ -19,6 +19,7 @@ import {
   ChevronDown,
   ChevronUp,
   Maximize2,
+  Calculator,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import axios from 'axios';
@@ -2598,8 +2599,13 @@ export const Performance: React.FC = () => {
 
           {/* Main Execution Log Table */}
           <div className="bg-white rounded-2xl border border-zinc-200/80 shadow-sm overflow-hidden">
-            <div className="px-6 py-3.5 border-b border-zinc-100 flex items-center justify-between bg-zinc-50/50">
-              <p className="text-xs text-zinc-500 font-semibold">{filteredStream.length} Executed Sessions</p>
+            <div className="px-6 py-3.5 border-b border-zinc-100 flex flex-wrap items-center justify-between gap-2 bg-zinc-50/50">
+              <div className="flex items-center gap-3">
+                <p className="text-xs text-zinc-500 font-semibold">{filteredStream.length} Executed Sessions</p>
+                <span className="text-[10px] font-mono bg-zinc-100 text-zinc-600 px-2.5 py-0.5 rounded-md border border-zinc-200">
+                  Telemetry Duration Formula: Σ(Active Sets Duration)
+                </span>
+              </div>
               <span className="text-[11px] text-zinc-400">Click any session row to inspect camera telemetry</span>
             </div>
 
@@ -2850,6 +2856,16 @@ export const Performance: React.FC = () => {
                   <p className="text-[10px] text-blue-700 font-bold uppercase tracking-wider">Completion Rate</p>
                   <p className="text-xl font-extrabold text-blue-800 mt-1">{selectedSession.complianceRate}%</p>
                 </div>
+              </div>
+
+              {/* Telemetry Calculation Formula Reference */}
+              <div className="bg-zinc-50 rounded-xl p-3 border border-zinc-200/80 text-[11px] font-mono text-zinc-600 flex flex-wrap items-center justify-between gap-2">
+                <span className="font-bold text-zinc-800 flex items-center gap-1">
+                  <Calculator className="w-3.5 h-3.5 text-zinc-500" /> Telemetry Formulas:
+                </span>
+                <span>Active Duration = Σ(Sets Active Seconds)</span>
+                <span>Precision = Σ(Rep Accuracies) / Total Reps</span>
+                <span>Energy = Σ(MET × Weight × Time)</span>
               </div>
 
               {/* Executed Exercises Telemetry Breakdown */}

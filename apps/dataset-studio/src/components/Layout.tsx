@@ -3,9 +3,9 @@ import {
   Menu,
   LayoutDashboard,
   Users,
-  Dumbbell,
   Zap,
-  Database,
+  TrendingUp,
+  CreditCard,
 } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import type { PageKey } from './Sidebar';
@@ -22,9 +22,9 @@ interface LayoutProps {
 
 const mobileBottomNavItems: { key: PageKey; label: string; icon: React.ReactNode }[] = [
   { key: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard className="w-4 h-4" /> },
-  { key: 'workouts', label: 'Workouts', icon: <Dumbbell className="w-4 h-4" /> },
+  { key: 'performance', label: 'Performance', icon: <TrendingUp className="w-4 h-4" /> },
+  { key: 'subscriptions', label: 'Subscriptions', icon: <CreditCard className="w-4 h-4" /> },
   { key: 'exercises', label: 'Exercises', icon: <Zap className="w-4 h-4" /> },
-  { key: 'datasets', label: 'Datasets', icon: <Database className="w-4 h-4" /> },
   { key: 'users', label: 'Users', icon: <Users className="w-4 h-4" /> },
 ];
 

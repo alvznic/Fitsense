@@ -939,63 +939,78 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
       {/* Financial Performance & Economics Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
         {/* Card 5: Gross Revenue */}
-        <div className="bg-white rounded-2xl p-5 border border-zinc-200/80 shadow-sm hover:shadow-md hover:border-zinc-300 transition-all group">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Gross Revenue</span>
-            <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 group-hover:scale-110 transition-transform">
-              <CreditCard className="w-5 h-5" />
+        <div className="bg-white rounded-2xl p-5 border border-zinc-200/80 shadow-sm hover:shadow-md hover:border-zinc-300 transition-all group flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Gross Revenue</span>
+              <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 group-hover:scale-110 transition-transform">
+                <CreditCard className="w-5 h-5" />
+              </div>
+            </div>
+            <p className="text-3xl font-bold text-zinc-900 mt-2 tracking-tight">
+              ₱{financialStats.grossRevenuePhp.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </p>
+            <div className="flex items-center gap-1.5 mt-2 text-xs">
+              <span className="text-blue-700 bg-blue-50 font-semibold px-1.5 py-0.5 rounded">
+                Total Collections
+              </span>
+              <span className="text-zinc-400">All Subscriptions Paid</span>
             </div>
           </div>
-          <p className="text-3xl font-bold text-zinc-900 mt-2 tracking-tight">
-            ₱{financialStats.grossRevenuePhp.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </p>
-          <div className="flex items-center gap-1.5 mt-2 text-xs">
-            <span className="text-blue-700 bg-blue-50 font-semibold px-1.5 py-0.5 rounded">
-              Total Collections
-            </span>
-            <span className="text-zinc-400">All Subscriptions Paid</span>
+          <div className="mt-3.5 pt-2.5 border-t border-zinc-100 text-[11px] font-mono text-zinc-500 bg-zinc-50/70 -mx-5 -mb-5 px-5 py-2.5 rounded-b-2xl">
+            <span className="font-semibold text-blue-700">Formula:</span> (Monthly × ₱299) + (Yearly × ₱2,388) + Past Paid Cycles
           </div>
         </div>
 
         {/* Card 6: Total Refunded */}
-        <div className="bg-white rounded-2xl p-5 border border-zinc-200/80 shadow-sm hover:shadow-md hover:border-zinc-300 transition-all group">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Total Refunded</span>
-            <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600 group-hover:scale-110 transition-transform">
-              <RotateCcw className="w-5 h-5" />
+        <div className="bg-white rounded-2xl p-5 border border-zinc-200/80 shadow-sm hover:shadow-md hover:border-zinc-300 transition-all group flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Total Refunded</span>
+              <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600 group-hover:scale-110 transition-transform">
+                <RotateCcw className="w-5 h-5" />
+              </div>
+            </div>
+            <p className="text-3xl font-bold text-zinc-900 mt-2 tracking-tight">
+              ₱{financialStats.totalRefundedPhp.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </p>
+            <div className="flex items-center gap-1.5 mt-2 text-xs">
+              <span className="text-rose-700 bg-rose-50 font-semibold px-1.5 py-0.5 rounded">
+                {financialStats.refundedTxCount} {financialStats.refundedTxCount === 1 ? 'Refund' : 'Refunds'}
+              </span>
+              <span className="text-zinc-400">Returned via PayMongo (85%)</span>
             </div>
           </div>
-          <p className="text-3xl font-bold text-zinc-900 mt-2 tracking-tight">
-            ₱{financialStats.totalRefundedPhp.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </p>
-          <div className="flex items-center gap-1.5 mt-2 text-xs">
-            <span className="text-rose-700 bg-rose-50 font-semibold px-1.5 py-0.5 rounded">
-              {financialStats.refundedTxCount} {financialStats.refundedTxCount === 1 ? 'Refund' : 'Refunds'}
-            </span>
-            <span className="text-zinc-400">Returned via PayMongo (85%)</span>
+          <div className="mt-3.5 pt-2.5 border-t border-zinc-100 text-[11px] font-mono text-zinc-500 bg-zinc-50/70 -mx-5 -mb-5 px-5 py-2.5 rounded-b-2xl">
+            <span className="font-semibold text-rose-700">Formula:</span> Σ(Approved Refunds) = 85% of Plan Cost (₱254 Mo | ₱2,030 Yr)
           </div>
         </div>
 
         {/* Card 7: Net Profit */}
-        <div className="bg-white rounded-2xl p-5 border border-emerald-200/90 shadow-sm hover:shadow-md hover:border-emerald-300 transition-all group bg-gradient-to-br from-white via-white to-emerald-50/40">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider">Net Profit</span>
-            <div className="w-10 h-10 rounded-xl bg-emerald-100 border border-emerald-200 flex items-center justify-center text-emerald-700 group-hover:scale-110 transition-transform">
-              <TrendingUp className="w-5 h-5" />
+        <div className="bg-white rounded-2xl p-5 border border-emerald-200/90 shadow-sm hover:shadow-md hover:border-emerald-300 transition-all group bg-gradient-to-br from-white via-white to-emerald-50/40 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider">Net Profit</span>
+              <div className="w-10 h-10 rounded-xl bg-emerald-100 border border-emerald-200 flex items-center justify-center text-emerald-700 group-hover:scale-110 transition-transform">
+                <TrendingUp className="w-5 h-5" />
+              </div>
+            </div>
+            <p className="text-3xl font-extrabold text-emerald-700 mt-2 tracking-tight">
+              ₱{financialStats.netProfitPhp.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </p>
+            <div className="flex items-center gap-1.5 mt-2 text-xs">
+              <span className="text-emerald-800 bg-emerald-100 font-bold px-1.5 py-0.5 rounded">
+                {financialStats.profitMargin}% Margin
+              </span>
+              <span className="text-zinc-500">
+                {financialStats.totalRetainedFeesPhp > 0
+                  ? `Includes ₱${financialStats.totalRetainedFeesPhp.toLocaleString('en-PH')} retained fees`
+                  : 'Retained Net Earnings'}
+              </span>
             </div>
           </div>
-          <p className="text-3xl font-extrabold text-emerald-700 mt-2 tracking-tight">
-            ₱{financialStats.netProfitPhp.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </p>
-          <div className="flex items-center gap-1.5 mt-2 text-xs">
-            <span className="text-emerald-800 bg-emerald-100 font-bold px-1.5 py-0.5 rounded">
-              {financialStats.profitMargin}% Margin
-            </span>
-            <span className="text-zinc-500">
-              {financialStats.totalRetainedFeesPhp > 0
-                ? `Includes ₱${financialStats.totalRetainedFeesPhp.toLocaleString('en-PH')} retained fees`
-                : 'Retained Net Earnings'}
-            </span>
+          <div className="mt-3.5 pt-2.5 border-t border-emerald-100 text-[11px] font-mono text-emerald-900 bg-emerald-50/80 -mx-5 -mb-5 px-5 py-2.5 rounded-b-2xl">
+            <span className="font-bold text-emerald-800">Formula:</span> Net Profit = Gross Revenue − Total Refunded (+15% Retained Fee)
           </div>
         </div>
       </div>

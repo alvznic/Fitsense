@@ -163,14 +163,14 @@ export class SubscriptionService {
   private processedPaymentIds: Set<string> = new Set();
   private customerLastPaymentMap: Map<number, LastPaymentRecord> = new Map();
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   private getPersistencePath(): string {
     const dir = path.resolve(process.cwd(), 'data');
     if (!fs.existsSync(dir)) {
       try {
         fs.mkdirSync(dir, { recursive: true });
-      } catch {}
+      } catch { }
     }
     return path.join(dir, 'subscription_persistence.json');
   }
@@ -338,8 +338,8 @@ export class SubscriptionService {
       const dedupeKey = rec.paymongoRefundId
         ? `pm_ref_${rec.paymongoRefundId}`
         : rec.paymongoPaymentId
-        ? `pm_pay_${rec.customerId}_${rec.paymongoPaymentId}`
-        : `cust_${rec.customerId}_${rec.status === 'DECLINED' ? rec.id : 'latest'}`;
+          ? `pm_pay_${rec.customerId}_${rec.paymongoPaymentId}`
+          : `cust_${rec.customerId}_${rec.status === 'DECLINED' ? rec.id : 'latest'}`;
       if (seen.has(dedupeKey)) continue;
       seen.add(dedupeKey);
       result.push(rec);
@@ -388,7 +388,7 @@ export class SubscriptionService {
             status = (customer as any).subscriptionStatus || status;
           }
         }
-      } catch {}
+      } catch { }
     }
 
     const now = new Date();
@@ -569,8 +569,8 @@ export class SubscriptionService {
     const currentEnd = currentSub.subscriptionEndDate
       ? new Date(currentSub.subscriptionEndDate)
       : (customer as any).subscriptionEndDate
-      ? new Date((customer as any).subscriptionEndDate)
-      : null;
+        ? new Date((customer as any).subscriptionEndDate)
+        : null;
 
     const hasActivePaidSubscription =
       currentStatusUpper === 'ACTIVE' &&
@@ -1049,13 +1049,13 @@ export class SubscriptionService {
     const activeRecord = existingRefundId
       ? this.refundRecords.find((r) => r.id === existingRefundId)
       : this.refundRecords.find(
-          (r) =>
-            r.customerId === customer.id &&
-            (this.isPendingRefundStatus(r.status) ||
-              r.status === 'APPROVED' ||
-              r.status === 'PROCESSING' ||
-              r.status === 'FAILED'),
-        );
+        (r) =>
+          r.customerId === customer.id &&
+          (this.isPendingRefundStatus(r.status) ||
+            r.status === 'APPROVED' ||
+            r.status === 'PROCESSING' ||
+            r.status === 'FAILED'),
+      );
 
     if (!activeRecord) {
       const refundWindow = this.resolveRefundWindow(this.getPaymentDate(customer, lastPayment));

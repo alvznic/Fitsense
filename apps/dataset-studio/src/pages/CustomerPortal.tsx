@@ -32,6 +32,7 @@ import {
   RotateCcw,
   Ban,
   Receipt,
+  Calculator,
 } from 'lucide-react';
 import { cn } from '../utils/cn';
 import logoImage from '../assets/logo-fitsense-light.png';
@@ -4157,6 +4158,16 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                           <p className="text-[10px] text-blue-800 font-bold uppercase tracking-wider">Completion Rate</p>
                           <p className="text-xl font-extrabold text-blue-700 mt-1">{selectedSession.complianceRate}%</p>
                         </div>
+                      </div>
+
+                      {/* Telemetry Calculation Formula Reference */}
+                      <div className="bg-zinc-50 rounded-xl p-3 border border-zinc-200/80 text-[11px] font-mono text-zinc-600 flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-bold text-zinc-800 flex items-center gap-1">
+                          <Calculator className="w-3.5 h-3.5 text-zinc-500" /> Telemetry Formulas:
+                        </span>
+                        <span>Active Duration = Σ(Sets Active Seconds)</span>
+                        <span>Precision = Σ(Rep Accuracies) / Total Reps</span>
+                        <span>Energy = Σ(MET × Weight × Time)</span>
                       </div>
 
                       {/* Executed Exercises Telemetry Breakdown */}

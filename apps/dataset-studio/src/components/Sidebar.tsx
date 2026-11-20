@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import {
   LayoutDashboard,
   Users,
-  Dumbbell,
   Database,
   Zap,
   LogOut,
@@ -38,7 +37,6 @@ const navSections: NavSection[] = [
     items: [
       { key: 'users', label: 'Users', icon: <Users className="w-4 h-4" /> },
       { key: 'subscriptions', label: 'Subscriptions', icon: <CreditCard className="w-4 h-4" /> },
-      { key: 'workouts', label: 'Workouts', icon: <Dumbbell className="w-4 h-4" /> },
       { key: 'exercises', label: 'Exercises', icon: <Zap className="w-4 h-4" /> },
     ],
   },
