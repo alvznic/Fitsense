@@ -265,10 +265,18 @@ export default function MembershipScreen() {
   };
 
   const handleCreateCheckoutSession = async () => {
-    if (isCurrentYearly || isCurrentMonthly) {
+    if (isCurrentYearly) {
+      Alert.alert(
+        'Pro Yearly Active',
+        `You already have an active FitSense Pro Yearly subscription (${daysRemaining} days remaining). You cannot downgrade to Monthly or subscribe again until your annual plan expires.`
+      );
+      return;
+    }
+
+    if (isCurrentMonthly && selectedPlan === 'MONTHLY') {
       Alert.alert(
         'Already Subscribed',
-        `You already have an active FitSense Pro ${isCurrentYearly ? 'Yearly' : 'Monthly'} subscription (${daysRemaining} days remaining). You cannot subscribe again until your current plan expires.`
+        `You already have an active FitSense Pro Monthly subscription (${daysRemaining} days remaining). Select Pro Yearly if you want to upgrade and carry over your remaining days.`
       );
       return;
     }
@@ -978,7 +986,7 @@ export default function MembershipScreen() {
               TOTAL DUE
             </Text>
             <Text className="text-slate-900 text-lg font-black" numberOfLines={1}>
-              {isCurrentYearly || isCurrentMonthly
+              {isCurrentYearly || (isCurrentMonthly && selectedPlan === 'MONTHLY')
                 ? 'Already Subscribed ✓'
                 : selectedPlan === 'YEARLY'
                 ? `₱${yearlyPrice.toLocaleString()} / year`
@@ -987,8 +995,10 @@ export default function MembershipScreen() {
           </View>
           <View className="items-end shrink-0">
             <Text className="text-emerald-600 text-xs font-bold">
-              {isCurrentYearly || isCurrentMonthly
+              {isCurrentYearly || (isCurrentMonthly && selectedPlan === 'MONTHLY')
                 ? `Active · ${daysRemaining} days left`
+                : isCurrentMonthly && selectedPlan === 'YEARLY' && daysRemaining > 0
+                ? `Includes +${daysRemaining}d from Monthly`
                 : selectedPlan === 'YEARLY'
                 ? `Save 33% (₱${yearlyMonthlyPrice}/mo)`
                 : '2-hr 85% refund'}
@@ -998,10 +1008,10 @@ export default function MembershipScreen() {
 
         <TouchableOpacity
           activeOpacity={0.85}
-          disabled={isCheckoutLoading || isCurrentYearly || isCurrentMonthly}
+          disabled={isCheckoutLoading || isCurrentYearly || (isCurrentMonthly && selectedPlan === 'MONTHLY')}
           onPress={handleCreateCheckoutSession}
           className={`w-full py-3.5 sm:py-4 px-3 sm:px-4 rounded-2xl flex-row items-center justify-center shadow-md ${
-            isCurrentYearly || isCurrentMonthly
+            isCurrentYearly || (isCurrentMonthly && selectedPlan === 'MONTHLY')
               ? 'bg-slate-800 shadow-slate-900/20 opacity-80'
               : 'bg-[#E61E4D] active:bg-[#BE123C] shadow-red-500/25 disabled:opacity-60'
           }`}
@@ -1016,9 +1026,9 @@ export default function MembershipScreen() {
           ) : (
             <>
               <Ionicons
-                name={isCurrentYearly || isCurrentMonthly ? 'checkmark-circle' : 'lock-closed'}
+                name={isCurrentYearly || (isCurrentMonthly && selectedPlan === 'MONTHLY') ? 'checkmark-circle' : 'lock-closed'}
                 size={16}
-                color={isCurrentYearly || isCurrentMonthly ? '#34D399' : '#FFFFFF'}
+                color={isCurrentYearly || (isCurrentMonthly && selectedPlan === 'MONTHLY') ? '#34D399' : '#FFFFFF'}
                 style={{ marginRight: 6 }}
               />
               <Text
@@ -1028,8 +1038,10 @@ export default function MembershipScreen() {
               >
                 {isCurrentYearly
                   ? `Already Subscribed: Pro Yearly (${daysRemaining}d left)`
-                  : isCurrentMonthly
+                  : isCurrentMonthly && selectedPlan === 'MONTHLY'
                   ? `Already Subscribed: Pro Monthly (${daysRemaining}d left)`
+                  : isCurrentMonthly && selectedPlan === 'YEARLY'
+                  ? `Upgrade to Yearly (₱${yearlyPrice.toLocaleString()})`
                   : `Proceed to PayMongo (${selectedPlan === 'YEARLY' ? `₱${yearlyPrice.toLocaleString()}` : `₱${monthlyPrice.toLocaleString()}`})`}
               </Text>
             </>

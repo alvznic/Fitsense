@@ -728,9 +728,12 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   };
 
   const handleInitiatePaymongoCheckout = async (plan: 'MONTHLY' | 'YEARLY') => {
-    if (isPaidActive && daysRemaining > 0) {
+    const canUpgradeMonthlyToYearly = isPaidActive && daysRemaining > 0 && tier === 'MONTHLY' && plan === 'YEARLY';
+    if (isPaidActive && daysRemaining > 0 && !canUpgradeMonthlyToYearly) {
       setCheckoutError(
-        `You already have an active FitSense Pro ${tier === 'YEARLY' ? 'Yearly' : 'Monthly'} subscription (${daysRemaining} days remaining). You cannot subscribe again until your current plan expires.`
+        tier === 'YEARLY'
+          ? `You already have an active FitSense Pro Yearly subscription (${daysRemaining} days remaining). You cannot downgrade to Monthly or resubscribe until your annual plan expires.`
+          : `You already have an active FitSense Pro Monthly subscription (${daysRemaining} days remaining). You can upgrade to Pro Yearly to carry over your remaining days.`
       );
       return;
     }
@@ -2767,12 +2770,18 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                         <div className="flex items-center gap-2">
                           <Sparkles className="w-4 h-4 text-[#8B0000]" />
                           <h3 className="text-base font-bold text-zinc-900">
-                            {isPaidActive && daysRemaining > 0 ? 'Active FitSense Pro Subscription' : 'Upgrade to FitSense Pro'}
+                            {isPaidActive && daysRemaining > 0
+                              ? tier === 'MONTHLY'
+                                ? 'Upgrade to FitSense Pro Yearly'
+                                : 'Active FitSense Pro Subscription'
+                              : 'Upgrade to FitSense Pro'}
                           </h3>
                         </div>
                         <p className="text-xs text-zinc-600 mt-1">
                           {isPaidActive && daysRemaining > 0
-                            ? `You are currently subscribed to FitSense Pro ${tier === 'YEARLY' ? 'Yearly' : 'Monthly'} (${daysRemaining} days remaining). You can subscribe again once your current plan expires.`
+                            ? tier === 'MONTHLY'
+                              ? `You are on Pro Monthly (${daysRemaining}d left). Upgrade to Pro Yearly and your ${daysRemaining} remaining days will be added on top of your 1-year plan.`
+                              : `You are currently subscribed to FitSense Pro Yearly (${daysRemaining} days remaining). You cannot downgrade to Monthly until your annual plan expires.`
                             : 'Seamless activation with GCash, Maya, Visa/Mastercard, or GrabPay via PayMongo.'}
                         </p>
                       </div>
@@ -2813,16 +2822,16 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                       {/* Option 2: Yearly */}
                       <button
                         type="button"
-                        disabled={isPaidActive && daysRemaining > 0}
+                        disabled={isPaidActive && daysRemaining > 0 && tier === 'YEARLY'}
                         onClick={() => setSelectedUpgradePlan('YEARLY')}
                         className={cn(
                           'p-4 rounded-xl border text-left transition-all relative overflow-hidden',
-                          isPaidActive && daysRemaining > 0
+                          isPaidActive && daysRemaining > 0 && tier === 'YEARLY'
                             ? 'opacity-60 cursor-not-allowed bg-zinc-50 border-zinc-200'
                             : 'cursor-pointer',
-                          selectedUpgradePlan === 'YEARLY' && !(isPaidActive && daysRemaining > 0)
+                          (selectedUpgradePlan === 'YEARLY' || (isPaidActive && tier === 'MONTHLY')) && !(isPaidActive && daysRemaining > 0 && tier === 'YEARLY')
                             ? 'bg-white border-emerald-600 ring-2 ring-emerald-600/20 shadow-sm'
-                            : !(isPaidActive && daysRemaining > 0)
+                            : !(isPaidActive && daysRemaining > 0 && tier === 'YEARLY')
                             ? 'bg-white/70 border-zinc-200 hover:border-zinc-300'
                             : ''
                         )}
@@ -2835,7 +2844,9 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                           <span className="text-xs font-extrabold text-emerald-700">₱2,388 / yr</span>
                         </div>
                         <p className="text-[11px] text-zinc-500">
-                          Only ₱199 / mo (₱199 × 12). Save ₱1,200/yr with full access.
+                          {isPaidActive && daysRemaining > 0 && tier === 'MONTHLY'
+                            ? `Upgrade now & stack +${daysRemaining} remaining Monthly days (total ${365 + daysRemaining}d).`
+                            : 'Only ₱199 / mo (₱199 × 12). Save ₱1,200/yr with full access.'}
                         </p>
                       </button>
                     </div>
@@ -2862,11 +2873,18 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
 
                       <button
                         type="button"
-                        disabled={checkoutLoading || (isPaidActive && daysRemaining > 0)}
-                        onClick={() => handleInitiatePaymongoCheckout(selectedUpgradePlan)}
+                        disabled={
+                          checkoutLoading ||
+                          (isPaidActive && daysRemaining > 0 && !(tier === 'MONTHLY' && selectedUpgradePlan === 'YEARLY'))
+                        }
+                        onClick={() =>
+                          handleInitiatePaymongoCheckout(
+                            isPaidActive && tier === 'MONTHLY' ? 'YEARLY' : selectedUpgradePlan
+                          )
+                        }
                         className={cn(
                           'inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl text-white text-xs font-bold shadow-md transition-all',
-                          isPaidActive && daysRemaining > 0
+                          isPaidActive && daysRemaining > 0 && !(tier === 'MONTHLY' && selectedUpgradePlan === 'YEARLY')
                             ? 'bg-zinc-400 cursor-not-allowed opacity-80 shadow-none'
                             : 'bg-[#8B0000] hover:bg-[#a00000] hover:shadow-lg cursor-pointer disabled:opacity-60'
                         )}
@@ -2876,11 +2894,18 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                             <Loader2 className="w-4 h-4 animate-spin" />
                             <span>Connecting to PayMongo...</span>
                           </>
+                        ) : isPaidActive && daysRemaining > 0 && tier === 'MONTHLY' ? (
+                          <>
+                            <CreditCard className="w-4 h-4" />
+                            <span>
+                              Upgrade to Yearly (₱2,388 · +{daysRemaining}d)
+                            </span>
+                          </>
                         ) : isPaidActive && daysRemaining > 0 ? (
                           <>
                             <CheckCircle2 className="w-4 h-4" />
                             <span>
-                              Already Subscribed (Pro {tier === 'YEARLY' ? 'Yearly' : 'Monthly'} · {daysRemaining}d left)
+                              Already Subscribed (Pro Yearly · {daysRemaining}d left)
                             </span>
                           </>
                         ) : (

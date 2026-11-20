@@ -413,10 +413,33 @@ describe('SubscriptionService (Cancellation & Refund)', () => {
     expect(sub.daysRemaining).toBeLessThanOrEqual(376);
   });
 
-  it('blocks creating a new PayMongo checkout session when customer already has an active paid subscription', async () => {
+  it('blocks duplicate/downgrade checkouts while allowing MONTHLY -> YEARLY upgrade', async () => {
     customerRecord.subscriptionStatus = 'ACTIVE';
     customerRecord.subscriptionTier = 'MONTHLY';
     customerRecord.subscriptionEndDate = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000);
+
+    // Same-plan MONTHLY -> MONTHLY blocked
+    await expect(
+      service.createPaymongoCheckoutSession(501, { plan: SubscriptionPlanType.MONTHLY }),
+    ).rejects.toThrow(BadRequestException);
+
+    // Upgrade MONTHLY -> YEARLY allowed (proceeds to PayMongo checkout API)
+    mockedAxios.post.mockResolvedValueOnce({
+      data: {
+        data: {
+          id: 'cs_upgrade_yearly',
+          attributes: { checkout_url: 'https://checkout.paymongo.com/cs_upgrade_yearly' },
+        },
+      },
+    } as any);
+    const upgradeRes = await service.createPaymongoCheckoutSession(501, {
+      plan: SubscriptionPlanType.YEARLY,
+    });
+    expect(upgradeRes.checkoutUrl).toBe('https://checkout.paymongo.com/cs_upgrade_yearly');
+
+    // YEARLY active blocks both downgrade to MONTHLY and same-plan YEARLY
+    customerRecord.subscriptionTier = 'YEARLY';
+    customerRecord.subscriptionEndDate = new Date(Date.now() + 200 * 24 * 60 * 60 * 1000);
 
     await expect(
       service.createPaymongoCheckoutSession(501, { plan: SubscriptionPlanType.MONTHLY }),
@@ -424,13 +447,6 @@ describe('SubscriptionService (Cancellation & Refund)', () => {
 
     await expect(
       service.createPaymongoCheckoutSession(501, { plan: SubscriptionPlanType.YEARLY }),
-    ).rejects.toThrow(BadRequestException);
-
-    customerRecord.subscriptionTier = 'YEARLY';
-    customerRecord.subscriptionEndDate = new Date(Date.now() + 200 * 24 * 60 * 60 * 1000);
-
-    await expect(
-      service.createPaymongoCheckoutSession(501, { plan: SubscriptionPlanType.MONTHLY }),
     ).rejects.toThrow(BadRequestException);
   });
 });

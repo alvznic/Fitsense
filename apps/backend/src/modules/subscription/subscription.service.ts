@@ -1311,17 +1311,28 @@ export class SubscriptionService {
         if (customer) {
           const currentSub = await this.getCustomerSubscription(userId);
 
-          // Active Plan Protection: Prevent subscribing while an active paid subscription is in progress
+          // Active Plan Protection: Allow MONTHLY -> YEARLY upgrade (stacking remaining days),
+          // but block YEARLY -> MONTHLY downgrade and same-plan duplicate purchases.
           if (
             currentSub.subscriptionStatus === 'ACTIVE' &&
             (currentSub.subscriptionTier === SubscriptionPlanType.MONTHLY ||
               currentSub.subscriptionTier === SubscriptionPlanType.YEARLY) &&
             currentSub.daysRemaining > 0
           ) {
-            const activeLabel = currentSub.subscriptionTier === SubscriptionPlanType.YEARLY ? 'Yearly' : 'Monthly';
-            throw new BadRequestException(
-              `You already have an active FitSense Pro ${activeLabel} subscription (${currentSub.daysRemaining || 0} days remaining). You cannot subscribe again until your current plan expires.`
-            );
+            if (
+              currentSub.subscriptionTier === SubscriptionPlanType.YEARLY &&
+              dto.plan === SubscriptionPlanType.MONTHLY
+            ) {
+              throw new BadRequestException(
+                `You already have an active FitSense Pro Yearly subscription (${currentSub.daysRemaining || 0} days remaining). You cannot downgrade to Monthly until your annual plan expires.`
+              );
+            }
+            if (currentSub.subscriptionTier === dto.plan) {
+              const activeLabel = currentSub.subscriptionTier === SubscriptionPlanType.YEARLY ? 'Yearly' : 'Monthly';
+              throw new BadRequestException(
+                `You already have an active FitSense Pro ${activeLabel} subscription (${currentSub.daysRemaining || 0} days remaining). You cannot subscribe to the same plan again until it expires.`
+              );
+            }
           }
 
           this.logger.log(
