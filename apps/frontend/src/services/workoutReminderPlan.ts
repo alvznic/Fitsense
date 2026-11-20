@@ -173,3 +173,49 @@ export const formatReminderTime = (hour: number, minute: number): string => {
   return `${h12}:${String(minute).padStart(2, '0')} ${suffix}`;
 };
 
+export type SnoozePresetOption = '30m' | '1h' | 'tonight';
+
+const TONIGHT_CANDIDATES: { hour: number; minute: number }[] = [
+  { hour: 19, minute: 0 },
+  { hour: 20, minute: 30 },
+  { hour: 21, minute: 30 },
+];
+
+export const validateSameDaySnoozeDate = (
+  target: Date,
+  now: Date = new Date()
+): { date?: Date; error?: string } => {
+  if (localDateKey(target) !== localDateKey(now)) {
+    return { error: 'Not enough time left today. Choose an earlier time today.' };
+  }
+  if (target.getTime() <= now.getTime() + MIN_LEAD_MS) {
+    return { error: 'That time has already passed today. Choose a later time.' };
+  }
+  return { date: target };
+};
+
+export const resolveTonightSnoozeDate = (
+  now: Date = new Date()
+): { date?: Date; error?: string } => {
+  for (const slot of TONIGHT_CANDIDATES) {
+    const candidate = atTime(now, slot.hour, slot.minute);
+    if (candidate.getTime() > now.getTime() + MIN_LEAD_MS) {
+      return { date: candidate };
+    }
+  }
+  return { error: 'Tonight options have passed. Use Choose Time for a later time tonight.' };
+};
+
+export const resolveSnoozeOptionDate = (
+  option: SnoozePresetOption,
+  now: Date = new Date()
+): { date?: Date; error?: string } => {
+  if (option === '30m') {
+    return validateSameDaySnoozeDate(new Date(now.getTime() + 30 * 60_000), now);
+  }
+  if (option === '1h') {
+    return validateSameDaySnoozeDate(new Date(now.getTime() + 60 * 60_000), now);
+  }
+  return resolveTonightSnoozeDate(now);
+};
+

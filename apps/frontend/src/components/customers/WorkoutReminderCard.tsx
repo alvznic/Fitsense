@@ -17,14 +17,18 @@ import {
   ReminderKind,
   ReminderPermission,
   ReminderPrefs,
+  SnoozedReminderState,
+  cancelSnoozedReminder,
   disableWorkoutReminders,
   enableWorkoutReminders,
   formatReminderTime,
+  getActiveSnoozeReminder,
   getReminderPermission,
   getReminderPrefs,
   updateReminderTime,
   updateReminderTypeToggle,
 } from '../../services/workoutReminders';
+import RemindMeLaterModal from './RemindMeLaterModal';
 
 const formatHour12 = (hour24: number): number => hour24 % 12 || 12;
 
@@ -57,25 +61,25 @@ const REMINDER_TYPE_ITEMS: {
   scheduleHint: string;
   icon: keyof typeof Ionicons.glyphMap;
 }[] = [
-  {
-    kind: 'reminder',
-    title: 'Workout Reminder',
-    scheduleHint: 'Training days at your reminder time (never on rest days)',
-    icon: 'alarm-outline',
-  },
-  {
-    kind: 'consistency',
-    title: 'Workout Consistency',
-    scheduleHint: 'At most once per week on a mid-week rest day',
-    icon: 'sparkles-outline',
-  },
-  {
-    kind: 'followup',
-    title: 'Workout Follow-up',
-    scheduleHint: '2 hours after reminder if workout is not logged yet',
-    icon: 'refresh-circle-outline',
-  },
-];
+    {
+      kind: 'reminder',
+      title: 'Workout Reminder',
+      scheduleHint: 'Training days at your reminder time (never on rest days)',
+      icon: 'alarm-outline',
+    },
+    {
+      kind: 'consistency',
+      title: 'Workout Consistency',
+      scheduleHint: 'At most once per week on a mid-week rest day',
+      icon: 'sparkles-outline',
+    },
+    {
+      kind: 'followup',
+      title: 'Workout Follow-up',
+      scheduleHint: '2 hours after reminder if workout is not logged yet',
+      icon: 'refresh-circle-outline',
+    },
+  ];
 
 export default function WorkoutReminderCard() {
   const [prefs, setPrefs] = useState<ReminderPrefs | null>(null);
@@ -86,6 +90,8 @@ export default function WorkoutReminderCard() {
   const [permission, setPermission] = useState<ReminderPermission>('undetermined');
   const [isToggling, setIsToggling] = useState(false);
   const [isSavingTime, setIsSavingTime] = useState(false);
+  const [activeSnooze, setActiveSnooze] = useState<SnoozedReminderState | null>(null);
+  const [snoozeModalVisible, setSnoozeModalVisible] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [statusTone, setStatusTone] = useState<'success' | 'warning' | 'error'>('success');
 
@@ -97,20 +103,28 @@ export default function WorkoutReminderCard() {
   }, []);
 
   const load = useCallback(async () => {
-    const [loadedPrefs, loadedPermission] = await Promise.all([getReminderPrefs(), getReminderPermission()]);
+    const [loadedPrefs, loadedPermission, loadedSnooze] = await Promise.all([
+      getReminderPrefs(),
+      getReminderPermission(),
+      getActiveSnoozeReminder(),
+    ]);
     setPrefs(loadedPrefs);
     setPermission(loadedPermission);
+    setActiveSnooze(loadedSnooze);
     syncDraftFromPrefs(loadedPrefs);
   }, [syncDraftFromPrefs]);
 
   useEffect(() => {
     let active = true;
-    Promise.all([getReminderPrefs(), getReminderPermission()]).then(([loadedPrefs, loadedPermission]) => {
-      if (!active) return;
-      setPrefs(loadedPrefs);
-      setPermission(loadedPermission);
-      syncDraftFromPrefs(loadedPrefs);
-    });
+    Promise.all([getReminderPrefs(), getReminderPermission(), getActiveSnoozeReminder()]).then(
+      ([loadedPrefs, loadedPermission, loadedSnooze]) => {
+        if (!active) return;
+        setPrefs(loadedPrefs);
+        setPermission(loadedPermission);
+        setActiveSnooze(loadedSnooze);
+        syncDraftFromPrefs(loadedPrefs);
+      }
+    );
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') load();
     });
@@ -753,6 +767,95 @@ export default function WorkoutReminderCard() {
           )}
         </TouchableOpacity>
 
+        {/* Active One-Time Snooze Banner or Remind Me Later Trigger */}
+        {enabled && prefs.timeConfigured === true && (
+          activeSnooze ? (
+            <View
+              style={{
+                marginTop: 10,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                borderRadius: 14,
+                backgroundColor: '#FFF1F2',
+                borderWidth: 1,
+                borderColor: '#FECDD3',
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 8,
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                <Ionicons name="timer-outline" size={16} color="#E61E4D" style={{ marginRight: 6 }} />
+                <Text style={{ flex: 1, color: '#991B1B', fontSize: 12, fontWeight: '700' }}>
+                  Postponed today: {formatReminderTime(
+                    new Date(activeSnooze.scheduledAt).getHours(),
+                    new Date(activeSnooze.scheduledAt).getMinutes()
+                  )}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setSnoozeModalVisible(true)}
+                accessibilityRole="button"
+                accessibilityLabel="Change postponed reminder time"
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 10,
+                  backgroundColor: '#FFFFFF',
+                  borderWidth: 1,
+                  borderColor: '#FECDD3',
+                }}
+              >
+                <Text style={{ color: '#E61E4D', fontSize: 11, fontWeight: '800' }}>Change</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={async () => {
+                  await cancelSnoozedReminder();
+                  setStatusTone('warning');
+                  setStatusMessage('Postponed reminder canceled. Regular schedule unchanged.');
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Cancel postponed reminder"
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  borderRadius: 10,
+                  backgroundColor: '#FFFFFF',
+                  borderWidth: 1,
+                  borderColor: '#E2E8F0',
+                }}
+              >
+                <Text style={{ color: '#475569', fontSize: 11, fontWeight: '800' }}>Cancel</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => setSnoozeModalVisible(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Remind me later today"
+              style={{
+                marginTop: 10,
+                minHeight: 42,
+                borderRadius: 14,
+                backgroundColor: '#F8FAFC',
+                borderWidth: 1,
+                borderColor: '#E2E8F0',
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingHorizontal: 14,
+              }}
+            >
+              <Ionicons name="timer-outline" size={16} color="#E61E4D" style={{ marginRight: 6 }} />
+              <Text style={{ color: '#0F172A', fontSize: 12, fontWeight: '800' }}>
+                Remind Me Later
+              </Text>
+            </TouchableOpacity>
+          )
+        )}
+
         {/* Schedule Confirmation / Feedback Banner */}
         {statusMessage && (
           <View
@@ -795,6 +898,20 @@ export default function WorkoutReminderCard() {
           </View>
         )}
       </View>
+
+      <RemindMeLaterModal
+        visible={snoozeModalVisible}
+        onClose={() => setSnoozeModalVisible(false)}
+        onSnoozed={(scheduledAt) => {
+          setStatusTone('success');
+          setStatusMessage(
+            `Postponed! One-time reminder today at ${formatReminderTime(
+              scheduledAt.getHours(),
+              scheduledAt.getMinutes()
+            )}`
+          );
+        }}
+      />
     </View>
   );
 }
