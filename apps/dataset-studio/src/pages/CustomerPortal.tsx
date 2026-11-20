@@ -1157,6 +1157,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
 
         let sessionCalculatedKcal = 0;
         let sessionCalculatedMins = 0;
+        let sessionTelemetryDurationSecs = 0;
         for (const ex of exercises) {
           const matchedPex = prescribedExercises.find(
             (p) => p.name.toLowerCase().trim() === ex.exerciseName.toLowerCase().trim()
@@ -1170,13 +1171,19 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
 
           const durEst = estimateCompletedDuration(ex.exerciseName, cSets, tSets, tReps);
           sessionCalculatedMins += durEst.completedMinutes;
+
+          if (typeof ex.durationSecs === 'number' && ex.durationSecs > 0) {
+            sessionTelemetryDurationSecs += ex.durationSecs;
+          }
         }
 
-        const actualDurationSecs = (typeof item.durationSecs === 'number' && item.durationSecs > 0)
-          ? item.durationSecs
-          : (sessionCalculatedMins > 0
-            ? sessionCalculatedMins * 60
-            : (item.durationMinutes ? item.durationMinutes * 60 : 0));
+        const actualDurationSecs = sessionTelemetryDurationSecs > 0
+          ? sessionTelemetryDurationSecs
+          : ((typeof item.durationSecs === 'number' && item.durationSecs > 0)
+            ? item.durationSecs
+            : (sessionCalculatedMins > 0
+              ? sessionCalculatedMins * 60
+              : (item.durationMinutes ? item.durationMinutes * 60 : 0)));
 
         const durationMins = Math.max(0, Math.round(actualDurationSecs / 60));
 

@@ -920,6 +920,12 @@ export class AdminController {
         ? rawDay.charAt(0).toUpperCase() + rawDay.slice(1).toLowerCase()
         : null;
 
+      const telemetryDurationSecs = s.exercises.reduce(
+        (acc, e) => acc + (typeof e.durationSecs === 'number' && e.durationSecs > 0 ? e.durationSecs : 0),
+        0
+      );
+      const effectiveDurationSecs = telemetryDurationSecs > 0 ? telemetryDurationSecs : s.durationSecs;
+
       return {
         id: s.id,
         customerId: s.customer.id,
@@ -934,8 +940,8 @@ export class AdminController {
         programName: s.workoutPlan?.programName || s.customer.currentProgramName || `${s.customer.firstName}'s Weekly Program`,
         status: 'Completed' as const,
         accuracy: s.averageAccuracy,
-        durationMins: Math.round(s.durationSecs / 60),
-        durationSecs: s.durationSecs,
+        durationMins: Math.round(effectiveDurationSecs / 60),
+        durationSecs: effectiveDurationSecs,
         energyKcal: s.energyKcal,
         date: s.completedAt.toISOString().split('T')[0],
         time: s.completedAt.toLocaleTimeString('en-US', {
