@@ -534,20 +534,26 @@ export const Performance: React.FC = () => {
           : `${routinePlanName} Workout`;
 
       const prescribedExercises =
-        item.prescribedExercises && item.prescribedExercises.length > 0
-          ? item.prescribedExercises
-          : matchedRoutine?.exercises || [];
+        (matchedRoutine?.exercises && matchedRoutine.exercises.length > 0)
+          ? matchedRoutine.exercises
+          : (item.prescribedExercises && item.prescribedExercises.length > 0 ? item.prescribedExercises : []);
 
       const exercises = item.exercises || [];
-      const prescribedCount = (typeof item.prescribedCount === 'number' && item.prescribedCount > 0)
-        ? item.prescribedCount
-        : (prescribedExercises.length || exercises.length || 1);
-      const completedCount = item.completedCount ?? (exercises.length || 1);
+      const uniqueCompletedCount = new Set(
+        (exercises as any[]).map((e) => (e.exerciseName || '').toLowerCase().trim()).filter(Boolean)
+      ).size;
+      const completedCount = uniqueCompletedCount > 0 ? uniqueCompletedCount : (exercises.length || 1);
+
+      const prescribedCount = prescribedExercises.length > 0
+        ? prescribedExercises.length
+        : (typeof item.prescribedCount === 'number' && item.prescribedCount > 0 && item.prescribedCount !== (item.completedCount ?? exercises.length)
+          ? item.prescribedCount
+          : 0);
+
       const complianceRate =
-        item.complianceRate ??
-        (prescribedCount > 0
+        prescribedCount > 0
           ? Math.min(100, Math.round((completedCount / prescribedCount) * 100))
-          : 100);
+          : 100;
 
       let sessionCalculatedKcal = 0;
       let sessionCalculatedMins = 0;
@@ -722,12 +728,12 @@ export const Performance: React.FC = () => {
           const prescribedExercises =
             d.exercises && d.exercises.length > 0
               ? d.exercises.map((e) => ({
-                  name: e.name,
-                  sets: e.sets,
-                  reps: e.reps,
-                  targetWeight: e.targetWeight,
-                  executed: false,
-                }))
+                name: e.name,
+                sets: e.sets,
+                reps: e.reps,
+                targetWeight: e.targetWeight,
+                executed: false,
+              }))
               : [];
 
           daysMap.set(dayName.toLowerCase(), {
@@ -1224,12 +1230,12 @@ export const Performance: React.FC = () => {
             const prescribedExercises =
               d.exercises && d.exercises.length > 0
                 ? d.exercises.map((e: any) => ({
-                    name: e.name || e.exerciseName,
-                    sets: e.sets || 3,
-                    reps: e.reps || 10,
-                    targetWeight: e.targetWeight || null,
-                    executed: false,
-                  }))
+                  name: e.name || e.exerciseName,
+                  sets: e.sets || 3,
+                  reps: e.reps || 10,
+                  targetWeight: e.targetWeight || null,
+                  executed: false,
+                }))
                 : [];
 
             weekDaysMap.set(dayName.toLowerCase(), {
@@ -1944,8 +1950,8 @@ export const Performance: React.FC = () => {
                                   card.averageAccuracy >= 90
                                     ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                     : card.averageAccuracy >= 75
-                                    ? 'bg-amber-50 text-amber-700 border-amber-200'
-                                    : 'bg-rose-50 text-rose-700 border-rose-200'
+                                      ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                      : 'bg-rose-50 text-rose-700 border-rose-200'
                                 )}
                               >
                                 {card.averageAccuracy}% Form Precision
@@ -2171,30 +2177,30 @@ export const Performance: React.FC = () => {
                                                   d.averageAccuracy >= 90
                                                     ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                                     : d.averageAccuracy >= 75
-                                                    ? 'bg-amber-50 text-amber-700 border-amber-200'
-                                                    : 'bg-rose-50 text-rose-700 border-rose-200'
+                                                      ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                                      : 'bg-rose-50 text-rose-700 border-rose-200'
                                                 )}
                                               >
                                                 {d.averageAccuracy}% Avg Form
                                               </span>
                                               <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                                                  <span
-                                                    className={cn(
-                                                      'text-xs font-bold px-2.5 py-1 rounded-xl border font-mono shadow-2xs',
-                                                      d.completedSetsCount > 0
-                                                        ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
-                                                        : 'text-zinc-600 bg-zinc-50 border-zinc-200'
-                                                    )}
-                                                  >
-                                                    {d.completedSetsCount >= d.totalPrescribedSetsCount && d.totalPrescribedSetsCount > 0 ? '✓ ' : ''}
-                                                    {d.completedSetsCount} Completed Exercise Sets
-                                                  </span>
-                                                  {d.totalPrescribedSetsCount > d.completedSetsCount && (
-                                                    <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-200 font-mono shadow-2xs">
-                                                      {d.totalPrescribedSetsCount - d.completedSetsCount} Incomplete Exercise Sets
-                                                    </span>
+                                                <span
+                                                  className={cn(
+                                                    'text-xs font-bold px-2.5 py-1 rounded-xl border font-mono shadow-2xs',
+                                                    d.completedSetsCount > 0
+                                                      ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                                                      : 'text-zinc-600 bg-zinc-50 border-zinc-200'
                                                   )}
-                                                </div>
+                                                >
+                                                  {d.completedSetsCount >= d.totalPrescribedSetsCount && d.totalPrescribedSetsCount > 0 ? '✓ ' : ''}
+                                                  {d.completedSetsCount} Completed Exercise Sets
+                                                </span>
+                                                {d.totalPrescribedSetsCount > d.completedSetsCount && (
+                                                  <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-200 font-mono shadow-2xs">
+                                                    {d.totalPrescribedSetsCount - d.completedSetsCount} Incomplete Exercise Sets
+                                                  </span>
+                                                )}
+                                              </div>
                                             </>
                                           ) : (
                                             <span className="text-xs font-bold text-amber-700 bg-amber-50 px-3 py-1 rounded-xl border border-amber-200">
@@ -2248,8 +2254,8 @@ export const Performance: React.FC = () => {
                                                           ex.avgAccuracy >= 90
                                                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                                             : ex.avgAccuracy >= 75
-                                                            ? 'bg-amber-50 text-amber-700 border-amber-200'
-                                                            : 'bg-rose-50 text-rose-700 border-rose-200'
+                                                              ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                                              : 'bg-rose-50 text-rose-700 border-rose-200'
                                                         )}
                                                       >
                                                         {ex.avgAccuracy}% Form
@@ -2306,78 +2312,78 @@ export const Performance: React.FC = () => {
                                           {d.prescribedExercises.length > 0 ? (
                                             <div className="space-y-1.5 max-h-[220px] overflow-y-auto pr-1">
                                               {d.prescribedExercises.map((pex, pIdx) => (
-                                                  <div
-                                                    key={pIdx}
-                                                    className={cn(
-                                                      'p-2.5 rounded-xl border text-xs transition-all space-y-1.5',
-                                                      pex.isFullyCompleted
-                                                        ? 'bg-emerald-50/40 border-emerald-200 text-zinc-900 bg-white'
-                                                        : (pex.setsCompleted || 0) > 0
+                                                <div
+                                                  key={pIdx}
+                                                  className={cn(
+                                                    'p-2.5 rounded-xl border text-xs transition-all space-y-1.5',
+                                                    pex.isFullyCompleted
+                                                      ? 'bg-emerald-50/40 border-emerald-200 text-zinc-900 bg-white'
+                                                      : (pex.setsCompleted || 0) > 0
                                                         ? 'bg-amber-50/30 border-amber-200 text-zinc-900 bg-white'
                                                         : 'bg-white border-zinc-200/70 text-zinc-600'
-                                                    )}
-                                                  >
-                                                    <div className="flex items-center justify-between gap-2">
-                                                      <div className="flex items-center gap-2 min-w-0">
-                                                        <span
-                                                          className={cn(
-                                                            'w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-bold flex-shrink-0',
-                                                            pex.isFullyCompleted
-                                                              ? 'bg-emerald-600 text-white'
-                                                              : (pex.setsCompleted || 0) > 0
+                                                  )}
+                                                >
+                                                  <div className="flex items-center justify-between gap-2">
+                                                    <div className="flex items-center gap-2 min-w-0">
+                                                      <span
+                                                        className={cn(
+                                                          'w-5 h-5 rounded-md flex items-center justify-center text-[10px] font-bold flex-shrink-0',
+                                                          pex.isFullyCompleted
+                                                            ? 'bg-emerald-600 text-white'
+                                                            : (pex.setsCompleted || 0) > 0
                                                               ? 'bg-amber-500 text-white'
                                                               : 'bg-zinc-200 text-zinc-600'
-                                                          )}
-                                                        >
-                                                          {pex.isFullyCompleted ? '✓' : (pex.setsCompleted || 0) > 0 ? '◐' : pIdx + 1}
-                                                        </span>
-                                                        <span className="font-bold text-zinc-900 text-xs truncate">{pex.name}</span>
-                                                      </div>
-                                                      {pex.isFullyCompleted ? (
-                                                        <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px] whitespace-nowrap flex-shrink-0">
-                                                          Completed ({pex.setsCompleted}/{pex.sets} sets)
-                                                        </span>
-                                                      ) : (pex.setsCompleted || 0) > 0 ? (
-                                                        <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px] whitespace-nowrap flex-shrink-0">
-                                                          In Progress ({pex.setsCompleted}/{pex.sets} sets)
-                                                        </span>
-                                                      ) : (
-                                                        <span className="px-2 py-0.5 rounded bg-zinc-100 text-zinc-500 text-[10px] font-medium border border-zinc-200 whitespace-nowrap flex-shrink-0">
-                                                          Prescribed ({pex.sets} sets)
-                                                        </span>
-                                                      )}
-                                                    </div>
-                                                    <div className="flex items-center gap-2 flex-wrap font-mono text-[11px] pl-7">
-                                                      {pex.sets && (
-                                                        <span className="text-zinc-500 font-semibold">
-                                                          {pex.sets} sets {pex.reps ? `× ${pex.reps} reps` : ''}
-                                                        </span>
-                                                      )}
-                                                      <span
-                                                        className={cn(
-                                                          'inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-bold',
-                                                          pex.executed
-                                                            ? 'bg-rose-50 border-rose-200 text-rose-700 font-black'
-                                                            : 'bg-zinc-50 border-zinc-200 text-zinc-500'
                                                         )}
                                                       >
-                                                        <Flame className="w-3 h-3 text-rose-500" />
-                                                        <span>{pex.executed ? `${pex.completedKcal || 0} kcal` : '0 kcal'}</span>
+                                                        {pex.isFullyCompleted ? '✓' : (pex.setsCompleted || 0) > 0 ? '◐' : pIdx + 1}
                                                       </span>
-                                                      <span
-                                                        className={cn(
-                                                          'inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-bold',
-                                                          pex.executed
-                                                            ? 'bg-blue-50 border-blue-200 text-blue-700 font-black'
-                                                            : 'bg-zinc-50 border-zinc-200 text-zinc-500'
-                                                        )}
-                                                      >
-                                                        <Clock className="w-3 h-3 text-blue-600" />
-                                                        <span>{pex.executed ? formatDuration(pex.completedDurationSeconds || (pex.completedDurationMinutes ? pex.completedDurationMinutes * 60 : 0)) : '0m'}</span>
-                                                      </span>
+                                                      <span className="font-bold text-zinc-900 text-xs truncate">{pex.name}</span>
                                                     </div>
+                                                    {pex.isFullyCompleted ? (
+                                                      <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold text-[10px] whitespace-nowrap flex-shrink-0">
+                                                        Completed ({pex.setsCompleted}/{pex.sets} sets)
+                                                      </span>
+                                                    ) : (pex.setsCompleted || 0) > 0 ? (
+                                                      <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px] whitespace-nowrap flex-shrink-0">
+                                                        In Progress ({pex.setsCompleted}/{pex.sets} sets)
+                                                      </span>
+                                                    ) : (
+                                                      <span className="px-2 py-0.5 rounded bg-zinc-100 text-zinc-500 text-[10px] font-medium border border-zinc-200 whitespace-nowrap flex-shrink-0">
+                                                        Prescribed ({pex.sets} sets)
+                                                      </span>
+                                                    )}
                                                   </div>
-                                                ))}
+                                                  <div className="flex items-center gap-2 flex-wrap font-mono text-[11px] pl-7">
+                                                    {pex.sets && (
+                                                      <span className="text-zinc-500 font-semibold">
+                                                        {pex.sets} sets {pex.reps ? `× ${pex.reps} reps` : ''}
+                                                      </span>
+                                                    )}
+                                                    <span
+                                                      className={cn(
+                                                        'inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-bold',
+                                                        pex.executed
+                                                          ? 'bg-rose-50 border-rose-200 text-rose-700 font-black'
+                                                          : 'bg-zinc-50 border-zinc-200 text-zinc-500'
+                                                      )}
+                                                    >
+                                                      <Flame className="w-3 h-3 text-rose-500" />
+                                                      <span>{pex.executed ? `${pex.completedKcal || 0} kcal` : '0 kcal'}</span>
+                                                    </span>
+                                                    <span
+                                                      className={cn(
+                                                        'inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-bold',
+                                                        pex.executed
+                                                          ? 'bg-blue-50 border-blue-200 text-blue-700 font-black'
+                                                          : 'bg-zinc-50 border-zinc-200 text-zinc-500'
+                                                      )}
+                                                    >
+                                                      <Clock className="w-3 h-3 text-blue-600" />
+                                                      <span>{pex.executed ? formatDuration(pex.completedDurationSeconds || (pex.completedDurationMinutes ? pex.completedDurationMinutes * 60 : 0)) : '0m'}</span>
+                                                    </span>
+                                                  </div>
+                                                </div>
+                                              ))}
                                             </div>
                                           ) : (
                                             <p className="text-xs text-zinc-400 py-6 text-center italic bg-white rounded-xl border border-zinc-200">
@@ -2470,8 +2476,8 @@ export const Performance: React.FC = () => {
                                 ex.avgAccuracy >= 90
                                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                   : ex.avgAccuracy >= 75
-                                  ? 'bg-amber-50 text-amber-700 border-amber-200'
-                                  : 'bg-rose-50 text-rose-700 border-rose-200'
+                                    ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                    : 'bg-rose-50 text-rose-700 border-rose-200'
                               )}
                             >
                               {ex.avgAccuracy}% Accuracy
@@ -2484,8 +2490,8 @@ export const Performance: React.FC = () => {
                                 ex.status === 'Mastered'
                                   ? 'bg-emerald-100 text-emerald-800'
                                   : ex.status === 'Proficient'
-                                  ? 'bg-blue-100 text-blue-800'
-                                  : 'bg-rose-100 text-rose-800'
+                                    ? 'bg-blue-100 text-blue-800'
+                                    : 'bg-rose-100 text-rose-800'
                               )}
                             >
                               {ex.status}
@@ -2705,8 +2711,8 @@ export const Performance: React.FC = () => {
                                     row.complianceRate >= 100
                                       ? 'bg-emerald-500'
                                       : row.complianceRate >= 50
-                                      ? 'bg-amber-500'
-                                      : 'bg-zinc-400'
+                                        ? 'bg-amber-500'
+                                        : 'bg-zinc-400'
                                   )}
                                   style={{ width: `${Math.min(100, Math.max(10, row.complianceRate))}%` }}
                                 />
@@ -2722,8 +2728,8 @@ export const Performance: React.FC = () => {
                                 row.accuracy >= 90
                                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200/80'
                                   : row.accuracy >= 75
-                                  ? 'bg-amber-50 text-amber-700 border-amber-200/80'
-                                  : 'bg-rose-50 text-rose-700 border-rose-200/80'
+                                    ? 'bg-amber-50 text-amber-700 border-amber-200/80'
+                                    : 'bg-rose-50 text-rose-700 border-rose-200/80'
                               )}
                             >
                               <Award className="w-3.5 h-3.5" />
@@ -2923,8 +2929,8 @@ export const Performance: React.FC = () => {
                                 ex.accuracyScore >= 90
                                   ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                                   : ex.accuracyScore >= 75
-                                  ? 'bg-amber-50 text-amber-700 border-amber-200'
-                                  : 'bg-rose-50 text-rose-700 border-rose-200'
+                                    ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                    : 'bg-rose-50 text-rose-700 border-rose-200'
                               )}
                             >
                               {ex.accuracyScore}% Form
