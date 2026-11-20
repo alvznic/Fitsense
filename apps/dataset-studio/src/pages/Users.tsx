@@ -43,6 +43,16 @@ export interface User {
   weight?: number | null;
   weightUnit?: string | null;
   height?: number | null;
+  somatotype?: string | null;
+  postureAssessment?: string | null;
+  latestScan?: {
+    postureScore?: number | null;
+    scannedAt?: string | null;
+    somatotype?: string | null;
+    shoulderStatus?: string | null;
+    vTaperRatio?: number | null;
+    armSymmetryScore?: number | null;
+  } | null;
   goal: string;
   fitnessLevel: string;
   fitnessLevelNum?: number;
@@ -95,7 +105,77 @@ function calculateBMI(heightCm?: number | null, weightKg?: number | null, weight
   return { value: formatted, category, color };
 }
 
-function getBodyTypeInfo(heightCm?: number | null, weightKg?: number | null, weightUnit?: string | null) {
+function getBodyTypeInfo(
+  heightCm?: number | null,
+  weightKg?: number | null,
+  weightUnit?: string | null,
+  somatotype?: string | null,
+  latestScan?: User['latestScan']
+) {
+  const scannedSoma = (latestScan?.somatotype || somatotype || '').trim();
+  if (scannedSoma) {
+    const lower = scannedSoma.toLowerCase();
+    const scanDetails: string[] = [];
+    if (latestScan?.shoulderStatus) scanDetails.push(`Alignment: ${latestScan.shoulderStatus}`);
+    if (latestScan?.vTaperRatio != null) scanDetails.push(`V-Taper: ${latestScan.vTaperRatio}`);
+    if (latestScan?.armSymmetryScore != null) scanDetails.push(`Symmetry: ${latestScan.armSymmetryScore}%`);
+    if (latestScan?.postureScore != null) scanDetails.push(`Score: ${latestScan.postureScore}/100`);
+
+    if (lower.includes('ecto')) {
+      return {
+        type: scannedSoma,
+        category: latestScan ? 'AI Biometric Scan · Lean / Fast Metabolism' : 'Lean / Fast Metabolism',
+        desc:
+          scanDetails.length > 0
+            ? `${scanDetails.join(' · ')}. Naturally slender frame with fast metabolic rate.`
+            : 'Naturally slender frame with fast metabolic rate. Responds best to hypertrophy training with high caloric density.',
+        badgeColor: 'text-amber-700 bg-amber-50 border-amber-200',
+      };
+    }
+    if (lower.includes('endo-meso') || (lower.includes('endo') && lower.includes('meso'))) {
+      return {
+        type: scannedSoma,
+        category: latestScan ? 'AI Biometric Scan · Solid / High Strength Density' : 'Solid / High Strength Density',
+        desc:
+          scanDetails.length > 0
+            ? `${scanDetails.join(' · ')}. Naturally powerful frame with higher strength density.`
+            : 'Naturally powerful frame with higher bone and muscle mass density. Benefits from balanced strength and cardiovascular conditioning.',
+        badgeColor: 'text-blue-700 bg-blue-50 border-blue-200',
+      };
+    }
+    if (lower.includes('endo')) {
+      return {
+        type: scannedSoma,
+        category: latestScan ? 'AI Biometric Scan · Solid / Strength-Oriented' : 'Solid / Strength-Oriented',
+        desc:
+          scanDetails.length > 0
+            ? `${scanDetails.join(' · ')}. Solid strength-oriented frame calibrated from the latest AI body scan.`
+            : 'Substantial mass frame. Training emphasizes sustained cardiovascular volume, joint-friendly mechanics, and metabolic conditioning.',
+        badgeColor: 'text-rose-700 bg-rose-50 border-rose-200',
+      };
+    }
+    if (lower.includes('meso')) {
+      return {
+        type: scannedSoma,
+        category: latestScan ? 'AI Biometric Scan · Athletic / Balanced Frame' : 'Athletic / Balanced Frame',
+        desc:
+          scanDetails.length > 0
+            ? `${scanDetails.join(' · ')}. Balanced athletic frame calibrated from the latest AI body scan.`
+            : 'Balanced muscle-to-fat distribution and solid frame density. Highly responsive to strength hypertrophy and athletic conditioning.',
+        badgeColor: 'text-emerald-700 bg-emerald-50 border-emerald-200',
+      };
+    }
+    return {
+      type: scannedSoma,
+      category: latestScan ? 'AI Biometric Scan' : 'Recorded Somatotype',
+      desc:
+        scanDetails.length > 0
+          ? scanDetails.join(' · ')
+          : 'Body type synced from the athlete profile and biometric scan.',
+      badgeColor: 'text-zinc-700 bg-zinc-100 border-zinc-200',
+    };
+  }
+
   const bmiInfo = calculateBMI(heightCm, weightKg, weightUnit);
   if (!bmiInfo) {
     return {
@@ -109,28 +189,28 @@ function getBodyTypeInfo(heightCm?: number | null, weightKg?: number | null, wei
   if (bmi < 18.5) {
     return {
       type: 'Ectomorph Build',
-      category: 'Lean / Fast Metabolism',
+      category: 'Estimated from BMI · Lean / Fast Metabolism',
       desc: 'Naturally slender frame with fast metabolic rate. Responds best to hypertrophy training with high caloric density.',
       badgeColor: 'text-amber-700 bg-amber-50 border-amber-200',
     };
   } else if (bmi >= 18.5 && bmi < 25) {
     return {
       type: 'Mesomorph Build',
-      category: 'Athletic / Balanced Frame',
+      category: 'Estimated from BMI · Athletic / Balanced Frame',
       desc: 'Balanced muscle-to-fat distribution and solid frame density. Highly responsive to strength hypertrophy and athletic conditioning.',
       badgeColor: 'text-emerald-700 bg-emerald-50 border-emerald-200',
     };
   } else if (bmi >= 25 && bmi < 30) {
     return {
       type: 'Endo-Mesomorph Build',
-      category: 'Solid / High Strength Density',
+      category: 'Estimated from BMI · Solid / High Strength Density',
       desc: 'Naturally powerful frame with higher bone and muscle mass density. Benefits from balanced strength and cardiovascular conditioning.',
       badgeColor: 'text-blue-700 bg-blue-50 border-blue-200',
     };
   } else {
     return {
       type: 'Endomorph Build',
-      category: 'High Mass Density',
+      category: 'Estimated from BMI · High Mass Density',
       desc: 'Substantial mass frame. Training emphasizes sustained cardiovascular volume, joint-friendly mechanics, and metabolic conditioning.',
       badgeColor: 'text-rose-700 bg-rose-50 border-rose-200',
     };
@@ -386,7 +466,13 @@ export const Users: React.FC = () => {
     : null;
 
   const selectedBodyType = selectedUser
-    ? getBodyTypeInfo(selectedUser.height, selectedUser.weight, selectedUser.weightUnit)
+    ? getBodyTypeInfo(
+        selectedUser.height,
+        selectedUser.weight,
+        selectedUser.weightUnit,
+        selectedUser.somatotype,
+        selectedUser.latestScan
+      )
     : null;
 
   return (
@@ -767,19 +853,19 @@ export const Users: React.FC = () => {
 
               {/* Body type */}
               <div className="bg-white rounded-2xl border border-zinc-200 p-4 flex flex-col sm:flex-row sm:items-center gap-4">
-                <div className="flex items-center gap-3 sm:w-56 shrink-0">
+                <div className="flex items-center gap-3 sm:min-w-[14rem] sm:max-w-[18rem] shrink-0">
                   <div className="h-11 w-11 shrink-0 rounded-xl bg-[#8B0000]/10 text-[#8B0000] flex items-center justify-center">
                     <Activity className="w-5 h-5" />
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Body type</p>
-                    <span className={cn('mt-1 inline-block text-xs font-bold px-2.5 py-0.5 rounded-md border', selectedBodyType?.badgeColor)}>
+                    <span className={cn('mt-1 inline-block text-xs font-bold px-2.5 py-0.5 rounded-md border leading-snug', selectedBodyType?.badgeColor)}>
                       {selectedBodyType?.type}
                     </span>
                   </div>
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
+                  <div className="flex flex-wrap items-center gap-2 mb-1">
                     {selectedBMI && (
                       <span className={cn('text-[10px] font-bold px-2 py-0.5 rounded-full border', selectedBMI.color)}>
                         BMI {selectedBMI.value} · {selectedBMI.category}

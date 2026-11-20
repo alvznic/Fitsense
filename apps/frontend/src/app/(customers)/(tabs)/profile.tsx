@@ -662,23 +662,21 @@ export default function ProfileScreen() {
           </View>
 
           {/* Somatotype & Posture Diagnostics Overview */}
-          <View className="bg-slate-50 border border-slate-200/70 rounded-2xl p-4 mb-3.5">
-            <View className="flex-row justify-between items-start mb-2">
-              <View>
-                <Text className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">
-                  SOMATOTYPE PHENOTYPE
-                </Text>
-                <Text className="text-slate-900 font-black text-lg tracking-tight mt-0.5">
-                  {profile?.somatotype || (latestScan?.muscle_metrics?.somatotype ? latestScan.muscle_metrics.somatotype.split(' ')[0] : 'Mesomorph')}
-                </Text>
-              </View>
-
-              <View className="bg-white border border-slate-200 px-2.5 py-1 rounded-full">
+          <View className="bg-slate-50 border border-slate-200/70 rounded-2xl p-4 mb-3.5 overflow-hidden">
+            <View className="flex-row items-center justify-between gap-2 mb-1.5">
+              <Text className="text-slate-400 text-[10px] font-bold uppercase tracking-wider flex-1" numberOfLines={1}>
+                SOMATOTYPE PHENOTYPE
+              </Text>
+              <View className="bg-white border border-slate-200 px-2.5 py-1 rounded-full shrink-0">
                 <Text className="text-slate-700 text-[10px] font-extrabold uppercase">
                   {latestScan ? `Score: ${latestScan.posture.score}/100` : 'Baseline Active'}
                 </Text>
               </View>
             </View>
+
+            <Text className="text-slate-900 font-black text-base leading-snug tracking-tight mb-2">
+              {profile?.somatotype || (latestScan?.muscle_metrics?.somatotype ? latestScan.muscle_metrics.somatotype.split(' ')[0] : 'Mesomorph')}
+            </Text>
 
             <Text className="text-slate-500 text-xs leading-4">
               {latestScan

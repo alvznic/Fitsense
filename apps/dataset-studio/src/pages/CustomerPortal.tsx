@@ -2970,6 +2970,12 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                         {profile?.weight ? `${profile.weight} kg` : '45 kg'} · {profile?.height ? `${profile.height} cm` : '160 cm'}
                       </span>
                     </div>
+                    {profile?.somatotype && (
+                      <div className="flex items-center justify-between text-xs gap-4">
+                        <span className="text-zinc-600 font-medium shrink-0">Body Type:</span>
+                        <span className="text-zinc-900 font-bold text-right">{profile.somatotype}</span>
+                      </div>
+                    )}
                     <div className="flex items-center justify-between text-xs">
                       <span className="text-zinc-600 font-medium">Primary Fitness Goal:</span>
                       <span className="text-zinc-900 font-bold">{profile?.goal || 'Strength & Conditioning'}</span>

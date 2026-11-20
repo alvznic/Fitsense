@@ -559,6 +559,16 @@ export class AdminController {
       include: {
         User: { select: { email: true, createdAt: true, provider: true } },
         workoutSessions: { select: { id: true } },
+        bodyScans: {
+          orderBy: { scannedAt: 'desc' },
+          take: 1,
+          select: {
+            postureScore: true,
+            postureData: true,
+            muscleMetrics: true,
+            scannedAt: true,
+          },
+        },
       },
       orderBy: { createdAt: 'desc' },
     });
@@ -569,43 +579,59 @@ export class AdminController {
       3: 'Advanced',
     };
 
-    const formatCustomer = (c: any) => ({
-      id: c.id,
-      name: `${c.firstName} ${c.lastName}`.trim(),
-      firstName: c.firstName,
-      lastName: c.lastName,
-      email: c.User?.email ?? '-',
-      gender: c.gender ?? '-',
-      age: c.age ?? '-',
-      weight: c.weight ?? null,
-      weightUnit: c.weightUnit ?? 'kg',
-      height: c.height ?? null,
-      goal: c.goal ?? '-',
-      fitnessLevel: fitnessLevelMap[c.fitnessLevel ?? 0] ?? 'Unknown',
-      fitnessLevelNum: c.fitnessLevel ?? 1,
-      commitmentDays: c.commitmentDays ?? null,
-      equipment: Array.isArray(c.equipment) ? c.equipment : [],
-      availableDays: Array.isArray(c.availableDays) ? c.availableDays : [],
-      injuries: Array.isArray(c.injuries) ? c.injuries : [],
-      workoutDuration: c.workoutDuration ?? null,
-      targetAreas: Array.isArray(c.targetAreas) ? c.targetAreas : [],
-      environment: c.environment ?? null,
-      dislikes: Array.isArray(c.dislikes) ? c.dislikes : [],
-      pacing: c.pacing ?? null,
-      registered: c.User?.createdAt ? c.User.createdAt.toISOString().split('T')[0] : '-',
-      createdAt: c.createdAt ? c.createdAt.toISOString() : null,
-      updatedAt: c.updatedAt ? c.updatedAt.toISOString() : null,
-      provider: c.User?.provider ?? 'LOCAL',
-      sessionCount: c.workoutSessions?.length ?? 0,
-      status: (c.workoutSessions?.length ?? 0) > 0 ? 'Active' : 'Inactive',
-      subscriptionTier: c.subscriptionTier ?? 'FREE_TRIAL',
-      subscriptionStatus: c.subscriptionStatus ?? 'TRIALING',
-      isSubscribed: Boolean(c.isSubscribed),
-      trialStartDate: c.trialStartDate ? c.trialStartDate.toISOString() : null,
-      trialEndDate: c.trialEndDate ? c.trialEndDate.toISOString() : null,
-      subscriptionStartDate: c.subscriptionStartDate ? c.subscriptionStartDate.toISOString() : null,
-      subscriptionEndDate: c.subscriptionEndDate ? c.subscriptionEndDate.toISOString() : null,
-    });
+    const formatCustomer = (c: any) => {
+      const latestRawScan = Array.isArray(c.bodyScans) && c.bodyScans.length > 0 ? c.bodyScans[0] : null;
+      const latestScanSomatotype = (latestRawScan?.muscleMetrics as any)?.somatotype || null;
+      return {
+        id: c.id,
+        name: `${c.firstName} ${c.lastName}`.trim(),
+        firstName: c.firstName,
+        lastName: c.lastName,
+        email: c.User?.email ?? '-',
+        gender: c.gender ?? '-',
+        age: c.age ?? '-',
+        weight: c.weight ?? null,
+        weightUnit: c.weightUnit ?? 'kg',
+        height: c.height ?? null,
+        somatotype: latestScanSomatotype || c.somatotype || null,
+        postureAssessment: c.postureAssessment ?? null,
+        latestScan: latestRawScan
+          ? {
+              postureScore: latestRawScan.postureScore ?? null,
+              scannedAt: latestRawScan.scannedAt ? latestRawScan.scannedAt.toISOString() : null,
+              somatotype: latestScanSomatotype,
+              shoulderStatus: (latestRawScan.postureData as any)?.shoulder_status ?? null,
+              vTaperRatio: (latestRawScan.muscleMetrics as any)?.v_taper_ratio ?? null,
+              armSymmetryScore: (latestRawScan.muscleMetrics as any)?.arm_symmetry_score ?? null,
+            }
+          : null,
+        goal: c.goal ?? '-',
+        fitnessLevel: fitnessLevelMap[c.fitnessLevel ?? 0] ?? 'Unknown',
+        fitnessLevelNum: c.fitnessLevel ?? 1,
+        commitmentDays: c.commitmentDays ?? null,
+        equipment: Array.isArray(c.equipment) ? c.equipment : [],
+        availableDays: Array.isArray(c.availableDays) ? c.availableDays : [],
+        injuries: Array.isArray(c.injuries) ? c.injuries : [],
+        workoutDuration: c.workoutDuration ?? null,
+        targetAreas: Array.isArray(c.targetAreas) ? c.targetAreas : [],
+        environment: c.environment ?? null,
+        dislikes: Array.isArray(c.dislikes) ? c.dislikes : [],
+        pacing: c.pacing ?? null,
+        registered: c.User?.createdAt ? c.User.createdAt.toISOString().split('T')[0] : '-',
+        createdAt: c.createdAt ? c.createdAt.toISOString() : null,
+        updatedAt: c.updatedAt ? c.updatedAt.toISOString() : null,
+        provider: c.User?.provider ?? 'LOCAL',
+        sessionCount: c.workoutSessions?.length ?? 0,
+        status: (c.workoutSessions?.length ?? 0) > 0 ? 'Active' : 'Inactive',
+        subscriptionTier: c.subscriptionTier ?? 'FREE_TRIAL',
+        subscriptionStatus: c.subscriptionStatus ?? 'TRIALING',
+        isSubscribed: Boolean(c.isSubscribed),
+        trialStartDate: c.trialStartDate ? c.trialStartDate.toISOString() : null,
+        trialEndDate: c.trialEndDate ? c.trialEndDate.toISOString() : null,
+        subscriptionStartDate: c.subscriptionStartDate ? c.subscriptionStartDate.toISOString() : null,
+        subscriptionEndDate: c.subscriptionEndDate ? c.subscriptionEndDate.toISOString() : null,
+      };
+    };
 
     return customers.map(formatCustomer);
   }
@@ -722,6 +748,16 @@ export class AdminController {
       include: {
         User: { select: { email: true, createdAt: true, provider: true } },
         workoutSessions: { select: { id: true } },
+        bodyScans: {
+          orderBy: { scannedAt: 'desc' },
+          take: 1,
+          select: {
+            postureScore: true,
+            postureData: true,
+            muscleMetrics: true,
+            scannedAt: true,
+          },
+        },
       },
     });
 
@@ -731,43 +767,59 @@ export class AdminController {
       3: 'Advanced',
     };
 
-    const formatCustomer = (c: any) => ({
-      id: c.id,
-      name: `${c.firstName} ${c.lastName}`.trim(),
-      firstName: c.firstName,
-      lastName: c.lastName,
-      email: c.User?.email ?? '-',
-      gender: c.gender ?? '-',
-      age: c.age ?? '-',
-      weight: c.weight ?? null,
-      weightUnit: c.weightUnit ?? 'kg',
-      height: c.height ?? null,
-      goal: c.goal ?? '-',
-      fitnessLevel: fitnessLevelMap[c.fitnessLevel ?? 0] ?? 'Unknown',
-      fitnessLevelNum: c.fitnessLevel ?? 1,
-      commitmentDays: c.commitmentDays ?? null,
-      equipment: Array.isArray(c.equipment) ? c.equipment : [],
-      availableDays: Array.isArray(c.availableDays) ? c.availableDays : [],
-      injuries: Array.isArray(c.injuries) ? c.injuries : [],
-      workoutDuration: c.workoutDuration ?? null,
-      targetAreas: Array.isArray(c.targetAreas) ? c.targetAreas : [],
-      environment: c.environment ?? null,
-      dislikes: Array.isArray(c.dislikes) ? c.dislikes : [],
-      pacing: c.pacing ?? null,
-      registered: c.User?.createdAt ? c.User.createdAt.toISOString().split('T')[0] : '-',
-      createdAt: c.createdAt ? c.createdAt.toISOString() : null,
-      updatedAt: c.updatedAt ? c.updatedAt.toISOString() : null,
-      provider: c.User?.provider ?? 'LOCAL',
-      sessionCount: c.workoutSessions?.length ?? 0,
-      status: (c.workoutSessions?.length ?? 0) > 0 ? 'Active' : 'Inactive',
-      subscriptionTier: c.subscriptionTier ?? 'FREE_TRIAL',
-      subscriptionStatus: c.subscriptionStatus ?? 'TRIALING',
-      isSubscribed: Boolean(c.isSubscribed),
-      trialStartDate: c.trialStartDate ? c.trialStartDate.toISOString() : null,
-      trialEndDate: c.trialEndDate ? c.trialEndDate.toISOString() : null,
-      subscriptionStartDate: c.subscriptionStartDate ? c.subscriptionStartDate.toISOString() : null,
-      subscriptionEndDate: c.subscriptionEndDate ? c.subscriptionEndDate.toISOString() : null,
-    });
+    const formatCustomer = (c: any) => {
+      const latestRawScan = Array.isArray(c.bodyScans) && c.bodyScans.length > 0 ? c.bodyScans[0] : null;
+      const latestScanSomatotype = (latestRawScan?.muscleMetrics as any)?.somatotype || null;
+      return {
+        id: c.id,
+        name: `${c.firstName} ${c.lastName}`.trim(),
+        firstName: c.firstName,
+        lastName: c.lastName,
+        email: c.User?.email ?? '-',
+        gender: c.gender ?? '-',
+        age: c.age ?? '-',
+        weight: c.weight ?? null,
+        weightUnit: c.weightUnit ?? 'kg',
+        height: c.height ?? null,
+        somatotype: latestScanSomatotype || c.somatotype || null,
+        postureAssessment: c.postureAssessment ?? null,
+        latestScan: latestRawScan
+          ? {
+              postureScore: latestRawScan.postureScore ?? null,
+              scannedAt: latestRawScan.scannedAt ? latestRawScan.scannedAt.toISOString() : null,
+              somatotype: latestScanSomatotype,
+              shoulderStatus: (latestRawScan.postureData as any)?.shoulder_status ?? null,
+              vTaperRatio: (latestRawScan.muscleMetrics as any)?.v_taper_ratio ?? null,
+              armSymmetryScore: (latestRawScan.muscleMetrics as any)?.arm_symmetry_score ?? null,
+            }
+          : null,
+        goal: c.goal ?? '-',
+        fitnessLevel: fitnessLevelMap[c.fitnessLevel ?? 0] ?? 'Unknown',
+        fitnessLevelNum: c.fitnessLevel ?? 1,
+        commitmentDays: c.commitmentDays ?? null,
+        equipment: Array.isArray(c.equipment) ? c.equipment : [],
+        availableDays: Array.isArray(c.availableDays) ? c.availableDays : [],
+        injuries: Array.isArray(c.injuries) ? c.injuries : [],
+        workoutDuration: c.workoutDuration ?? null,
+        targetAreas: Array.isArray(c.targetAreas) ? c.targetAreas : [],
+        environment: c.environment ?? null,
+        dislikes: Array.isArray(c.dislikes) ? c.dislikes : [],
+        pacing: c.pacing ?? null,
+        registered: c.User?.createdAt ? c.User.createdAt.toISOString().split('T')[0] : '-',
+        createdAt: c.createdAt ? c.createdAt.toISOString() : null,
+        updatedAt: c.updatedAt ? c.updatedAt.toISOString() : null,
+        provider: c.User?.provider ?? 'LOCAL',
+        sessionCount: c.workoutSessions?.length ?? 0,
+        status: (c.workoutSessions?.length ?? 0) > 0 ? 'Active' : 'Inactive',
+        subscriptionTier: c.subscriptionTier ?? 'FREE_TRIAL',
+        subscriptionStatus: c.subscriptionStatus ?? 'TRIALING',
+        isSubscribed: Boolean(c.isSubscribed),
+        trialStartDate: c.trialStartDate ? c.trialStartDate.toISOString() : null,
+        trialEndDate: c.trialEndDate ? c.trialEndDate.toISOString() : null,
+        subscriptionStartDate: c.subscriptionStartDate ? c.subscriptionStartDate.toISOString() : null,
+        subscriptionEndDate: c.subscriptionEndDate ? c.subscriptionEndDate.toISOString() : null,
+      };
+    };
 
     return formatCustomer(updatedCustomer);
   }
