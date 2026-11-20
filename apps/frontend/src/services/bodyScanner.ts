@@ -86,7 +86,7 @@ export const getAiEngineHttpUrl = (): string => {
       // Ignore URL parse error and fall back to default host
     }
   }
-  return 'http://192.168.1.5:8000';
+  return process.env.EXPO_PUBLIC_AI_ENGINE_URL || 'https://ai.178.128.124.121.sslip.io';
 };
 
 export const calibrateSomatotype = (
