@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -7,6 +7,7 @@ import {
   Linking,
   Switch,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -25,21 +26,30 @@ import {
   updateReminderTypeToggle,
 } from '../../services/workoutReminders';
 
-const TIME_STEP_MINUTES = 15;
+const formatHour12 = (hour24: number): number => hour24 % 12 || 12;
 
-const TIME_PRESETS: { label: string; timeLabel: string; hour: number; minute: number }[] = [
-  { label: 'Morning', timeLabel: '7:00 AM', hour: 7, minute: 0 },
-  { label: 'Midday', timeLabel: '12:00 PM', hour: 12, minute: 0 },
-  { label: 'Afternoon', timeLabel: '4:00 PM', hour: 16, minute: 0 },
-  { label: 'Evening', timeLabel: '6:00 PM', hour: 18, minute: 0 },
-  { label: 'Night', timeLabel: '8:00 PM', hour: 20, minute: 0 },
-];
+const toHour24 = (hour12: number, wantPM: boolean): number => {
+  const clamped = Math.min(12, Math.max(1, hour12));
+  return wantPM ? (clamped === 12 ? 12 : clamped + 12) : clamped === 12 ? 0 : clamped;
+};
 
-const HOUR_ROWS: number[][] = [
-  [1, 2, 3, 4, 5, 6],
-  [7, 8, 9, 10, 11, 12],
-];
-const MINUTE_OPTIONS = [0, 15, 30, 45];
+const formatNextReminderText = (nextDate: Date): string => {
+  const now = new Date();
+  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const nextStart = new Date(nextDate.getFullYear(), nextDate.getMonth(), nextDate.getDate()).getTime();
+  const diffDays = Math.round((nextStart - todayStart) / 86_400_000);
+  const weekday = nextDate.toLocaleDateString('en-US', { weekday: 'long' });
+  const dayLabel =
+    diffDays === 0
+      ? 'Today'
+      : diffDays >= 7
+        ? nextDate.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
+        : weekday;
+  return `Scheduled! Next reminder: ${dayLabel} at ${formatReminderTime(
+    nextDate.getHours(),
+    nextDate.getMinutes()
+  )}`;
+};
 
 const REMINDER_TYPE_ITEMS: {
   kind: ReminderKind;
@@ -69,16 +79,29 @@ const REMINDER_TYPE_ITEMS: {
 
 export default function WorkoutReminderCard() {
   const [prefs, setPrefs] = useState<ReminderPrefs | null>(null);
+  const [draftHour, setDraftHour] = useState<number>(18);
+  const [draftMinute, setDraftMinute] = useState<number>(0);
+  const [hourInput, setHourInput] = useState<string>('6');
+  const [minuteInput, setMinuteInput] = useState<string>('00');
   const [permission, setPermission] = useState<ReminderPermission>('undetermined');
   const [isToggling, setIsToggling] = useState(false);
-  const [pickerExpanded, setPickerExpanded] = useState(false);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [isSavingTime, setIsSavingTime] = useState(false);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [statusTone, setStatusTone] = useState<'success' | 'warning' | 'error'>('success');
+
+  const syncDraftFromPrefs = useCallback((loaded: ReminderPrefs) => {
+    setDraftHour(loaded.hour);
+    setDraftMinute(loaded.minute);
+    setHourInput(String(formatHour12(loaded.hour)));
+    setMinuteInput(String(loaded.minute).padStart(2, '0'));
+  }, []);
 
   const load = useCallback(async () => {
     const [loadedPrefs, loadedPermission] = await Promise.all([getReminderPrefs(), getReminderPermission()]);
     setPrefs(loadedPrefs);
     setPermission(loadedPermission);
-  }, []);
+    syncDraftFromPrefs(loadedPrefs);
+  }, [syncDraftFromPrefs]);
 
   useEffect(() => {
     let active = true;
@@ -86,6 +109,7 @@ export default function WorkoutReminderCard() {
       if (!active) return;
       setPrefs(loadedPrefs);
       setPermission(loadedPermission);
+      syncDraftFromPrefs(loadedPrefs);
     });
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') load();
@@ -97,9 +121,8 @@ export default function WorkoutReminderCard() {
       active = false;
       sub.remove();
       reminderSub.remove();
-      if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [load]);
+  }, [load, syncDraftFromPrefs]);
 
   const promptSettingsIfDenied = () => {
     Alert.alert(
@@ -115,6 +138,7 @@ export default function WorkoutReminderCard() {
   const handleMasterToggle = async (next: boolean) => {
     if (!prefs || isToggling) return;
     setIsToggling(true);
+    setStatusMessage(null);
     try {
       if (next) {
         const result = await enableWorkoutReminders();
@@ -123,10 +147,19 @@ export default function WorkoutReminderCard() {
           promptSettingsIfDenied();
           return;
         }
-        await load();
+        const refreshed = await getReminderPrefs();
+        setPrefs(refreshed);
+        if (refreshed.timeConfigured !== true) {
+          setStatusTone('warning');
+          setStatusMessage('Set your preferred reminder time below and tap Done to schedule.');
+        } else if (result.scheduled > 0 && result.nextScheduledAt) {
+          setStatusTone('success');
+          setStatusMessage(formatNextReminderText(new Date(result.nextScheduledAt)));
+        }
       } else {
         await disableWorkoutReminders();
         setPrefs({ ...prefs, enabled: false });
+        setStatusMessage(null);
       }
     } finally {
       setIsToggling(false);
@@ -136,6 +169,7 @@ export default function WorkoutReminderCard() {
   const handleKindToggle = async (kind: ReminderKind, nextValue: boolean) => {
     if (!prefs || isToggling) return;
     setIsToggling(true);
+    setStatusMessage(null);
     try {
       const result = await updateReminderTypeToggle(kind, nextValue);
       setPermission(result.permission);
@@ -143,34 +177,140 @@ export default function WorkoutReminderCard() {
         promptSettingsIfDenied();
         return;
       }
-      await load();
+      const refreshed = await getReminderPrefs();
+      setPrefs(refreshed);
+      if (nextValue && refreshed.timeConfigured !== true) {
+        setStatusTone('warning');
+        setStatusMessage('Set your preferred reminder time below and tap Done to schedule.');
+      }
     } finally {
       setIsToggling(false);
     }
   };
 
-  const applyTime = (hour: number, minute: number) => {
-    if (!prefs) return;
-    const nextPrefs = { ...prefs, hour, minute };
-    setPrefs(nextPrefs);
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      updateReminderTime(hour, minute);
-    }, 300);
+  const setDraftTime = (hour: number, minute: number) => {
+    const safeH = ((hour % 24) + 24) % 24;
+    const safeM = ((minute % 60) + 60) % 60;
+    setDraftHour(safeH);
+    setDraftMinute(safeM);
+    setHourInput(String(formatHour12(safeH)));
+    setMinuteInput(String(safeM).padStart(2, '0'));
+    setStatusMessage(null);
   };
 
-  const handleShiftTime = (deltaMinutes: number) => {
-    if (!prefs) return;
-    const total = (prefs.hour * 60 + prefs.minute + deltaMinutes + 24 * 60) % (24 * 60);
-    const hour = Math.floor(total / 60);
-    const minute = total % 60;
-    applyTime(hour, minute);
+  const resolveDraftInputs = () => {
+    const wantPM = draftHour >= 12;
+    const rawHour = parseInt(hourInput, 10);
+    const h12 =
+      hourInput.trim().length > 0 && !Number.isNaN(rawHour)
+        ? Math.min(12, Math.max(1, rawHour))
+        : formatHour12(draftHour);
+    const rawMin = parseInt(minuteInput, 10);
+    const min =
+      minuteInput.trim().length > 0 && !Number.isNaN(rawMin)
+        ? Math.min(59, Math.max(0, rawMin))
+        : draftMinute;
+    return {
+      h12,
+      hour24: toHour24(h12, wantPM),
+      minute: min,
+    };
+  };
+
+  const handleHourTextChange = (text: string) => {
+    const digits = text.replace(/[^0-9]/g, '').slice(0, 2);
+    setHourInput(digits);
+    if (digits.length > 0) {
+      const parsed = parseInt(digits, 10);
+      if (parsed >= 1 && parsed <= 12) {
+        setDraftHour(toHour24(parsed, draftHour >= 12));
+        setStatusMessage(null);
+      }
+    }
+  };
+
+  const handleHourBlur = () => {
+    const { h12, hour24 } = resolveDraftInputs();
+    setDraftHour(hour24);
+    setHourInput(String(h12));
+  };
+
+  const handleMinuteTextChange = (text: string) => {
+    const digits = text.replace(/[^0-9]/g, '').slice(0, 2);
+    setMinuteInput(digits);
+    if (digits.length > 0) {
+      const parsed = Math.min(59, Math.max(0, parseInt(digits, 10)));
+      setDraftMinute(parsed);
+      setStatusMessage(null);
+    }
+  };
+
+  const handleMinuteBlur = () => {
+    const { minute } = resolveDraftInputs();
+    setDraftMinute(minute);
+    setMinuteInput(String(minute).padStart(2, '0'));
+  };
+
+  const handleStepHour = (delta: number) => {
+    const current12 = formatHour12(draftHour);
+    const next12 = ((current12 - 1 + delta + 12) % 12) + 1;
+    setDraftTime(toHour24(next12, draftHour >= 12), draftMinute);
+  };
+
+  const handleStepMinute = (delta: number) => {
+    const nextMin = (draftMinute + delta + 60) % 60;
+    setDraftTime(draftHour, nextMin);
+  };
+
+  const handleDoneSaveTime = async () => {
+    if (!prefs || isSavingTime) return;
+    const { h12, hour24, minute } = resolveDraftInputs();
+    setDraftHour(hour24);
+    setDraftMinute(minute);
+    setHourInput(String(h12));
+    setMinuteInput(String(minute).padStart(2, '0'));
+
+    setIsSavingTime(true);
+    setStatusMessage(null);
+    try {
+      const result = await updateReminderTime(hour24, minute);
+      setPermission(result.permission);
+      if (result.permission !== 'granted') {
+        promptSettingsIfDenied();
+        return;
+      }
+      const refreshed = await getReminderPrefs();
+      setPrefs(refreshed);
+      syncDraftFromPrefs(refreshed);
+
+      const formattedTime = formatReminderTime(refreshed.hour, refreshed.minute);
+      if (result.error) {
+        setStatusTone('error');
+        setStatusMessage(`Could not schedule reminder: ${result.error}`);
+      } else if (result.scheduled > 0 && result.nextScheduledAt) {
+        setStatusTone('success');
+        setStatusMessage(formatNextReminderText(new Date(result.nextScheduledAt)));
+      } else if (result.skipped === 'no-schedule') {
+        setStatusTone('warning');
+        setStatusMessage(`Saved for ${formattedTime}, but no training days are set in your routine yet.`);
+      } else if (result.skipped === 'profile-unavailable') {
+        setStatusTone('warning');
+        setStatusMessage(`Saved for ${formattedTime}, but could not load your training schedule yet.`);
+      } else {
+        setStatusTone('warning');
+        setStatusMessage(`Saved for ${formattedTime}, but no upcoming reminder could be scheduled.`);
+      }
+    } finally {
+      setIsSavingTime(false);
+    }
   };
 
   if (!prefs) return null;
 
   const blocked = permission === 'denied';
   const enabled = prefs.enabled && !blocked;
+  const hasUnconfirmedTime = enabled && prefs.timeConfigured !== true;
+  const hasPendingChanges = draftHour !== prefs.hour || draftMinute !== prefs.minute || hasUnconfirmedTime;
 
   const isKindEnabled = (kind: ReminderKind): boolean => {
     if (!enabled) return false;
@@ -179,18 +319,12 @@ export default function WorkoutReminderCard() {
     return prefs.followUpReminderEnabled !== false;
   };
 
-  const isPM = prefs.hour >= 12;
-  const displayHour12 = prefs.hour % 12 || 12;
-
-  const handleSelectHour12 = (h12: number) => {
-    const nextHour24 = isPM ? (h12 === 12 ? 12 : h12 + 12) : h12 === 12 ? 0 : h12;
-    applyTime(nextHour24, prefs.minute);
-  };
+  const isPM = draftHour >= 12;
 
   const handleSelectPeriod = (wantPM: boolean) => {
     if (wantPM === isPM) return;
-    const nextHour24 = wantPM ? (prefs.hour + 12) % 24 : (prefs.hour - 12 + 24) % 24;
-    applyTime(nextHour24, prefs.minute);
+    const nextHour24 = toHour24(formatHour12(draftHour), wantPM);
+    setDraftTime(nextHour24, draftMinute);
   };
 
   return (
@@ -331,7 +465,7 @@ export default function WorkoutReminderCard() {
       <View
         style={{
           opacity: enabled ? 1 : 0.45,
-          paddingTop: 12,
+          paddingTop: 14,
         }}
       >
         <View
@@ -345,351 +479,319 @@ export default function WorkoutReminderCard() {
           <Text style={{ color: '#94A3B8', fontSize: 10, fontWeight: '900', letterSpacing: 0.8 }}>
             PREFERRED REMINDER TIME
           </Text>
-          <TouchableOpacity
-            activeOpacity={0.8}
-            disabled={!enabled}
-            onPress={() => setPickerExpanded((prev) => !prev)}
-            accessibilityRole="button"
-            accessibilityLabel={pickerExpanded ? 'Hide custom time picker' : 'Open custom time picker'}
+          <View
             style={{
               flexDirection: 'row',
               alignItems: 'center',
               paddingVertical: 4,
-              paddingHorizontal: 8,
+              paddingHorizontal: 10,
               borderRadius: 10,
-              backgroundColor: pickerExpanded ? '#FFF1F2' : '#F8FAFC',
+              backgroundColor: hasPendingChanges ? '#FFF1F2' : '#F8FAFC',
+              borderWidth: 1,
+              borderColor: hasPendingChanges ? '#FECDD3' : '#E2E8F0',
             }}
           >
+            <Ionicons
+              name="time-outline"
+              size={13}
+              color={hasPendingChanges ? '#E61E4D' : '#475569'}
+              style={{ marginRight: 5 }}
+            />
             <Text
               style={{
-                color: '#E61E4D',
-                fontSize: 11,
-                fontWeight: '800',
-                marginRight: 4,
+                color: hasPendingChanges ? '#E61E4D' : '#0F172A',
+                fontSize: 12,
+                fontWeight: '900',
               }}
             >
-              {pickerExpanded ? 'Done' : 'Pick exact time'}
+              {hasPendingChanges
+                ? `Selected: ${formatReminderTime(draftHour, draftMinute)}`
+                : formatReminderTime(draftHour, draftMinute)}
             </Text>
-            <Ionicons
-              name={pickerExpanded ? 'chevron-up' : 'chevron-down'}
-              size={14}
-              color="#E61E4D"
-            />
-          </TouchableOpacity>
+          </View>
         </View>
 
-        {/* Full-Width Time Control Bar */}
+        {/* Clean Manual Hour : Minute + AM/PM Time Input */}
         <View
           style={{
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
             backgroundColor: '#F8FAFC',
-            borderRadius: 18,
-            padding: 6,
+            borderRadius: 20,
+            paddingVertical: 12,
+            paddingHorizontal: 14,
             borderWidth: 1,
-            borderColor: '#E2E8F0',
+            borderColor: hasPendingChanges ? '#FECDD3' : '#E2E8F0',
           }}
         >
-          <TouchableOpacity
-            activeOpacity={0.75}
-            disabled={!enabled}
-            onPress={() => handleShiftTime(-TIME_STEP_MINUTES)}
-            accessibilityRole="button"
-            accessibilityLabel="15 minutes earlier"
+          {/* Hour Input */}
+          <View style={{ alignItems: 'center', flex: 1 }}>
+            <TouchableOpacity
+              activeOpacity={0.75}
+              disabled={!enabled}
+              onPress={() => handleStepHour(1)}
+              accessibilityRole="button"
+              accessibilityLabel="Increase hour"
+              style={{ width: 64, height: 32, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Ionicons name="chevron-up" size={18} color="#475569" />
+            </TouchableOpacity>
+            <View
+              style={{
+                width: 68,
+                height: 50,
+                borderRadius: 14,
+                backgroundColor: '#FFFFFF',
+                borderWidth: 1,
+                borderColor: '#E2E8F0',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <TextInput
+                editable={enabled}
+                value={hourInput}
+                onChangeText={handleHourTextChange}
+                onBlur={handleHourBlur}
+                keyboardType="number-pad"
+                maxLength={2}
+                selectTextOnFocus
+                placeholder="12"
+                placeholderTextColor="#94A3B8"
+                accessibilityLabel="Hour from 1 to 12"
+                style={{
+                  width: '100%',
+                  color: '#0F172A',
+                  fontSize: 22,
+                  fontWeight: '900',
+                  textAlign: 'center',
+                  paddingVertical: 0,
+                }}
+              />
+            </View>
+            <TouchableOpacity
+              activeOpacity={0.75}
+              disabled={!enabled}
+              onPress={() => handleStepHour(-1)}
+              accessibilityRole="button"
+              accessibilityLabel="Decrease hour"
+              style={{ width: 64, height: 32, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Ionicons name="chevron-down" size={18} color="#475569" />
+            </TouchableOpacity>
+            <Text style={{ color: '#94A3B8', fontSize: 9, fontWeight: '800', letterSpacing: 0.6 }}>
+              HOUR
+            </Text>
+          </View>
+
+          <Text
             style={{
-              minWidth: 64,
-              height: 44,
-              borderRadius: 14,
-              backgroundColor: '#FFFFFF',
-              borderWidth: 1,
-              borderColor: '#E2E8F0',
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              paddingHorizontal: 10,
+              color: '#0F172A',
+              fontSize: 24,
+              fontWeight: '900',
+              marginHorizontal: 2,
+              marginBottom: 14,
             }}
           >
-            <Ionicons name="remove" size={16} color="#0F172A" />
-            <Text style={{ color: '#0F172A', fontSize: 12, fontWeight: '800', marginLeft: 2 }}>
-              15m
-            </Text>
-          </TouchableOpacity>
+            :
+          </Text>
 
-          <TouchableOpacity
-            activeOpacity={0.8}
-            disabled={!enabled}
-            onPress={() => setPickerExpanded((prev) => !prev)}
-            accessibilityRole="button"
-            accessibilityLabel={`Selected reminder time ${formatReminderTime(prefs.hour, prefs.minute)}. Tap to pick hour and minute.`}
+          {/* Minute Input */}
+          <View style={{ alignItems: 'center', flex: 1 }}>
+            <TouchableOpacity
+              activeOpacity={0.75}
+              disabled={!enabled}
+              onPress={() => handleStepMinute(1)}
+              accessibilityRole="button"
+              accessibilityLabel="Increase minute"
+              style={{ width: 64, height: 32, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Ionicons name="chevron-up" size={18} color="#475569" />
+            </TouchableOpacity>
+            <View
+              style={{
+                width: 68,
+                height: 50,
+                borderRadius: 14,
+                backgroundColor: '#FFFFFF',
+                borderWidth: 1,
+                borderColor: '#E2E8F0',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <TextInput
+                editable={enabled}
+                value={minuteInput}
+                onChangeText={handleMinuteTextChange}
+                onBlur={handleMinuteBlur}
+                keyboardType="number-pad"
+                maxLength={2}
+                selectTextOnFocus
+                placeholder="00"
+                placeholderTextColor="#94A3B8"
+                accessibilityLabel="Minute from 00 to 59"
+                style={{
+                  width: '100%',
+                  color: '#0F172A',
+                  fontSize: 22,
+                  fontWeight: '900',
+                  textAlign: 'center',
+                  paddingVertical: 0,
+                }}
+              />
+            </View>
+            <TouchableOpacity
+              activeOpacity={0.75}
+              disabled={!enabled}
+              onPress={() => handleStepMinute(-1)}
+              accessibilityRole="button"
+              accessibilityLabel="Decrease minute"
+              style={{ width: 64, height: 32, alignItems: 'center', justifyContent: 'center' }}
+            >
+              <Ionicons name="chevron-down" size={18} color="#475569" />
+            </TouchableOpacity>
+            <Text style={{ color: '#94A3B8', fontSize: 9, fontWeight: '800', letterSpacing: 0.6 }}>
+              MIN
+            </Text>
+          </View>
+
+          {/* AM / PM Switch */}
+          <View
             style={{
-              flex: 1,
-              height: 44,
-              marginHorizontal: 8,
+              marginLeft: 10,
+              marginBottom: 14,
+              backgroundColor: '#FFFFFF',
               borderRadius: 14,
-              backgroundColor: pickerExpanded ? '#FFF1F2' : 'transparent',
+              padding: 4,
+              borderWidth: 1,
+              borderColor: '#E2E8F0',
+              gap: 4,
+            }}
+          >
+            <TouchableOpacity
+              activeOpacity={0.8}
+              disabled={!enabled}
+              onPress={() => handleSelectPeriod(false)}
+              accessibilityRole="button"
+              accessibilityLabel="AM"
+              style={{
+                minWidth: 52,
+                height: 40,
+                borderRadius: 10,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: !isPM ? '#0F172A' : 'transparent',
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 12,
+                  fontWeight: '900',
+                  color: !isPM ? '#FFFFFF' : '#475569',
+                }}
+              >
+                AM
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              activeOpacity={0.8}
+              disabled={!enabled}
+              onPress={() => handleSelectPeriod(true)}
+              accessibilityRole="button"
+              accessibilityLabel="PM"
+              style={{
+                minWidth: 52,
+                height: 40,
+                borderRadius: 10,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: isPM ? '#0F172A' : 'transparent',
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 12,
+                  fontWeight: '900',
+                  color: isPM ? '#FFFFFF' : '#475569',
+                }}
+              >
+                PM
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Done Button to Confirm & Save Manually Selected Time */}
+        <TouchableOpacity
+          activeOpacity={0.85}
+          disabled={!enabled || isSavingTime}
+          onPress={handleDoneSaveTime}
+          accessibilityRole="button"
+          accessibilityLabel={`Done, save reminder time ${formatReminderTime(draftHour, draftMinute)}`}
+          style={{
+            marginTop: 12,
+            minHeight: 46,
+            borderRadius: 16,
+            backgroundColor: '#E61E4D',
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingHorizontal: 16,
+          }}
+        >
+          {isSavingTime ? (
+            <ActivityIndicator size="small" color="#FFFFFF" />
+          ) : (
+            <>
+              <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
+              <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '900' }}>
+                Done
+              </Text>
+            </>
+          )}
+        </TouchableOpacity>
+
+        {/* Schedule Confirmation / Feedback Banner */}
+        {statusMessage && (
+          <View
+            style={{
+              marginTop: 10,
+              paddingHorizontal: 12,
+              paddingVertical: 10,
+              borderRadius: 12,
+              backgroundColor:
+                statusTone === 'error' ? '#FEF2F2' : statusTone === 'warning' ? '#FFFBEB' : '#ECFDF5',
+              borderWidth: 1,
+              borderColor:
+                statusTone === 'error' ? '#FECACA' : statusTone === 'warning' ? '#FDE68A' : '#A7F3D0',
               flexDirection: 'row',
               alignItems: 'center',
-              justifyContent: 'center',
             }}
           >
             <Ionicons
-              name="time-outline"
-              size={17}
-              color="#E61E4D"
+              name={
+                statusTone === 'error'
+                  ? 'alert-circle-outline'
+                  : statusTone === 'warning'
+                    ? 'information-circle-outline'
+                    : 'checkmark-circle-outline'
+              }
+              size={16}
+              color={statusTone === 'error' ? '#DC2626' : statusTone === 'warning' ? '#D97706' : '#059669'}
               style={{ marginRight: 6 }}
             />
             <Text
               style={{
-                color: '#0F172A',
-                fontSize: 17,
-                fontWeight: '900',
+                flex: 1,
+                color: statusTone === 'error' ? '#991B1B' : statusTone === 'warning' ? '#92400E' : '#065F46',
+                fontSize: 12,
+                fontWeight: '700',
               }}
             >
-              {formatReminderTime(prefs.hour, prefs.minute)}
+              {statusMessage}
             </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.75}
-            disabled={!enabled}
-            onPress={() => handleShiftTime(TIME_STEP_MINUTES)}
-            accessibilityRole="button"
-            accessibilityLabel="15 minutes later"
-            style={{
-              minWidth: 64,
-              height: 44,
-              borderRadius: 14,
-              backgroundColor: '#FFFFFF',
-              borderWidth: 1,
-              borderColor: '#E2E8F0',
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'center',
-              paddingHorizontal: 10,
-            }}
-          >
-            <Ionicons name="add" size={16} color="#0F172A" />
-            <Text style={{ color: '#0F172A', fontSize: 12, fontWeight: '800', marginLeft: 2 }}>
-              15m
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Quick Time-of-Day Presets */}
-        <View
-          style={{
-            flexDirection: 'row',
-            flexWrap: 'wrap',
-            marginTop: 10,
-            gap: 6,
-          }}
-        >
-          {TIME_PRESETS.map((preset) => {
-            const isSelected = prefs.hour === preset.hour && prefs.minute === preset.minute;
-            return (
-              <TouchableOpacity
-                key={preset.label}
-                activeOpacity={0.8}
-                disabled={!enabled}
-                onPress={() => applyTime(preset.hour, preset.minute)}
-                accessibilityRole="button"
-                accessibilityLabel={`Set reminder to ${preset.label} ${preset.timeLabel}`}
-                style={{
-                  paddingHorizontal: 11,
-                  paddingVertical: 8,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  backgroundColor: isSelected ? '#E61E4D' : '#FFFFFF',
-                  borderColor: isSelected ? '#E61E4D' : '#E2E8F0',
-                }}
-              >
-                <Text
-                  style={{
-                    fontSize: 11,
-                    fontWeight: '800',
-                    color: isSelected ? '#FFFFFF' : '#334155',
-                  }}
-                >
-                  {preset.label} · {preset.timeLabel}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {/* Expandable Direct Hour / Minute / AM-PM Picker */}
-        {pickerExpanded && enabled && (
-          <View
-            style={{
-              marginTop: 12,
-              padding: 12,
-              borderRadius: 18,
-              backgroundColor: '#F8FAFC',
-              borderWidth: 1,
-              borderColor: '#E2E8F0',
-            }}
-          >
-            {/* Hour Header + AM/PM Switch */}
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                marginBottom: 10,
-              }}
-            >
-              <Text style={{ color: '#64748B', fontSize: 10, fontWeight: '900', letterSpacing: 0.8 }}>
-                SELECT HOUR
-              </Text>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  backgroundColor: '#FFFFFF',
-                  borderRadius: 12,
-                  padding: 3,
-                  borderWidth: 1,
-                  borderColor: '#E2E8F0',
-                }}
-              >
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() => handleSelectPeriod(false)}
-                  accessibilityRole="button"
-                  accessibilityLabel="AM"
-                  style={{
-                    paddingHorizontal: 14,
-                    paddingVertical: 6,
-                    borderRadius: 9,
-                    backgroundColor: !isPM ? '#0F172A' : 'transparent',
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontSize: 11,
-                      fontWeight: '900',
-                      color: !isPM ? '#FFFFFF' : '#475569',
-                    }}
-                  >
-                    AM
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  onPress={() => handleSelectPeriod(true)}
-                  accessibilityRole="button"
-                  accessibilityLabel="PM"
-                  style={{
-                    paddingHorizontal: 14,
-                    paddingVertical: 6,
-                    borderRadius: 9,
-                    backgroundColor: isPM ? '#0F172A' : 'transparent',
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontSize: 11,
-                      fontWeight: '900',
-                      color: isPM ? '#FFFFFF' : '#475569',
-                    }}
-                  >
-                    PM
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* 2 Rows of 6 Hours (1-6, 7-12) using equal flex columns */}
-            {HOUR_ROWS.map((row, rowIdx) => (
-              <View
-                key={rowIdx}
-                style={{
-                  flexDirection: 'row',
-                  gap: 6,
-                  marginBottom: rowIdx === 0 ? 6 : 12,
-                }}
-              >
-                {row.map((h) => {
-                  const activeHour = displayHour12 === h;
-                  return (
-                    <TouchableOpacity
-                      key={h}
-                      activeOpacity={0.8}
-                      onPress={() => handleSelectHour12(h)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Hour ${h}`}
-                      style={{
-                        flex: 1,
-                        height: 40,
-                        borderRadius: 12,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        borderWidth: 1,
-                        backgroundColor: activeHour ? '#E61E4D' : '#FFFFFF',
-                        borderColor: activeHour ? '#E61E4D' : '#E2E8F0',
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontSize: 13,
-                          fontWeight: '900',
-                          color: activeHour ? '#FFFFFF' : '#0F172A',
-                        }}
-                      >
-                        {h}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            ))}
-
-            {/* Minute Selector (:00, :15, :30, :45) */}
-            <Text
-              style={{
-                color: '#64748B',
-                fontSize: 10,
-                fontWeight: '900',
-                letterSpacing: 0.8,
-                marginBottom: 8,
-              }}
-            >
-              SELECT MINUTE
-            </Text>
-            <View style={{ flexDirection: 'row', gap: 6 }}>
-              {MINUTE_OPTIONS.map((m) => {
-                const activeMin = prefs.minute === m;
-                return (
-                  <TouchableOpacity
-                    key={m}
-                    activeOpacity={0.8}
-                    onPress={() => applyTime(prefs.hour, m)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Minute ${String(m).padStart(2, '0')}`}
-                    style={{
-                      flex: 1,
-                      height: 40,
-                      borderRadius: 12,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      borderWidth: 1,
-                      backgroundColor: activeMin ? '#0F172A' : '#FFFFFF',
-                      borderColor: activeMin ? '#0F172A' : '#E2E8F0',
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontSize: 13,
-                        fontWeight: '900',
-                        color: activeMin ? '#FFFFFF' : '#0F172A',
-                      }}
-                    >
-                      :{String(m).padStart(2, '0')}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
           </View>
         )}
       </View>

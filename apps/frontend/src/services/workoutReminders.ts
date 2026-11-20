@@ -17,7 +17,9 @@ export { REMINDER_MESSAGES, formatReminderTime } from './workoutReminderPlan';
 export type { ReminderKind, ReminderPrefs } from './workoutReminderPlan';
 
 const PREFS_STORAGE_KEY = '@fitsense_workout_reminder_prefs_v1';
-const CHANNEL_ID = 'workout-reminders';
+const TRAINING_DAYS_CACHE_KEY = '@fitsense_cached_training_days_v1';
+// Fresh channel ID so Android does not reuse any channel cached with broken sound settings.
+const CHANNEL_ID = 'workout-reminders-high';
 const isSupported = Platform.OS === 'ios' || Platform.OS === 'android';
 
 /** Serializes sync/cancel operations so overlapping triggers can never double-schedule. */
@@ -27,14 +29,16 @@ export type ReminderPermission = 'granted' | 'denied' | 'undetermined';
 
 export interface ReminderSyncResult {
   scheduled: number;
+  nextScheduledAt?: Date | null;
   permission: ReminderPermission;
-  skipped?: 'disabled' | 'signed-out' | 'no-schedule' | 'profile-unavailable' | 'unsupported';
+  skipped?: 'disabled' | 'unconfigured' | 'signed-out' | 'no-schedule' | 'profile-unavailable' | 'unsupported';
+  error?: string;
 }
 
 if (isSupported) {
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
-      shouldPlaySound: false,
+      shouldPlaySound: true,
       shouldSetBadge: false,
       shouldShowBanner: true,
       shouldShowList: true,
@@ -52,6 +56,7 @@ export const getReminderPrefs = async (): Promise<ReminderPrefs> => {
     const followUpReminderEnabled = parsed?.followUpReminderEnabled !== false;
     return {
       enabled: parsed?.enabled === true,
+      timeConfigured: parsed?.timeConfigured === true,
       workoutReminderEnabled,
       consistencyReminderEnabled,
       followUpReminderEnabled,
@@ -72,7 +77,9 @@ const ensureChannel = async (): Promise<void> => {
   if (Platform.OS !== 'android') return;
   await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
     name: 'Workout reminders',
-    importance: Notifications.AndroidImportance.DEFAULT,
+    importance: Notifications.AndroidImportance.HIGH,
+    enableVibrate: true,
+    vibrationPattern: [0, 250, 250, 250],
     lightColor: '#E61E4D',
   });
 };
@@ -113,12 +120,23 @@ export const clearWorkoutRemindersOnLogout = async (): Promise<void> => {
     .catch(() => undefined)
     .then(async () => {
       await cancelPending();
-      await AsyncStorage.removeItem(PREFS_STORAGE_KEY);
+      await AsyncStorage.multiRemove([PREFS_STORAGE_KEY, TRAINING_DAYS_CACHE_KEY]);
       DeviceEventEmitter.emit('REMINDERS_UPDATED');
     })
     .catch((e) => console.warn('[Reminders] Failed to clear reminders on logout:', e));
   syncChain = next;
   await next;
+};
+
+const readCachedTrainingDays = async (): Promise<string[] | null> => {
+  try {
+    const raw = await AsyncStorage.getItem(TRAINING_DAYS_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
+  } catch {
+    return null;
+  }
 };
 
 const loadTrainingDays = async (): Promise<string[] | null> => {
@@ -128,25 +146,36 @@ const loadTrainingDays = async (): Promise<string[] | null> => {
     const raw = profileRes.data?.availableDays || profileRes.data?.trainingDays;
     profileDays = Array.isArray(raw) ? raw : [];
   } catch {
-    return null;
+    return readCachedTrainingDays();
   }
-  if (profileDays.length > 0) return profileDays;
+  if (profileDays.length > 0) {
+    await AsyncStorage.setItem(TRAINING_DAYS_CACHE_KEY, JSON.stringify(profileDays)).catch(() => undefined);
+    return profileDays;
+  }
 
   // Same fallback the dashboard uses when the profile has no explicit training days.
   try {
     const plansRes = await api.get('/workouts');
     const plans = Array.isArray(plansRes.data) ? plansRes.data : [];
-    return plans.map((p: any) => p?.day).filter((d: any) => typeof d === 'string' && d.length > 0);
+    const fallbackDays = plans.map((p: any) => p?.day).filter((d: any) => typeof d === 'string' && d.length > 0);
+    if (fallbackDays.length > 0) {
+      await AsyncStorage.setItem(TRAINING_DAYS_CACHE_KEY, JSON.stringify(fallbackDays)).catch(() => undefined);
+    }
+    return fallbackDays;
   } catch {
-    return [];
+    return (await readCachedTrainingDays()) ?? [];
   }
 };
 
 const hasLoggedSessionToday = async (now: Date): Promise<boolean> => {
-  const todayKey = localDateKey(now);
-  const res = await api.get('/workouts/sessions');
-  const sessions = Array.isArray(res.data) ? res.data : [];
-  return sessions.some((s: any) => s?.completedAt && localDateKey(new Date(s.completedAt)) === todayKey);
+  try {
+    const todayKey = localDateKey(now);
+    const res = await api.get('/workouts/sessions');
+    const sessions = Array.isArray(res.data) ? res.data : [];
+    return sessions.some((s: any) => s?.completedAt && localDateKey(new Date(s.completedAt)) === todayKey);
+  } catch {
+    return false;
+  }
 };
 
 const runSync = async (): Promise<ReminderSyncResult> => {
@@ -156,6 +185,10 @@ const runSync = async (): Promise<ReminderSyncResult> => {
   if (!prefs.enabled) {
     await cancelPending();
     return { scheduled: 0, permission: await getReminderPermission(), skipped: 'disabled' };
+  }
+  if (prefs.timeConfigured !== true) {
+    await cancelPending();
+    return { scheduled: 0, permission: await getReminderPermission(), skipped: 'unconfigured' };
   }
 
   const token = await getAuthToken();
@@ -172,17 +205,12 @@ const runSync = async (): Promise<ReminderSyncResult> => {
 
   const trainingDays = await loadTrainingDays();
   if (trainingDays === null) {
-    // Offline or backend unavailable: keep whatever is already scheduled.
+    // Offline or backend unavailable with no cached schedule: keep whatever is already scheduled.
     return { scheduled: 0, permission, skipped: 'profile-unavailable' };
   }
 
   const now = new Date();
-  let completedToday = false;
-  try {
-    completedToday = await hasLoggedSessionToday(now);
-  } catch {
-    return { scheduled: 0, permission, skipped: 'profile-unavailable' };
-  }
+  const completedToday = await hasLoggedSessionToday(now);
 
   const plan = buildReminderPlan({ now, trainingDays, prefs, completedToday });
 
@@ -196,6 +224,8 @@ const runSync = async (): Promise<ReminderSyncResult> => {
       content: {
         title: message.title,
         body: message.body,
+        ...(Platform.OS === 'ios' ? { sound: true } : {}),
+        priority: Notifications.AndroidNotificationPriority.HIGH,
         data: { type: item.kind, route: 'workouts' },
       },
       trigger: {
@@ -206,8 +236,10 @@ const runSync = async (): Promise<ReminderSyncResult> => {
     });
   }
 
+  const nextWorkoutReminder = plan.find((item) => item.kind === 'reminder');
   return {
     scheduled: plan.length,
+    nextScheduledAt: (nextWorkoutReminder ?? plan[0])?.at ?? null,
     permission,
     skipped: plan.length === 0 && trainingDays.length === 0 ? 'no-schedule' : undefined,
   };
@@ -220,8 +252,9 @@ const runSync = async (): Promise<ReminderSyncResult> => {
  */
 export const syncWorkoutReminders = (): Promise<ReminderSyncResult> => {
   const next = syncChain.then(runSync, runSync).catch((e) => {
+    const message = e instanceof Error ? e.message : 'Failed to schedule workout notifications.';
     console.warn('[Reminders] Sync failed:', e);
-    return { scheduled: 0, permission: 'undetermined' as ReminderPermission };
+    return { scheduled: 0, permission: 'undetermined' as ReminderPermission, error: message };
   });
   syncChain = next;
   return next;
@@ -283,7 +316,25 @@ export const updateReminderTypeToggle = async (
 };
 
 export const updateReminderTime = async (hour: number, minute: number): Promise<ReminderSyncResult> => {
+  const permission = await requestReminderPermission();
   const prefs = await getReminderPrefs();
-  await savePrefs({ ...prefs, hour, minute });
+  if (permission !== 'granted') {
+    await savePrefs({ ...prefs, hour, minute, timeConfigured: true });
+    return { scheduled: 0, nextScheduledAt: null, permission };
+  }
+  const noneActive =
+    prefs.workoutReminderEnabled === false &&
+    prefs.consistencyReminderEnabled === false &&
+    prefs.followUpReminderEnabled === false;
+  await savePrefs({
+    ...prefs,
+    enabled: true,
+    timeConfigured: true,
+    workoutReminderEnabled: noneActive ? true : prefs.workoutReminderEnabled !== false,
+    consistencyReminderEnabled: noneActive ? true : prefs.consistencyReminderEnabled !== false,
+    followUpReminderEnabled: noneActive ? true : prefs.followUpReminderEnabled !== false,
+    hour,
+    minute,
+  });
   return syncWorkoutReminders();
 };

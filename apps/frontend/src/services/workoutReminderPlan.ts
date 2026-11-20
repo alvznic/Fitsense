@@ -2,6 +2,7 @@ export type ReminderKind = 'reminder' | 'consistency' | 'followup';
 
 export interface ReminderPrefs {
   enabled: boolean;
+  timeConfigured?: boolean;
   workoutReminderEnabled?: boolean;
   consistencyReminderEnabled?: boolean;
   followUpReminderEnabled?: boolean;
@@ -34,6 +35,7 @@ export const REMINDER_MESSAGES: Record<ReminderKind, { title: string; body: stri
 
 export const DEFAULT_REMINDER_PREFS: ReminderPrefs = {
   enabled: false,
+  timeConfigured: false,
   workoutReminderEnabled: true,
   consistencyReminderEnabled: true,
   followUpReminderEnabled: true,
@@ -45,9 +47,9 @@ export const DEFAULT_REMINDER_PREFS: ReminderPrefs = {
 export const FOLLOW_UP_DELAY_MINUTES = 120;
 
 /** How many days ahead notifications are scheduled. Rebuilt on every sync. */
-export const SCHEDULE_WINDOW_DAYS = 14;
+export const SCHEDULE_WINDOW_DAYS = 21;
 
-const MIN_LEAD_MS = 10_000;
+const MIN_LEAD_MS = 2_000;
 
 export const normalizeDay = (name: string): string => (name || '').trim().slice(0, 3).toLowerCase();
 
@@ -95,7 +97,9 @@ export const buildReminderPlan = ({
   const allowFollowUp = prefs.followUpReminderEnabled !== false;
   const allowConsistency = prefs.consistencyReminderEnabled !== false;
 
-  if (!prefs.enabled || (!allowReminder && !allowFollowUp && !allowConsistency)) return [];
+  if (!prefs.enabled || prefs.timeConfigured !== true || (!allowReminder && !allowFollowUp && !allowConsistency)) {
+    return [];
+  }
 
   const trainingSet = new Set(trainingDays.map(normalizeDay).filter(Boolean));
   if (trainingSet.size === 0) return [];

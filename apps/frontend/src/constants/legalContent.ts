@@ -68,7 +68,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
       title: '4. User Accounts, Registration & Security',
       paragraphs: [
         'When creating an account, you must provide accurate, current, and complete registration details, including your real name and valid email address. You are solely responsible for keeping your password and authentication tokens confidential.',
-        'You agree to notify FitSense immediately at support@fitsense.app if you discover or suspect any unauthorized access, breach, or compromise of your account.',
+        'If you discover or suspect any unauthorized access, breach, or compromise of your account, update your password immediately and sign out from any untrusted device.',
         'FitSense is not liable for any loss, damage, or unauthorized charges resulting from failure to safeguard your account credentials.',
       ],
     },
@@ -117,7 +117,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
       title: '9. Suspension & Termination',
       paragraphs: [
         'FitSense reserves the right, in its sole discretion, to suspend, terminate, or restrict your account and access to the Service at any time, with or without notice, if we believe you have breached these Terms, engaged in unlawful behavior, or compromised the security of the platform.',
-        'You may terminate your account at any time by selecting "Delete Account" in settings or emailing support@fitsense.app.',
+        'You may stop using FitSense and sign out at any time, or manage active subscriptions from the Membership screen or Web Customer Portal.',
       ],
     },
     {
@@ -125,7 +125,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
       title: '10. Governing Law & Dispute Resolution',
       paragraphs: [
         'These Terms and any disputes arising out of or related to your use of FitSense shall be governed by and construed in accordance with the laws of the jurisdiction in which FitSense is officially registered, without regard to its conflict of law principles.',
-        'Prior to filing any formal legal claim, you and FitSense agree to attempt to resolve any dispute informally in good faith by contacting support@fitsense.app.',
+        'Prior to filing any formal legal claim, you and FitSense agree to attempt to resolve any dispute informally in good faith.',
       ],
     },
     {
@@ -136,20 +136,7 @@ export const TERMS_OF_SERVICE: LegalDocument = {
         'Your continued use of FitSense after revised Terms become effective constitutes your unconditional acceptance of the updated Terms.',
       ],
     },
-    {
-      id: 'contact',
-      title: '12. Contact Information',
-      paragraphs: [
-        'If you have any questions, inquiries, or feedback regarding these Terms of Service, please reach out to our legal support team:',
-      ],
-      bulletPoints: [
-        'Email Support: support@fitsense.app',
-        'Legal Inquiries: legal@fitsense.app',
-        'Application: FitSense Mobile & Dataset Studio',
-      ],
-    },
   ],
-  contactEmail: 'support@fitsense.app',
 };
 
 export const PRIVACY_POLICY: LegalDocument = {
@@ -208,7 +195,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'Delivering real-time audio and visual feedback during exercises to prevent improper form and assist rep completion.',
         'Calculating accurate athletic progression, volume trends, and calorie expenditure.',
         'Managing authentication, preventing unauthorized account access, and verifying active membership subscriptions.',
-        'Providing responsive customer support and debugging platform technical issues.',
+        'Maintaining account security, diagnosing platform technical issues, and improving overall reliability.',
       ],
     },
     {
@@ -270,19 +257,18 @@ export const PRIVACY_POLICY: LegalDocument = {
       ],
     },
     {
-      id: 'privacy-contact',
-      title: '11. Data Protection Officer & Privacy Inquiries',
+      id: 'privacy-controls',
+      title: '11. Managing Your Privacy & Permissions',
       paragraphs: [
-        'For inquiries regarding this Privacy Policy, your biometric data, or to exercise your rights of access or deletion, please contact our Data Protection team:',
+        'You control your profile data and device permissions directly inside FitSense and your mobile OS settings:',
       ],
       bulletPoints: [
-        'Privacy Officer: privacy@fitsense.app',
-        'Support Portal: support@fitsense.app',
-        'Response Time: We aim to respond to all verified data requests within 30 calendar days.',
+        'Profile & Training Preferences: Update your athlete metrics, training days, and equipment anytime inside Profile.',
+        'Device Permissions: Enable or revoke camera and workout reminder notification permissions anytime in your device settings.',
+        'Billing & Refund Actions: Manage renewals and submit refund requests from Membership or the Web Customer Portal.',
       ],
     },
   ],
-  contactEmail: 'privacy@fitsense.app',
 };
 
 export const REFUND_POLICY: LegalDocument = {
