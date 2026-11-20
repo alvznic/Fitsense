@@ -58,6 +58,7 @@ def analyze_form(pose_landmarks, state, current_prediction):
 
     if "reps" not in state:
         state["reps"] = 0
+        state["rep_count"] = 0
         state["stage"] = "idle"  # "idle" -> "down" (arms hanging) -> "up" (pulled to torso)
         state["last_rep_time"] = now
         state["rep_start_time"] = None
@@ -67,6 +68,8 @@ def analyze_form(pose_landmarks, state, current_prediction):
         state["override_frames"] = 0
         state["baseline_torso_angle"] = None
         state["idling_start"] = None
+        state["is_rep_valid"] = True
+        state["last_error"] = None
 
     if len(pose_landmarks) <= 24:
         return state, "not_ready"
@@ -125,19 +128,26 @@ def analyze_form(pose_landmarks, state, current_prediction):
     if shoulder_w > 0.08 and elbow_w > shoulder_w * 1.85:
         active_errors.append("elbows_flaring")
 
+    if active_errors:
+        state["is_rep_valid"] = False
+        state["last_error"] = active_errors[0]
+
     # ─── REP COUNTING STATE MACHINE ─────────────────────────────────────
     # Bottom: Arms extended hanging down (elbow > 135°)
     # Top: Weight rowed up to torso (elbow < 95°)
     if state["stage"] in ("idle", "extended"):
         if effective_elbow > 135.0:
             state["stage"] = "extended"
-            state["min_elbow_angle"] = effective_elbow
+            state["is_rep_valid"] = True
+            state["last_error"] = None
 
         # Pull initiated
         if effective_elbow < 115.0 and state["stage"] == "extended":
             state["stage"] = "pulling"
             state["rep_start_time"] = now
             state["min_elbow_angle"] = effective_elbow
+            state["is_rep_valid"] = True
+            state["last_error"] = None
 
     elif state["stage"] == "pulling":
         state["min_elbow_angle"] = min(state["min_elbow_angle"], effective_elbow)
@@ -152,23 +162,45 @@ def analyze_form(pose_landmarks, state, current_prediction):
             rep_duration = now - (state["rep_start_time"] or now)
             if rep_duration < 0.65:
                 state["override_error"] = "too_fast"
-                state["override_frames"] = 25
+                state["override_frames"] = 18
+                print("  >> Bad rep ignored! (Too fast)", flush=True)
             elif state["min_elbow_angle"] > 105.0:
                 state["override_error"] = "incomplete_rom"
-                state["override_frames"] = 25
+                state["override_frames"] = 18
+                print("  >> Bad rep ignored! (Incomplete ROM)", flush=True)
+            elif not state.get("is_rep_valid", True):
+                state["override_error"] = state.get("last_error", "torso_too_upright")
+                state["override_frames"] = 18
+                print(f"  >> Bad rep ignored! (Form fault: {state.get('last_error')})", flush=True)
+            elif active_errors:
+                state["override_error"] = active_errors[0]
+                state["override_frames"] = 18
+                print(f"  >> Bad rep ignored! (Active error: {active_errors[0]})", flush=True)
+            elif current_prediction not in ["good_form", "idling"] and current_prediction is not None:
+                state["override_error"] = current_prediction
+                state["override_frames"] = 18
+                print(f"  >> Bad rep ignored! (ML Form: {current_prediction})", flush=True)
             else:
                 state["reps"] += 1
+                state["rep_count"] = state["reps"]
                 state["last_rep_time"] = now
+                state["override_error"] = None
+                state["override_frames"] = 0
+                state["is_rep_valid"] = True
+                state["last_error"] = None
+                print(f"  >> Bent over row rep counted! Total: {state['reps']}", flush=True)
 
             state["stage"] = "extended"
             state["min_elbow_angle"] = 180.0
+            state["rep_start_time"] = None
 
     # Handle error display holding
     if active_errors:
         state["override_error"] = active_errors[0]
-        state["override_frames"] = 18
+        state["override_frames"] = 15
+        return state, active_errors[0]
 
-    if state["override_frames"] > 0:
+    if state.get("override_frames", 0) > 0:
         state["override_frames"] -= 1
         return state, state["override_error"]
 

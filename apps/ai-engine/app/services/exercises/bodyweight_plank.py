@@ -45,12 +45,15 @@ def analyze_form(pose_landmarks, state, current_prediction):
 
     if "reps" not in state:
         state["reps"] = 0
+        state["rep_count"] = 0
         state["stage"] = "idle"  # idle -> holding
         state["last_rep_time"] = now
         state["hold_start_time"] = None
         state["total_hold_seconds"] = 0.0
         state["override_error"] = None
         state["override_frames"] = 0
+        state["is_rep_valid"] = True
+        state["last_error"] = None
 
     if len(pose_landmarks) <= 28:
         return state, "not_ready"
@@ -89,7 +92,21 @@ def analyze_form(pose_landmarks, state, current_prediction):
     # In plank hold position (horizontal body, shoulder and ankle at similar height)
     is_plank = abs(shoulder.y - ankle.y) < 0.35 and abs(shoulder.x - ankle.x) > 0.30
 
-    if is_plank and not active_errors:
+    if active_errors:
+        state["is_rep_valid"] = False
+        state["last_error"] = active_errors[0]
+        state["hold_start_time"] = None
+        state["stage"] = "idle"
+        state["override_error"] = active_errors[0]
+        state["override_frames"] = 15
+        return state, active_errors[0]
+
+    if is_plank:
+        state["is_rep_valid"] = True
+        state["last_error"] = None
+        state["override_error"] = None
+        state["override_frames"] = 0
+
         if state["stage"] != "holding":
             state["stage"] = "holding"
             state["hold_start_time"] = now
@@ -98,22 +115,21 @@ def analyze_form(pose_landmarks, state, current_prediction):
         hold_time = now - (state["hold_start_time"] or now)
         if hold_time >= 5.0:
             state["reps"] += 1
+            state["rep_count"] = state["reps"]
             state["hold_start_time"] = now
             state["last_rep_time"] = now
+            state["override_error"] = None
+            state["override_frames"] = 0
+            print(f"  >> Plank 5s hold counted! Total: {state['reps']}", flush=True)
+
+        return state, "good_form"
     else:
         state["stage"] = "idle"
         state["hold_start_time"] = None
 
-    if active_errors:
-        state["override_error"] = active_errors[0]
-        state["override_frames"] = 18
-
-    if state["override_frames"] > 0:
+    if state.get("override_frames", 0) > 0:
         state["override_frames"] -= 1
         return state, state["override_error"]
 
-    if not is_plank:
-        return state, "idling"
-
-    return state, "good_form"
+    return state, "idling"
 

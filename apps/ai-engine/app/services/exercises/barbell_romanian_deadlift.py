@@ -56,6 +56,7 @@ def analyze_form(pose_landmarks, state, current_prediction):
 
     if "reps" not in state:
         state["reps"] = 0
+        state["rep_count"] = 0
         state["stage"] = "standing"  # "standing" -> "hinging" -> "ascending"
         state["last_rep_time"] = now
         state["rep_start_time"] = None
@@ -63,6 +64,8 @@ def analyze_form(pose_landmarks, state, current_prediction):
         state["min_knee_angle"] = 180.0
         state["override_error"] = None
         state["override_frames"] = 0
+        state["is_rep_valid"] = True
+        state["last_error"] = None
 
     if len(pose_landmarks) <= 28:
         return state, "not_ready"
@@ -113,12 +116,18 @@ def analyze_form(pose_landmarks, state, current_prediction):
     if torso_lean_deg < -16.0 and effective_hip > 165.0:
         active_errors.append("hyperextending_back")
 
+    if active_errors:
+        state["is_rep_valid"] = False
+        state["last_error"] = active_errors[0]
+
     # ─── REP COUNTING STATE MACHINE ─────────────────────────────────────
     # Top Lockout: Standing tall, hips extended > 160°
     # Bottom Stretch: Hips pushed back, hip angle < 112°
     if state["stage"] in ("standing", "idle"):
         if effective_hip > 160.0:
             state["stage"] = "standing"
+            state["is_rep_valid"] = True
+            state["last_error"] = None
 
         # Hinge descent begins
         if effective_hip < 135.0 and state["stage"] == "standing":
@@ -126,6 +135,8 @@ def analyze_form(pose_landmarks, state, current_prediction):
             state["rep_start_time"] = now
             state["min_hip_angle"] = effective_hip
             state["min_knee_angle"] = knee_angle
+            state["is_rep_valid"] = True
+            state["last_error"] = None
 
     elif state["stage"] == "hinging":
         state["min_hip_angle"] = min(state["min_hip_angle"], effective_hip)
@@ -141,28 +152,52 @@ def analyze_form(pose_landmarks, state, current_prediction):
             rep_duration = now - (state["rep_start_time"] or now)
             if rep_duration < 0.65:
                 state["override_error"] = "too_fast"
-                state["override_frames"] = 25
+                state["override_frames"] = 18
+                print("  >> Bad rep ignored! (Too fast)", flush=True)
             elif state["min_hip_angle"] > 120.0:
                 state["override_error"] = "not_low_enough"
-                state["override_frames"] = 25
+                state["override_frames"] = 18
+                print("  >> Bad rep ignored! (Not low enough)", flush=True)
+            elif not state.get("is_rep_valid", True):
+                state["override_error"] = state.get("last_error", "bending_knees_too_much")
+                state["override_frames"] = 18
+                print(f"  >> Bad rep ignored! (Form fault: {state.get('last_error')})", flush=True)
+            elif active_errors:
+                state["override_error"] = active_errors[0]
+                state["override_frames"] = 18
+                print(f"  >> Bad rep ignored! (Active error: {active_errors[0]})", flush=True)
+            elif current_prediction not in ["good_form", "idling"] and current_prediction is not None:
+                state["override_error"] = current_prediction
+                state["override_frames"] = 18
+                print(f"  >> Bad rep ignored! (ML Form: {current_prediction})", flush=True)
             else:
                 state["reps"] += 1
+                state["rep_count"] = state["reps"]
                 state["last_rep_time"] = now
+                state["override_error"] = None
+                state["override_frames"] = 0
+                state["is_rep_valid"] = True
+                state["last_error"] = None
+                print(f"  >> Romanian deadlift rep counted! Total: {state['reps']}", flush=True)
 
             state["stage"] = "standing"
             state["min_hip_angle"] = 180.0
+            state["rep_start_time"] = None
 
     # Display override holding
     if active_errors:
         state["override_error"] = active_errors[0]
-        state["override_frames"] = 18
+        state["override_frames"] = 15
+        return state, active_errors[0]
 
-    if state["override_frames"] > 0:
+    if state.get("override_frames", 0) > 0:
         state["override_frames"] -= 1
         return state, state["override_error"]
 
     if state["stage"] == "standing" and effective_hip > 160.0:
-        if now - state["last_rep_time"] > 3.5:
+        if now - state["last_rep_time"] > 6.0:
+            return state, "lazy_idling"
+        elif now - state["last_rep_time"] > 3.0:
             return state, "idling"
 
     return state, "good_form"

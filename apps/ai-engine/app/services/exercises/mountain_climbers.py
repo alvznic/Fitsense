@@ -45,6 +45,7 @@ def analyze_form(pose_landmarks, state, current_prediction):
 
     if "reps" not in state:
         state["reps"] = 0
+        state["rep_count"] = 0
         state["stage"] = "plank"  # plank -> left_drive -> right_drive
         state["last_rep_time"] = now
         state["rep_start_time"] = None
@@ -52,6 +53,8 @@ def analyze_form(pose_landmarks, state, current_prediction):
         state["has_driven_right"] = False
         state["override_error"] = None
         state["override_frames"] = 0
+        state["is_rep_valid"] = True
+        state["last_error"] = None
 
     if len(pose_landmarks) <= 28:
         return state, "not_ready"
@@ -78,6 +81,10 @@ def analyze_form(pose_landmarks, state, current_prediction):
     elif hip_dev > 0.08:
         active_errors.append("hips_sagging")
 
+    if active_errors:
+        state["is_rep_valid"] = False
+        state["last_error"] = active_errors[0]
+
     # Front drive detection: knee moves forward past hip
     is_left_driven = (lk.y < lh.y + 0.05) and (lk.x > lh.x - 0.05)
     is_right_driven = (rk.y < rh.y + 0.05) and (rk.x > rh.x - 0.05)
@@ -88,11 +95,15 @@ def analyze_form(pose_landmarks, state, current_prediction):
             state["has_driven_left"] = True
             if state["rep_start_time"] is None:
                 state["rep_start_time"] = now
+                state["is_rep_valid"] = True
+                state["last_error"] = None
         elif is_right_driven:
             state["stage"] = "right_drive"
             state["has_driven_right"] = True
             if state["rep_start_time"] is None:
                 state["rep_start_time"] = now
+                state["is_rep_valid"] = True
+                state["last_error"] = None
 
     elif state["stage"] == "left_drive" and is_right_driven:
         state["stage"] = "right_drive"
@@ -104,8 +115,28 @@ def analyze_form(pose_landmarks, state, current_prediction):
 
     # Completed bilateral drive
     if state["has_driven_left"] and state["has_driven_right"]:
-        state["reps"] += 1
-        state["last_rep_time"] = now
+        if not state.get("is_rep_valid", True):
+            state["override_error"] = state.get("last_error", "hips_piked")
+            state["override_frames"] = 18
+            print(f"  >> Bad rep ignored! (Form fault: {state.get('last_error')})", flush=True)
+        elif active_errors:
+            state["override_error"] = active_errors[0]
+            state["override_frames"] = 18
+            print(f"  >> Bad rep ignored! (Active error: {active_errors[0]})", flush=True)
+        elif current_prediction not in ["good_form", "idling"] and current_prediction is not None:
+            state["override_error"] = current_prediction
+            state["override_frames"] = 18
+            print(f"  >> Bad rep ignored! (ML Form: {current_prediction})", flush=True)
+        else:
+            state["reps"] += 1
+            state["rep_count"] = state["reps"]
+            state["last_rep_time"] = now
+            state["override_error"] = None
+            state["override_frames"] = 0
+            state["is_rep_valid"] = True
+            state["last_error"] = None
+            print(f"  >> Mountain climber rep counted! Total: {state['reps']}", flush=True)
+
         state["has_driven_left"] = False
         state["has_driven_right"] = False
         state["rep_start_time"] = None
@@ -113,9 +144,10 @@ def analyze_form(pose_landmarks, state, current_prediction):
 
     if active_errors:
         state["override_error"] = active_errors[0]
-        state["override_frames"] = 18
+        state["override_frames"] = 15
+        return state, active_errors[0]
 
-    if state["override_frames"] > 0:
+    if state.get("override_frames", 0) > 0:
         state["override_frames"] -= 1
         return state, state["override_error"]
 

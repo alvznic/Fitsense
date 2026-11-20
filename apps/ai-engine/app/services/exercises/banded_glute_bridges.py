@@ -47,12 +47,15 @@ def analyze_form(pose_landmarks, state, current_prediction):
 
     if "reps" not in state:
         state["reps"] = 0
+        state["rep_count"] = 0
         state["stage"] = "idle"  # idle -> down -> ascending -> top -> descending
         state["last_rep_time"] = now
         state["rep_start_time"] = None
         state["max_hip_angle"] = 0.0
         state["override_error"] = None
         state["override_frames"] = 0
+        state["is_rep_valid"] = True
+        state["last_error"] = None
 
     if len(pose_landmarks) <= 28:
         return state, "not_ready"
@@ -90,18 +93,26 @@ def analyze_form(pose_landmarks, state, current_prediction):
         if knee_w < hip_w * 0.85 and effective_hip > 140.0:
             active_errors.append("knees_caving")
 
+    if active_errors:
+        state["is_rep_valid"] = False
+        state["last_error"] = active_errors[0]
+
     # State Machine
     # Bottom: hip on floor (< 130°)
     # Top: hips lifted to lockout (> 165°)
     if state["stage"] in ("idle", "down"):
         if effective_hip < 135.0:
             state["stage"] = "down"
+            state["is_rep_valid"] = True
+            state["last_error"] = None
 
         # Drive upward begins
         if effective_hip > 140.0 and state["stage"] == "down":
             state["stage"] = "ascending"
             state["rep_start_time"] = now
             state["max_hip_angle"] = effective_hip
+            state["is_rep_valid"] = True
+            state["last_error"] = None
 
     elif state["stage"] == "ascending":
         state["max_hip_angle"] = max(state["max_hip_angle"], effective_hip)
@@ -116,22 +127,44 @@ def analyze_form(pose_landmarks, state, current_prediction):
             rep_duration = now - (state["rep_start_time"] or now)
             if rep_duration < 0.60:
                 state["override_error"] = "too_fast"
-                state["override_frames"] = 25
+                state["override_frames"] = 18
+                print("  >> Bad rep ignored! (Too fast)", flush=True)
             elif state["max_hip_angle"] < 155.0:
                 state["override_error"] = "not_high_enough"
-                state["override_frames"] = 25
+                state["override_frames"] = 18
+                print("  >> Bad rep ignored! (Not high enough)", flush=True)
+            elif not state.get("is_rep_valid", True):
+                state["override_error"] = state.get("last_error", "knees_caving")
+                state["override_frames"] = 18
+                print(f"  >> Bad rep ignored! (Form fault: {state.get('last_error')})", flush=True)
+            elif active_errors:
+                state["override_error"] = active_errors[0]
+                state["override_frames"] = 18
+                print(f"  >> Bad rep ignored! (Active error: {active_errors[0]})", flush=True)
+            elif current_prediction not in ["good_form", "idling"] and current_prediction is not None:
+                state["override_error"] = current_prediction
+                state["override_frames"] = 18
+                print(f"  >> Bad rep ignored! (ML Form: {current_prediction})", flush=True)
             else:
                 state["reps"] += 1
+                state["rep_count"] = state["reps"]
                 state["last_rep_time"] = now
+                state["override_error"] = None
+                state["override_frames"] = 0
+                state["is_rep_valid"] = True
+                state["last_error"] = None
+                print(f"  >> Glute bridge rep counted! Total: {state['reps']}", flush=True)
 
             state["stage"] = "down"
             state["max_hip_angle"] = 0.0
+            state["rep_start_time"] = None
 
     if active_errors:
         state["override_error"] = active_errors[0]
-        state["override_frames"] = 18
+        state["override_frames"] = 15
+        return state, active_errors[0]
 
-    if state["override_frames"] > 0:
+    if state.get("override_frames", 0) > 0:
         state["override_frames"] -= 1
         return state, state["override_error"]
 

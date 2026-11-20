@@ -54,12 +54,15 @@ def analyze_form(pose_landmarks, state, current_prediction):
 
     if "reps" not in state:
         state["reps"] = 0
+        state["rep_count"] = 0
         state["stage"] = "lockout"  # "lockout" -> "lowering" -> "pressing"
         state["last_rep_time"] = now
         state["rep_start_time"] = None
         state["min_elbow_angle"] = 180.0
         state["override_error"] = None
         state["override_frames"] = 0
+        state["is_rep_valid"] = True
+        state["last_error"] = None
 
     if len(pose_landmarks) <= 24:
         return state, "not_ready"
@@ -100,18 +103,26 @@ def analyze_form(pose_landmarks, state, current_prediction):
     if shoulder_w > 0.08 and elbow_w > shoulder_w * 1.85:
         active_errors.append("elbows_flaring")
 
+    if active_errors:
+        state["is_rep_valid"] = False
+        state["last_error"] = active_errors[0]
+
     # ─── REP COUNTING STATE MACHINE ─────────────────────────────────────
     # Top Lockout: Arms straight (> 145°)
     # Bottom Depth: Lowered to chest (Elbows bent < 90°)
     if state["stage"] in ("lockout", "idle"):
         if effective_elbow > 140.0:
             state["stage"] = "lockout"
+            state["is_rep_valid"] = True
+            state["last_error"] = None
 
         # Bench descent begins
         if effective_elbow < 120.0 and state["stage"] == "lockout":
             state["stage"] = "lowering"
             state["rep_start_time"] = now
             state["min_elbow_angle"] = effective_elbow
+            state["is_rep_valid"] = True
+            state["last_error"] = None
 
     elif state["stage"] == "lowering":
         state["min_elbow_angle"] = min(state["min_elbow_angle"], effective_elbow)
@@ -126,28 +137,52 @@ def analyze_form(pose_landmarks, state, current_prediction):
             rep_duration = now - (state["rep_start_time"] or now)
             if rep_duration < 0.55:
                 state["override_error"] = "too_fast"
-                state["override_frames"] = 25
+                state["override_frames"] = 18
+                print("  >> Bad rep ignored! (Too fast)", flush=True)
             elif state["min_elbow_angle"] > 100.0:
                 state["override_error"] = "incomplete_depth"
-                state["override_frames"] = 25
+                state["override_frames"] = 18
+                print("  >> Bad rep ignored! (Incomplete depth)", flush=True)
+            elif not state.get("is_rep_valid", True):
+                state["override_error"] = state.get("last_error", "elbows_flaring")
+                state["override_frames"] = 18
+                print(f"  >> Bad rep ignored! (Form fault: {state.get('last_error')})", flush=True)
+            elif active_errors:
+                state["override_error"] = active_errors[0]
+                state["override_frames"] = 18
+                print(f"  >> Bad rep ignored! (Active error: {active_errors[0]})", flush=True)
+            elif current_prediction not in ["good_form", "idling"] and current_prediction is not None:
+                state["override_error"] = current_prediction
+                state["override_frames"] = 18
+                print(f"  >> Bad rep ignored! (ML Form: {current_prediction})", flush=True)
             else:
                 state["reps"] += 1
+                state["rep_count"] = state["reps"]
                 state["last_rep_time"] = now
+                state["override_error"] = None
+                state["override_frames"] = 0
+                state["is_rep_valid"] = True
+                state["last_error"] = None
+                print(f"  >> Bench press rep counted! Total: {state['reps']}", flush=True)
 
             state["stage"] = "lockout"
             state["min_elbow_angle"] = 180.0
+            state["rep_start_time"] = None
 
     # Display override holding
     if active_errors:
         state["override_error"] = active_errors[0]
-        state["override_frames"] = 18
+        state["override_frames"] = 15
+        return state, active_errors[0]
 
-    if state["override_frames"] > 0:
+    if state.get("override_frames", 0) > 0:
         state["override_frames"] -= 1
         return state, state["override_error"]
 
     if state["stage"] == "lockout" and effective_elbow > 140.0:
-        if now - state["last_rep_time"] > 3.5:
+        if now - state["last_rep_time"] > 6.0:
+            return state, "lazy_idling"
+        elif now - state["last_rep_time"] > 3.0:
             return state, "idling"
 
     return state, "good_form"

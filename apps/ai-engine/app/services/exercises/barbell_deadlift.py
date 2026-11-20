@@ -76,6 +76,8 @@ def analyze_form(pose_landmarks, state, current_prediction):
         state["min_knee_angle"] = 180.0
         state["rep_start_time"] = None
         state["idling_start"] = None
+        state["is_rep_valid"] = True
+        state["last_error"] = None
 
     final_prediction = "good_form"
 
@@ -158,6 +160,10 @@ def analyze_form(pose_landmarks, state, current_prediction):
             state["min_knee_angle"] = knee_angle
             state["rep_start_time"] = now
             state["idling_start"] = None
+            state["is_rep_valid"] = True
+            state["last_error"] = None
+            state["override_error"] = None
+            state["override_frames"] = 0
         elif is_locked_out:
             if state.get("idling_start") is None:
                 state["idling_start"] = now
@@ -176,11 +182,15 @@ def analyze_form(pose_landmarks, state, current_prediction):
         if not is_front_view:
             if knee_angle > 165.0 and hip_angle < 120.0 and wrist_y > knee_y:
                 state["override_error"] = "knees_locking"
-                state["override_frames"] = 30
+                state["override_frames"] = 18
+                state["is_rep_valid"] = False
+                state["last_error"] = "knees_locking"
         else:
             if knee_angle > 168.0 and wrist_y > knee_y + 0.04:
                 state["override_error"] = "knees_locking"
-                state["override_frames"] = 30
+                state["override_frames"] = 18
+                state["is_rep_valid"] = False
+                state["last_error"] = "knees_locking"
 
         # Form Check 2: Knee Valgus (Knees caving inward)
         # Evaluated in front or angled view when both legs are visible
@@ -202,7 +212,9 @@ def analyze_form(pose_landmarks, state, current_prediction):
             # Trigger when knees cave inward while under tension/load (descent or ascent)
             if is_caving and (wrist_y > hip_y + 0.05 or effective_knee_angle < 168.0 or torso_lean_angle > 20.0):
                 state["override_error"] = "knees_caving"
-                state["override_frames"] = 35
+                state["override_frames"] = 18
+                state["is_rep_valid"] = False
+                state["last_error"] = "knees_caving"
 
         # Form Check 3: Back Rounding (Hunching spine / bending from lower back with stiff knees)
         if not is_front_view:
@@ -210,13 +222,17 @@ def analyze_form(pose_landmarks, state, current_prediction):
             is_back_rounded = (torso_lean_angle > 60.0 and effective_knee_angle > 152.0) or (torso_lean_angle > 68.0 and hip_angle < 110.0)
             if is_back_rounded and wrist_y > hip_y + 0.08:
                 state["override_error"] = "back_rounded"
-                state["override_frames"] = 30
+                state["override_frames"] = 18
+                state["is_rep_valid"] = False
+                state["last_error"] = "back_rounded"
         else:
             # Front View: Stiff knees (> 158°) while lowering bar past mid-thigh with forward lean
             is_back_rounded_front = (effective_knee_angle > 158.0 and wrist_y > (hip_y + knee_y) / 2.0 and torso_lean_angle > 30.0) or (effective_knee_angle > 164.0 and wrist_y > knee_y - 0.04 and torso_lean_angle > 20.0)
             if is_back_rounded_front and wrist_y > hip_y + 0.08:
                 state["override_error"] = "back_rounded"
-                state["override_frames"] = 30
+                state["override_frames"] = 18
+                state["is_rep_valid"] = False
+                state["last_error"] = "back_rounded"
 
         # 3. Ascent to Lockout
         if is_locked_out:
@@ -230,46 +246,54 @@ def analyze_form(pose_landmarks, state, current_prediction):
 
             rep_duration = now - (state.get("rep_start_time") or now)
 
+            # Check for lumbar hyperextension ONLY if severe (profile view)
+            is_hyperextended = False
+            if not is_front_view:
+                if left_vis >= right_vis:
+                    is_hyperextended = shoulder.x < hip.x - 0.14
+                else:
+                    is_hyperextended = shoulder.x > hip.x + 0.14
+
             if not hinge_depth_ok:
                 # User returned to lockout WITHOUT reaching knee depth -> INCOMPLETE REP!
                 state["override_error"] = "incomplete_rep"
-                state["override_frames"] = 40
+                state["override_frames"] = 18
                 final_prediction = ["incomplete_rep"]
                 print(
-                    f"[DEADLIFT] Incomplete rep detected! Max wrist_y={state['max_wrist_y']:.2f} vs knee_y={knee_y:.2f}",
+                    f"[DEADLIFT] Bad rep ignored! (Incomplete rep: Max wrist_y={state['max_wrist_y']:.2f} vs knee_y={knee_y:.2f})",
                     flush=True
                 )
+            elif rep_duration < 0.85:
+                state["override_error"] = "too_fast"
+                state["override_frames"] = 18
+                final_prediction = ["too_fast"]
+                print("[DEADLIFT] Bad rep ignored! (Too fast)", flush=True)
+            elif is_hyperextended:
+                state["override_error"] = "hyperextending_back"
+                state["override_frames"] = 18
+                final_prediction = ["hyperextending_back"]
+                print("[DEADLIFT] Bad rep ignored! (Hyperextending back)", flush=True)
+            elif not state.get("is_rep_valid", True):
+                err = state.get("last_error") or "back_rounded"
+                state["override_error"] = err
+                state["override_frames"] = 18
+                final_prediction = [err]
+                print(f"[DEADLIFT] Bad rep ignored! (Form fault: {err})", flush=True)
+            elif current_prediction not in ["good_form", "idling"] and current_prediction is not None:
+                state["override_error"] = current_prediction
+                state["override_frames"] = 18
+                final_prediction = [current_prediction]
+                print(f"[DEADLIFT] Bad rep ignored! (ML Form: {current_prediction})", flush=True)
             else:
-                # Completed full depth!
-                if rep_duration < 0.85:
-                    state["override_error"] = "too_fast"
-                    state["override_frames"] = 35
-                    final_prediction = ["too_fast"]
-                else:
-                    # Check for lumbar hyperextension ONLY if severe (profile view)
-                    is_hyperextended = False
-                    if not is_front_view:
-                        if left_vis >= right_vis:
-                            is_hyperextended = shoulder.x < hip.x - 0.14
-                        else:
-                            is_hyperextended = shoulder.x > hip.x + 0.14
-
-                    if is_hyperextended:
-                        state["override_error"] = "hyperextending_back"
-                        state["override_frames"] = 30
-                        final_prediction = ["hyperextending_back"]
-                    elif state.get("override_error") in ("knees_caving", "back_rounded", "knees_locking") and state.get("override_frames", 0) > 0:
-                        # Rep completed but with active form violation! Keep the violation active!
-                        final_prediction = [state["override_error"]]
-                    else:
-                        # CLEAN GOOD REP! CLEAR ALL OVERRIDES AND ERRORS IMMEDIATELY
-                        state["override_error"] = None
-                        state["override_frames"] = 0
-                        final_prediction = ["good_form"]
-
+                # CLEAN GOOD REP! INCREMENT COUNT & CLEAR ALL OVERRIDES AND ERRORS IMMEDIATELY
                 state["reps"] += 1
                 state["rep_count"] = state["reps"]
                 state["last_rep_time"] = now
+                state["override_error"] = None
+                state["override_frames"] = 0
+                state["is_rep_valid"] = True
+                state["last_error"] = None
+                final_prediction = ["good_form"]
                 print(
                     f"[DEADLIFT] Rep counted! Total: {state['reps']} "
                     f"(front={is_front_view}, min_hip2d={state['min_hip_angle']:.1f}°, min_hip3d={state['min_hip_3d']:.1f}°, max_wrist_y={state['max_wrist_y']:.2f})",

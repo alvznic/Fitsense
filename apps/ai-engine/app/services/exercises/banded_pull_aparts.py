@@ -47,12 +47,15 @@ def analyze_form(pose_landmarks, state, current_prediction):
 
     if "reps" not in state:
         state["reps"] = 0
+        state["rep_count"] = 0
         state["stage"] = "idle"  # idle -> closed -> spreading -> returning
         state["last_rep_time"] = now
         state["rep_start_time"] = None
         state["max_hand_dist"] = 0.0
         state["override_error"] = None
         state["override_frames"] = 0
+        state["is_rep_valid"] = True
+        state["last_error"] = None
 
     if len(pose_landmarks) <= 24:
         return state, "not_ready"
@@ -83,6 +86,10 @@ def analyze_form(pose_landmarks, state, current_prediction):
     if nose.visibility > 0.3 and abs(avg_shoulder_y - nose.y) < 0.12:
         active_errors.append("shrugging_shoulders")
 
+    if active_errors:
+        state["is_rep_valid"] = False
+        state["last_error"] = active_errors[0]
+
     # Normalized hand spread ratio (relative to shoulder width)
     spread_ratio = hand_dist / max(0.10, shoulder_w)
 
@@ -90,12 +97,16 @@ def analyze_form(pose_landmarks, state, current_prediction):
     if state["stage"] in ("idle", "closed"):
         if spread_ratio < 1.35 and min_elbow > 135.0:
             state["stage"] = "closed"
+            state["is_rep_valid"] = True
+            state["last_error"] = None
 
         # Pull apart initiated
         if spread_ratio > 1.45 and state["stage"] == "closed":
             state["stage"] = "spreading"
             state["rep_start_time"] = now
             state["max_hand_dist"] = spread_ratio
+            state["is_rep_valid"] = True
+            state["last_error"] = None
 
     elif state["stage"] == "spreading":
         state["max_hand_dist"] = max(state["max_hand_dist"], spread_ratio)
@@ -110,22 +121,44 @@ def analyze_form(pose_landmarks, state, current_prediction):
             rep_duration = now - (state["rep_start_time"] or now)
             if rep_duration < 0.55:
                 state["override_error"] = "too_fast"
-                state["override_frames"] = 25
+                state["override_frames"] = 18
+                print("  >> Bad rep ignored! (Too fast)", flush=True)
             elif state["max_hand_dist"] < 2.0:
                 state["override_error"] = "incomplete_spread"
-                state["override_frames"] = 25
+                state["override_frames"] = 18
+                print("  >> Bad rep ignored! (Incomplete spread)", flush=True)
+            elif not state.get("is_rep_valid", True):
+                state["override_error"] = state.get("last_error", "bending_arms")
+                state["override_frames"] = 18
+                print(f"  >> Bad rep ignored! (Form fault: {state.get('last_error')})", flush=True)
+            elif active_errors:
+                state["override_error"] = active_errors[0]
+                state["override_frames"] = 18
+                print(f"  >> Bad rep ignored! (Active error: {active_errors[0]})", flush=True)
+            elif current_prediction not in ["good_form", "idling"] and current_prediction is not None:
+                state["override_error"] = current_prediction
+                state["override_frames"] = 18
+                print(f"  >> Bad rep ignored! (ML Form: {current_prediction})", flush=True)
             else:
                 state["reps"] += 1
+                state["rep_count"] = state["reps"]
                 state["last_rep_time"] = now
+                state["override_error"] = None
+                state["override_frames"] = 0
+                state["is_rep_valid"] = True
+                state["last_error"] = None
+                print(f"  >> Banded pull aparts rep counted! Total: {state['reps']}", flush=True)
 
             state["stage"] = "closed"
             state["max_hand_dist"] = 0.0
+            state["rep_start_time"] = None
 
     if active_errors:
         state["override_error"] = active_errors[0]
-        state["override_frames"] = 18
+        state["override_frames"] = 15
+        return state, active_errors[0]
 
-    if state["override_frames"] > 0:
+    if state.get("override_frames", 0) > 0:
         state["override_frames"] -= 1
         return state, state["override_error"]
 
