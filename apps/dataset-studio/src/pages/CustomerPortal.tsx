@@ -1678,11 +1678,11 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
           d.weekRange = getWeekRange(dates);
         }
 
-        const exMap = new Map<string, { sets: number; reps: number; accuracies: number[]; lastDate?: string }>();
+        const exMap = new Map<string, { sets: number; reps: number; accuracies: number[]; totalDurationSecs: number; lastDate?: string }>();
         for (const sess of sList) {
           for (const ex of sess.exercises) {
             if (!exMap.has(ex.exerciseName)) {
-              exMap.set(ex.exerciseName, { sets: 0, reps: 0, accuracies: [], lastDate: sess.date });
+              exMap.set(ex.exerciseName, { sets: 0, reps: 0, accuracies: [], totalDurationSecs: 0, lastDate: sess.date });
             }
             const val = exMap.get(ex.exerciseName)!;
             const cSets = ex.sets || 1;
@@ -1690,6 +1690,9 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
             val.sets += cSets;
             val.reps += cReps;
             val.accuracies.push(ex.accuracyScore);
+            if (typeof ex.durationSecs === 'number' && ex.durationSecs > 0) {
+              val.totalDurationSecs += ex.durationSecs;
+            }
             if (sess.date) val.lastDate = sess.date;
           }
         }
@@ -1708,6 +1711,8 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
 
           const burn = estimateCompletedBurn(name, cappedSets, targetSets, targetReps);
           const duration = estimateCompletedDuration(name, cappedSets, targetSets, targetReps);
+          const completedDurationSeconds = val.totalDurationSecs > 0 ? val.totalDurationSecs : duration.completedSeconds;
+          const completedDurationMinutes = Math.max(completedDurationSeconds > 0 ? 1 : 0, Math.round(completedDurationSeconds / 60));
 
           return {
             name,
@@ -1718,8 +1723,8 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
             lastPerformedDate: val.lastDate,
             completedKcal: burn.completedKcal,
             totalPrescribedKcal: burn.totalPrescribedKcal,
-            completedDurationMinutes: duration.completedMinutes,
-            completedDurationSeconds: duration.completedSeconds,
+            completedDurationMinutes,
+            completedDurationSeconds,
             totalPrescribedDurationMinutes: duration.totalPrescribedMinutes,
           };
         });
@@ -1738,23 +1743,29 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
 
           const burn = estimateCompletedBurn(pex.name, setsDone, targetSets, targetReps);
           const duration = estimateCompletedDuration(pex.name, setsDone, targetSets, targetReps);
+          const matchedActualSeconds = matchedDone?.completedDurationSeconds;
+          const completedDurationSeconds = (typeof matchedActualSeconds === 'number' && matchedActualSeconds > 0)
+            ? matchedActualSeconds
+            : (duration.completedSeconds || 0);
+          const completedDurationMinutes = Math.max(completedDurationSeconds > 0 ? 1 : 0, Math.round(completedDurationSeconds / 60));
+
           pex.completedKcal = burn.completedKcal;
           pex.totalPrescribedKcal = burn.totalPrescribedKcal;
-          pex.completedDurationMinutes = duration.completedMinutes;
-          pex.completedDurationSeconds = duration.completedSeconds;
+          pex.completedDurationMinutes = completedDurationMinutes;
+          pex.completedDurationSeconds = completedDurationSeconds;
           pex.totalPrescribedDurationMinutes = duration.totalPrescribedMinutes;
         }
 
         const dayCalculatedKcal = d.exercisesDone.reduce((acc, ex) => acc + (ex.completedKcal || 0), 0);
         if (dayCalculatedKcal > 0) d.totalEnergyKcal = dayCalculatedKcal;
 
-        const dayCalculatedDurationMins = d.exercisesDone.reduce(
-          (acc, ex) => acc + (ex.completedDurationMinutes || 0),
+        const dayCalculatedDurationSecs = d.exercisesDone.reduce(
+          (acc, ex) => acc + (ex.completedDurationSeconds || (ex.completedDurationMinutes || 0) * 60),
           0
         );
-        if (dayCalculatedDurationMins > 0) {
-          d.totalDurationMins = dayCalculatedDurationMins;
-          d.totalDurationSecs = dayCalculatedDurationMins * 60;
+        if (dayCalculatedDurationSecs > 0) {
+          d.totalDurationMins = Math.round(dayCalculatedDurationSecs / 60);
+          d.totalDurationSecs = dayCalculatedDurationSecs;
         }
 
         if (d.exercisesDone.length > 0) {
@@ -4315,6 +4326,9 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                               const tReps = pex.reps || 12;
                               const pBurn = estimateCompletedBurn(pex.name, wasCompleted ? (matchedEx?.sets || 1) : 0, tSets, tReps);
                               const pDur = estimateCompletedDuration(pex.name, wasCompleted ? (matchedEx?.sets || 1) : 0, tSets, tReps);
+                              const actualPexSecs = wasCompleted && matchedEx && typeof matchedEx.durationSecs === 'number' && matchedEx.durationSecs > 0
+                                ? matchedEx.durationSecs
+                                : (wasCompleted ? (pDur.completedSeconds || (pDur.completedMinutes ? pDur.completedMinutes * 60 : 0)) : 0);
 
                               return (
                                 <div
@@ -4358,7 +4372,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                                       )}
                                     >
                                       <Clock className="w-3 h-3 text-blue-600" />
-                                      <span>{wasCompleted ? `${pDur.completedMinutes}m` : '0m'}</span>
+                                      <span>{wasCompleted ? formatDuration(actualPexSecs) : '0m'}</span>
                                     </span>
                                   </div>
                                 </div>
