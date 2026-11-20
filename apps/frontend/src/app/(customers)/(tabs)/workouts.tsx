@@ -399,7 +399,11 @@ export default function WorkoutsTabScreen() {
         // Automatically generate AI workout plan if user has no routines yet
         try {
           setIsGenerating(true);
-          const genRes = await api.post('/workouts/generate');
+          const inFlightData = getTodayInProgressPayload();
+          const genRes = await api.post('/workouts/generate', {
+            forceRegenerate: true,
+            ...inFlightData,
+          });
           if (genRes.data && Array.isArray(genRes.data) && genRes.data.length > 0) {
             setWeeklyPlans(genRes.data);
           } else if (genRes.data?.data && genRes.data.data.length > 0) {
@@ -609,8 +613,13 @@ export default function WorkoutsTabScreen() {
         });
 
         if (hasCheckedSet || hasSession) {
-          completedExerciseIds.push(ex.id);
-          inProgressExerciseNames.push(ex.name);
+          const numId = Number(ex.id);
+          if (Number.isInteger(numId) && numId > 0) {
+            completedExerciseIds.push(numId);
+          }
+          if (ex.name && typeof ex.name === 'string' && ex.name.trim().length > 0) {
+            inProgressExerciseNames.push(ex.name.trim());
+          }
         }
       }
     }
@@ -636,8 +645,12 @@ export default function WorkoutsTabScreen() {
                 ...inFlightData,
               });
               await fetchPlans();
-            } catch (e) {
-              console.error("Failed to generate plan:", e);
+            } catch (e: any) {
+              console.error("Failed to generate plan:", e?.response?.data || e);
+              Alert.alert(
+                "Workout Generation",
+                e?.response?.data?.message || "Failed to generate workout plan. Please try again."
+              );
             } finally {
               setIsGenerating(false);
             }
@@ -695,7 +708,11 @@ export default function WorkoutsTabScreen() {
       };
       await api.post('/auth/onboarding', payload);
 
-      const genRes = await api.post('/workouts/generate');
+      const inFlightData = getTodayInProgressPayload();
+      const genRes = await api.post('/workouts/generate', {
+        forceRegenerate: true,
+        ...inFlightData,
+      });
       let updatedPlans: any[] = [];
       if (Array.isArray(genRes.data)) {
         updatedPlans = genRes.data;
