@@ -10,9 +10,33 @@ export class DatasetController {
   constructor(private readonly prisma: PrismaService) {}
 
   @Get('reference-videos')
-  getReferenceVideos() {
+  async getReferenceVideos() {
     AdminController.loadPersistence();
-    return { success: true, referenceVideos: AdminController.referenceVideos || {} };
+    const refVideos: Record<string, any> = { ...AdminController.referenceVideos };
+    try {
+      const dbExercises = await this.prisma.exercise.findMany({
+        where: { referenceVideoUrl: { not: null } },
+        select: { id: true, name: true, equipment: true, referenceVideoUrl: true },
+      });
+      for (const ex of dbExercises) {
+        if (ex.referenceVideoUrl) {
+          const videoData = {
+            url: ex.referenceVideoUrl,
+            video_url: ex.referenceVideoUrl,
+            label: 'Good Form',
+            exerciseName: ex.name,
+            equipment: ex.equipment,
+            updatedAt: new Date().toISOString(),
+          };
+          refVideos[String(ex.id)] = videoData;
+          refVideos[ex.name] = videoData;
+          refVideos[normalizeExerciseKey(ex.name)] = videoData;
+        }
+      }
+    } catch (e) {
+      console.warn('Could not load exercise reference videos from PostgreSQL:', e);
+    }
+    return { success: true, referenceVideos: refVideos };
   }
 
   @Get('exercise-images')
@@ -38,7 +62,7 @@ export class DatasetController {
   }
 
   @Post('reference-video')
-  setReferenceVideo(
+  async setReferenceVideo(
     @Body() body: { exercise_id?: string; exercise_name?: string; video_url?: string; videoUrl?: string; publicId?: string; public_id?: string; label?: string; name?: string; id?: string },
   ) {
     AdminController.loadPersistence();
@@ -61,11 +85,28 @@ export class DatasetController {
     if (id) AdminController.referenceVideos[String(id)] = videoData;
     if (name) AdminController.referenceVideos[name] = videoData;
     AdminController.savePersistence();
+
+    // Sync referenceVideoUrl to PostgreSQL Exercise table
+    try {
+      const numId = Number(id);
+      await this.prisma.exercise.updateMany({
+        where: {
+          OR: [
+            ...(Number.isInteger(numId) && numId > 0 ? [{ id: numId }] : []),
+            ...(name ? [{ name: { equals: name, mode: 'insensitive' as const } }] : []),
+          ],
+        },
+        data: { referenceVideoUrl: url },
+      });
+    } catch (e) {
+      console.warn('Could not sync referenceVideoUrl to PostgreSQL:', e);
+    }
+
     return { success: true, referenceVideo: videoData };
   }
 
   @Delete('reference-video')
-  deleteReferenceVideo(
+  async deleteReferenceVideo(
     @Query('exercise_id') exerciseId?: string,
     @Query('name') name?: string,
   ) {
@@ -81,6 +122,23 @@ export class DatasetController {
       delete AdminController.referenceVideos[name];
     }
     AdminController.savePersistence();
+
+    // Clear referenceVideoUrl from PostgreSQL Exercise table
+    try {
+      const numId = Number(exerciseId);
+      await this.prisma.exercise.updateMany({
+        where: {
+          OR: [
+            ...(Number.isInteger(numId) && numId > 0 ? [{ id: numId }] : []),
+            ...(name ? [{ name: { equals: name, mode: 'insensitive' as const } }] : []),
+          ],
+        },
+        data: { referenceVideoUrl: null },
+      });
+    } catch (e) {
+      console.warn('Could not clear referenceVideoUrl in PostgreSQL:', e);
+    }
+
     return { success: true };
   }
 

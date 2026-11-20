@@ -1364,11 +1364,15 @@ const EXTENDED_VARIANTS: ExerciseDetail[] = [
   makeCatalogVariant(EXERCISE_CATALOG.plank, { id: 'bodyweight_hollow_body_hold', name: 'Bodyweight Hollow Body Hold', targetMuscle: 'Core Stabilizers', primaryMuscles: 'Transverse Abdominis, Rectus Abdominis', secondaryMuscles: 'Hip Flexors', modelId: 'bodyweight_plank' }),
   makeCatalogVariant(EXERCISE_CATALOG.plank, { id: 'bodyweight_superman', name: 'Bodyweight Superman', targetMuscle: 'Lower Back, Glutes', primaryMuscles: 'Erector Spinae, Gluteus Maximus', secondaryMuscles: 'Posterior Deltoids', modelId: 'bodyweight_plank' }),
   makeCatalogVariant(EXERCISE_CATALOG.goblet_squats_kettlebell, { id: 'dumbbell_goblet_squats', name: 'Dumbbell Goblet Squats', equipment: 'Dumbbells', modelId: 'dumbbell_goblet_squats' }),
+  makeCatalogVariant(EXERCISE_CATALOG.barbell_romanian_deadlift, { id: 'dumbbell_romanian_deadlifts', name: 'Dumbbell Romanian Deadlifts', equipment: 'Dumbbells', modelId: 'barbell_romanian_deadlift' }),
+  makeCatalogVariant(EXERCISE_CATALOG.barbell_bent_over_row, { id: 'dumbbell_bent_over_row', name: 'Dumbbell Bent-Over Row', equipment: 'Dumbbells', modelId: 'barbell_bent_over_row' }),
 ];
 
 EXTENDED_VARIANTS.forEach((variant) => {
   EXERCISE_CATALOG[variant.id] = variant;
 });
+EXERCISE_CATALOG.dumbbell_romanian_deadlift = EXERCISE_CATALOG.dumbbell_romanian_deadlifts;
+EXERCISE_CATALOG.dumbbell_bent_over_rows = EXERCISE_CATALOG.dumbbell_bent_over_row;
 EXERCISE_CATALOG.bodyweight_jumping_jacks = makeCatalogVariant(EXERCISE_CATALOG.mountain_climbers, {
   id: 'bodyweight_jumping_jacks',
   name: 'Bodyweight Jumping Jacks',
@@ -1393,105 +1397,200 @@ export const getExerciseAliases = (nameOrId: string = ''): string[] => {
   if (norm) aliases.add(norm);
 
   if (norm.includes('hammercurl')) {
-    ['dumbbell_hammer_curls', 'hammer_curls', 'hammercurl', 'Dumbbell Hammer Curls', 'Hammer Curls'].forEach((a) => aliases.add(a));
+    ['28', 'dumbbell_hammer_curls', 'hammer_curls', 'hammercurl', 'dumbbellhammercurl', 'Dumbbell Hammer Curls', 'Hammer Curls'].forEach((a) => aliases.add(a));
   } else if (norm === '1' || norm.includes('bicepcurl')) {
     if (norm.includes('barbell')) {
-      ['barbell_bicep_curls', 'barbellbicepcurl', 'Barbell Bicep Curls'].forEach((a) => aliases.add(a));
-    } else if (norm.includes('band')) {
-      ['resistance_band_bicep_curls', 'resistancebandbicepcurl', 'Resistance Band Bicep Curls'].forEach((a) => aliases.add(a));
+      ['16', 'barbell_bicep_curls', 'barbellbicepcurl', 'barbellbicepcurls', 'Barbell Bicep Curls'].forEach((a) => aliases.add(a));
+    } else if (norm.includes('band') || norm.includes('resistance')) {
+      ['5', 'resistance_band_bicep_curls', 'resistancebandbicepcurl', 'resistancebandbicepcurls', 'Resistance Band Bicep Curls'].forEach((a) => aliases.add(a));
     } else {
-      ['1', 'dumbbell_bicep_curls', 'bicep_curl', 'bicep_curls', 'bicepcurl', 'bicepcurls', 'dumbbellbicepcurl', 'dumbbellbicepcurls', 'Dumbbell Bicep Curls', 'Bicep Curls'].forEach((a) => aliases.add(a));
+      ['1', '17', 'dumbbell_bicep_curls', 'bicep_curl', 'bicep_curls', 'bicepcurl', 'bicepcurls', 'dumbbellbicepcurl', 'dumbbellbicepcurls', 'Dumbbell Bicep Curls', 'Bicep Curls'].forEach((a) => aliases.add(a));
     }
   }
-  if (norm === '5' || norm.includes('lateralraise')) {
-    ['5', 'dumbbell_lateral_raises', 'resistance_band_lateral_raises', 'lateral_raise', 'lateral_raises', 'lateralraise', 'lateralraises', 'dumbbelllateralraise', 'dumbbelllateralraises', 'Dumbbell Lateral Raises', 'Resistance Band Lateral Raises', 'Lateral Raises'].forEach((a) => aliases.add(a));
+
+  if (norm.includes('lateralraise') || norm.includes('lateral_raise') || norm === '5') {
+    if (norm.includes('band') || norm.includes('resistance')) {
+      ['6', 'resistance_band_lateral_raises', 'resistancebandlateralraise', 'resistancebandlateralraises', 'Resistance Band Lateral Raises', 'bandedlateralraise'].forEach((a) => aliases.add(a));
+    } else {
+      ['5', '18', 'dumbbell_lateral_raises', 'dumbbelllateralraise', 'dumbbelllateralraises', 'lateral_raise', 'lateral_raises', 'lateralraise', 'lateralraises', 'Dumbbell Lateral Raises', 'Lateral Raises'].forEach((a) => aliases.add(a));
+    }
   }
+
   if (norm.includes('pikepushup')) {
-    ['bodyweight_pike_push_ups', 'pike_push_ups', 'pike_push_up', 'pikepushup', 'pikepushups', 'bodyweightpikepushup', 'Bodyweight Pike Push-Ups', 'Pike Push-Ups'].forEach((a) => aliases.add(a));
+    ['297', 'bodyweight_pike_push_ups', 'pike_push_ups', 'pike_push_up', 'pikepushup', 'pikepushups', 'bodyweightpikepushup', 'Bodyweight Pike Push-Ups', 'Pike Push-Ups'].forEach((a) => aliases.add(a));
   } else if (norm === '6' || norm.includes('pushup')) {
-    ['6', 'bodyweight_push_ups', 'push_ups', 'pushup', 'pushups', 'push_up', 'bodyweightpushup', 'bodyweightpushups', 'Bodyweight Push-Ups', 'Push-ups', 'Push-Ups'].forEach((a) => aliases.add(a));
+    ['37', '6', 'bodyweight_push_ups', 'push_ups', 'pushup', 'pushups', 'push_up', 'bodyweightpushup', 'bodyweightpushups', 'Bodyweight Push-Ups', 'Push-ups', 'Push-Ups'].forEach((a) => aliases.add(a));
   }
+
   if (norm === '15' || norm.includes('shoulderpress') || norm.includes('overheadpress')) {
-    ['15', 'dumbbell_shoulder_press', 'resistance_band_shoulder_press', 'kettlebell_overhead_press', 'barbell_overhead_press', 'shoulder_press', 'shoulderpress', 'dumbbellshoulderpress', 'Dumbbell Shoulder Press', 'Resistance Band Shoulder Press', 'Kettlebell Overhead Press', 'Barbell Overhead Press', 'Shoulder Press', 'Overhead Press'].forEach((a) => aliases.add(a));
+    if (norm.includes('band') || norm.includes('resistance')) {
+      ['128', 'resistance_band_shoulder_press', 'resistancebandshoulderpress', 'Resistance Band Shoulder Press'].forEach((a) => aliases.add(a));
+    } else if (norm.includes('barbell')) {
+      ['12', 'barbell_overhead_press', 'barbelloverheadpress', 'Barbell Overhead Press'].forEach((a) => aliases.add(a));
+    } else if (norm.includes('kettlebell')) {
+      ['33', 'kettlebell_overhead_press', 'kettlebelloverheadpress', 'Kettlebell Overhead Press'].forEach((a) => aliases.add(a));
+    } else {
+      ['15', '19', 'dumbbell_shoulder_press', 'shoulder_press', 'shoulderpress', 'dumbbellshoulderpress', 'Dumbbell Shoulder Press', 'Shoulder Press'].forEach((a) => aliases.add(a));
+    }
   }
+
   if (norm.includes('deadlift')) {
     if (norm.includes('kettlebell')) {
       if (norm.includes('romanian')) {
-        ['kettlebell_romanian_deadlift', 'kettlebellromaniandeadlift', 'Kettlebell Romanian Deadlift'].forEach((a) => aliases.add(a));
+        ['36', 'kettlebell_romanian_deadlift', 'kettlebellromaniandeadlift', 'Kettlebell Romanian Deadlift'].forEach((a) => aliases.add(a));
       } else {
-        ['kettlebell_deadlift', 'kettlebelldeadlift', 'Kettlebell Deadlift', 'kettlebell_romanian_deadlift', 'kettlebellromaniandeadlift'].forEach((a) => aliases.add(a));
+        ['295', 'kettlebell_deadlift', 'kettlebelldeadlift', 'Kettlebell Deadlift'].forEach((a) => aliases.add(a));
       }
     } else if (norm.includes('dumbbell')) {
       if (norm.includes('romanian')) {
-        ['dumbbell_romanian_deadlifts', 'dumbbellromaniandeadlift', 'Dumbbell Romanian Deadlifts'].forEach((a) => aliases.add(a));
+        ['27', 'dumbbell_romanian_deadlifts', 'dumbbellromaniandeadlift', 'Dumbbell Romanian Deadlifts'].forEach((a) => aliases.add(a));
       } else {
-        ['dumbbell_deadlift', 'dumbbelldeadlift', 'Dumbbell Deadlift'].forEach((a) => aliases.add(a));
+        ['286', 'dumbbell_deadlift', 'dumbbelldeadlift', 'Dumbbell Deadlift'].forEach((a) => aliases.add(a));
       }
     } else {
-      ['4', 'barbell_deadlift', 'deadlift', 'deadlifts', 'barbelldeadlift', 'Barbell Deadlift', 'Deadlift'].forEach((a) => aliases.add(a));
+      if (norm.includes('romanian')) {
+        ['13', 'barbell_romanian_deadlift', 'barbellromaniandeadlift', 'Barbell Romanian Deadlift', 'romaniandeadlift'].forEach((a) => aliases.add(a));
+      } else {
+        ['4', '11', 'barbell_deadlift', 'deadlift', 'deadlifts', 'barbelldeadlift', 'Barbell Deadlift', 'Deadlift'].forEach((a) => aliases.add(a));
+      }
     }
   } else if (norm === '4') {
-    ['4', 'barbell_deadlift', 'deadlift', 'deadlifts', 'barbelldeadlift', 'Barbell Deadlift', 'Deadlift'].forEach((a) => aliases.add(a));
+    ['4', '11', 'barbell_deadlift', 'deadlift', 'deadlifts', 'barbelldeadlift', 'Barbell Deadlift', 'Deadlift'].forEach((a) => aliases.add(a));
   }
+
   if (norm.includes('bulgarian')) {
     if (norm.includes('kettlebell')) {
-      ['kettlebell_bulgarian_split_squats', 'kettlebellbulgariansplitsquat', 'Kettlebell Bulgarian Split Squats'].forEach((a) => aliases.add(a));
+      ['259', 'kettlebell_bulgarian_split_squats', 'kettlebellbulgariansplitsquat', 'Kettlebell Bulgarian Split Squats'].forEach((a) => aliases.add(a));
     } else if (norm.includes('bodyweight')) {
-      ['bodyweight_bulgarian_split_squats', 'bodyweightbulgariansplitsquat', 'Bodyweight Bulgarian Split Squats'].forEach((a) => aliases.add(a));
+      ['258', 'bodyweight_bulgarian_split_squats', 'bodyweightbulgariansplitsquat', 'Bodyweight Bulgarian Split Squats'].forEach((a) => aliases.add(a));
     } else {
-      ['dumbbell_bulgarian_split_squats', 'bulgarian_split_squats', 'dumbbellbulgariansplitsquat', 'bulgariansplitsquat', 'Dumbbell Bulgarian Split Squats', 'Bulgarian Split Squats'].forEach((a) => aliases.add(a));
+      ['26', 'dumbbell_bulgarian_split_squats', 'bulgarian_split_squats', 'dumbbellbulgariansplitsquat', 'bulgariansplitsquat', 'Dumbbell Bulgarian Split Squats', 'Bulgarian Split Squats'].forEach((a) => aliases.add(a));
     }
   } else if (norm.includes('goblet') && norm.includes('kettlebell')) {
-    ['goblet_squats_kettlebell', 'kettlebell_goblet_squats', 'gobletsquatskettlebell', 'Goblet Squats Kettlebell'].forEach((a) => aliases.add(a));
+    ['30', 'goblet_squats_kettlebell', 'kettlebell_goblet_squats', 'gobletsquatskettlebell', 'Goblet Squats Kettlebell'].forEach((a) => aliases.add(a));
   } else if (norm.includes('goblet')) {
-    ['dumbbell_goblet_squats', 'goblet_squats_dumbbell', 'dumbbellgobletsquat', 'Dumbbell Goblet Squats'].forEach((a) => aliases.add(a));
+    ['194', 'dumbbell_goblet_squats', 'goblet_squats_dumbbell', 'dumbbellgobletsquat', 'Dumbbell Goblet Squats'].forEach((a) => aliases.add(a));
+  } else if (norm.includes('barbell') && norm.includes('squat')) {
+    ['8', 'barbell_back_squat', 'barbellbacksquat', 'Barbell Back Squat'].forEach((a) => aliases.add(a));
   } else if (norm === '3' || norm.includes('squat')) {
-    ['3', 'bodyweight_squats', 'squat', 'squats', 'bodyweightsquat', 'bodyweightsquats', 'barbell_back_squat', 'barbellbacksquat', 'Bodyweight Squats', 'Squats'].forEach((a) => aliases.add(a));
+    ['3', '39', 'bodyweight_squats', 'squat', 'squats', 'bodyweightsquat', 'bodyweightsquats', 'Bodyweight Squats', 'Squats'].forEach((a) => aliases.add(a));
   }
+
+  if (norm.includes('benchpress') || (norm.includes('bench') && norm.includes('press'))) {
+    if (norm.includes('barbell')) {
+      ['9', 'barbell_bench_press', 'barbellbenchpress', 'Barbell Bench Press'].forEach((a) => aliases.add(a));
+    } else {
+      ['20', 'dumbbell_bench_press', 'dumbbellbenchpress', 'Dumbbell Bench Press', 'benchpress', 'bench_press'].forEach((a) => aliases.add(a));
+    }
+  }
+
+  if (norm.includes('row')) {
+    if (norm.includes('kettlebell')) {
+      ['34', 'kettlebell_rows', 'kettlebellrows', 'Kettlebell Rows'].forEach((a) => aliases.add(a));
+    } else if (norm.includes('barbell')) {
+      ['10', 'barbell_bent_over_row', 'barbellbentoverrow', 'Barbell Bent-Over Row'].forEach((a) => aliases.add(a));
+    } else {
+      ['193', '23', 'dumbbell_bent_over_row', 'dumbbellbentoverrow', 'dumbbell_rows', 'dumbbellrows', 'Dumbbell Bent-Over Row', 'Dumbbell Rows'].forEach((a) => aliases.add(a));
+    }
+  }
+
   if (norm.includes('lunge')) {
     if (norm.includes('kettlebell')) {
-      ['kettlebell_forward_lunges', 'kettlebell_lunges', 'kettlebellforwardlunge', 'kettlebelllunge', 'Kettlebell Forward Lunges', 'Kettlebell Lunges'].forEach((a) => aliases.add(a));
+      if (norm.includes('reverse')) {
+        ['255', 'kettlebell_reverse_lunges', 'kettlebellreverselunge', 'Kettlebell Reverse Lunges'].forEach((a) => aliases.add(a));
+      } else {
+        ['35', 'kettlebell_forward_lunges', 'kettlebell_lunges', 'kettlebellforwardlunge', 'kettlebelllunge', 'Kettlebell Forward Lunges', 'Kettlebell Lunges'].forEach((a) => aliases.add(a));
+      }
     } else if (norm.includes('dumbbell')) {
-      ['dumbbell_forward_lunges', 'dumbbell_lunges', 'dumbbellforwardlunge', 'dumbbelllunge', 'Dumbbell Forward Lunges', 'Dumbbell Lunges'].forEach((a) => aliases.add(a));
+      if (norm.includes('reverse')) {
+        ['254', 'dumbbell_reverse_lunges', 'dumbbellreverselunge', 'Dumbbell Reverse Lunges'].forEach((a) => aliases.add(a));
+      } else {
+        ['25', 'dumbbell_forward_lunges', 'dumbbell_lunges', 'dumbbellforwardlunge', 'dumbbelllunge', 'Dumbbell Forward Lunges', 'Dumbbell Lunges'].forEach((a) => aliases.add(a));
+      }
     } else {
-      ['bodyweight_forward_lunges', 'bodyweight_lunges', 'forward_lunges', 'bodyweightforwardlunge', 'forwardlunge', 'Bodyweight Forward Lunges', 'Forward Lunges'].forEach((a) => aliases.add(a));
+      if (norm.includes('reverse')) {
+        ['56', 'bodyweight_reverse_lunges', 'bodyweightreverselunge', 'Bodyweight Reverse Lunges'].forEach((a) => aliases.add(a));
+      } else {
+        ['195', 'bodyweight_forward_lunges', 'bodyweight_lunges', 'forward_lunges', 'bodyweightforwardlunge', 'forwardlunge', 'Bodyweight Forward Lunges', 'Forward Lunges'].forEach((a) => aliases.add(a));
+      }
     }
   }
+
   if (norm.includes('calfraise')) {
     if (norm.includes('dumbbell')) {
-      ['dumbbell_calf_raises', 'dumbbellcalfraise', 'Dumbbell Calf Raises'].forEach((a) => aliases.add(a));
+      ['261', 'dumbbell_calf_raises', 'dumbbellcalfraise', 'Dumbbell Calf Raises'].forEach((a) => aliases.add(a));
     } else if (norm.includes('kettlebell')) {
-      ['kettlebell_calf_raises', 'kettlebellcalfraise', 'Kettlebell Calf Raises'].forEach((a) => aliases.add(a));
+      ['262', 'kettlebell_calf_raises', 'kettlebellcalfraise', 'Kettlebell Calf Raises'].forEach((a) => aliases.add(a));
     } else {
-      ['bodyweight_calf_raises', 'calf_raises', 'calf_raise', 'calfraise', 'calfraises', 'Bodyweight Calf Raises', 'Calf Raises'].forEach((a) => aliases.add(a));
+      ['40', 'bodyweight_calf_raises', 'calf_raises', 'calf_raise', 'calfraise', 'calfraises', 'Bodyweight Calf Raises', 'Calf Raises'].forEach((a) => aliases.add(a));
     }
   }
+
+  if (norm.includes('skullcrusher')) {
+    ['196', 'dumbbell_skull_crushers', 'skull_crushers', 'skullcrusher', 'dumbbellskullcrusher', 'Dumbbell Skull Crushers', 'Skull Crushers'].forEach((a) => aliases.add(a));
+  } else if (norm.includes('tricepextension')) {
+    if (norm.includes('kettlebell')) {
+      ['260', 'kettlebell_tricep_extensions', 'kettlebelltricepextension', 'Kettlebell Tricep Extensions'].forEach((a) => aliases.add(a));
+    } else {
+      ['197', 'dumbbell_tricep_extensions', 'dumbbelltricepextension', 'Dumbbell Tricep Extensions'].forEach((a) => aliases.add(a));
+    }
+  } else if (norm.includes('dip')) {
+    ['51', 'bodyweight_triceps_dips', 'triceps_dips', 'tricep_dips', 'tricepdip', 'tricepsdip', 'bodyweighttricepsdip', 'Bodyweight Triceps Dips', 'Triceps Dips'].forEach((a) => aliases.add(a));
+  }
+
   if (norm.includes('legraise')) {
     ['pull_up_bar_hanging_leg_raises', 'hanging_leg_raises', 'leg_raises', 'leg_raise', 'legraise', 'legraises', 'pullupbarhanginglegraise', 'hanginglegraise', 'Pull-Up Bar Hanging Leg Raises', 'Hanging Leg Raises', 'Leg Raises'].forEach((a) => aliases.add(a));
   }
   if (norm.includes('shrug')) {
-    ['dumbbell_shrugs', 'dumbbell_shrug', 'shrug', 'shrugs', 'dumbbellshrug', 'dumbbellshrugs', 'Dumbbell Shrugs', 'Shrugs'].forEach((a) => aliases.add(a));
+    ['29', 'dumbbell_shrugs', 'dumbbell_shrug', 'shrug', 'shrugs', 'dumbbellshrug', 'dumbbellshrugs', 'Dumbbell Shrugs', 'Shrugs'].forEach((a) => aliases.add(a));
+  }
+  if (norm.includes('pullover')) {
+    ['24', 'dumbbell_pullover', 'dumbbellpullover', 'pullover', 'Dumbbell Pullover'].forEach((a) => aliases.add(a));
   }
   if (norm.includes('pullup')) {
-    ['pull_up_bar_pull_ups', 'pull_up', 'pull_ups', 'pullup', 'pullups', 'pullupbarpullup', 'Pull-Up Bar Pull-Ups', 'Pull-Ups'].forEach((a) => aliases.add(a));
+    ['48', 'pull_up_bar_pull_ups', 'pull_up', 'pull_ups', 'pullup', 'pullups', 'pullupbarpullup', 'Pull-Up Bar Pull-Ups', 'Pull-Ups'].forEach((a) => aliases.add(a));
   }
   if (norm.includes('burpee')) {
     ['bodyweight_burpees', 'burpees', 'burpee', 'bodyweightburpee', 'Bodyweight Burpees', 'Burpees'].forEach((a) => aliases.add(a));
   }
   if (norm.includes('mountainclimber')) {
-    ['bodyweight_mountain_climbers', 'mountain_climbers', 'mountain_climber', 'mountainclimber', 'bodyweightmountainclimber', 'Bodyweight Mountain Climbers', 'Mountain Climbers'].forEach((a) => aliases.add(a));
+    ['44', 'bodyweight_mountain_climbers', 'mountain_climbers', 'mountain_climber', 'mountainclimber', 'bodyweightmountainclimber', 'Bodyweight Mountain Climbers', 'Mountain Climbers'].forEach((a) => aliases.add(a));
   }
   if (norm.includes('jumpingjack')) {
-    ['bodyweight_jumping_jacks', 'jumping_jacks', 'jumpingjack', 'bodyweightjumpingjack', 'Bodyweight Jumping Jacks', 'Jumping Jacks'].forEach((a) => aliases.add(a));
+    ['42', 'bodyweight_jumping_jacks', 'jumping_jacks', 'jumpingjack', 'bodyweightjumpingjack', 'Bodyweight Jumping Jacks', 'Jumping Jacks'].forEach((a) => aliases.add(a));
   }
   if (norm.includes('highknee')) {
     ['bodyweight_high_knees', 'high_knees', 'highknee', 'bodyweighthighknee', 'Bodyweight High Knees', 'High Knees'].forEach((a) => aliases.add(a));
   }
+  if (norm.includes('swing')) {
+    ['253', 'kettlebell_swings', 'kettlebellswing', 'kettlebellswings', 'Kettlebell Swings'].forEach((a) => aliases.add(a));
+  }
   if (norm.includes('russiantwist')) {
-    ['kettlebell_russian_twists', 'russian_twists', 'russiantwist', 'kettlebellrussiantwist', 'Kettlebell Russian Twists', 'Russian Twists'].forEach((a) => aliases.add(a));
+    ['32', 'kettlebell_russian_twists', 'russian_twists', 'russiantwist', 'kettlebellrussiantwist', 'Kettlebell Russian Twists', 'Russian Twists'].forEach((a) => aliases.add(a));
+  }
+  if (norm.includes('bicyclecrunch')) {
+    ['45', 'bodyweight_bicycle_crunches', 'bicycle_crunches', 'bicyclecrunch', 'Bodyweight Bicycle Crunches'].forEach((a) => aliases.add(a));
+  }
+  if (norm.includes('crunch')) {
+    ['58', 'bodyweight_crunches', 'crunches', 'crunch', 'Bodyweight Crunches'].forEach((a) => aliases.add(a));
   }
   if (norm === '8' || norm.includes('plank')) {
-    ['8', 'bodyweight_plank', 'plank', 'bodyweightplank', 'Bodyweight Plank', 'Plank'].forEach((a) => aliases.add(a));
+    ['8', '47', 'bodyweight_plank', 'plank', 'bodyweightplank', 'Bodyweight Plank', 'Plank'].forEach((a) => aliases.add(a));
+  }
+  if (norm.includes('facepull')) {
+    ['1', 'banded_face_pulls', 'bandedfacepull', 'bandedfacepulls', 'Banded Face Pulls'].forEach((a) => aliases.add(a));
+  }
+  if (norm.includes('pullapart')) {
+    ['4', 'banded_pull_aparts', 'bandedpullapart', 'bandedpullaparts', 'Banded Pull Aparts'].forEach((a) => aliases.add(a));
+  }
+  if (norm.includes('pushdown')) {
+    ['7', 'banded_push_downs', 'bandedpushdown', 'bandedpushdowns', 'Banded Push-downs'].forEach((a) => aliases.add(a));
+  }
+  if (norm.includes('glutebridge')) {
+    ['2', 'banded_glute_bridges', 'bandedglutebridge', 'bandedglutebridges', 'Banded Glute Bridges'].forEach((a) => aliases.add(a));
+  }
+  if (norm.includes('lateralwalk')) {
+    ['banded_lateral_walks', 'bandedlateralwalk', 'bandedlateralwalks', 'Banded Lateral Walks'].forEach((a) => aliases.add(a));
   }
   return Array.from(aliases);
 };
@@ -1527,6 +1626,7 @@ export const setRuntimeReferenceVideos = (map: Record<string, any>) => {
       public_id: item.public_id || item.publicId || '',
       label: item.label || 'Good Form',
       exerciseName: item.exercise_name || item.exerciseName || '',
+      equipment: item.equipment || '',
       updatedAt: item.updated_at || item.setAt || new Date().toISOString(),
     };
 
@@ -1678,18 +1778,20 @@ export const getDynamicExerciseImage = (nameOrId: string = ''): string | null =>
 const EXERCISE_IMAGES_STORAGE_KEY = '@fitsense_runtime_exercise_images';
 
 // Load cached exercise images from local storage on startup for immediate offline rendering
-AsyncStorage.getItem(EXERCISE_IMAGES_STORAGE_KEY)
-  .then((raw) => {
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') {
-          setRuntimeExerciseImages(parsed);
-        }
-      } catch {}
-    }
-  })
-  .catch(() => {});
+if (AsyncStorage && typeof (AsyncStorage as any).getItem === 'function') {
+  (AsyncStorage as any).getItem(EXERCISE_IMAGES_STORAGE_KEY)
+    .then((raw: string | null) => {
+      if (raw) {
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            setRuntimeExerciseImages(parsed);
+          }
+        } catch {}
+      }
+    })
+    .catch(() => {});
+}
 
 export const fetchExerciseImages = async (): Promise<Record<string, string>> => {
   const timestamp = Date.now();
@@ -1740,8 +1842,309 @@ export const fetchExerciseMedia = async (): Promise<{ videos: Record<string, any
   return { videos, images };
 };
 
+export function isEquipmentCompatible(
+  detailEquipment: string = '',
+  targetKeyOrUrl: string = '',
+  targetEquipment: string = '',
+): boolean {
+  if (!detailEquipment) return true;
+  const eq = detailEquipment.toLowerCase();
+  const target = targetKeyOrUrl.toLowerCase();
+  const tEq = targetEquipment.toLowerCase();
+
+  if (tEq) {
+    if (eq.includes('dumbbell') && !tEq.includes('dumbbell')) return false;
+    if (eq.includes('band') && !tEq.includes('band')) return false;
+    if (eq.includes('barbell') && !tEq.includes('barbell')) return false;
+    if (eq.includes('kettlebell') && !tEq.includes('kettlebell')) return false;
+    if (eq.includes('bodyweight') && !tEq.includes('bodyweight') && !tEq.includes('pull-up')) return false;
+  }
+
+  if (eq.includes('dumbbell')) {
+    if (
+      target.includes('resistance_band') ||
+      target.includes('resistanceband') ||
+      target.includes('banded') ||
+      target.includes('barbell') ||
+      target.includes('kettlebell') ||
+      target.includes('bodyweight_')
+    ) {
+      return false;
+    }
+  } else if (eq.includes('band')) {
+    if (
+      target.includes('dumbbell') ||
+      target.includes('barbell') ||
+      target.includes('kettlebell')
+    ) {
+      return false;
+    }
+  } else if (eq.includes('barbell')) {
+    if (
+      target.includes('dumbbell') ||
+      target.includes('resistance_band') ||
+      target.includes('resistanceband') ||
+      target.includes('banded') ||
+      target.includes('kettlebell') ||
+      target.includes('bodyweight_')
+    ) {
+      return false;
+    }
+  } else if (eq.includes('kettlebell')) {
+    if (
+      target.includes('dumbbell') ||
+      target.includes('resistance_band') ||
+      target.includes('resistanceband') ||
+      target.includes('banded') ||
+      target.includes('barbell') ||
+      target.includes('bodyweight_')
+    ) {
+      return false;
+    }
+  } else if (eq.includes('bodyweight')) {
+    if (
+      target.includes('dumbbell') ||
+      target.includes('resistance_band') ||
+      target.includes('resistanceband') ||
+      target.includes('banded') ||
+      target.includes('barbell') ||
+      target.includes('kettlebell')
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 const DATASET_DEFAULT_VIDEOS: Record<string, { url: string; label: string }> = {
-  // Push-ups
+  // Lateral Raises (Dumbbell vs Band)
+  dumbbell_lateral_raises: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792378017/fitsense_datasets/dumbbell_lateral_raises/good_form/video_1792377986057.mp4',
+    label: 'Good Form',
+  },
+  dumbbelllateralraise: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792378017/fitsense_datasets/dumbbell_lateral_raises/good_form/video_1792377986057.mp4',
+    label: 'Good Form',
+  },
+  dumbbelllateralraises: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792378017/fitsense_datasets/dumbbell_lateral_raises/good_form/video_1792377986057.mp4',
+    label: 'Good Form',
+  },
+  lateral_raise: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792378017/fitsense_datasets/dumbbell_lateral_raises/good_form/video_1792377986057.mp4',
+    label: 'Good Form',
+  },
+  lateral_raises: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792378017/fitsense_datasets/dumbbell_lateral_raises/good_form/video_1792377986057.mp4',
+    label: 'Good Form',
+  },
+  lateralraise: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792378017/fitsense_datasets/dumbbell_lateral_raises/good_form/video_1792377986057.mp4',
+    label: 'Good Form',
+  },
+  lateralraises: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792378017/fitsense_datasets/dumbbell_lateral_raises/good_form/video_1792377986057.mp4',
+    label: 'Good Form',
+  },
+  '18': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792378017/fitsense_datasets/dumbbell_lateral_raises/good_form/video_1792377986057.mp4',
+    label: 'Good Form',
+  },
+  resistance_band_lateral_raises: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794119039/fitsense_datasets/resistance_band_lateral_raises/good_form/video_1794119037550.mp4',
+    label: 'Good Form',
+  },
+  resistancebandlateralraise: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794119039/fitsense_datasets/resistance_band_lateral_raises/good_form/video_1794119037550.mp4',
+    label: 'Good Form',
+  },
+  resistancebandlateralraises: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794119039/fitsense_datasets/resistance_band_lateral_raises/good_form/video_1794119037550.mp4',
+    label: 'Good Form',
+  },
+  bandedlateralraise: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794119039/fitsense_datasets/resistance_band_lateral_raises/good_form/video_1794119037550.mp4',
+    label: 'Good Form',
+  },
+  bandedlateralraises: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794119039/fitsense_datasets/resistance_band_lateral_raises/good_form/video_1794119037550.mp4',
+    label: 'Good Form',
+  },
+  '6': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794119039/fitsense_datasets/resistance_band_lateral_raises/good_form/video_1794119037550.mp4',
+    label: 'Good Form',
+  },
+  banded_lateral_walks: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790234343/fitsense_datasets/banded_lateral_walks/good_form/video_1790234342136.mp4',
+    label: 'Good Form',
+  },
+  bandedlateralwalk: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790234343/fitsense_datasets/banded_lateral_walks/good_form/video_1790234342136.mp4',
+    label: 'Good Form',
+  },
+  bandedlateralwalks: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790234343/fitsense_datasets/banded_lateral_walks/good_form/video_1790234342136.mp4',
+    label: 'Good Form',
+  },
+
+  // Bicep Curls (Dumbbell vs Barbell vs Band)
+  dumbbell_bicep_curls: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791869348/fitsense_datasets/dumbbell_bicep_curls/good_form/video_1791869347218.mp4',
+    label: 'Good Form',
+  },
+  dumbbellbicepcurl: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791869348/fitsense_datasets/dumbbell_bicep_curls/good_form/video_1791869347218.mp4',
+    label: 'Good Form',
+  },
+  dumbbellbicepcurls: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791869348/fitsense_datasets/dumbbell_bicep_curls/good_form/video_1791869347218.mp4',
+    label: 'Good Form',
+  },
+  bicep_curl: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791869348/fitsense_datasets/dumbbell_bicep_curls/good_form/video_1791869347218.mp4',
+    label: 'Good Form',
+  },
+  bicep_curls: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791869348/fitsense_datasets/dumbbell_bicep_curls/good_form/video_1791869347218.mp4',
+    label: 'Good Form',
+  },
+  bicepcurl: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791869348/fitsense_datasets/dumbbell_bicep_curls/good_form/video_1791869347218.mp4',
+    label: 'Good Form',
+  },
+  bicepcurls: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791869348/fitsense_datasets/dumbbell_bicep_curls/good_form/video_1791869347218.mp4',
+    label: 'Good Form',
+  },
+  '17': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791869348/fitsense_datasets/dumbbell_bicep_curls/good_form/video_1791869347218.mp4',
+    label: 'Good Form',
+  },
+  barbell_bicep_curls: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792217954/fitsense_datasets/barbell_bicep_curls/good_form/video_1792217953967.mp4',
+    label: 'Good Form',
+  },
+  barbellbicepcurl: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792217954/fitsense_datasets/barbell_bicep_curls/good_form/video_1792217953967.mp4',
+    label: 'Good Form',
+  },
+  barbellbicepcurls: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792217954/fitsense_datasets/barbell_bicep_curls/good_form/video_1792217953967.mp4',
+    label: 'Good Form',
+  },
+  '16': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792217954/fitsense_datasets/barbell_bicep_curls/good_form/video_1792217953967.mp4',
+    label: 'Good Form',
+  },
+  resistance_band_bicep_curls: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794572204/fitsense_datasets/resistance_band_bicep_curls/good_form/video_1794572203680.mp4',
+    label: 'Good Form',
+  },
+  resistancebandbicepcurl: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794572204/fitsense_datasets/resistance_band_bicep_curls/good_form/video_1794572203680.mp4',
+    label: 'Good Form',
+  },
+  resistancebandbicepcurls: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794572204/fitsense_datasets/resistance_band_bicep_curls/good_form/video_1794572203680.mp4',
+    label: 'Good Form',
+  },
+  '5': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794572204/fitsense_datasets/resistance_band_bicep_curls/good_form/video_1794572203680.mp4',
+    label: 'Good Form',
+  },
+  dumbbell_hammer_curls: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794529363/fitsense_datasets/dumbbell_hammer_curls/good_form/video_1794529361213.mp4',
+    label: 'Good Form',
+  },
+  dumbbellhammercurl: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794529363/fitsense_datasets/dumbbell_hammer_curls/good_form/video_1794529361213.mp4',
+    label: 'Good Form',
+  },
+  hammercurl: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794529363/fitsense_datasets/dumbbell_hammer_curls/good_form/video_1794529361213.mp4',
+    label: 'Good Form',
+  },
+  hammercurls: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794529363/fitsense_datasets/dumbbell_hammer_curls/good_form/video_1794529361213.mp4',
+    label: 'Good Form',
+  },
+  '28': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794529363/fitsense_datasets/dumbbell_hammer_curls/good_form/video_1794529361213.mp4',
+    label: 'Good Form',
+  },
+
+  // Shoulder & Overhead Press
+  dumbbell_shoulder_press: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790051892/fitsense_datasets/shoulder_press/good_form/video_1790051892195.mp4',
+    label: 'Good Form',
+  },
+  dumbbellshoulderpress: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790051892/fitsense_datasets/shoulder_press/good_form/video_1790051892195.mp4',
+    label: 'Good Form',
+  },
+  shoulder_press: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790051892/fitsense_datasets/shoulder_press/good_form/video_1790051892195.mp4',
+    label: 'Good Form',
+  },
+  shoulderpress: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790051892/fitsense_datasets/shoulder_press/good_form/video_1790051892195.mp4',
+    label: 'Good Form',
+  },
+  shoulderpres: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790051892/fitsense_datasets/shoulder_press/good_form/video_1790051892195.mp4',
+    label: 'Good Form',
+  },
+  '19': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790051892/fitsense_datasets/shoulder_press/good_form/video_1790051892195.mp4',
+    label: 'Good Form',
+  },
+  '15': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790051892/fitsense_datasets/shoulder_press/good_form/video_1790051892195.mp4',
+    label: 'Good Form',
+  },
+  resistance_band_shoulder_press: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794105404/fitsense_datasets/resistance_band_shoulder_press/good_form/video_1794105402821.mp4',
+    label: 'Good Form',
+  },
+  resistancebandshoulderpress: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794105404/fitsense_datasets/resistance_band_shoulder_press/good_form/video_1794105402821.mp4',
+    label: 'Good Form',
+  },
+  '128': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794105404/fitsense_datasets/resistance_band_shoulder_press/good_form/video_1794105402821.mp4',
+    label: 'Good Form',
+  },
+  barbell_overhead_press: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794575663/fitsense_datasets/barbell_overhead_press/good_form/video_1794575660609.mp4',
+    label: 'Good Form',
+  },
+  barbelloverheadpress: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794575663/fitsense_datasets/barbell_overhead_press/good_form/video_1794575660609.mp4',
+    label: 'Good Form',
+  },
+  '12': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794575663/fitsense_datasets/barbell_overhead_press/good_form/video_1794575660609.mp4',
+    label: 'Good Form',
+  },
+  kettlebell_overhead_press: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794576970/fitsense_datasets/kettlebell_overhead_press/good_form/video_1794576967907.mp4',
+    label: 'Good Form',
+  },
+  kettlebelloverheadpress: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794576970/fitsense_datasets/kettlebell_overhead_press/good_form/video_1794576967907.mp4',
+    label: 'Good Form',
+  },
+  '33': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794576970/fitsense_datasets/kettlebell_overhead_press/good_form/video_1794576967907.mp4',
+    label: 'Good Form',
+  },
+
+  // Push-Ups
+  bodyweight_push_ups: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790050714/fitsense_datasets/push_ups/good_form/video_1790050714113.mp4',
+    label: 'Good Form',
+  },
   bodyweightpushup: {
     url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790050714/fitsense_datasets/push_ups/good_form/video_1790050714113.mp4',
     label: 'Good Form',
@@ -1758,72 +2161,135 @@ const DATASET_DEFAULT_VIDEOS: Record<string, { url: string; label: string }> = {
     url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790050714/fitsense_datasets/push_ups/good_form/video_1790050714113.mp4',
     label: 'Good Form',
   },
-
-  // Bicep Curls
-  dumbbellbicepcurl: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791869348/fitsense_datasets/dumbbell_bicep_curls/good_form/video_1791869347218.mp4',
+  '37': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790050714/fitsense_datasets/push_ups/good_form/video_1790050714113.mp4',
     label: 'Good Form',
   },
-  bicepcurl: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791869348/fitsense_datasets/dumbbell_bicep_curls/good_form/video_1791869347218.mp4',
+  bodyweight_pike_push_ups: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792476889/fitsense_datasets/pike_push_ups/good_form/video_1792476889126.mp4',
     label: 'Good Form',
   },
-  bicepcurls: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791869348/fitsense_datasets/dumbbell_bicep_curls/good_form/video_1791869347218.mp4',
-    label: 'Good Form',
-  },
-  barbellbicepcurl: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791605622/fitsense_datasets/barbell_bicep_curls/good_form/video_1791605622401.mp4',
-    label: 'Good Form',
-  },
-
-  // Shoulder Press & Overhead Press
-  dumbbellshoulderpress: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790051892/fitsense_datasets/shoulder_press/good_form/video_1790051892195.mp4',
-    label: 'Good Form',
-  },
-  shoulderpress: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790051892/fitsense_datasets/shoulder_press/good_form/video_1790051892195.mp4',
-    label: 'Good Form',
-  },
-  shoulderpres: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790051892/fitsense_datasets/shoulder_press/good_form/video_1790051892195.mp4',
-    label: 'Good Form',
-  },
-  // Pike Push-Ups
   bodyweightpikepushup: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790051892/fitsense_datasets/shoulder_press/good_form/video_1790051892195.mp4',
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792476889/fitsense_datasets/pike_push_ups/good_form/video_1792476889126.mp4',
     label: 'Good Form',
   },
   pikepushup: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790051892/fitsense_datasets/shoulder_press/good_form/video_1790051892195.mp4',
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792476889/fitsense_datasets/pike_push_ups/good_form/video_1792476889126.mp4',
+    label: 'Good Form',
+  },
+  pikepushups: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792476889/fitsense_datasets/pike_push_ups/good_form/video_1792476889126.mp4',
+    label: 'Good Form',
+  },
+  '297': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792476889/fitsense_datasets/pike_push_ups/good_form/video_1792476889126.mp4',
     label: 'Good Form',
   },
 
   // Squats
+  bodyweight_squats: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792378083/fitsense_datasets/bodyweight_squats/good_form/video_1792378082679.mp4',
+    label: 'Good Form',
+  },
   bodyweightsquat: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789741861/fitsense_datasets/bodyweight_squats/good_form/video_1789741860614.mp4',
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792378083/fitsense_datasets/bodyweight_squats/good_form/video_1792378082679.mp4',
+    label: 'Good Form',
+  },
+  bodyweightsquats: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792378083/fitsense_datasets/bodyweight_squats/good_form/video_1792378082679.mp4',
     label: 'Good Form',
   },
   squat: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789741861/fitsense_datasets/bodyweight_squats/good_form/video_1789741860614.mp4',
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792378083/fitsense_datasets/bodyweight_squats/good_form/video_1792378082679.mp4',
     label: 'Good Form',
   },
   squats: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789741861/fitsense_datasets/bodyweight_squats/good_form/video_1789741860614.mp4',
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792378083/fitsense_datasets/bodyweight_squats/good_form/video_1792378082679.mp4',
+    label: 'Good Form',
+  },
+  '39': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792378083/fitsense_datasets/bodyweight_squats/good_form/video_1792378082679.mp4',
+    label: 'Good Form',
+  },
+  '3': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792378083/fitsense_datasets/bodyweight_squats/good_form/video_1792378082679.mp4',
+    label: 'Good Form',
+  },
+  barbell_back_squat: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794193626/fitsense_datasets/barbell_back_squat/good_form/video_1794193623983.mp4',
     label: 'Good Form',
   },
   barbellbacksquat: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789741861/fitsense_datasets/bodyweight_squats/good_form/video_1789741860614.mp4',
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794193626/fitsense_datasets/barbell_back_squat/good_form/video_1794193623983.mp4',
+    label: 'Good Form',
+  },
+  '8': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794193626/fitsense_datasets/barbell_back_squat/good_form/video_1794193623983.mp4',
+    label: 'Good Form',
+  },
+  dumbbell_goblet_squats: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791870982/fitsense_datasets/goblet_squats_dumbbell/good_form/video_1791870981893.mp4',
+    label: 'Good Form',
+  },
+  goblet_squats_dumbbell: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791870982/fitsense_datasets/goblet_squats_dumbbell/good_form/video_1791870981893.mp4',
+    label: 'Good Form',
+  },
+  dumbbellgobletsquat: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791870982/fitsense_datasets/goblet_squats_dumbbell/good_form/video_1791870981893.mp4',
+    label: 'Good Form',
+  },
+  gobletsquat: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791870982/fitsense_datasets/goblet_squats_dumbbell/good_form/video_1791870981893.mp4',
+    label: 'Good Form',
+  },
+  '194': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791870982/fitsense_datasets/goblet_squats_dumbbell/good_form/video_1791870981893.mp4',
+    label: 'Good Form',
+  },
+  goblet_squats_kettlebell: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794561742/fitsense_datasets/goblet_squats_kettlebell/good_form/video_1794561740475.mp4',
+    label: 'Good Form',
+  },
+  kettlebell_goblet_squats: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794561742/fitsense_datasets/goblet_squats_kettlebell/good_form/video_1794561740475.mp4',
+    label: 'Good Form',
+  },
+  kettlebellgobletsquat: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794561742/fitsense_datasets/goblet_squats_kettlebell/good_form/video_1794561740475.mp4',
+    label: 'Good Form',
+  },
+  gobletsquatskettlebell: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794561742/fitsense_datasets/goblet_squats_kettlebell/good_form/video_1794561740475.mp4',
+    label: 'Good Form',
+  },
+  '30': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794561742/fitsense_datasets/goblet_squats_kettlebell/good_form/video_1794561740475.mp4',
     label: 'Good Form',
   },
 
-  // Deadlift
+  // Deadlifts
+  barbell_deadlift: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794191491/fitsense_datasets/barbell_deadlift/good_form/video_1794191490094.mp4',
+    label: 'Good Form',
+  },
   barbelldeadlift: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791880332/fitsense_datasets/deadlift/good_form/video_1791880331397.mp4',
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794191491/fitsense_datasets/barbell_deadlift/good_form/video_1794191490094.mp4',
     label: 'Good Form',
   },
   deadlift: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794191491/fitsense_datasets/barbell_deadlift/good_form/video_1794191490094.mp4',
+    label: 'Good Form',
+  },
+  deadlifts: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794191491/fitsense_datasets/barbell_deadlift/good_form/video_1794191490094.mp4',
+    label: 'Good Form',
+  },
+  '11': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794191491/fitsense_datasets/barbell_deadlift/good_form/video_1794191490094.mp4',
+    label: 'Good Form',
+  },
+  dumbbell_deadlift: {
     url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791880332/fitsense_datasets/deadlift/good_form/video_1791880331397.mp4',
     label: 'Good Form',
   },
@@ -1831,84 +2297,118 @@ const DATASET_DEFAULT_VIDEOS: Record<string, { url: string; label: string }> = {
     url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791880332/fitsense_datasets/deadlift/good_form/video_1791880331397.mp4',
     label: 'Good Form',
   },
-  dumbbell_deadlift: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791880332/fitsense_datasets/deadlift/good_form/video_1791880331397.mp4',
-    label: 'Good Form',
-  },
-  kettlebelldeadlift: {
+  '286': {
     url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791880332/fitsense_datasets/deadlift/good_form/video_1791880331397.mp4',
     label: 'Good Form',
   },
   kettlebell_deadlift: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791880332/fitsense_datasets/deadlift/good_form/video_1791880331397.mp4',
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794573977/fitsense_datasets/kettlebell_deadlift/good_form/video_1794573975611.mp4',
+    label: 'Good Form',
+  },
+  kettlebelldeadlift: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794573977/fitsense_datasets/kettlebell_deadlift/good_form/video_1794573975611.mp4',
+    label: 'Good Form',
+  },
+  '295': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794573977/fitsense_datasets/kettlebell_deadlift/good_form/video_1794573975611.mp4',
+    label: 'Good Form',
+  },
+  barbell_romanian_deadlift: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794560665/fitsense_datasets/barbell_romanian_deadlift/good_form/video_1794560663628.mp4',
+    label: 'Good Form',
+  },
+  barbellromaniandeadlift: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794560665/fitsense_datasets/barbell_romanian_deadlift/good_form/video_1794560663628.mp4',
+    label: 'Good Form',
+  },
+  romaniandeadlift: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794560665/fitsense_datasets/barbell_romanian_deadlift/good_form/video_1794560663628.mp4',
+    label: 'Good Form',
+  },
+  '13': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794560665/fitsense_datasets/barbell_romanian_deadlift/good_form/video_1794560663628.mp4',
+    label: 'Good Form',
+  },
+  dumbbell_romanian_deadlifts: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794194009/fitsense_datasets/dumbbell_romanian_deadlifts/good_form/video_1794194007067.mp4',
+    label: 'Good Form',
+  },
+  dumbbellromaniandeadlift: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794194009/fitsense_datasets/dumbbell_romanian_deadlifts/good_form/video_1794194007067.mp4',
+    label: 'Good Form',
+  },
+  '27': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794194009/fitsense_datasets/dumbbell_romanian_deadlifts/good_form/video_1794194007067.mp4',
+    label: 'Good Form',
+  },
+  kettlebell_romanian_deadlift: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794563010/fitsense_datasets/kettlebell_romanian_deadlift/good_form/video_1794563008706.mp4',
+    label: 'Good Form',
+  },
+  kettlebellromaniandeadlift: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794563010/fitsense_datasets/kettlebell_romanian_deadlift/good_form/video_1794563008706.mp4',
+    label: 'Good Form',
+  },
+  '36': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794563010/fitsense_datasets/kettlebell_romanian_deadlift/good_form/video_1794563008706.mp4',
     label: 'Good Form',
   },
 
-  // Calf Raises
-  bodyweight_calf_raises: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789739412/fitsense_datasets/calf_raises/good_form/video_1789739412058.mp4',
+  // Bulgarian Split Squats
+  bulgarian_split_squats: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792472372/fitsense_datasets/bulgarian_split_squats/good_form/video_1792472371951.mp4',
     label: 'Good Form',
   },
-  bodyweightcalfraise: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789739412/fitsense_datasets/calf_raises/good_form/video_1789739412058.mp4',
+  dumbbell_bulgarian_split_squats: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792472372/fitsense_datasets/bulgarian_split_squats/good_form/video_1792472371951.mp4',
     label: 'Good Form',
   },
-  dumbbellcalfraise: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789739412/fitsense_datasets/calf_raises/good_form/video_1789739412058.mp4',
+  dumbbellbulgariansplitsquat: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792472372/fitsense_datasets/bulgarian_split_squats/good_form/video_1792472371951.mp4',
     label: 'Good Form',
   },
-  kettlebellcalfraise: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789739412/fitsense_datasets/calf_raises/good_form/video_1789739412058.mp4',
+  bulgariansplitsquat: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792472372/fitsense_datasets/bulgarian_split_squats/good_form/video_1792472371951.mp4',
     label: 'Good Form',
   },
-  bodyweightcalfrai: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789739412/fitsense_datasets/calf_raises/good_form/video_1789739412058.mp4',
+  '26': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792472372/fitsense_datasets/bulgarian_split_squats/good_form/video_1792472371951.mp4',
     label: 'Good Form',
   },
-  calfrai: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789739412/fitsense_datasets/calf_raises/good_form/video_1789739412058.mp4',
+  bodyweight_bulgarian_split_squats: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794580691/fitsense_datasets/bodyweight_bulgarian_split_squats/good_form/video_1794580690863.mp4',
     label: 'Good Form',
   },
-  calfraise: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789739412/fitsense_datasets/calf_raises/good_form/video_1789739412058.mp4',
+  bodyweightbulgariansplitsquat: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794580691/fitsense_datasets/bodyweight_bulgarian_split_squats/good_form/video_1794580690863.mp4',
     label: 'Good Form',
   },
-
-  // Pull-ups
-  pullupbarpullup: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791607179/fitsense_datasets/pull_ups/good_form/video_1791607179136.mp4',
+  '258': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794580691/fitsense_datasets/bodyweight_bulgarian_split_squats/good_form/video_1794580690863.mp4',
     label: 'Good Form',
   },
-  pullup: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791607179/fitsense_datasets/pull_ups/good_form/video_1791607179136.mp4',
+  kettlebell_bulgarian_split_squats: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794579179/fitsense_datasets/kettlebell_bulgarian_split_squats/good_form/video_1794579177093.mp4',
     label: 'Good Form',
   },
-  pullups: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791607179/fitsense_datasets/pull_ups/good_form/video_1791607179136.mp4',
+  kettlebellbulgariansplitsquat: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794579179/fitsense_datasets/kettlebell_bulgarian_split_squats/good_form/video_1794579177093.mp4',
     label: 'Good Form',
   },
-
-  // Plank
-  bodyweightplank: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791607772/fitsense_datasets/plank/good_form/video_1791607772381.mp4',
-    label: 'Good Form',
-  },
-  plank: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791607772/fitsense_datasets/plank/good_form/video_1791607772381.mp4',
-    label: 'Good Form',
-  },
-
-  // Russian Twists
-  kettlebellrussiantwist: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790827108/fitsense_datasets/russian_twists/good_form/video_1790827107530.mp4',
-    label: 'Good Form',
-  },
-  russiantwist: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790827108/fitsense_datasets/russian_twists/good_form/video_1790827107530.mp4',
+  '259': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794579179/fitsense_datasets/kettlebell_bulgarian_split_squats/good_form/video_1794579177093.mp4',
     label: 'Good Form',
   },
 
   // Lunges
+  dumbbell_lunges: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791876929/fitsense_datasets/dumbbell_lunges/good_form/video_1791876928095.mp4',
+    label: 'Good Form',
+  },
+  dumbbell_forward_lunges: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791876929/fitsense_datasets/dumbbell_lunges/good_form/video_1791876928095.mp4',
+    label: 'Good Form',
+  },
   dumbbellforwardlunge: {
     url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791876929/fitsense_datasets/dumbbell_lunges/good_form/video_1791876928095.mp4',
     label: 'Good Form',
@@ -1917,20 +2417,452 @@ const DATASET_DEFAULT_VIDEOS: Record<string, { url: string; label: string }> = {
     url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791876929/fitsense_datasets/dumbbell_lunges/good_form/video_1791876928095.mp4',
     label: 'Good Form',
   },
-  bodyweightforwardlunge: {
+  '25': {
     url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791876929/fitsense_datasets/dumbbell_lunges/good_form/video_1791876928095.mp4',
+    label: 'Good Form',
+  },
+  dumbbell_reverse_lunges: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794559248/fitsense_datasets/dumbbell_reverse_lunges/good_form/video_1794559246131.mp4',
+    label: 'Good Form',
+  },
+  dumbbellreverselunge: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794559248/fitsense_datasets/dumbbell_reverse_lunges/good_form/video_1794559246131.mp4',
+    label: 'Good Form',
+  },
+  '254': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794559248/fitsense_datasets/dumbbell_reverse_lunges/good_form/video_1794559246131.mp4',
+    label: 'Good Form',
+  },
+  bodyweight_forward_lunges: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794583097/fitsense_datasets/bodyweight_forward_lunges/good_form/video_1794583096843.mp4',
+    label: 'Good Form',
+  },
+  bodyweight_lunges: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794583097/fitsense_datasets/bodyweight_forward_lunges/good_form/video_1794583096843.mp4',
+    label: 'Good Form',
+  },
+  bodyweightforwardlunge: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794583097/fitsense_datasets/bodyweight_forward_lunges/good_form/video_1794583096843.mp4',
+    label: 'Good Form',
+  },
+  forward_lunges: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794583097/fitsense_datasets/bodyweight_forward_lunges/good_form/video_1794583096843.mp4',
+    label: 'Good Form',
+  },
+  forwardlunge: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794583097/fitsense_datasets/bodyweight_forward_lunges/good_form/video_1794583096843.mp4',
+    label: 'Good Form',
+  },
+  '195': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794583097/fitsense_datasets/bodyweight_forward_lunges/good_form/video_1794583096843.mp4',
+    label: 'Good Form',
+  },
+  bodyweight_reverse_lunges: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794584738/fitsense_datasets/bodyweight_reverse_lunges/good_form/video_1794584736637.mp4',
+    label: 'Good Form',
+  },
+  bodyweightreverselunge: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794584738/fitsense_datasets/bodyweight_reverse_lunges/good_form/video_1794584736637.mp4',
+    label: 'Good Form',
+  },
+  '56': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794584738/fitsense_datasets/bodyweight_reverse_lunges/good_form/video_1794584736637.mp4',
+    label: 'Good Form',
+  },
+  kettlebell_forward_lunges: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794562695/fitsense_datasets/kettlebell_forward_lunges/good_form/video_1794562693397.mp4',
+    label: 'Good Form',
+  },
+  kettlebell_lunges: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794562695/fitsense_datasets/kettlebell_forward_lunges/good_form/video_1794562693397.mp4',
     label: 'Good Form',
   },
   kettlebellforwardlunge: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791876929/fitsense_datasets/dumbbell_lunges/good_form/video_1791876928095.mp4',
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794562695/fitsense_datasets/kettlebell_forward_lunges/good_form/video_1794562693397.mp4',
     label: 'Good Form',
   },
-  lunge: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791876929/fitsense_datasets/dumbbell_lunges/good_form/video_1791876928095.mp4',
+  '35': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794562695/fitsense_datasets/kettlebell_forward_lunges/good_form/video_1794562693397.mp4',
+    label: 'Good Form',
+  },
+  kettlebell_reverse_lunges: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794579912/fitsense_datasets/kettlebell_reverse_lunges/good_form/video_1794579911764.mp4',
+    label: 'Good Form',
+  },
+  kettlebellreverselunge: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794579912/fitsense_datasets/kettlebell_reverse_lunges/good_form/video_1794579911764.mp4',
+    label: 'Good Form',
+  },
+  '255': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794579912/fitsense_datasets/kettlebell_reverse_lunges/good_form/video_1794579911764.mp4',
     label: 'Good Form',
   },
 
-  // Leg Raises
+  // Bench Press
+  barbell_bench_press: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794195115/fitsense_datasets/barbell_bench_press/good_form/video_1794195113339.mp4',
+    label: 'Good Form',
+  },
+  barbellbenchpress: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794195115/fitsense_datasets/barbell_bench_press/good_form/video_1794195113339.mp4',
+    label: 'Good Form',
+  },
+  '9': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794195115/fitsense_datasets/barbell_bench_press/good_form/video_1794195113339.mp4',
+    label: 'Good Form',
+  },
+  dumbbell_bench_press: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794541494/fitsense_datasets/dumbbell_bench_press/good_form/video_1794541492002.mp4',
+    label: 'Good Form',
+  },
+  dumbbellbenchpress: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794541494/fitsense_datasets/dumbbell_bench_press/good_form/video_1794541492002.mp4',
+    label: 'Good Form',
+  },
+  bench_press: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794541494/fitsense_datasets/dumbbell_bench_press/good_form/video_1794541492002.mp4',
+    label: 'Good Form',
+  },
+  benchpress: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794541494/fitsense_datasets/dumbbell_bench_press/good_form/video_1794541492002.mp4',
+    label: 'Good Form',
+  },
+  '20': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794541494/fitsense_datasets/dumbbell_bench_press/good_form/video_1794541492002.mp4',
+    label: 'Good Form',
+  },
+
+  // Rows
+  barbell_bent_over_row: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794584168/fitsense_datasets/barbell_bent_over_row/good_form/video_1794584166291.mp4',
+    label: 'Good Form',
+  },
+  barbellbentoverrow: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794584168/fitsense_datasets/barbell_bent_over_row/good_form/video_1794584166291.mp4',
+    label: 'Good Form',
+  },
+  '10': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794584168/fitsense_datasets/barbell_bent_over_row/good_form/video_1794584166291.mp4',
+    label: 'Good Form',
+  },
+  dumbbell_bent_over_row: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792479030/fitsense_datasets/dumbbell_bent_over_row/good_form/video_1792479030113.mp4',
+    label: 'Good Form',
+  },
+  dumbbellbentoverrow: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792479030/fitsense_datasets/dumbbell_bent_over_row/good_form/video_1792479030113.mp4',
+    label: 'Good Form',
+  },
+  dumbbell_rows: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792479030/fitsense_datasets/dumbbell_bent_over_row/good_form/video_1792479030113.mp4',
+    label: 'Good Form',
+  },
+  dumbbellrows: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792479030/fitsense_datasets/dumbbell_bent_over_row/good_form/video_1792479030113.mp4',
+    label: 'Good Form',
+  },
+  '193': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792479030/fitsense_datasets/dumbbell_bent_over_row/good_form/video_1792479030113.mp4',
+    label: 'Good Form',
+  },
+  '23': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792479030/fitsense_datasets/dumbbell_bent_over_row/good_form/video_1792479030113.mp4',
+    label: 'Good Form',
+  },
+  kettlebell_rows: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794574385/fitsense_datasets/kettlebell_rows/good_form/video_1794574383834.mp4',
+    label: 'Good Form',
+  },
+  kettlebellrows: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794574385/fitsense_datasets/kettlebell_rows/good_form/video_1794574383834.mp4',
+    label: 'Good Form',
+  },
+  '34': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794574385/fitsense_datasets/kettlebell_rows/good_form/video_1794574383834.mp4',
+    label: 'Good Form',
+  },
+
+  // Calf Raises
+  bodyweight_calf_raises: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794561401/fitsense_datasets/bodyweight_calf_raises/good_form/video_1794561399560.mp4',
+    label: 'Good Form',
+  },
+  bodyweightcalfraise: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794561401/fitsense_datasets/bodyweight_calf_raises/good_form/video_1794561399560.mp4',
+    label: 'Good Form',
+  },
+  calf_raises: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794561401/fitsense_datasets/bodyweight_calf_raises/good_form/video_1794561399560.mp4',
+    label: 'Good Form',
+  },
+  calf_raise: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794561401/fitsense_datasets/bodyweight_calf_raises/good_form/video_1794561399560.mp4',
+    label: 'Good Form',
+  },
+  calfraise: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794561401/fitsense_datasets/bodyweight_calf_raises/good_form/video_1794561399560.mp4',
+    label: 'Good Form',
+  },
+  '40': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794561401/fitsense_datasets/bodyweight_calf_raises/good_form/video_1794561399560.mp4',
+    label: 'Good Form',
+  },
+  dumbbell_calf_raises: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794582452/fitsense_datasets/dumbbell_calf_raises/good_form/video_1794582450846.mp4',
+    label: 'Good Form',
+  },
+  dumbbellcalfraise: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794582452/fitsense_datasets/dumbbell_calf_raises/good_form/video_1794582450846.mp4',
+    label: 'Good Form',
+  },
+  '261': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794582452/fitsense_datasets/dumbbell_calf_raises/good_form/video_1794582450846.mp4',
+    label: 'Good Form',
+  },
+  kettlebell_calf_raises: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794583906/fitsense_datasets/kettlebell_calf_raises/good_form/video_1794583904066.mp4',
+    label: 'Good Form',
+  },
+  kettlebellcalfraise: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794583906/fitsense_datasets/kettlebell_calf_raises/good_form/video_1794583904066.mp4',
+    label: 'Good Form',
+  },
+  '262': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794583906/fitsense_datasets/kettlebell_calf_raises/good_form/video_1794583904066.mp4',
+    label: 'Good Form',
+  },
+
+  // Triceps & Arms
+  dumbbell_skull_crushers: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794578022/fitsense_datasets/dumbbell_skull_crushers/good_form/video_1794578021334.mp4',
+    label: 'Good Form',
+  },
+  dumbbellskullcrusher: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794578022/fitsense_datasets/dumbbell_skull_crushers/good_form/video_1794578021334.mp4',
+    label: 'Good Form',
+  },
+  skullcrusher: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794578022/fitsense_datasets/dumbbell_skull_crushers/good_form/video_1794578021334.mp4',
+    label: 'Good Form',
+  },
+  skullcrushers: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794578022/fitsense_datasets/dumbbell_skull_crushers/good_form/video_1794578021334.mp4',
+    label: 'Good Form',
+  },
+  '196': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794578022/fitsense_datasets/dumbbell_skull_crushers/good_form/video_1794578021334.mp4',
+    label: 'Good Form',
+  },
+  dumbbell_tricep_extensions: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792468211/fitsense_datasets/tricep_extensions/good_form/video_1792468211319.mp4',
+    label: 'Good Form',
+  },
+  dumbbelltricepextension: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792468211/fitsense_datasets/tricep_extensions/good_form/video_1792468211319.mp4',
+    label: 'Good Form',
+  },
+  tricep_extensions: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792468211/fitsense_datasets/tricep_extensions/good_form/video_1792468211319.mp4',
+    label: 'Good Form',
+  },
+  tricepextension: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792468211/fitsense_datasets/tricep_extensions/good_form/video_1792468211319.mp4',
+    label: 'Good Form',
+  },
+  '197': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792468211/fitsense_datasets/tricep_extensions/good_form/video_1792468211319.mp4',
+    label: 'Good Form',
+  },
+  kettlebell_tricep_extensions: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794581356/fitsense_datasets/kettlebell_tricep_extensions/good_form/video_1794581355624.mp4',
+    label: 'Good Form',
+  },
+  kettlebelltricepextension: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794581356/fitsense_datasets/kettlebell_tricep_extensions/good_form/video_1794581355624.mp4',
+    label: 'Good Form',
+  },
+  '260': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794581356/fitsense_datasets/kettlebell_tricep_extensions/good_form/video_1794581355624.mp4',
+    label: 'Good Form',
+  },
+  bodyweight_triceps_dips: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794125740/fitsense_datasets/triceps_dips/good_form/video_1794125739075.mp4',
+    label: 'Good Form',
+  },
+  triceps_dips: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794125740/fitsense_datasets/triceps_dips/good_form/video_1794125739075.mp4',
+    label: 'Good Form',
+  },
+  tricep_dips: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794125740/fitsense_datasets/triceps_dips/good_form/video_1794125739075.mp4',
+    label: 'Good Form',
+  },
+  tricepdip: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794125740/fitsense_datasets/triceps_dips/good_form/video_1794125739075.mp4',
+    label: 'Good Form',
+  },
+  tricepsdip: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794125740/fitsense_datasets/triceps_dips/good_form/video_1794125739075.mp4',
+    label: 'Good Form',
+  },
+  bodyweighttricepsdip: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794125740/fitsense_datasets/triceps_dips/good_form/video_1794125739075.mp4',
+    label: 'Good Form',
+  },
+  dips: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794125740/fitsense_datasets/triceps_dips/good_form/video_1794125739075.mp4',
+    label: 'Good Form',
+  },
+  dip: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794125740/fitsense_datasets/triceps_dips/good_form/video_1794125739075.mp4',
+    label: 'Good Form',
+  },
+  '51': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794125740/fitsense_datasets/triceps_dips/good_form/video_1794125739075.mp4',
+    label: 'Good Form',
+  },
+
+  // Banded Isolations
+  banded_face_pulls: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794192261/fitsense_datasets/banded_face_pulls/good_form/video_1794192260532.mp4',
+    label: 'Good Form',
+  },
+  bandedfacepull: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794192261/fitsense_datasets/banded_face_pulls/good_form/video_1794192260532.mp4',
+    label: 'Good Form',
+  },
+  '1': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794192261/fitsense_datasets/banded_face_pulls/good_form/video_1794192260532.mp4',
+    label: 'Good Form',
+  },
+  banded_pull_aparts: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794191716/fitsense_datasets/banded_pull_aparts/good_form/video_1794191715138.mp4',
+    label: 'Good Form',
+  },
+  bandedpullapart: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794191716/fitsense_datasets/banded_pull_aparts/good_form/video_1794191715138.mp4',
+    label: 'Good Form',
+  },
+  '4': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794191716/fitsense_datasets/banded_pull_aparts/good_form/video_1794191715138.mp4',
+    label: 'Good Form',
+  },
+  banded_push_downs: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794191721/fitsense_datasets/banded_push_downs/good_form/video_1794191719758.mp4',
+    label: 'Good Form',
+  },
+  bandedpushdown: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794191721/fitsense_datasets/banded_push_downs/good_form/video_1794191719758.mp4',
+    label: 'Good Form',
+  },
+  '7': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794191721/fitsense_datasets/banded_push_downs/good_form/video_1794191719758.mp4',
+    label: 'Good Form',
+  },
+  banded_glute_bridges: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794192441/fitsense_datasets/banded_glute_bridges/good_form/video_1794192439911.mp4',
+    label: 'Good Form',
+  },
+  bandedglutebridge: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794192441/fitsense_datasets/banded_glute_bridges/good_form/video_1794192439911.mp4',
+    label: 'Good Form',
+  },
+  glutebridge: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794192441/fitsense_datasets/banded_glute_bridges/good_form/video_1794192439911.mp4',
+    label: 'Good Form',
+  },
+  glutebridges: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794192441/fitsense_datasets/banded_glute_bridges/good_form/video_1794192439911.mp4',
+    label: 'Good Form',
+  },
+  '2': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794192441/fitsense_datasets/banded_glute_bridges/good_form/video_1794192439911.mp4',
+    label: 'Good Form',
+  },
+
+  // Pullover
+  dumbbell_pullover: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794543219/fitsense_datasets/dumbbell_pullover/good_form/video_1794543217503.mp4',
+    label: 'Good Form',
+  },
+  dumbbellpullover: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794543219/fitsense_datasets/dumbbell_pullover/good_form/video_1794543217503.mp4',
+    label: 'Good Form',
+  },
+  '24': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794543219/fitsense_datasets/dumbbell_pullover/good_form/video_1794543217503.mp4',
+    label: 'Good Form',
+  },
+
+  // Pull-Ups & Calisthenics
+  pull_up_bar_pull_ups: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791877021/fitsense_datasets/pull_ups/good_form/video_1791877021195.mp4',
+    label: 'Good Form',
+  },
+  pullupbarpullup: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791877021/fitsense_datasets/pull_ups/good_form/video_1791877021195.mp4',
+    label: 'Good Form',
+  },
+  pullup: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791877021/fitsense_datasets/pull_ups/good_form/video_1791877021195.mp4',
+    label: 'Good Form',
+  },
+  pullups: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791877021/fitsense_datasets/pull_ups/good_form/video_1791877021195.mp4',
+    label: 'Good Form',
+  },
+  '48': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791877021/fitsense_datasets/pull_ups/good_form/video_1791877021195.mp4',
+    label: 'Good Form',
+  },
+  bodyweight_plank: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791607772/fitsense_datasets/plank/good_form/video_1791607772381.mp4',
+    label: 'Good Form',
+  },
+  bodyweightplank: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791607772/fitsense_datasets/plank/good_form/video_1791607772381.mp4',
+    label: 'Good Form',
+  },
+  plank: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791607772/fitsense_datasets/plank/good_form/video_1791607772381.mp4',
+    label: 'Good Form',
+  },
+  '47': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791607772/fitsense_datasets/plank/good_form/video_1791607772381.mp4',
+    label: 'Good Form',
+  },
+  kettlebell_russian_twists: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790827108/fitsense_datasets/russian_twists/good_form/video_1790827107530.mp4',
+    label: 'Good Form',
+  },
+  kettlebellrussiantwist: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790827108/fitsense_datasets/russian_twists/good_form/video_1790827107530.mp4',
+    label: 'Good Form',
+  },
+  russiantwist: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790827108/fitsense_datasets/russian_twists/good_form/video_1790827107530.mp4',
+    label: 'Good Form',
+  },
+  '32': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790827108/fitsense_datasets/russian_twists/good_form/video_1790827107530.mp4',
+    label: 'Good Form',
+  },
+  kettlebell_swings: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794583444/fitsense_datasets/kettlebell_swings/good_form/video_1794583442837.mp4',
+    label: 'Good Form',
+  },
+  kettlebellswings: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794583444/fitsense_datasets/kettlebell_swings/good_form/video_1794583442837.mp4',
+    label: 'Good Form',
+  },
+  '253': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794583444/fitsense_datasets/kettlebell_swings/good_form/video_1794583442837.mp4',
+    label: 'Good Form',
+  },
+  pull_up_bar_hanging_leg_raises: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789445995/fitsense_datasets/leg_raises/good_form/video_1789445997484.mp4',
+    label: 'Good Form',
+  },
   pullupbarhanginglegraise: {
     url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789445995/fitsense_datasets/leg_raises/good_form/video_1789445997484.mp4',
     label: 'Good Form',
@@ -1939,20 +2871,10 @@ const DATASET_DEFAULT_VIDEOS: Record<string, { url: string; label: string }> = {
     url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789445995/fitsense_datasets/leg_raises/good_form/video_1789445997484.mp4',
     label: 'Good Form',
   },
-  hanginglegrai: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789445995/fitsense_datasets/leg_raises/good_form/video_1789445997484.mp4',
-    label: 'Good Form',
-  },
   legraise: {
     url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789445995/fitsense_datasets/leg_raises/good_form/video_1789445997484.mp4',
     label: 'Good Form',
   },
-  legrai: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789445995/fitsense_datasets/leg_raises/good_form/video_1789445997484.mp4',
-    label: 'Good Form',
-  },
-
-  // High Knees
   bodyweighthighknee: {
     url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789296757/fitsense_datasets/high_knees/good_form/video_1789296756869.mp4',
     label: 'Good Form',
@@ -1961,8 +2883,14 @@ const DATASET_DEFAULT_VIDEOS: Record<string, { url: string; label: string }> = {
     url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789296757/fitsense_datasets/high_knees/good_form/video_1789296756869.mp4',
     label: 'Good Form',
   },
-
-  // Jumping Jacks
+  bodyweight_high_knees: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789296757/fitsense_datasets/high_knees/good_form/video_1789296756869.mp4',
+    label: 'Good Form',
+  },
+  bodyweight_jumping_jacks: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789296587/fitsense_datasets/jumping_jacks/good_form/video_1789296584465.mp4',
+    label: 'Good Form',
+  },
   bodyweightjumpingjack: {
     url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789296587/fitsense_datasets/jumping_jacks/good_form/video_1789296584465.mp4',
     label: 'Good Form',
@@ -1971,29 +2899,85 @@ const DATASET_DEFAULT_VIDEOS: Record<string, { url: string; label: string }> = {
     url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789296587/fitsense_datasets/jumping_jacks/good_form/video_1789296584465.mp4',
     label: 'Good Form',
   },
-
-  // Banded Lateral Walks
-  bandedlateralwalk: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1790234343/fitsense_datasets/banded_lateral_walks/good_form/video_1790234342136.mp4',
+  '42': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1789296587/fitsense_datasets/jumping_jacks/good_form/video_1789296584465.mp4',
     label: 'Good Form',
   },
-
-  // Goblet Squat
-  dumbbellgobletsquat: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791870982/fitsense_datasets/goblet_squats_dumbbell/good_form/video_1791870981893.mp4',
+  bodyweight_mountain_climbers: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792472926/fitsense_datasets/mountain_climbers/good_form/video_1792472925973.mp4',
     label: 'Good Form',
   },
-  gobletsquatskettlebell: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791870982/fitsense_datasets/goblet_squats_dumbbell/good_form/video_1791870981893.mp4',
+  bodyweightmountainclimber: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792472926/fitsense_datasets/mountain_climbers/good_form/video_1792472925973.mp4',
     label: 'Good Form',
   },
-  gobletsquat: {
-    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1791870982/fitsense_datasets/goblet_squats_dumbbell/good_form/video_1791870981893.mp4',
+  mountainclimbers: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792472926/fitsense_datasets/mountain_climbers/good_form/video_1792472925973.mp4',
+    label: 'Good Form',
+  },
+  '44': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792472926/fitsense_datasets/mountain_climbers/good_form/video_1792472925973.mp4',
+    label: 'Good Form',
+  },
+  bodyweight_bicycle_crunches: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794331477/fitsense_datasets/bicycle_crunches/good_form/video_1794331476051.mp4',
+    label: 'Good Form',
+  },
+  bodyweightbicyclecrunch: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794331477/fitsense_datasets/bicycle_crunches/good_form/video_1794331476051.mp4',
+    label: 'Good Form',
+  },
+  bicyclecrunches: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794331477/fitsense_datasets/bicycle_crunches/good_form/video_1794331476051.mp4',
+    label: 'Good Form',
+  },
+  '45': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794331477/fitsense_datasets/bicycle_crunches/good_form/video_1794331476051.mp4',
+    label: 'Good Form',
+  },
+  bodyweight_crunches: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794561872/fitsense_datasets/bodyweight_crunches/good_form/video_1794561871565.mp4',
+    label: 'Good Form',
+  },
+  bodyweightcrunch: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794561872/fitsense_datasets/bodyweight_crunches/good_form/video_1794561871565.mp4',
+    label: 'Good Form',
+  },
+  crunches: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794561872/fitsense_datasets/bodyweight_crunches/good_form/video_1794561871565.mp4',
+    label: 'Good Form',
+  },
+  '58': {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1794561872/fitsense_datasets/bodyweight_crunches/good_form/video_1794561871565.mp4',
+    label: 'Good Form',
+  },
+  bodyweight_burpees: {
+    url: 'https://res.cloudinary.com/sgqbcdfw/video/upload/v1792472926/fitsense_datasets/mountain_climbers/good_form/video_1792472925973.mp4',
     label: 'Good Form',
   },
 };
 
 function enrichWithReferenceVideo(detail: ExerciseDetail): ExerciseDetail {
+  if (!detail) {
+    return {
+      id: 'custom_exercise',
+      name: 'Exercise Details',
+      category: 'Strength',
+      equipment: 'Bodyweight',
+      difficulty: 'Intermediate',
+      targetMuscle: 'Target Musculature',
+      primaryMuscles: 'Agonist Muscle Group',
+      secondaryMuscles: 'Stabilizers & Core',
+      imageUrl: 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=800&auto=format&fit=crop&q=80',
+      description: 'Exercise details',
+      instructions: [],
+      formCues: [],
+      commonMistakes: [],
+      trackingPoints: '',
+      modelId: 'bodyweight_push_ups',
+      themeColor: '#00F0FF',
+    };
+  }
   const dynamicImage = getDynamicExerciseImage(detail.name || detail.id);
   const baseDetail = dynamicImage ? { ...detail, imageUrl: dynamicImage } : detail;
 
@@ -2014,8 +2998,12 @@ function enrichWithReferenceVideo(detail: ExerciseDetail): ExerciseDetail {
   let ref: any = null;
   for (const k of candidateKeys) {
     if (RUNTIME_REFERENCE_VIDEOS[k]) {
-      ref = RUNTIME_REFERENCE_VIDEOS[k];
-      break;
+      const candidate = RUNTIME_REFERENCE_VIDEOS[k];
+      const url = candidate?.video_url || candidate?.url;
+      if (url && isEquipmentCompatible(baseDetail.equipment, `${k} ${url}`, candidate.equipment)) {
+        ref = candidate;
+        break;
+      }
     }
   }
 
@@ -2036,39 +3024,42 @@ function enrichWithReferenceVideo(detail: ExerciseDetail): ExerciseDetail {
   }
 
   // 2. Official Cloudinary dataset video for this exercise (direct key match)
-  const def =
-    DATASET_DEFAULT_VIDEOS[norm] ||
-    DATASET_DEFAULT_VIDEOS[baseDetail.id] ||
-    DATASET_DEFAULT_VIDEOS[idNorm] ||
-    DATASET_DEFAULT_VIDEOS[modelNorm];
-  if (def?.url) {
-    return {
-      ...baseDetail,
-      videoUrl: def.url,
-      referenceVideo: {
-        url: def.url,
-        label: def.label,
-        exerciseName: baseDetail.name,
-      },
-    };
+  const directKeys = [baseDetail.id, idNorm, norm, modelNorm];
+  for (const k of directKeys) {
+    if (k && DATASET_DEFAULT_VIDEOS[k]) {
+      const def = DATASET_DEFAULT_VIDEOS[k];
+      if (def?.url && isEquipmentCompatible(baseDetail.equipment, `${k} ${def.url}`)) {
+        return {
+          ...baseDetail,
+          videoUrl: def.url,
+          referenceVideo: {
+            url: def.url,
+            label: def.label,
+            exerciseName: baseDetail.name,
+          },
+        };
+      }
+    }
   }
 
-  // 3. Resilient fallback matching across default dataset videos
+  // 3. Resilient fallback matching across default dataset videos with strict equipment filter
   for (const [key, item] of Object.entries(DATASET_DEFAULT_VIDEOS)) {
     if (
       (norm && (norm.includes(key) || key.includes(norm))) ||
       (modelNorm && (modelNorm.includes(key) || key.includes(modelNorm))) ||
       (idNorm && (idNorm.includes(key) || key.includes(idNorm)))
     ) {
-      return {
-        ...baseDetail,
-        videoUrl: item.url,
-        referenceVideo: {
-          url: item.url,
-          label: item.label,
-          exerciseName: baseDetail.name,
-        },
-      };
+      if (isEquipmentCompatible(baseDetail.equipment, `${key} ${item.url}`)) {
+        return {
+          ...baseDetail,
+          videoUrl: item.url,
+          referenceVideo: {
+            url: item.url,
+            label: item.label,
+            exerciseName: baseDetail.name,
+          },
+        };
+      }
     }
   }
 
@@ -2173,8 +3164,14 @@ function getBaseExerciseDetails(nameOrId: string = ''): ExerciseDetail {
     }
     return EXERCISE_CATALOG.kettlebell_deadlift || EXERCISE_CATALOG.kettlebell_romanian_deadlift;
   }
-  if (norm.includes('dumbbell') && norm.includes('deadlift')) {
+  if (norm.includes('dumbbell') && (norm.includes('deadlift') || norm.includes('romanian'))) {
+    if (norm.includes('romanian')) {
+      return EXERCISE_CATALOG.dumbbell_romanian_deadlifts;
+    }
     return EXERCISE_CATALOG.dumbbell_deadlift;
+  }
+  if (norm.includes('romanian') || norm.includes('rdl')) {
+    return EXERCISE_CATALOG.barbell_romanian_deadlift;
   }
   if (norm.includes('deadlift')) {
     return EXERCISE_CATALOG.barbell_deadlift;
@@ -2184,7 +3181,7 @@ function getBaseExerciseDetails(nameOrId: string = ''): ExerciseDetail {
     return EXERCISE_CATALOG.barbell_bench_press;
   }
   if (norm.includes('dumbbellbenchpress') || norm.includes('benchpress')) {
-    return EXERCISE_CATALOG.dumbbell_bench_press;
+    return norm.includes('barbell') ? EXERCISE_CATALOG.barbell_bench_press : EXERCISE_CATALOG.dumbbell_bench_press;
   }
 
   if (norm.includes('lunge')) {
@@ -2211,7 +3208,9 @@ function getBaseExerciseDetails(nameOrId: string = ''): ExerciseDetail {
         : EXERCISE_CATALOG.bodyweight_forward_lunges;
   }
   if (norm.includes('row')) {
-    return norm.includes('kettlebell') ? EXERCISE_CATALOG.kettlebell_rows : EXERCISE_CATALOG.barbell_bent_over_row;
+    if (norm.includes('kettlebell')) return EXERCISE_CATALOG.kettlebell_rows;
+    if (norm.includes('dumbbell')) return EXERCISE_CATALOG.dumbbell_bent_over_row;
+    return EXERCISE_CATALOG.barbell_bent_over_row;
   }
   if (norm.includes('swing')) {
     return EXERCISE_CATALOG.kettlebell_swings;

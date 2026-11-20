@@ -2520,7 +2520,31 @@ export class AdminController {
   @Get('exercises/reference-videos')
   async getReferenceVideos() {
     AdminController.loadPersistence();
-    return { success: true, referenceVideos: AdminController.referenceVideos };
+    const refVideos: Record<string, any> = { ...AdminController.referenceVideos };
+    try {
+      const dbExercises = await this.prisma.exercise.findMany({
+        where: { referenceVideoUrl: { not: null } },
+        select: { id: true, name: true, equipment: true, referenceVideoUrl: true },
+      });
+      for (const ex of dbExercises) {
+        if (ex.referenceVideoUrl) {
+          const videoData = {
+            url: ex.referenceVideoUrl,
+            video_url: ex.referenceVideoUrl,
+            label: 'Good Form',
+            exerciseName: ex.name,
+            equipment: ex.equipment,
+            updatedAt: new Date().toISOString(),
+          };
+          refVideos[String(ex.id)] = videoData;
+          refVideos[ex.name] = videoData;
+          refVideos[normalizeExerciseKey(ex.name)] = videoData;
+        }
+      }
+    } catch (e) {
+      console.warn('Could not load exercise reference videos from PostgreSQL:', e);
+    }
+    return { success: true, referenceVideos: refVideos };
   }
 
   @Post('exercises/:id/reference-video')
