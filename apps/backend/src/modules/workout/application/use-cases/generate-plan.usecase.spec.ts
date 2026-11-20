@@ -270,6 +270,83 @@ describe('GeneratePlanUseCase - Hybrid In-Flight Merge', () => {
     );
   });
 
+  it('normalizes typos like "kness" and filters out knee contraindications', async () => {
+    const customer = {
+      id: 105,
+      userid: 5,
+      availableDays: [todayName, 'Sunday'],
+      injuries: ['knees', 'elbows', 'kness'],
+      equipment: ['Bodyweight only'],
+    };
+    mockPrisma.customers.findFirst.mockResolvedValue(customer);
+
+    const existingPlan = {
+      id: 60,
+      customerId: 105,
+      name: 'Lower Safe',
+      day: todayName,
+      exercises: [
+        { id: 501, workoutPlanId: 60, name: 'Arm Circles', sets: 3, reps: 10, order: 1 }, // finished
+        { id: 502, workoutPlanId: 60, name: 'Deep Squats', sets: 3, reps: 10, order: 2 }, // unstarted, violates kness/knees
+      ],
+    };
+
+    mockPrisma.workoutPlan.findMany.mockResolvedValue([existingPlan]);
+    mockPrisma.workoutSession.findMany.mockResolvedValue([
+      {
+        id: 101,
+        workoutPlanId: 60,
+        completedAt: new Date(),
+        exercises: [{ workoutExerciseId: 501, exerciseName: 'Arm Circles', repsCompleted: 10 }],
+      },
+    ]);
+
+    mockAiService.getExerciseContraindications.mockImplementation((name: string) => {
+      if (name.toLowerCase().includes('squat')) return ['knees'];
+      return [];
+    });
+
+    mockAiService.generateWorkoutPlan.mockResolvedValue({
+      programName: 'Knee Safe Program',
+      routines: [
+        {
+          name: 'Safe Routine',
+          day: todayName,
+          exercises: [
+            { name: 'Deep Squats', sets: 3, reps: 10 }, // should be rejected due to knees/kness
+            { name: 'Glute Bridge', sets: 3, reps: 15 }, // safe replacement
+          ],
+        },
+      ],
+    });
+
+    mockPrisma.workoutPlan.findUnique.mockResolvedValue({
+      ...existingPlan,
+      exercises: [
+        { id: 501, workoutPlanId: 60, name: 'Arm Circles', sets: 3, reps: 10, order: 1 },
+        { id: 601, workoutPlanId: 60, name: 'Glute Bridge', sets: 3, reps: 15, order: 2 },
+      ],
+    });
+
+    await useCase.execute(5, { forceRegenerate: true });
+
+    expect(mockPrisma.workoutExercise.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          workoutPlanId: 60,
+          name: 'Glute Bridge',
+        }),
+      })
+    );
+    expect(mockPrisma.workoutExercise.create).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          name: 'Deep Squats',
+        }),
+      })
+    );
+  });
+
   it('assigns correct incremental order for replacement exercises', async () => {
     const customer = {
       id: 104,

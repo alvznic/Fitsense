@@ -25,18 +25,12 @@ import {
   SwapAlternativeItem,
   SwapCandidate,
 } from '../../../utils/exerciseSwap';
-
-const INJURY_LIST = [
-  { id: 'None', label: 'None / Full Health', desc: 'No active pain or movement restrictions' },
-  { id: 'Lower Back', label: 'Lower Back', desc: 'Protects lumbar spine and avoids heavy axial loading' },
-  { id: 'Knees', label: 'Knees', desc: 'Avoids deep knee flexion strain and high impact' },
-  { id: 'Shoulders', label: 'Shoulders', desc: 'Substitutes painful overhead presses & rotator cuff strain' },
-  { id: 'Wrists', label: 'Wrists', desc: 'Favors neutral wrist positions over heavy hyperextension' },
-  { id: 'Neck', label: 'Neck / Cervical', desc: 'Avoids cervical spinal stress and trap overload' },
-  { id: 'Elbows', label: 'Elbows', desc: 'Gentle tendon volume for tennis/golfer elbow' },
-  { id: 'Hips', label: 'Hips', desc: 'Protects hip flexors, groin, and pelvic stabilizers' },
-  { id: 'Ankles', label: 'Ankles', desc: 'Emphasizes stable, grounded athletic bases' },
-];
+import {
+  INJURY_LIST,
+  parseAndNormalizeInjuries,
+  formatInjuriesText,
+  getJointProtectionBadge,
+} from '../../../utils/injuryUtils';
 
 const EQUIPMENT_LIST = [
   { id: 'Bodyweight only', label: 'Bodyweight Only', desc: 'No equipment needed · Calisthenics & core' },
@@ -109,24 +103,7 @@ function getDayTiming(dayKey: string, todayIso = getTodayIsoWeekday()) {
 }
 
 function parseInjuries(raw: any): string[] {
-  if (Array.isArray(raw)) return raw;
-  if (typeof raw === 'string') {
-    const trimmed = raw.trim();
-    if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
-      return trimmed.slice(1, -1).split(',').map((s) => s.trim().replace(/^"|"$/g, ''));
-    }
-    if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
-      try {
-        const parsed = JSON.parse(trimmed);
-        if (Array.isArray(parsed)) return parsed;
-      } catch { }
-    }
-    if (trimmed.includes(',')) {
-      return trimmed.split(',').map((s) => s.trim()).filter(Boolean);
-    }
-    return [trimmed];
-  }
-  return [];
+  return parseAndNormalizeInjuries(raw);
 }
 
 export default function WorkoutsTabScreen() {
@@ -484,13 +461,8 @@ export default function WorkoutsTabScreen() {
         if (profileDays.length > 0) {
           setAvailableDays(profileDays);
         }
-        const parsedInjuries = parseInjuries(profileRes.data?.injuries || profileRes.data?.injuryProtections);
-        const activeInjuries = parsedInjuries.filter((i: string) => i && typeof i === 'string' && i.trim().toLowerCase() !== 'none');
-        if (activeInjuries.length > 0) {
-          setUserInjuries(activeInjuries);
-        } else {
-          setUserInjuries(['None']);
-        }
+        const activeInjuries = parseAndNormalizeInjuries(profileRes.data?.injuries || profileRes.data?.injuryProtections);
+        setUserInjuries(activeInjuries);
         const rawEquip = profileRes.data?.equipment;
         const profileUnit: 'kg' | 'lbs' = profileRes.data?.weightUnit === 'lbs' ? 'lbs' : 'kg';
         setEquipWeightUnit(profileUnit);
@@ -794,7 +766,8 @@ export default function WorkoutsTabScreen() {
       setIsSavingPreferences(true);
       try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch { }
 
-      const finalInjuries = tempSelectedInjuries.length === 0 ? ['None'] : tempSelectedInjuries;
+      const normalizedInjuries = parseAndNormalizeInjuries(tempSelectedInjuries);
+      const finalInjuries = normalizedInjuries.length > 0 ? normalizedInjuries : ['None'];
 
       const payload = {
         gender: userProfileData?.gender,
@@ -844,7 +817,7 @@ export default function WorkoutsTabScreen() {
       if (!finalInjuries.includes('None')) {
         Alert.alert(
           "Routines Adapted",
-          `Your workouts for today and remaining days have been automatically adapted to avoid ${finalInjuries.join(', ')} strain. Any exercises already completed today have been preserved.`
+          `Your workouts for today and remaining days have been automatically adapted to avoid ${formatInjuriesText(finalInjuries)} strain. Any exercises already completed today have been preserved.`
         );
       }
     } catch (error: any) {
@@ -1616,7 +1589,7 @@ export default function WorkoutsTabScreen() {
               >
                 <Ionicons name="shield-checkmark" size={13} color="#FBBF24" style={{ marginRight: 5 }} />
                 <Text style={{ includeFontPadding: false }} className="text-amber-300 text-[11px] font-extrabold">
-                  {userInjuries.length} Joint {userInjuries.length === 1 ? 'Protection' : 'Protections'}
+                  {getJointProtectionBadge(userInjuries).label}
                 </Text>
                 <Ionicons name="pencil" size={11} color="#FDE68A" style={{ marginLeft: 5 }} />
               </TouchableOpacity>
@@ -1950,7 +1923,7 @@ export default function WorkoutsTabScreen() {
                           Joint Protection Active
                         </Text>
                         <Text className="text-amber-700 text-[11px] font-medium mt-0.5" numberOfLines={1}>
-                          Adapted to avoid {userInjuries.join(', ')} strain
+                          Adapted to avoid {formatInjuriesText(userInjuries)} strain
                         </Text>
                       </View>
                     </View>
@@ -2548,7 +2521,7 @@ export default function WorkoutsTabScreen() {
                         <Text className="text-slate-900 font-extrabold text-sm">Injuries & Joint Care</Text>
                         <Text className="text-slate-500 font-medium text-xs mt-0.5" numberOfLines={1}>
                           {userInjuries.length > 0 && !userInjuries.includes('None')
-                            ? userInjuries.join(', ')
+                            ? formatInjuriesText(userInjuries)
                             : 'No active injuries · Tap to adjust'}
                         </Text>
                       </View>

@@ -1,4 +1,5 @@
 import { resolveExerciseWeight } from '../services/exerciseWeight';
+import { normalizeInjury, formatInjuriesText } from './injuryUtils';
 
 export type MuscleGroup =
   | 'chest'
@@ -400,11 +401,12 @@ export function isExerciseCompatibleWithEquipment(
 }
 
 function isInjuryContraindicated(exerciseName: string, activeInjuries: string[]): boolean {
-  if (activeInjuries.length === 0) return false;
+  if (!activeInjuries || activeInjuries.length === 0) return false;
   const contra = getExerciseContraindications(exerciseName);
-  return activeInjuries.some((inj) =>
-    contra.some((tag) => tag === inj || (inj.includes('back') && tag === 'lower back') || tag.includes(inj))
-  );
+  return activeInjuries.some((inj) => {
+    const norm = (normalizeInjury(inj) || inj).trim().toLowerCase();
+    return contra.some((tag) => tag === norm || (norm.includes('back') && tag === 'lower back') || tag.includes(norm));
+  });
 }
 
 function getEquipmentGroup(equipment: string, name: string): string {
@@ -575,8 +577,8 @@ export function selectClientSwapAlternatives(params: {
     .filter((d) => d && d !== 'none');
 
   const activeInjuriesList = (activeInjuries || [])
-    .map((i) => i.trim().toLowerCase())
-    .filter((i) => i && i !== 'none');
+    .map((i) => normalizeInjury(i) || i.trim())
+    .filter((i) => i && i.toLowerCase() !== 'none');
 
   const currentClean = (currentExercise.name || '').trim().toLowerCase();
   const existingNames = new Set(
@@ -669,7 +671,7 @@ export function selectClientSwapAlternatives(params: {
       targetWeight: candidate.targetWeight || resolveExerciseWeight(candidate.name),
       reason:
         activeInjuriesList.length > 0
-          ? `Joint-safe for ${activeInjuriesList.join(', ')}`
+          ? `Joint-safe for ${formatInjuriesText(activeInjuriesList)}`
           : `Matches ${candidate.equipment}`,
       profileFit,
       score,

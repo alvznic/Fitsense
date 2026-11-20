@@ -23,6 +23,7 @@ import { getLatestScan, ScanResult } from '../../../services/bodyScanner';
 import { clearWorkoutRemindersOnLogout } from '../../../services/workoutReminders';
 import WorkoutReminderCard from '../../../components/customers/WorkoutReminderCard';
 import { LegalModal, LegalTab } from '../../../components/ui/LegalModal';
+import { parseAndNormalizeInjuries, formatInjuriesText } from '../../../utils/injuryUtils';
 
 const AVATAR_STORAGE_KEY = '@fitsense_custom_avatar_uri';
 const LOCAL_GYM_SAMPLE = require('../../../../assets/images/workout-hero.jpg');
@@ -252,27 +253,10 @@ export default function ProfileScreen() {
     ? rawDays
     : ['Saturday', 'Sunday', 'Thursday'];
 
-  const parseInjuries = (raw: any): string[] => {
-    if (Array.isArray(raw)) return raw;
-    if (typeof raw === 'string') {
-      const trimmed = raw.trim();
-      if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
-        return trimmed.slice(1, -1).split(',').map((s) => s.trim().replace(/^"|"$/g, ''));
-      }
-      if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
-        try { return JSON.parse(trimmed); } catch { }
-      }
-      if (trimmed.includes(',')) {
-        return trimmed.split(',').map((s) => s.trim());
-      }
-      return [trimmed];
-    }
-    return [];
-  };
-
-  const rawInjuries = parseInjuries(profile?.injuries || profile?.injuryProtections);
-  const activeInjuries = rawInjuries.filter((i) => i && typeof i === 'string' && i.trim().toLowerCase() !== 'none');
-  const displayInjuries = activeInjuries.length > 0 ? activeInjuries.join(', ') : 'NONE';
+  const activeInjuries = parseAndNormalizeInjuries(profile?.injuries || profile?.injuryProtections);
+  const displayInjuries = activeInjuries.length > 0 && !activeInjuries.includes('None')
+    ? formatInjuriesText(activeInjuries)
+    : 'NONE';
 
   // Profile data from backend or fallback
   const athlete = {

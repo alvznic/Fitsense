@@ -267,7 +267,19 @@ export class GeneratePlanUseCase {
               todayStartedExercises.map((e) => e.name.trim().toLowerCase())
             );
             const activeInjuriesList = (customer.injuries || [])
-              .map((inj: string) => inj.trim().toLowerCase())
+              .map((inj: string) => {
+                const clean = (inj || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+                if (clean.includes('knee') || clean === 'kness' || clean === 'knes') return 'knees';
+                if (clean.includes('elbow') || clean === 'elbo') return 'elbows';
+                if (clean.includes('shoulder') || clean.includes('sholder')) return 'shoulders';
+                if (clean.includes('wrist') || clean.includes('wirst')) return 'wrists';
+                if (clean.includes('lowerback') || (clean.includes('back') && !clean.includes('pull') && !clean.includes('lat'))) return 'lower back';
+                if (clean.includes('neck') || clean.includes('cervical')) return 'neck';
+                if (clean.includes('hip')) return 'hips';
+                if (clean.includes('ankle') || clean.includes('ankel')) return 'ankles';
+                if (clean.includes('chest')) return 'chest';
+                return clean;
+              })
               .filter((inj: string) => inj && inj !== 'none');
             const userEquipments = customer.equipment || [];
 

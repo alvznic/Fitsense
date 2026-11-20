@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { api } from '../../../services/api';
+import { parseAndNormalizeInjuries, normalizeInjury } from '../../../utils/injuryUtils';
 
 const DAYS_OF_WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const DAY_ISO_MAP: Record<string, number> = {
@@ -164,26 +165,7 @@ export default function EditProfileScreen() {
         durationStr = data.workoutDuration;
       }
 
-      const parseInjuries = (raw: any): string[] => {
-        if (Array.isArray(raw)) return raw;
-        if (typeof raw === 'string') {
-          const trimmed = raw.trim();
-          if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
-            return trimmed.slice(1, -1).split(',').map((s) => s.trim().replace(/^"|"$/g, ''));
-          }
-          if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
-            try { return JSON.parse(trimmed); } catch { }
-          }
-          if (trimmed.includes(',')) {
-            return trimmed.split(',').map((s) => s.trim());
-          }
-          return [trimmed];
-        }
-        return [];
-      };
-
-      const parsedInjuries = parseInjuries(data.injuries || data.injuryProtections);
-      const cleanInjuries = parsedInjuries.length > 0 ? parsedInjuries : ['None'];
+      const cleanInjuries = parseAndNormalizeInjuries(data.injuries || data.injuryProtections);
 
       setFormData({
         goal: data.primaryGoal || data.goal || 'I wanna build muscle',
@@ -885,9 +867,12 @@ export default function EditProfileScreen() {
                     if (inj === 'None') {
                       setFormData({ ...formData, injuries: ['None'] });
                     } else {
-                      const current = (formData.injuries || []).filter((i: string) => i !== 'None');
-                      if (current.includes(inj)) {
-                        const updated = current.filter((i: string) => i !== inj);
+                      const current = (formData.injuries || [])
+                        .filter((i: string) => i && i !== 'None')
+                        .map((i: string) => normalizeInjury(i) || i);
+                      const exists = current.some((savedInj: string) => savedInj.toLowerCase() === inj.toLowerCase());
+                      if (exists) {
+                        const updated = current.filter((i: string) => i.toLowerCase() !== inj.toLowerCase());
                         setFormData({ ...formData, injuries: updated.length === 0 ? ['None'] : updated });
                       } else {
                         setFormData({ ...formData, injuries: [...current, inj] });
