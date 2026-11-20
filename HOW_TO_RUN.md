@@ -2,6 +2,9 @@
 
 This guide will walk you through starting the backend AI Engine, the NestJS Backend, and the Expo Frontend mobile application.
 
+> [!TIP]
+> Looking to compile or rebuild the mobile APK (Dev or Production)? See the [APK Rebuilding Guide](file:///d:/FITSENSE/HOW_TO_BUILD_APK.md).
+
 ---
 
 ## 🚨 How to Restart Everything After a Reboot / Going Offline
