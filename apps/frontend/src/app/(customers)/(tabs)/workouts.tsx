@@ -108,6 +108,27 @@ function getDayTiming(dayKey: string, todayIso = getTodayIsoWeekday()) {
   };
 }
 
+function parseInjuries(raw: any): string[] {
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+      return trimmed.slice(1, -1).split(',').map((s) => s.trim().replace(/^"|"$/g, ''));
+    }
+    if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) return parsed;
+      } catch { }
+    }
+    if (trimmed.includes(',')) {
+      return trimmed.split(',').map((s) => s.trim()).filter(Boolean);
+    }
+    return [trimmed];
+  }
+  return [];
+}
+
 export default function WorkoutsTabScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -463,8 +484,10 @@ export default function WorkoutsTabScreen() {
         if (profileDays.length > 0) {
           setAvailableDays(profileDays);
         }
-        if (Array.isArray(profileRes.data?.injuries) && profileRes.data.injuries.length > 0) {
-          setUserInjuries(profileRes.data.injuries);
+        const parsedInjuries = parseInjuries(profileRes.data?.injuries || profileRes.data?.injuryProtections);
+        const activeInjuries = parsedInjuries.filter((i: string) => i && typeof i === 'string' && i.trim().toLowerCase() !== 'none');
+        if (activeInjuries.length > 0) {
+          setUserInjuries(activeInjuries);
         } else {
           setUserInjuries(['None']);
         }

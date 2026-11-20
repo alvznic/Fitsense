@@ -348,18 +348,41 @@ class BodyPostureScanner:
         swr = round(shoulder_width_norm / max(0.01, waist_width_norm), 2)
         whr = round(waist_width_norm / max(0.01, hip_width_norm), 2)
 
-        # Somatotype classification
-        meso_score = min(7.0, max(1.0, (swr - 1.0) * 8.0))
-        endo_score = min(7.0, max(1.0, (whr - 0.75) * 10.0))
-        ecto_score = max(1.0, 8.0 - (meso_score * 0.6 + endo_score * 0.6))
+        # Somatotype classification using anthropometric Heath-Carter & BMI calibration
+        height_m = max(0.5, height_cm_val / 100.0)
+        bmi = weight_kg_val / (height_m * height_m)
+        hwr = height_cm_val / (max(1.0, weight_kg_val) ** (1.0 / 3.0))
+
+        # Heath-Carter Ectomorphy based on Ponderal Index (Height-Weight Ratio)
+        if hwr >= 40.75:
+            ecto_score = 0.732 * hwr - 28.58
+        elif hwr >= 38.25:
+            ecto_score = 0.463 * hwr - 17.63
+        else:
+            ecto_score = 0.5
+        ecto_score = min(7.0, max(1.0, round(ecto_score, 1)))
+
+        # Endomorphy based on BMI
+        if bmi < 18.5:
+            endo_score = 1.0 + max(0.0, (bmi - 14.0) * 0.2)
+        elif bmi < 25.0:
+            endo_score = 2.0 + (bmi - 18.5) * 0.35
+        elif bmi < 30.0:
+            endo_score = 4.2 + (bmi - 25.0) * 0.45
+        else:
+            endo_score = min(7.0, 6.0 + (bmi - 30.0) * 0.2)
+        endo_score = min(7.0, max(1.0, round(endo_score, 1)))
+
+        # Mesomorphy based on athletic V-Taper (swr) and frame
+        meso_score = min(7.0, max(1.0, round(3.5 + (swr - 1.2) * 4.0, 1)))
 
         somatotype_name = "Balanced Athletic"
-        if meso_score >= max(ecto_score, endo_score):
-            somatotype_name = "Mesomorph (Athletic / V-Taper)"
-        elif ecto_score >= max(meso_score, endo_score):
+        if ecto_score >= max(meso_score, endo_score) or bmi < 19.5 or hwr >= 41.5:
             somatotype_name = "Ectomorph (Lean / Fast Metabolism)"
-        else:
+        elif endo_score >= max(meso_score, ecto_score) and bmi >= 26.5:
             somatotype_name = "Endomorph (Solid / Strength-Oriented)"
+        else:
+            somatotype_name = "Mesomorph (Athletic / V-Taper)"
 
         # ─── 4. LEAN MUSCLE MASS ESTIMATE (US Navy Formula) ──────────────────────
         waist_width_cm = waist_width_norm * norm_to_cm

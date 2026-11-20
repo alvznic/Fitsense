@@ -9,7 +9,18 @@ import { OnboardingProgressBar } from '../../components/OnboardingProgressBar';
 export default function InjuriesScreen() {
   const router = useRouter();
   const { data, updateData } = useOnboarding();
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selected, setSelected] = useState<string[]>(() => {
+    if (Array.isArray(data?.injuries) && data.injuries.length > 0) {
+      return data.injuries;
+    }
+    return [];
+  });
+
+  React.useEffect(() => {
+    if (Array.isArray(data?.injuries) && data.injuries.length > 0 && selected.length === 0) {
+      setSelected(data.injuries);
+    }
+  }, [data?.injuries]);
 
   const injuriesOptions = [
     'None', 'Lower Back', 'Knees', 'Shoulders', 'Wrists', 'Ankles', 'Neck', 'Chests', 'Elbows', 'Obliques', 'Abs', 'Hips'
@@ -21,19 +32,15 @@ export default function InjuriesScreen() {
       return;
     }
 
-    let newSelected = selected.includes('None') ? [] : [...selected];
-
-    if (newSelected.includes(injury)) {
-      newSelected = newSelected.filter((i) => i !== injury);
+    const current = selected.filter((i) => i !== 'None');
+    let next: string[];
+    if (current.includes(injury)) {
+      next = current.filter((i) => i !== injury);
     } else {
-      newSelected.push(injury);
+      next = [...current, injury];
     }
 
-    if (newSelected.length === 0) {
-      setSelected(['None']);
-    } else {
-      setSelected(newSelected);
-    }
+    setSelected(next.length === 0 ? ['None'] : next);
   };
 
   const handleNext = () => {
@@ -69,7 +76,7 @@ export default function InjuriesScreen() {
         <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
           <View className="flex-row flex-wrap justify-between">
             {injuriesOptions.map((injury) => {
-              const isSelected = selected.includes(injury) || (injury === 'None' && selected.length === 0);
+              const isSelected = selected.includes(injury) || (injury === 'None' && (selected.length === 0 || selected.includes('None')));
               return (
                 <TouchableOpacity
                   key={injury}

@@ -164,6 +164,27 @@ export default function EditProfileScreen() {
         durationStr = data.workoutDuration;
       }
 
+      const parseInjuries = (raw: any): string[] => {
+        if (Array.isArray(raw)) return raw;
+        if (typeof raw === 'string') {
+          const trimmed = raw.trim();
+          if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+            return trimmed.slice(1, -1).split(',').map((s) => s.trim().replace(/^"|"$/g, ''));
+          }
+          if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+            try { return JSON.parse(trimmed); } catch {}
+          }
+          if (trimmed.includes(',')) {
+            return trimmed.split(',').map((s) => s.trim());
+          }
+          return [trimmed];
+        }
+        return [];
+      };
+
+      const parsedInjuries = parseInjuries(data.injuries || data.injuryProtections);
+      const cleanInjuries = parsedInjuries.length > 0 ? parsedInjuries : ['None'];
+
       setFormData({
         goal: data.primaryGoal || data.goal || 'I wanna build muscle',
         fitnessLevel: data.fitnessLevel || 3,
@@ -171,7 +192,7 @@ export default function EditProfileScreen() {
         height: data.height?.toString() || data.heightCm?.toString() || '142',
         availableDays: data.availableDays || data.trainingDays || ['Saturday', 'Sunday', 'Thursday'],
         equipment: cleanEquipment.length > 0 ? cleanEquipment : ['Bodyweight only'],
-        injuries: data.injuries || data.injuryProtections || ['None'],
+        injuries: cleanInjuries,
         workoutDuration: durationStr,
         targetAreas: data.targetAreas?.length > 0 ? data.targetAreas : ['Upper Body'],
         environment: data.environment || 'Outdoors',
@@ -849,7 +870,9 @@ export default function EditProfileScreen() {
 
           <View className="flex-row flex-wrap">
             {COMMON_INJURIES.map((inj) => {
-              const isSelected = (formData.injuries || []).includes(inj);
+              const isSelected = (formData.injuries || []).some(
+                (savedInj: string) => savedInj && savedInj.trim().toLowerCase() === inj.trim().toLowerCase()
+              );
               return (
                 <TouchableOpacity
                   key={inj}
