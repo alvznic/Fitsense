@@ -42,7 +42,7 @@ export default function ProfileScreen() {
   const [legalModalTab, setLegalModalTab] = useState<LegalTab>('terms');
 
   const openLegalModal = (tab: LegalTab) => {
-    Haptics.selectionAsync().catch(() => {});
+    Haptics.selectionAsync().catch(() => { });
     setLegalModalTab(tab);
     setLegalModalVisible(true);
   };
@@ -52,7 +52,7 @@ export default function ProfileScreen() {
       .then((saved) => {
         if (saved) setCustomAvatarUri(saved);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   // Dynamic real-time subscription update listener
@@ -80,7 +80,7 @@ export default function ProfileScreen() {
       if (refresh) {
         setIsRefreshing(true);
         // Automatically sync latest PayMongo transactions on refresh
-        await api.post('/subscription/paymongo/sync', {}).catch(() => {});
+        await api.post('/subscription/paymongo/sync', {}).catch(() => { });
       } else {
         setIsLoading(true);
       }
@@ -109,8 +109,8 @@ export default function ProfileScreen() {
   const handleLogout = async () => {
     Alert.alert("Log Out", "Are you sure you want to log out?", [
       { text: "Cancel", style: "cancel" },
-      { 
-        text: "Log Out", 
+      {
+        text: "Log Out",
         style: "destructive",
         onPress: async () => {
           await clearWorkoutRemindersOnLogout();
@@ -171,7 +171,7 @@ export default function ProfileScreen() {
         await AsyncStorage.setItem(AVATAR_STORAGE_KEY, uri);
         try {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        } catch {}
+        } catch { }
       }
     } catch (err) {
       console.error('Error taking photo:', err);
@@ -203,7 +203,7 @@ export default function ProfileScreen() {
         await AsyncStorage.setItem(AVATAR_STORAGE_KEY, uri);
         try {
           Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        } catch {}
+        } catch { }
       }
     } catch (err) {
       console.error('Error picking image:', err);
@@ -217,7 +217,7 @@ export default function ProfileScreen() {
       setCustomAvatarUri(null);
       try {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-      } catch {}
+      } catch { }
     } catch (err) {
       console.error('Error resetting avatar:', err);
     }
@@ -226,7 +226,7 @@ export default function ProfileScreen() {
   const handleAvatarPress = () => {
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    } catch {}
+    } catch { }
 
     Alert.alert(
       'Athlete Profile Photo',
@@ -266,8 +266,8 @@ export default function ProfileScreen() {
     duration: profile?.workoutDuration || (profile?.sessionDuration ? `< ${profile.sessionDuration} mins` : '< 20 mins'),
     environment: profile?.environment || 'OUTDOORS',
     trainingDays: trainingDaysList,
-    muscleAreas: Array.isArray(profile?.targetAreas) && profile.targetAreas.length > 0 
-      ? profile.targetAreas.join(' · ') 
+    muscleAreas: Array.isArray(profile?.targetAreas) && profile.targetAreas.length > 0
+      ? profile.targetAreas.join(' · ')
       : (profile?.targetMuscle || 'UPPER BODY'),
     equipment: Array.isArray(profile?.equipment) && profile.equipment.length > 0
       ? profile.equipment.join(', ')
@@ -307,7 +307,7 @@ export default function ProfileScreen() {
             year: 'numeric',
           });
         }
-      } catch {}
+      } catch { }
     }
 
     if (rawTier === 'YEARLY') {
@@ -439,9 +439,9 @@ export default function ProfileScreen() {
 
         <View className="flex-row items-center space-x-2">
           {/* Edit Button */}
-          <TouchableOpacity 
+          <TouchableOpacity
             activeOpacity={0.8}
-            onPress={() => router.push('/profile/edit')} 
+            onPress={() => router.push('/profile/edit')}
             className="bg-white border border-slate-200 px-3.5 py-1.5 rounded-full flex-row items-center shadow-xs mr-2"
           >
             <Ionicons name="pencil" size={13} color="#0F172A" style={{ marginRight: 4 }} />
@@ -449,9 +449,9 @@ export default function ProfileScreen() {
           </TouchableOpacity>
 
           {/* Logout Button */}
-          <TouchableOpacity 
+          <TouchableOpacity
             activeOpacity={0.8}
-            onPress={handleLogout} 
+            onPress={handleLogout}
             className="w-9 h-9 rounded-full bg-[#FFF1F2] border border-[#FECDD3] items-center justify-center"
           >
             <Ionicons name="log-out-outline" size={18} color="#E61E4D" />
@@ -459,8 +459,8 @@ export default function ProfileScreen() {
         </View>
       </View>
 
-      <ScrollView 
-        className="flex-1 px-6" 
+      <ScrollView
+        className="flex-1 px-6"
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 120 }}
         refreshControl={
@@ -818,8 +818,8 @@ export default function ProfileScreen() {
               {plan.tier === 'YEARLY'
                 ? 'Manage / Change Subscription'
                 : plan.tier === 'MONTHLY'
-                ? 'Upgrade to Yearly (Save 33%)'
-                : 'Upgrade to FitSense Pro'}
+                  ? 'Upgrade to Yearly (Save 33%)'
+                  : 'Upgrade to FitSense Pro'}
             </Text>
             <Ionicons name="chevron-forward" size={14} color="#FFFFFF" style={{ marginLeft: 6 }} />
           </TouchableOpacity>

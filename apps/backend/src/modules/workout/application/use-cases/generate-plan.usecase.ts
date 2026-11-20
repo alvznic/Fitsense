@@ -27,7 +27,7 @@ export class GeneratePlanUseCase {
   constructor(
     private readonly prisma: PrismaService,
     private readonly aiService: AiGeneratorService,
-  ) {}
+  ) { }
 
   async execute(userId: number, options?: GeneratePlanOptions): Promise<any> {
     const forceRegenerate = Boolean(options?.forceRegenerate);
@@ -139,7 +139,7 @@ export class GeneratePlanUseCase {
     for (const plan of existingPlans) {
       const planDay = (plan.day || '').trim().toLowerCase();
       const planDayIdx = DAY_ORDER[planDay] ?? 8;
-      
+
       const isPastDay = planDayIdx < todayIndex;
       const isToday = planDay === todayNorm;
 

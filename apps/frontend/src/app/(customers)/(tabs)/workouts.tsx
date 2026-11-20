@@ -346,8 +346,8 @@ export default function WorkoutsTabScreen() {
     if (!isDetailModalVisible) return;
     const interval = setInterval(() => {
       Promise.all([
-        fetchReferenceVideos().catch(() => {}),
-        fetchExerciseImages().catch(() => {}),
+        fetchReferenceVideos().catch(() => { }),
+        fetchExerciseImages().catch(() => { }),
       ]).then(() => {
         if (selectedDetailExercise) {
           const id = selectedDetailExercise.name || selectedDetailExercise.id;
@@ -445,8 +445,8 @@ export default function WorkoutsTabScreen() {
             for (let i = 0; i < doneCount; i++) {
               syncedSets[`${ex.id}-${i}`] = true;
               if (ex.name) syncedSets[`${ex.name}-${i}`] = true;
-              markSetCompleted(`${ex.id}-${i}`).catch(() => {});
-              if (ex.name) markSetCompleted(`${ex.name}-${i}`).catch(() => {});
+              markSetCompleted(`${ex.id}-${i}`).catch(() => { });
+              if (ex.name) markSetCompleted(`${ex.name}-${i}`).catch(() => { });
             }
           }
         }
@@ -930,7 +930,7 @@ export default function WorkoutsTabScreen() {
   const handleSetCheckboxPress = (exercise: any, sIdx: number, isDone: boolean) => {
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    } catch {}
+    } catch { }
 
     if (isDone) {
       Alert.alert(
@@ -1839,10 +1839,10 @@ export default function WorkoutsTabScreen() {
                   </View>
 
                   <View className={`px-2.5 py-1 rounded-full flex-row items-center ${dayRoutineSummary.completedExercisesCount === exercises.length && exercises.length > 0
-                      ? 'bg-emerald-50 border border-emerald-200'
-                      : dayRoutineSummary.completedExercisesCount > 0
-                        ? 'bg-amber-50 border border-amber-200'
-                        : 'bg-slate-100'
+                    ? 'bg-emerald-50 border border-emerald-200'
+                    : dayRoutineSummary.completedExercisesCount > 0
+                      ? 'bg-amber-50 border border-amber-200'
+                      : 'bg-slate-100'
                     }`}>
                     <Ionicons
                       name={dayRoutineSummary.completedExercisesCount === exercises.length && exercises.length > 0 ? "checkmark-circle" : "layers-outline"}
@@ -1857,10 +1857,10 @@ export default function WorkoutsTabScreen() {
                       style={{ marginRight: 3.5 }}
                     />
                     <Text className={`text-[10px] font-extrabold ${dayRoutineSummary.completedExercisesCount === exercises.length && exercises.length > 0
-                        ? 'text-emerald-700'
-                        : dayRoutineSummary.completedExercisesCount > 0
-                          ? 'text-amber-800'
-                          : 'text-slate-600'
+                      ? 'text-emerald-700'
+                      : dayRoutineSummary.completedExercisesCount > 0
+                        ? 'text-amber-800'
+                        : 'text-slate-600'
                       }`}>
                       {dayRoutineSummary.completedExercisesCount}/{exercises.length} Exercises Done
                     </Text>
@@ -1932,10 +1932,10 @@ export default function WorkoutsTabScreen() {
 
                   {/* Sets Completed / Total Sets (e.g. 1/18 Sets) */}
                   <View className={`px-2.5 py-1 rounded-lg border flex-row items-center ${dayRoutineSummary.completedSetsCount === dayRoutineSummary.totalSets && dayRoutineSummary.totalSets > 0
-                      ? 'bg-emerald-50 border-emerald-200'
-                      : dayRoutineSummary.completedSetsCount > 0
-                        ? 'bg-amber-50 border-amber-200'
-                        : 'bg-slate-50 border-slate-200/60'
+                    ? 'bg-emerald-50 border-emerald-200'
+                    : dayRoutineSummary.completedSetsCount > 0
+                      ? 'bg-amber-50 border-amber-200'
+                      : 'bg-slate-50 border-slate-200/60'
                     }`}>
                     <Ionicons
                       name={dayRoutineSummary.completedSetsCount === dayRoutineSummary.totalSets && dayRoutineSummary.totalSets > 0 ? "checkmark-circle" : "barbell-outline"}
@@ -1950,10 +1950,10 @@ export default function WorkoutsTabScreen() {
                       style={{ marginRight: 4 }}
                     />
                     <Text className={`text-[11px] font-extrabold ${dayRoutineSummary.completedSetsCount === dayRoutineSummary.totalSets && dayRoutineSummary.totalSets > 0
-                        ? 'text-emerald-700'
-                        : dayRoutineSummary.completedSetsCount > 0
-                          ? 'text-amber-800'
-                          : 'text-slate-700'
+                      ? 'text-emerald-700'
+                      : dayRoutineSummary.completedSetsCount > 0
+                        ? 'text-amber-800'
+                        : 'text-slate-700'
                       }`}>
                       {dayRoutineSummary.completedSetsCount}/{dayRoutineSummary.totalSets} Sets
                     </Text>
@@ -2061,10 +2061,10 @@ export default function WorkoutsTabScreen() {
                           {/* Completion or Step Order Badge */}
                           <View
                             className={`absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full items-center justify-center border-2 border-white ${isExerciseFinished
-                                ? 'bg-emerald-500'
-                                : index === 0
-                                  ? 'bg-[#E61E4D]'
-                                  : 'bg-slate-900'
+                              ? 'bg-emerald-500'
+                              : index === 0
+                                ? 'bg-[#E61E4D]'
+                                : 'bg-slate-900'
                               }`}
                           >
                             {isExerciseFinished ? (
@@ -2164,10 +2164,10 @@ export default function WorkoutsTabScreen() {
                           SET PROGRESS
                         </Text>
                         <Text className={`font-extrabold text-[11px] ${isExerciseFinished
-                            ? 'text-emerald-600'
-                            : numCompleted > 0
-                              ? 'text-amber-600'
-                              : 'text-slate-400'
+                          ? 'text-emerald-600'
+                          : numCompleted > 0
+                            ? 'text-amber-600'
+                            : 'text-slate-400'
                           }`}>
                           {isExerciseFinished
                             ? 'All Sets Completed ✓'
@@ -2186,8 +2186,8 @@ export default function WorkoutsTabScreen() {
                             >
                               <View
                                 className={`h-2.5 rounded-full ${isDone
-                                    ? 'bg-emerald-500'
-                                    : 'bg-slate-200'
+                                  ? 'bg-emerald-500'
+                                  : 'bg-slate-200'
                                   }`}
                               />
                             </View>
@@ -2288,8 +2288,8 @@ export default function WorkoutsTabScreen() {
                               >
                                 <View
                                   className={`w-6 h-6 rounded-full items-center justify-center border ${isDone
-                                      ? 'bg-emerald-500 border-emerald-500'
-                                      : 'border-slate-300 bg-white'
+                                    ? 'bg-emerald-500 border-emerald-500'
+                                    : 'border-slate-300 bg-white'
                                     }`}
                                 >
                                   {isDone && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
@@ -2310,8 +2310,8 @@ export default function WorkoutsTabScreen() {
                         onPress={() => openSwapModal(exercise)}
                         hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                         className={`flex-1 py-2.5 px-3 rounded-xl flex-row items-center justify-center shadow-2xs border ${isSelectedDayLocked
-                            ? 'bg-slate-100 border-slate-200'
-                            : 'bg-amber-50 border-amber-200/90'
+                          ? 'bg-slate-100 border-slate-200'
+                          : 'bg-amber-50 border-amber-200/90'
                           }`}
                       >
                         <Ionicons
@@ -2349,10 +2349,10 @@ export default function WorkoutsTabScreen() {
                         launchTrackerForExercise(exercise, isExerciseFinished ? 0 : activeSetIndex);
                       }}
                       className={`w-full mt-2 py-3.5 px-4 rounded-xl flex-row items-center justify-center shadow-xs ${!canTrackSelectedDay
-                          ? 'bg-slate-100 border border-slate-200'
-                          : isExerciseFinished
-                            ? 'bg-emerald-50 border border-emerald-200'
-                            : 'bg-[#E61E4D]'
+                        ? 'bg-slate-100 border border-slate-200'
+                        : isExerciseFinished
+                          ? 'bg-emerald-50 border border-emerald-200'
+                          : 'bg-[#E61E4D]'
                         }`}
                     >
                       <Ionicons
@@ -2369,10 +2369,10 @@ export default function WorkoutsTabScreen() {
                         key={canTrackSelectedDay ? `track-${activeSetIndex}-${isExerciseFinished}` : `locked-${selectedDayKey}`}
                         style={{ flexShrink: 1 }}
                         className={`font-extrabold text-xs text-center ${!canTrackSelectedDay
-                            ? 'text-slate-700'
-                            : isExerciseFinished
-                              ? 'text-emerald-800'
-                              : 'text-white'
+                          ? 'text-slate-700'
+                          : isExerciseFinished
+                            ? 'text-emerald-800'
+                            : 'text-white'
                           }`}
                       >
                         {!canTrackSelectedDay
@@ -2612,23 +2612,23 @@ export default function WorkoutsTabScreen() {
                           activeOpacity={isLocked ? 0.9 : 0.8}
                           onPress={handlePressDay}
                           className={`flex-row items-center justify-between p-3.5 rounded-2xl border ${isLocked
-                              ? isSelected
-                                ? 'bg-slate-100/90 border-slate-200'
-                                : 'bg-slate-50 border-slate-200/60 opacity-60'
-                              : isSelected
-                                ? 'bg-rose-50/80 border-[#E61E4D]'
-                                : 'bg-slate-50 border-slate-200/80'
+                            ? isSelected
+                              ? 'bg-slate-100/90 border-slate-200'
+                              : 'bg-slate-50 border-slate-200/60 opacity-60'
+                            : isSelected
+                              ? 'bg-rose-50/80 border-[#E61E4D]'
+                              : 'bg-slate-50 border-slate-200/80'
                             }`}
                         >
                           <View className="flex-row items-center flex-1 mr-2">
                             <View
                               className={`w-6 h-6 rounded-full items-center justify-center mr-3 border ${isLocked
-                                  ? isSelected
-                                    ? 'bg-slate-400 border-slate-400'
-                                    : 'bg-slate-200 border-slate-300'
-                                  : isSelected
-                                    ? 'bg-[#E61E4D] border-[#E61E4D]'
-                                    : 'bg-white border-slate-300'
+                                ? isSelected
+                                  ? 'bg-slate-400 border-slate-400'
+                                  : 'bg-slate-200 border-slate-300'
+                                : isSelected
+                                  ? 'bg-[#E61E4D] border-[#E61E4D]'
+                                  : 'bg-white border-slate-300'
                                 }`}
                             >
                               {isLocked ? (
@@ -2640,10 +2640,10 @@ export default function WorkoutsTabScreen() {
 
                             <View className="flex-1">
                               <Text className={`font-extrabold text-sm ${isLocked
-                                  ? 'text-slate-600'
-                                  : isSelected
-                                    ? 'text-slate-900'
-                                    : 'text-slate-600'
+                                ? 'text-slate-600'
+                                : isSelected
+                                  ? 'text-slate-900'
+                                  : 'text-slate-600'
                                 }`}>
                                 {item.label}
                               </Text>
@@ -2656,21 +2656,21 @@ export default function WorkoutsTabScreen() {
                           </View>
 
                           <View className={`px-2.5 py-0.5 rounded-full flex-row items-center ${isLocked
-                              ? isSelected
-                                ? 'bg-slate-200/70'
-                                : 'bg-slate-200/40'
-                              : isSelected
-                                ? 'bg-[#FFF1F2]'
-                                : 'bg-slate-200/60'
+                            ? isSelected
+                              ? 'bg-slate-200/70'
+                              : 'bg-slate-200/40'
+                            : isSelected
+                              ? 'bg-[#FFF1F2]'
+                              : 'bg-slate-200/60'
                             }`}>
                             {isLocked && (
                               <Ionicons name="lock-closed" size={9} color="#64748B" style={{ marginRight: 3 }} />
                             )}
                             <Text className={`font-black text-[10px] uppercase tracking-wider ${isLocked
-                                ? 'text-slate-500'
-                                : isSelected
-                                  ? 'text-[#E61E4D]'
-                                  : 'text-slate-500'
+                              ? 'text-slate-500'
+                              : isSelected
+                                ? 'text-[#E61E4D]'
+                                : 'text-slate-500'
                               }`}>
                               {isLocked
                                 ? (isSelected ? 'LOCKED' : 'PAST REST')
@@ -2754,8 +2754,8 @@ export default function WorkoutsTabScreen() {
                             }
                           }}
                           className={`p-3.5 rounded-2xl border ${isSelected
-                              ? 'bg-rose-50/80 border-[#E61E4D]'
-                              : 'bg-slate-50 border-slate-200/80'
+                            ? 'bg-rose-50/80 border-[#E61E4D]'
+                            : 'bg-slate-50 border-slate-200/80'
                             }`}
                         >
                           <View className="flex-row items-center justify-between">
@@ -2888,8 +2888,8 @@ export default function WorkoutsTabScreen() {
                         <View
                           key={item.id}
                           className={`p-3.5 rounded-2xl border ${isSelected
-                              ? 'bg-rose-50/70 border-[#E61E4D]'
-                              : 'bg-slate-50 border-slate-200/80'
+                            ? 'bg-rose-50/70 border-[#E61E4D]'
+                            : 'bg-slate-50 border-slate-200/80'
                             }`}
                         >
                           <TouchableOpacity
@@ -3220,8 +3220,8 @@ export default function WorkoutsTabScreen() {
                             <View className="flex-row items-center gap-1.5 mt-1.5 flex-wrap">
                               <View
                                 className={`px-2 py-0.5 rounded-md border ${isSynergy
-                                    ? 'bg-amber-50 border-amber-200'
-                                    : 'bg-emerald-50 border-emerald-200'
+                                  ? 'bg-amber-50 border-amber-200'
+                                  : 'bg-emerald-50 border-emerald-200'
                                   }`}
                               >
                                 <Text

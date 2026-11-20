@@ -135,10 +135,215 @@ describe('GeneratePlanUseCase - Hybrid In-Flight Merge', () => {
     expect(result.some((p: any) => p.id === 50)).toBe(true);
   });
 
+  it('recognizes in-flight progress from client-passed checklist parameters', async () => {
+    const customer = {
+      id: 102,
+      userid: 2,
+      availableDays: [todayName, 'Friday'],
+      injuries: ['None'],
+      equipment: ['Bodyweight only'],
+    };
+    mockPrisma.customers.findFirst.mockResolvedValue(customer);
+
+    const existingTodayPlan = {
+      id: 55,
+      customerId: 102,
+      name: 'Morning Routine',
+      day: todayName,
+      exercises: [
+        { id: 2001, workoutPlanId: 55, name: 'Push-Ups', sets: 3, reps: 10, order: 1 },
+        { id: 2002, workoutPlanId: 55, name: 'Jumping Jacks', sets: 3, reps: 20, order: 2 },
+      ],
+    };
+
+    mockPrisma.workoutPlan.findMany.mockResolvedValue([existingTodayPlan]);
+    // No backend session saved yet, but user passed completedExerciseIds from local checklist
+    mockPrisma.workoutSession.findMany.mockResolvedValue([]);
+
+    mockAiService.generateWorkoutPlan.mockResolvedValue({
+      programName: 'Refreshed Plan',
+      routines: [
+        {
+          name: 'Refreshed Plan',
+          day: todayName,
+          exercises: [{ name: 'High Knees', sets: 3, reps: 20 }],
+        },
+      ],
+    });
+
+    mockPrisma.workoutPlan.findUnique.mockResolvedValue({
+      ...existingTodayPlan,
+      exercises: [
+        { id: 2001, workoutPlanId: 55, name: 'Push-Ups', sets: 3, reps: 10, order: 1 },
+        { id: 3001, workoutPlanId: 55, name: 'High Knees', sets: 3, reps: 20, order: 2 },
+      ],
+    });
+
+    await useCase.execute(2, {
+      forceRegenerate: true,
+      completedExerciseIds: [2001],
+      inProgressExerciseNames: ['Push-Ups'],
+    });
+
+    // Exercise 2001 (Push-Ups) must be protected, only 2002 deleted
+    expect(mockPrisma.workoutExercise.deleteMany).toHaveBeenCalledWith({
+      where: { id: { in: [2002] } },
+    });
+  });
+
+  it('filters out exercises that violate new injuries during replacement', async () => {
+    const customer = {
+      id: 103,
+      userid: 3,
+      availableDays: [todayName, 'Saturday'],
+      injuries: ['Shoulders'],
+      equipment: ['Bodyweight only'],
+    };
+    mockPrisma.customers.findFirst.mockResolvedValue(customer);
+
+    const existingPlan = {
+      id: 58,
+      customerId: 103,
+      name: 'Upper Blast',
+      day: todayName,
+      exercises: [
+        { id: 301, workoutPlanId: 58, name: 'Bodyweight Squats', sets: 3, reps: 10, order: 1 }, // finished
+        { id: 302, workoutPlanId: 58, name: 'Overhead Press', sets: 3, reps: 10, order: 2 }, // unstarted, violates shoulders
+      ],
+    };
+
+    mockPrisma.workoutPlan.findMany.mockResolvedValue([existingPlan]);
+    mockPrisma.workoutSession.findMany.mockResolvedValue([
+      {
+        id: 99,
+        workoutPlanId: 58,
+        completedAt: new Date(),
+        exercises: [{ workoutExerciseId: 301, exerciseName: 'Bodyweight Squats', repsCompleted: 10 }],
+      },
+    ]);
+
+    // Mock contraindications: 'Overhead Press' contraindicates 'shoulders'
+    mockAiService.getExerciseContraindications.mockImplementation((name: string) => {
+      if (name.toLowerCase().includes('overhead')) return ['shoulders'];
+      return [];
+    });
+
+    mockAiService.generateWorkoutPlan.mockResolvedValue({
+      programName: 'Shoulder Safe Program',
+      routines: [
+        {
+          name: 'Safe Routine',
+          day: todayName,
+          exercises: [
+            { name: 'Overhead Press', sets: 3, reps: 10 }, // should be rejected due to shoulders injury
+            { name: 'Plank Hold', sets: 3, reps: null, durationSecs: 45 }, // safe replacement
+          ],
+        },
+      ],
+    });
+
+    mockPrisma.workoutPlan.findUnique.mockResolvedValue({
+      ...existingPlan,
+      exercises: [
+        { id: 301, workoutPlanId: 58, name: 'Bodyweight Squats', sets: 3, reps: 10, order: 1 },
+        { id: 401, workoutPlanId: 58, name: 'Plank Hold', sets: 3, reps: null, durationSecs: 45, order: 2 },
+      ],
+    });
+
+    await useCase.execute(3, { forceRegenerate: true });
+
+    // Assert that 'Plank Hold' was chosen and 'Overhead Press' was NOT created
+    expect(mockPrisma.workoutExercise.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          workoutPlanId: 58,
+          name: 'Plank Hold',
+        }),
+      })
+    );
+    expect(mockPrisma.workoutExercise.create).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          name: 'Overhead Press',
+        }),
+      })
+    );
+  });
+
+  it('assigns correct incremental order for replacement exercises', async () => {
+    const customer = {
+      id: 104,
+      userid: 4,
+      availableDays: [todayName, 'Friday'],
+      injuries: ['None'],
+      equipment: ['Bodyweight only'],
+    };
+    mockPrisma.customers.findFirst.mockResolvedValue(customer);
+
+    const existingPlan = {
+      id: 59,
+      customerId: 104,
+      name: 'Full Body',
+      day: todayName,
+      exercises: [
+        { id: 501, workoutPlanId: 59, name: 'Exercise A', sets: 3, reps: 10, order: 1 },
+        { id: 502, workoutPlanId: 59, name: 'Exercise B', sets: 3, reps: 10, order: 2 },
+        { id: 503, workoutPlanId: 59, name: 'Exercise C', sets: 3, reps: 10, order: 3 },
+      ],
+    };
+
+    mockPrisma.workoutPlan.findMany.mockResolvedValue([existingPlan]);
+    // Exercise A and B started
+    mockPrisma.workoutSession.findMany.mockResolvedValue([
+      {
+        id: 101,
+        workoutPlanId: 59,
+        completedAt: new Date(),
+        exercises: [
+          { workoutExerciseId: 501, exerciseName: 'Exercise A', repsCompleted: 10 },
+          { workoutExerciseId: 502, exerciseName: 'Exercise B', repsCompleted: 10 },
+        ],
+      },
+    ]);
+
+    mockAiService.generateWorkoutPlan.mockResolvedValue({
+      programName: 'Updated Plan',
+      routines: [
+        {
+          name: 'Updated Plan',
+          day: todayName,
+          exercises: [{ name: 'Replacement X', sets: 3, reps: 10 }],
+        },
+      ],
+    });
+
+    mockPrisma.workoutPlan.findUnique.mockResolvedValue({
+      ...existingPlan,
+      exercises: [
+        { id: 501, workoutPlanId: 59, name: 'Exercise A', sets: 3, reps: 10, order: 1 },
+        { id: 502, workoutPlanId: 59, name: 'Exercise B', sets: 3, reps: 10, order: 2 },
+        { id: 601, workoutPlanId: 59, name: 'Replacement X', sets: 3, reps: 10, order: 3 },
+      ],
+    });
+
+    await useCase.execute(4, { forceRegenerate: true });
+
+    // Assert replacement starts at order: maxStartedOrder (2) + 1 = 3
+    expect(mockPrisma.workoutExercise.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          workoutPlanId: 59,
+          name: 'Replacement X',
+          order: 3,
+        }),
+      })
+    );
+  });
+
   it('locks today completely when all exercises are finished', async () => {
     const customer = {
-      id: 101,
-      userid: 1,
+      id: 105,
+      userid: 5,
       availableDays: [todayName, 'Friday'],
       injuries: ['None'],
       equipment: ['Bodyweight only'],
@@ -148,7 +353,7 @@ describe('GeneratePlanUseCase - Hybrid In-Flight Merge', () => {
 
     const existingTodayPlan = {
       id: 60,
-      customerId: 101,
+      customerId: 105,
       name: 'Full Body',
       day: todayName,
       programName: 'Strength Program',
@@ -176,7 +381,7 @@ describe('GeneratePlanUseCase - Hybrid In-Flight Merge', () => {
       routines: [],
     });
 
-    const result = await useCase.execute(1, { forceRegenerate: true });
+    const result = await useCase.execute(5, { forceRegenerate: true });
 
     // Assert plan 60 was locked and untouched
     expect(mockPrisma.workoutExercise.deleteMany).not.toHaveBeenCalled();
@@ -185,8 +390,8 @@ describe('GeneratePlanUseCase - Hybrid In-Flight Merge', () => {
 
   it('recreates today fresh when no exercises have been started', async () => {
     const customer = {
-      id: 101,
-      userid: 1,
+      id: 106,
+      userid: 6,
       availableDays: [todayName],
       injuries: ['None'],
       equipment: ['Bodyweight only'],
@@ -196,7 +401,7 @@ describe('GeneratePlanUseCase - Hybrid In-Flight Merge', () => {
 
     const existingTodayPlan = {
       id: 70,
-      customerId: 101,
+      customerId: 106,
       name: 'Unstarted Routine',
       day: todayName,
       programName: 'Strength Program',
@@ -221,7 +426,7 @@ describe('GeneratePlanUseCase - Hybrid In-Flight Merge', () => {
 
     const createdPlan = {
       id: 71,
-      customerId: 101,
+      customerId: 106,
       name: 'Fresh Routine',
       day: todayName,
       programName: 'Fresh Program',
@@ -229,7 +434,7 @@ describe('GeneratePlanUseCase - Hybrid In-Flight Merge', () => {
     };
     mockPrisma.workoutPlan.create.mockResolvedValue(createdPlan);
 
-    const result = await useCase.execute(1, { forceRegenerate: true });
+    const result = await useCase.execute(6, { forceRegenerate: true });
 
     // Assert old unstarted plan 70 was deleted
     expect(mockPrisma.workoutPlan.deleteMany).toHaveBeenCalledWith({

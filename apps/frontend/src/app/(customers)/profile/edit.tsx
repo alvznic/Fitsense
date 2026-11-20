@@ -310,8 +310,8 @@ export default function EditProfileScreen() {
       const parsedWeight = parseFloat(formData.weight) || 0;
       const parsedHeight = parseFloat(formData.height) || 0;
       const parsedFitness = Number(formData.fitnessLevel) || 1;
-      const daysCount = Array.isArray(formData.availableDays) && formData.availableDays.length > 0 
-        ? formData.availableDays.length 
+      const daysCount = Array.isArray(formData.availableDays) && formData.availableDays.length > 0
+        ? formData.availableDays.length
         : 3;
 
       const payload = {
@@ -358,7 +358,7 @@ export default function EditProfileScreen() {
         "Profile & Routine Updated",
         "Your athlete profile and weekly workout schedule have been updated successfully. Any exercises already completed today have been preserved.",
         [{
-          text: "OK", 
+          text: "OK",
           onPress: () => {
             router.back();
           }
@@ -394,9 +394,9 @@ export default function EditProfileScreen() {
 
       {/* Top Header */}
       <View className="flex-row justify-between items-center px-6 pt-3 pb-4 bg-white border-b border-slate-100 shadow-xs z-10">
-        <TouchableOpacity 
+        <TouchableOpacity
           activeOpacity={0.8}
-          onPress={() => router.back()} 
+          onPress={() => router.back()}
           disabled={isSaving}
           className="w-10 h-10 rounded-full bg-slate-100 items-center justify-center border border-slate-200"
         >
@@ -412,9 +412,9 @@ export default function EditProfileScreen() {
           </Text>
         </View>
 
-        <TouchableOpacity 
+        <TouchableOpacity
           activeOpacity={0.85}
-          onPress={handleSave} 
+          onPress={handleSave}
           disabled={isSaving}
           className="bg-[#E61E4D] px-4 py-2 rounded-full flex-row items-center shadow-sm shadow-red-500/30"
           style={{ backgroundColor: '#E61E4D' }}
@@ -429,9 +429,9 @@ export default function EditProfileScreen() {
         </TouchableOpacity>
       </View>
 
-      <ScrollView 
-        className="flex-1 px-6" 
-        contentContainerStyle={{ paddingBottom: 120, paddingTop: 16 }} 
+      <ScrollView
+        className="flex-1 px-6"
+        contentContainerStyle={{ paddingBottom: 120, paddingTop: 16 }}
         showsVerticalScrollIndicator={false}
       >
         {/* 1. PRIMARY GOAL CARD */}
@@ -459,7 +459,7 @@ export default function EditProfileScreen() {
                   }}
                   className="py-3.5 px-4 rounded-2xl flex-row items-center justify-between border"
                 >
-                  <Text 
+                  <Text
                     style={{ color: isSelected ? '#FFFFFF' : '#334155' }}
                     className="font-extrabold text-sm"
                   >
@@ -499,7 +499,7 @@ export default function EditProfileScreen() {
                   }}
                   className="w-[18%] aspect-square rounded-2xl items-center justify-center border-2"
                 >
-                  <Text 
+                  <Text
                     style={{ color: isSelected ? '#FFFFFF' : '#64748B' }}
                     className="font-black text-lg"
                   >
@@ -585,10 +585,10 @@ export default function EditProfileScreen() {
                   activeOpacity={isLocked ? 0.6 : 0.8}
                   onPress={() => toggleAvailableDay(day)}
                   style={{
-                    backgroundColor: isLocked 
+                    backgroundColor: isLocked
                       ? (isSelected ? '#F1F5F9' : '#F8FAFC')
                       : (isSelected ? '#E61E4D' : '#F8FAFC'),
-                    borderColor: isLocked 
+                    borderColor: isLocked
                       ? (isSelected ? '#CBD5E1' : '#E2E8F0')
                       : (isSelected ? '#E61E4D' : '#E2E8F0'),
                     opacity: isLocked && !isSelected ? 0.5 : 1,
@@ -596,18 +596,18 @@ export default function EditProfileScreen() {
                   className="px-3.5 py-2 rounded-full mr-2 mb-2 border flex-row items-center"
                 >
                   {isLocked && (
-                    <Ionicons 
-                      name={isCompleted ? "checkmark-circle" : "lock-closed"} 
-                      size={12} 
-                      color={isSelected ? "#475569" : "#94A3B8"} 
-                      style={{ marginRight: 5 }} 
+                    <Ionicons
+                      name={isCompleted ? "checkmark-circle" : "lock-closed"}
+                      size={12}
+                      color={isSelected ? "#475569" : "#94A3B8"}
+                      style={{ marginRight: 5 }}
                     />
                   )}
-                  <Text 
-                    style={{ 
-                      color: isLocked 
+                  <Text
+                    style={{
+                      color: isLocked
                         ? (isSelected ? '#334155' : '#94A3B8')
-                        : (isSelected ? '#FFFFFF' : '#334155') 
+                        : (isSelected ? '#FFFFFF' : '#334155')
                     }}
                     className="font-bold text-xs"
                   >
@@ -660,7 +660,7 @@ export default function EditProfileScreen() {
                   }}
                   className="px-3.5 py-2 rounded-xl mr-2 mb-2 border"
                 >
-                  <Text 
+                  <Text
                     style={{ color: isSelected ? '#FFFFFF' : '#334155' }}
                     className="font-bold text-xs"
                   >
@@ -688,7 +688,7 @@ export default function EditProfileScreen() {
                   }}
                   className="px-3.5 py-2 rounded-xl mr-2 mb-2 border"
                 >
-                  <Text 
+                  <Text
                     style={{ color: isSelected ? '#FFFFFF' : '#334155' }}
                     className="font-bold text-xs"
                   >
@@ -757,7 +757,7 @@ export default function EditProfileScreen() {
                   }}
                   className="px-3.5 py-2 rounded-full mr-2 mb-2 border"
                 >
-                  <Text 
+                  <Text
                     style={{ color: isSelected ? '#FFFFFF' : '#334155' }}
                     className="font-bold text-xs"
                   >
@@ -782,7 +782,7 @@ export default function EditProfileScreen() {
                   const sel = selectedDumbbells.includes(w);
                   return (
                     <TouchableOpacity
-                      key={w} 
+                      key={w}
                       onPress={() => toggleDumbbell(w)}
                       style={{
                         backgroundColor: sel ? '#0F172A' : '#FFFFFF',
@@ -790,7 +790,7 @@ export default function EditProfileScreen() {
                       }}
                       className="mr-2 w-12 h-12 rounded-full items-center justify-center border-2"
                     >
-                      <Text 
+                      <Text
                         style={{ color: sel ? '#FFFFFF' : '#334155' }}
                         className="font-black text-xs"
                       >
@@ -814,7 +814,7 @@ export default function EditProfileScreen() {
                   const sel = selectedKettlebells.includes(w);
                   return (
                     <TouchableOpacity
-                      key={w} 
+                      key={w}
                       onPress={() => toggleKettlebell(w)}
                       style={{
                         backgroundColor: sel ? '#0F172A' : '#FFFFFF',
@@ -822,7 +822,7 @@ export default function EditProfileScreen() {
                       }}
                       className="mr-2 w-12 h-12 rounded-full items-center justify-center border-2"
                     >
-                      <Text 
+                      <Text
                         style={{ color: sel ? '#FFFFFF' : '#334155' }}
                         className="font-black text-xs"
                       >
@@ -873,7 +873,7 @@ export default function EditProfileScreen() {
                   }}
                   className="px-3.5 py-2 rounded-full mr-2 mb-2 border"
                 >
-                  <Text 
+                  <Text
                     style={{ color: isSelected ? '#E61E4D' : '#334155' }}
                     className="font-extrabold text-xs"
                   >
@@ -910,7 +910,7 @@ export default function EditProfileScreen() {
                   }}
                   className="px-3.5 py-2 rounded-full mr-2 mb-2 border"
                 >
-                  <Text 
+                  <Text
                     style={{ color: isSelected ? '#FFFFFF' : '#334155' }}
                     className="font-extrabold text-xs"
                   >
