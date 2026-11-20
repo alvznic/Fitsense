@@ -25,6 +25,10 @@ import axios from 'axios';
 import {
   estimateCompletedBurn,
   estimateCompletedDuration,
+  formatDuration,
+  formatExecutedDate,
+  formatExecutedTime,
+  getLocalDateString,
 } from '../utils/exerciseCalorie';
 
 const BACKEND_URL = import.meta.env.VITE_API_URL || 'https://fit-sense-mobile-app-vsvn.onrender.com';
@@ -38,6 +42,7 @@ export interface ExerciseTelemetry {
   sets?: number;
   targetSets?: number | null;
   targetReps?: number | string | null;
+  durationSecs?: number | null;
   createdAt?: string;
 }
 
@@ -206,6 +211,7 @@ export interface ActivityRow {
   durationMins: number;
   durationSecs?: number;
   energyKcal: number;
+  rawDate?: string;
   date: string;
   time: string;
   completedAt: string;
@@ -232,6 +238,7 @@ export interface AthleteDayPerformance {
   complianceRate: number;
   weekRange: string;
   totalDurationMins: number;
+  totalDurationSecs?: number;
   totalEnergyKcal: number;
   exercisesDone: Array<{
     name: string;
@@ -265,6 +272,7 @@ export interface AthleteDayPerformance {
     date: string;
     accuracy: number;
     durationMins: number;
+    durationSecs?: number;
     energyKcal: number;
     workoutTitle: string;
     rawSession: ActivityRow;
@@ -296,6 +304,7 @@ export interface WeeklyProgramCard {
   totalPrescribedExercises: number;
   averageAccuracy: number;
   totalDurationMins: number;
+  totalDurationSecs?: number;
   totalEnergyKcal: number;
   days: AthleteDayPerformance[];
 }
@@ -314,6 +323,7 @@ export interface AthleteProgressSummary {
   totalPrescribedExercises: number;
   averageAccuracy: number;
   totalDurationMins: number;
+  totalDurationSecs?: number;
   totalEnergyKcal: number;
   daysPerformance: AthleteDayPerformance[];
   weeklyCards: WeeklyProgramCard[];
@@ -556,14 +566,19 @@ export const Performance: React.FC = () => {
         }
       }
 
-      const durationMins = sessionCalculatedMins > 0
-        ? sessionCalculatedMins
-        : (typeof item.durationMins === 'number' && item.durationMins > 0
-          ? item.durationMins
-          : (item.durationSecs && item.durationSecs > 0 ? Math.max(1, Math.round(item.durationSecs / 60)) : 0));
+      const actualDurationSecs = (typeof item.durationSecs === 'number' && item.durationSecs > 0)
+        ? item.durationSecs
+        : (sessionCalculatedMins > 0
+          ? sessionCalculatedMins * 60
+          : (typeof item.durationMins === 'number' && item.durationMins > 0 ? item.durationMins * 60 : 0));
+      const durationMins = Math.max(0, Math.round(actualDurationSecs / 60));
       const energyKcal = sessionCalculatedKcal > 0
         ? sessionCalculatedKcal
         : (item.energyKcal || 0);
+
+      const rawDate = getLocalDateString(item.completedAt, item.date);
+      const displayDate = formatExecutedDate(item.completedAt, item.date);
+      const displayTime = formatExecutedTime(item.completedAt, item.time);
 
       return {
         id: item.id,
@@ -580,10 +595,11 @@ export const Performance: React.FC = () => {
         status: 'Completed',
         accuracy: typeof item.accuracy === 'number' ? item.accuracy : 85,
         durationMins,
-        durationSecs: item.durationSecs,
+        durationSecs: actualDurationSecs,
         energyKcal,
-        date: item.date || (item.completedAt ? item.completedAt.split('T')[0] : '2026-10-17'),
-        time: item.time || '12:00 PM',
+        rawDate,
+        date: displayDate,
+        time: displayTime,
         completedAt: item.completedAt || new Date().toISOString(),
         prescribedCount,
         completedCount,
@@ -662,7 +678,8 @@ export const Performance: React.FC = () => {
       const totalSessions = sessions.length;
       const first = sessions[0];
       const avgAccuracy = Math.round(sessions.reduce((acc, s) => acc + (s.accuracy || 0), 0) / totalSessions);
-      const totalDurationMins = sessions.reduce((acc, s) => acc + (s.durationMins || 0), 0);
+      const totalDurationSecs = sessions.reduce((acc, s) => acc + (s.durationSecs || (s.durationMins || 0) * 60), 0);
+      const totalDurationMins = Math.round(totalDurationSecs / 60);
       const totalEnergyKcal = sessions.reduce((acc, s) => acc + (s.energyKcal || 0), 0);
 
       const athleteInfo =
@@ -885,6 +902,7 @@ export const Performance: React.FC = () => {
           date: s.date || (s.completedAt ? s.completedAt.split('T')[0] : ''),
           accuracy: s.accuracy || 85,
           durationMins: s.durationMins || 0,
+          durationSecs: s.durationSecs || (s.durationMins || 0) * 60,
           energyKcal: s.energyKcal || 0,
           workoutTitle: s.workout || dayObj.planName,
           rawSession: s,
@@ -919,7 +937,8 @@ export const Performance: React.FC = () => {
 
         if (sList.length > 0) {
           d.averageAccuracy = Math.round(sList.reduce((acc, s) => acc + s.accuracy, 0) / sList.length);
-          d.totalDurationMins = sList.reduce((acc, s) => acc + s.durationMins, 0);
+          d.totalDurationSecs = sList.reduce((acc, s) => acc + (s.durationSecs || s.durationMins * 60), 0);
+          d.totalDurationMins = Math.round(d.totalDurationSecs / 60);
           d.totalEnergyKcal = sList.reduce((acc, s) => acc + s.energyKcal, 0);
 
           const dates = sList.map((s) => s.date).filter(Boolean);
@@ -1016,6 +1035,7 @@ export const Performance: React.FC = () => {
           );
           if (dayCalculatedDurationMins > 0) {
             d.totalDurationMins = dayCalculatedDurationMins;
+            d.totalDurationSecs = dayCalculatedDurationMins * 60;
           }
 
           if (d.exercisesDone.length > 0) {
@@ -1295,6 +1315,7 @@ export const Performance: React.FC = () => {
             date: s.date || (s.completedAt ? s.completedAt.split('T')[0] : ''),
             accuracy: s.accuracy || 85,
             durationMins: s.durationMins || 0,
+            durationSecs: s.durationSecs || (s.durationMins || 0) * 60,
             energyKcal: s.energyKcal || 0,
             workoutTitle: s.workout || dayObj.planName,
             rawSession: s,
@@ -1309,7 +1330,8 @@ export const Performance: React.FC = () => {
 
           if (sList.length > 0) {
             d.averageAccuracy = Math.round(sList.reduce((acc, s) => acc + s.accuracy, 0) / sList.length);
-            d.totalDurationMins = sList.reduce((acc, s) => acc + s.durationMins, 0);
+            d.totalDurationSecs = sList.reduce((acc, s) => acc + (s.durationSecs || s.durationMins * 60), 0);
+            d.totalDurationMins = Math.round(d.totalDurationSecs / 60);
             d.totalEnergyKcal = sList.reduce((acc, s) => acc + s.energyKcal, 0);
 
             const dates = sList.map((s) => s.date).filter(Boolean);
@@ -1405,6 +1427,7 @@ export const Performance: React.FC = () => {
             );
             if (dayCalculatedDurationMins > 0) {
               d.totalDurationMins = dayCalculatedDurationMins;
+              d.totalDurationSecs = dayCalculatedDurationMins * 60;
             }
 
             if (d.exercisesDone.length > 0) {
@@ -1467,7 +1490,8 @@ export const Performance: React.FC = () => {
         const weekAvgAccuracy = weekSessions.length > 0
           ? Math.round(weekSessions.reduce((acc, s) => acc + s.accuracy, 0) / weekSessions.length)
           : 0;
-        const weekDurationMins = weekDaysPerformance.reduce((acc, d) => acc + d.totalDurationMins, 0);
+        const weekDurationSecs = weekDaysPerformance.reduce((acc, d) => acc + (d.totalDurationSecs || d.totalDurationMins * 60), 0);
+        const weekDurationMins = Math.round(weekDurationSecs / 60);
         const weekEnergyKcal = weekDaysPerformance.reduce((acc, d) => acc + d.totalEnergyKcal, 0);
 
         const activeDays = weekDaysPerformance.filter((d) => d.sessionsCount > 0);
@@ -1498,6 +1522,7 @@ export const Performance: React.FC = () => {
           totalPrescribedExercises: weekPrescribedExercises,
           averageAccuracy: weekAvgAccuracy,
           totalDurationMins: weekDurationMins,
+          totalDurationSecs: weekDurationSecs,
           totalEnergyKcal: weekEnergyKcal,
           days: weekDaysPerformance,
         };
@@ -1509,7 +1534,8 @@ export const Performance: React.FC = () => {
       const totalCompletedExercises = weeklyCards.reduce((acc, w) => acc + (w.totalCompletedExercises || 0), 0);
       const totalPrescribedExercises = weeklyCards.reduce((acc, w) => acc + (w.totalPrescribedExercises || 0), 0);
       const lifetimeCalculatedKcal = weeklyCards.reduce((acc, w) => acc + (w.totalEnergyKcal || 0), 0);
-      const lifetimeCalculatedDurationMins = weeklyCards.reduce((acc, w) => acc + (w.totalDurationMins || 0), 0);
+      const lifetimeCalculatedDurationSecs = weeklyCards.reduce((acc, w) => acc + (w.totalDurationSecs || (w.totalDurationMins || 0) * 60), 0);
+      const lifetimeCalculatedDurationMins = Math.round(lifetimeCalculatedDurationSecs / 60);
 
       summaries.push({
         athleteName,
@@ -1525,6 +1551,7 @@ export const Performance: React.FC = () => {
         totalPrescribedExercises,
         averageAccuracy: avgAccuracy,
         totalDurationMins: lifetimeCalculatedDurationMins > 0 ? lifetimeCalculatedDurationMins : totalDurationMins,
+        totalDurationSecs: lifetimeCalculatedDurationSecs > 0 ? lifetimeCalculatedDurationSecs : totalDurationSecs,
         totalEnergyKcal: lifetimeCalculatedKcal > 0 ? lifetimeCalculatedKcal : totalEnergyKcal,
         daysPerformance,
         weeklyCards,
@@ -1580,7 +1607,7 @@ export const Performance: React.FC = () => {
         (filterAccuracy === 'good' && row.accuracy >= 75 && row.accuracy < 90) ||
         (filterAccuracy === 'low' && row.accuracy < 75);
 
-      const matchDate = !filterDate || row.date === filterDate;
+      const matchDate = !filterDate || row.rawDate === filterDate || row.date === filterDate;
 
       return matchSearch && matchDay && matchAccuracy && matchDate;
     });
@@ -1805,7 +1832,7 @@ export const Performance: React.FC = () => {
                     {selectedAthlete.totalEnergyKcal} kcal
                   </h3>
                   <p className="text-xs text-zinc-500 font-medium">
-                    {selectedAthlete.totalDurationMins} minutes trained
+                    {formatDuration(selectedAthlete.totalDurationSecs ?? selectedAthlete.totalDurationMins * 60)} trained
                   </p>
                 </div>
               </div>
@@ -1874,7 +1901,7 @@ export const Performance: React.FC = () => {
                                 {card.name}
                               </h4>
                               <p className="text-xs text-zinc-500">
-                                {card.scheduledCount} Prescribed Days · {card.days.filter((d) => d.sessionsCount > 0).length} Days Trained · {card.totalCompletedSets} Completed Exercise Sets · {Math.max(0, card.totalPrescribedSets - card.totalCompletedSets)} Incomplete Exercise Sets · {card.totalDurationMins}m · {card.totalEnergyKcal} kcal
+                                {card.scheduledCount} Prescribed Days · {card.days.filter((d) => d.sessionsCount > 0).length} Days Trained · {card.totalCompletedSets} Completed Exercise Sets · {Math.max(0, card.totalPrescribedSets - card.totalCompletedSets)} Incomplete Exercise Sets · {formatDuration(card.totalDurationSecs ?? card.totalDurationMins * 60)} · {card.totalEnergyKcal} kcal
                               </p>
                             </div>
 
@@ -2097,7 +2124,7 @@ export const Performance: React.FC = () => {
                                             <h4 className="text-lg font-black text-zinc-900 tracking-tight">{d.planName}</h4>
                                             <p className="text-xs text-zinc-500 mt-0.5">
                                               {hasSessions
-                                                ? `Last completed on ${d.lastCompletedDate} · ${d.totalDurationMins} minutes trained · ${d.totalEnergyKcal} kcal burned`
+                                                ? `Last completed on ${d.lastCompletedDate} · ${formatDuration(d.totalDurationSecs ?? d.totalDurationMins * 60)} trained · ${d.totalEnergyKcal} kcal burned`
                                                 : 'Scheduled weekly split routine · Awaiting athlete’s first session completion'}
                                             </p>
                                           </div>
@@ -2215,7 +2242,7 @@ export const Performance: React.FC = () => {
                                                     </span>
                                                     <span className="inline-flex items-center gap-1 bg-blue-50 px-2.5 py-1 rounded-md border border-blue-200 text-blue-700 font-black text-[11px]">
                                                       <Clock className="w-3.5 h-3.5 text-blue-600" />
-                                                      <span>{ex.completedDurationMinutes ?? 0}m</span>
+                                                      <span>{formatDuration(ex.completedDurationSeconds || (ex.completedDurationMinutes ? ex.completedDurationMinutes * 60 : 0))}</span>
                                                     </span>
                                                   </div>
                                                 </div>
@@ -2315,7 +2342,7 @@ export const Performance: React.FC = () => {
                                                         )}
                                                       >
                                                         <Clock className="w-3 h-3 text-blue-600" />
-                                                        <span>{pex.executed ? `${pex.completedDurationMinutes || 0}m` : '0m'}</span>
+                                                        <span>{pex.executed ? formatDuration(pex.completedDurationSeconds || (pex.completedDurationMinutes ? pex.completedDurationMinutes * 60 : 0)) : '0m'}</span>
                                                       </span>
                                                     </div>
                                                   </div>
@@ -2673,7 +2700,7 @@ export const Performance: React.FC = () => {
                             <div className="space-y-0.5 text-xs text-zinc-600">
                               <p className="flex items-center gap-1">
                                 <Clock className="w-3.5 h-3.5 text-zinc-400" />
-                                <span>{row.durationMins} mins</span>
+                                <span>{formatDuration(row.durationSecs ?? row.durationMins * 60)}</span>
                               </p>
                               <p className="flex items-center gap-1 font-semibold text-rose-600">
                                 <Flame className="w-3.5 h-3.5 text-rose-500" />
@@ -2783,7 +2810,7 @@ export const Performance: React.FC = () => {
                 </div>
                 <div className="bg-zinc-50 rounded-2xl p-3.5 border border-zinc-100">
                   <p className="text-[10px] text-zinc-400 font-bold uppercase tracking-wider">Duration</p>
-                  <p className="text-xl font-extrabold text-zinc-800 mt-1">{selectedSession.durationMins} mins</p>
+                  <p className="text-xl font-extrabold text-zinc-800 mt-1">{formatDuration(selectedSession.durationSecs ?? selectedSession.durationMins * 60)}</p>
                 </div>
                 <div className="bg-rose-50/60 rounded-2xl p-3.5 border border-rose-100">
                   <p className="text-[10px] text-rose-700 font-bold uppercase tracking-wider">Energy Expended</p>
@@ -2842,7 +2869,7 @@ export const Performance: React.FC = () => {
                             </span>
                             <span className="inline-flex items-center gap-1 bg-blue-50 px-2 py-1 rounded-lg border border-blue-200 text-blue-700 font-black text-xs font-mono">
                               <Clock className="w-3.5 h-3.5 text-blue-600" />
-                              <span>{exDur.completedMinutes}m</span>
+                              <span>{formatDuration(ex.durationSecs || exDur.completedSeconds || (exDur.completedMinutes ? exDur.completedMinutes * 60 : 0))}</span>
                             </span>
                             <span
                               className={cn(

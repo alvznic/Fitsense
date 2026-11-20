@@ -795,6 +795,14 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                       })()
                     : 'Recent';
 
+                  const formattedTime = row.completedAt
+                    ? new Date(row.completedAt).toLocaleTimeString('en-US', {
+                        hour: 'numeric',
+                        minute: '2-digit',
+                        hour12: true,
+                      })
+                    : row.time;
+
                   return (
                     <tr key={i} className="hover:bg-zinc-50 transition-colors">
                       <td className="px-6 py-3.5">
@@ -847,7 +855,7 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
                             {formattedDate}
                           </span>
                           <span className="text-[11px] text-zinc-400 font-mono mt-0.5">
-                            {row.time}
+                            {formattedTime}
                           </span>
                         </div>
                       </td>

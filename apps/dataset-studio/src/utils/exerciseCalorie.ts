@@ -230,7 +230,7 @@ export const estimateCompletedDuration = (
       completedMinutes: fullDuration.minutes,
       totalPrescribedSeconds: fullDuration.totalSeconds,
       totalPrescribedMinutes: fullDuration.minutes,
-      formattedCompletedText: `${fullDuration.minutes}m`,
+      formattedCompletedText: formatDuration(fullDuration.totalSeconds),
       formattedPrescribedText: fullDuration.formattedText,
     };
   }
@@ -256,7 +256,52 @@ export const estimateCompletedDuration = (
     completedMinutes,
     totalPrescribedSeconds: fullDuration.totalSeconds,
     totalPrescribedMinutes: fullDuration.minutes,
-    formattedCompletedText: `${completedMinutes}m`,
+    formattedCompletedText: formatDuration(completedSeconds),
     formattedPrescribedText: fullDuration.formattedText,
   };
 };
+
+/**
+ * Format duration in seconds into clean human-readable text matching mobile (e.g. 55s, 1m 35s, 2m).
+ */
+export function formatDuration(seconds?: number | null): string {
+  if (!seconds || seconds <= 0) return '0m';
+  const mins = Math.floor(seconds / 60);
+  const secs = Math.round(seconds % 60);
+  if (mins === 0) return `${secs}s`;
+  if (secs === 0) return `${mins}m`;
+  return `${mins}m ${secs}s`;
+}
+
+/**
+ * Formats an ISO completedAt timestamp in the client browser's local timezone (e.g. "Nov 20, 2026").
+ */
+export function formatExecutedDate(isoString?: string | null, fallbackDate?: string | null): string {
+  if (!isoString) return fallbackDate || 'Recent';
+  const d = new Date(isoString);
+  if (isNaN(d.getTime())) return fallbackDate || 'Recent';
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+/**
+ * Formats an ISO completedAt timestamp time in the client browser's local timezone (e.g. "12:24 PM").
+ */
+export function formatExecutedTime(isoString?: string | null, fallbackTime?: string | null): string {
+  if (!isoString) return fallbackTime || '12:00 PM';
+  const d = new Date(isoString);
+  if (isNaN(d.getTime())) return fallbackTime || '12:00 PM';
+  return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+}
+
+/**
+ * Converts ISO completedAt timestamp to client browser's local YYYY-MM-DD for date-picker filtering.
+ */
+export function getLocalDateString(isoString?: string | null, fallbackDate?: string | null): string {
+  if (!isoString) return fallbackDate || '';
+  const d = new Date(isoString);
+  if (isNaN(d.getTime())) return fallbackDate || '';
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
