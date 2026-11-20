@@ -89,6 +89,62 @@ export const getAiEngineHttpUrl = (): string => {
   return 'http://192.168.1.5:8000';
 };
 
+export const calibrateSomatotype = (
+  heightCm = 175,
+  weightKg = 70,
+  rawSomatotype?: string
+): { name: string; scores: { ectomorph: number; mesomorph: number; endomorph: number } } => {
+  const heightM = Math.max(0.5, heightCm / 100);
+  const bmi = weightKg / (heightM * heightM);
+  const hwr = heightCm / Math.cbrt(Math.max(1, weightKg)); // Ponderal Index (Heath-Carter method)
+
+  // Heath-Carter Ectomorphy score
+  let ecto = 1.0;
+  if (hwr >= 40.75) {
+    ecto = 0.732 * hwr - 28.58;
+  } else if (hwr >= 38.25) {
+    ecto = 0.463 * hwr - 17.63;
+  } else {
+    ecto = 0.5;
+  }
+  ecto = Math.min(7.0, Math.max(1.0, Number(ecto.toFixed(1))));
+
+  // Endomorphy score based on BMI
+  let endo = 1.0;
+  if (bmi < 18.5) {
+    endo = 1.0 + Math.max(0, (bmi - 14) * 0.2);
+  } else if (bmi < 25.0) {
+    endo = 2.0 + (bmi - 18.5) * 0.35;
+  } else if (bmi < 30.0) {
+    endo = 4.2 + (bmi - 25.0) * 0.45;
+  } else {
+    endo = Math.min(7.0, 6.0 + (bmi - 30.0) * 0.2);
+  }
+  endo = Math.min(7.0, Math.max(1.0, Number(endo.toFixed(1))));
+
+  // Mesomorphy score based on athletic V-Taper
+  let meso = 3.5;
+  if (bmi >= 19.5 && bmi <= 25.5) {
+    meso = 4.5;
+  } else if (bmi > 25.5) {
+    meso = 3.8;
+  } else {
+    meso = 2.5;
+  }
+  meso = Math.min(7.0, Math.max(1.0, Number(meso.toFixed(1))));
+
+  let name = 'Mesomorph (Athletic / V-Taper)';
+  if (ecto >= Math.max(meso, endo) || bmi < 19.5 || hwr >= 41.5) {
+    name = 'Ectomorph (Lean / Fast Metabolism)';
+  } else if (endo >= Math.max(meso, ecto) && bmi >= 26.5) {
+    name = 'Endomorph (Solid / Strength-Oriented)';
+  } else {
+    name = 'Mesomorph (Athletic / V-Taper)';
+  }
+
+  return { name, scores: { ectomorph: ecto, mesomorph: meso, endomorph: endo } };
+};
+
 export const performBodyScan = async (
   imageBase64: string,
   sideImageBase64?: string,
@@ -121,10 +177,16 @@ export const performBodyScan = async (
     throw new Error(response.data.error || 'Full body scan could not be processed.');
   }
 
+  const calibrated = calibrateSomatotype(heightCm, weightKg, response.data.muscle_metrics?.somatotype);
   const result: ScanResult = {
     ...response.data,
     id: `scan_${Date.now()}`,
     scannedAt: new Date().toISOString(),
+    muscle_metrics: {
+      ...response.data.muscle_metrics,
+      somatotype: calibrated.name,
+      somatotype_scores: calibrated.scores,
+    },
   };
 
   await saveScanResult(result);

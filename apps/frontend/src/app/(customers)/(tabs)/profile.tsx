@@ -252,6 +252,28 @@ export default function ProfileScreen() {
     ? rawDays
     : ['Saturday', 'Sunday', 'Thursday'];
 
+  const parseInjuries = (raw: any): string[] => {
+    if (Array.isArray(raw)) return raw;
+    if (typeof raw === 'string') {
+      const trimmed = raw.trim();
+      if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+        return trimmed.slice(1, -1).split(',').map((s) => s.trim().replace(/^"|"$/g, ''));
+      }
+      if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+        try { return JSON.parse(trimmed); } catch {}
+      }
+      if (trimmed.includes(',')) {
+        return trimmed.split(',').map((s) => s.trim());
+      }
+      return [trimmed];
+    }
+    return [];
+  };
+
+  const rawInjuries = parseInjuries(profile?.injuries || profile?.injuryProtections);
+  const activeInjuries = rawInjuries.filter((i) => i && typeof i === 'string' && i.trim().toLowerCase() !== 'none');
+  const displayInjuries = activeInjuries.length > 0 ? activeInjuries.join(', ') : 'NONE';
+
   // Profile data from backend or fallback
   const athlete = {
     name: profile?.firstName ? `${profile.firstName} ${profile.lastName || ''}`.trim() : 'Kristine Hilario',
@@ -272,9 +294,7 @@ export default function ProfileScreen() {
     equipment: Array.isArray(profile?.equipment) && profile.equipment.length > 0
       ? profile.equipment.join(', ')
       : (profile?.equipment || 'Bodyweight only'),
-    injuries: Array.isArray(profile?.injuries) && profile.injuries.length > 0
-      ? profile.injuries.join(', ')
-      : (profile?.injuryProtections || 'NONE'),
+    injuries: displayInjuries,
   };
 
   // Plan & Subscription resolution

@@ -42,10 +42,36 @@ export default function SomatotypeScreen() {
   );
 
   const getResolvedSomatotype = (scan: ScanResult | null): string => {
-    if (!scan) return 'Mesomorph';
-    const raw = scan.muscle_metrics?.somatotype?.toLowerCase() || '';
-    if (raw.includes('ecto')) return 'Ectomorph';
-    if (raw.includes('endo')) return 'Endomorph';
+    // 1. Reconcile with user biometric height and weight (Heath-Carter standard matching Web Studio)
+    const heightVal = data?.height ? Number(data.height) : undefined;
+    const weightVal = data?.weight ? Number(data.weight) : undefined;
+    if (heightVal && weightVal && heightVal > 0 && weightVal > 0) {
+      const heightM = heightVal / 100;
+      const bmi = weightVal / (heightM * heightM);
+      const ponderalIndex = heightVal / Math.cbrt(weightVal);
+
+      if (bmi < 19.5 || ponderalIndex >= 41.5) {
+        return 'Ectomorph';
+      }
+      if (bmi >= 27.0 && ponderalIndex < 38.0) {
+        return 'Endomorph';
+      }
+      if (bmi >= 19.5 && bmi < 27.0) {
+        if (scan?.muscle_metrics?.somatotype?.toLowerCase().includes('ecto') && bmi < 22.0) {
+          return 'Ectomorph';
+        }
+        return 'Mesomorph';
+      }
+    }
+
+    // 2. Scan metric text if biometrics unavailable
+    if (scan) {
+      const raw = scan.muscle_metrics?.somatotype?.toLowerCase() || '';
+      if (raw.includes('ecto')) return 'Ectomorph';
+      if (raw.includes('endo')) return 'Endomorph';
+      if (raw.includes('meso')) return 'Mesomorph';
+    }
+
     return 'Mesomorph';
   };
 
@@ -66,13 +92,25 @@ export default function SomatotypeScreen() {
       const merged = {
         ...storedDraft,
         ...data,
-        somatotype: resolvedSomatotype,
-        postureAssessment: postureSummary,
       };
+
+      // Guarantee injuries are strictly preserved from onboarding answers
+      const rawInjuries =
+        (Array.isArray(data?.injuries) && data.injuries.length > 0)
+          ? data.injuries
+          : (Array.isArray(storedDraft?.injuries) && storedDraft.injuries.length > 0)
+            ? storedDraft.injuries
+            : ['None'];
+
+      const finalInjuries = rawInjuries.filter((i: string) => i && typeof i === 'string');
+      const sanitizedInjuries = finalInjuries.length > 0 ? finalInjuries : ['None'];
 
       // Sanitize numeric inputs so class-validator accepts them cleanly
       const payload: Record<string, any> = {
         ...merged,
+        injuries: sanitizedInjuries,
+        somatotype: resolvedSomatotype,
+        postureAssessment: postureSummary,
         age: merged.age !== undefined && merged.age !== null ? Number(merged.age) : undefined,
         weight: merged.weight !== undefined && merged.weight !== null ? Number(merged.weight) : undefined,
         height: merged.height !== undefined && merged.height !== null ? Number(merged.height) : undefined,
