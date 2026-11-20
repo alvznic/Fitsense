@@ -187,13 +187,13 @@ export function App() {
       try {
         localStorage.setItem('fitsense_admin_page', targetPage);
         window.location.hash = targetPage;
-      } catch {}
+      } catch { }
     } else {
       // CUSTOMER: MUST GO TO CUSTOMER PORTAL
       setRouteMode('customer');
       try {
         window.location.hash = 'customer';
-      } catch {}
+      } catch { }
     }
   };
 
@@ -226,7 +226,7 @@ export function App() {
       setRouteMode('landing');
       try {
         window.history.replaceState(null, '', '/');
-      } catch {}
+      } catch { }
       return;
     }
     setActivePage(page);
@@ -276,7 +276,7 @@ export function App() {
         setActivePage(pageKey);
         try {
           localStorage.setItem('fitsense_admin_page', pageKey);
-        } catch {}
+        } catch { }
 
         if (pageKey === 'datasets' && rawHash.includes('?')) {
           const query = rawHash.split('?')[1];
@@ -286,7 +286,7 @@ export function App() {
             setSelectedDatasetExercise(ex);
             try {
               localStorage.setItem('fitsense_admin_selected_exercise', ex);
-            } catch {}
+            } catch { }
           }
         }
       }
@@ -324,7 +324,7 @@ export function App() {
           setRouteMode('landing');
           try {
             window.history.replaceState(null, '', '/');
-          } catch {}
+          } catch { }
         }}
       />
     );
@@ -367,7 +367,7 @@ export function App() {
               try {
                 localStorage.removeItem('fitsense_admin_selected_exercise');
                 window.location.hash = 'datasets';
-              } catch {}
+              } catch { }
             }}
           />
         );

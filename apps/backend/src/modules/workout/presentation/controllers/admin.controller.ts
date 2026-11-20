@@ -869,6 +869,24 @@ export class AdminController {
             goal: true,
             currentProgramName: true,
             User: { select: { email: true } },
+            workoutPlans: {
+              select: {
+                id: true,
+                name: true,
+                day: true,
+                description: true,
+                programName: true,
+                exercises: {
+                  select: {
+                    id: true,
+                    name: true,
+                    sets: true,
+                    reps: true,
+                    targetWeight: true,
+                  },
+                },
+              },
+            },
           },
         },
         workoutPlan: {
@@ -907,18 +925,32 @@ export class AdminController {
     const levelMap: Record<number, string> = { 1: 'Beginner', 2: 'Intermediate', 3: 'Advanced', 4: 'Advanced', 5: 'Elite' };
 
     return sessions.map((s) => {
-      const prescribedExercises = s.workoutPlan?.exercises ?? [];
+      const completedDayName = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][s.completedAt.getDay()];
+      const resolvedPlan =
+        s.workoutPlan ||
+        (s.customer as any).workoutPlans?.find(
+          (p: any) => p.day?.trim().toLowerCase() === completedDayName.toLowerCase()
+        ) ||
+        null;
+
+      const prescribedExercises = resolvedPlan?.exercises ?? [];
       const rawPrescribedCount = prescribedExercises.length;
-      const completedCount = s.exercises.length;
-      const prescribedCount = rawPrescribedCount > 0 ? rawPrescribedCount : completedCount;
+
+      // Unique completed exercises (e.g. 2 sets of Dumbbell Bicep Curls is 1 exercise)
+      const uniqueCompletedCount = new Set(
+        s.exercises.map((e) => (e.exerciseName || '').toLowerCase().trim()).filter(Boolean)
+      ).size;
+      const completedCount = uniqueCompletedCount > 0 ? uniqueCompletedCount : s.exercises.length;
+
+      const prescribedCount = rawPrescribedCount > 0 ? rawPrescribedCount : 0;
       const complianceRate = prescribedCount > 0
         ? Math.min(100, Math.round((completedCount / prescribedCount) * 100))
         : 100;
 
-      const rawDay = s.workoutPlan?.day?.trim() || null;
+      const rawDay = resolvedPlan?.day?.trim() || null;
       const formattedDay = rawDay
         ? rawDay.charAt(0).toUpperCase() + rawDay.slice(1).toLowerCase()
-        : null;
+        : completedDayName;
 
       const telemetryDurationSecs = s.exercises.reduce(
         (acc, e) => acc + (typeof e.durationSecs === 'number' && e.durationSecs > 0 ? e.durationSecs : 0),
@@ -934,10 +966,10 @@ export class AdminController {
         fitnessLevel: s.customer.fitnessLevel ? levelMap[s.customer.fitnessLevel] ?? 'Intermediate' : 'Intermediate',
         goal: s.customer.goal || 'Strength & Conditioning',
         workout: s.name,
-        plan: s.workoutPlan?.name ?? s.name,
-        workoutPlanId: s.workoutPlan?.id ?? null,
+        plan: resolvedPlan?.name ?? s.name,
+        workoutPlanId: resolvedPlan?.id ?? null,
         scheduledDay: formattedDay,
-        programName: s.workoutPlan?.programName || s.customer.currentProgramName || `${s.customer.firstName}'s Weekly Program`,
+        programName: resolvedPlan?.programName || s.customer.currentProgramName || `${s.customer.firstName}'s Weekly Program`,
         status: 'Completed' as const,
         accuracy: s.averageAccuracy,
         durationMins: Math.round(effectiveDurationSecs / 60),
