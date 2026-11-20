@@ -214,15 +214,10 @@ export default function MembershipScreen() {
   };
 
   const handleCreateCheckoutSession = async () => {
-    // If Yearly plan is the current active plan, do not allow checkout
-    if (isCurrentYearly && selectedPlan === 'YEARLY') {
-      return;
-    }
-
-    if (isCurrentYearly && selectedPlan === 'MONTHLY') {
+    if (isCurrentYearly || isCurrentMonthly) {
       Alert.alert(
-        'Pro Yearly Active',
-        `You currently have Pro Yearly active with ${daysRemaining} days remaining. You already have full access to all premium features and do not need to pay for monthly right now. You can renew as monthly once your annual subscription concludes.`
+        'Already Subscribed',
+        `You already have an active FitSense Pro ${isCurrentYearly ? 'Yearly' : 'Monthly'} subscription (${daysRemaining} days remaining). You cannot subscribe again until your current plan expires.`
       );
       return;
     }
@@ -687,7 +682,7 @@ export default function MembershipScreen() {
                 FitSense Pro Monthly
               </Text>
               <Text className="text-slate-500 text-xs font-medium mt-0.5">
-                Billed monthly · Cancel anytime
+                Billed monthly · 2-hour 85% refund
               </Text>
             </View>
             <View className="items-end shrink-0">
@@ -704,7 +699,7 @@ export default function MembershipScreen() {
             <Text className="text-slate-600 text-xs font-semibold flex-1 mr-2" numberOfLines={1}>
               ✓ Flexible month-to-month access
             </Text>
-            <Text className="text-slate-400 text-[11px] font-medium shrink-0">Cancel anytime</Text>
+            <Text className="text-slate-400 text-[11px] font-medium shrink-0">2-hr 85% refund</Text>
           </View>
 
           {isCurrentYearly && (
@@ -813,16 +808,16 @@ export default function MembershipScreen() {
         </View>
 
         {/* 6. REFUND & CANCELLATION GUARANTEE / ACTION */}
-        {(isCurrentMonthly || isCurrentYearly || subscription?.refundEligible) && !hasPendingRefund && (
+        {Boolean(subscription?.refundEligible) && !hasPendingRefund && (
           <View className="mb-4 p-4 rounded-2xl bg-white border border-slate-200/80 items-center shadow-xs">
             <View className="flex-row items-center mb-1">
               <Ionicons name="shield-checkmark-outline" size={15} color="#475569" style={{ marginRight: 6 }} />
               <Text className="text-slate-700 text-xs font-black">
-                FitSense Satisfaction Guarantee
+                2-Hour Refund Guarantee (85% Back)
               </Text>
             </View>
             <Text className="text-slate-500 text-[11px] text-center mb-3 px-2 leading-relaxed">
-              Not satisfied with your membership? You can request a refund back to your original payment method.
+              Eligible within 2 hours of purchase. Approved refunds return 85% (₱{isCurrentYearly ? '2,030' : '254'}) to your original payment method, with 15% retained as a platform fee.
             </Text>
             <View className="flex-row items-center flex-wrap justify-center gap-2">
               <TouchableOpacity
@@ -874,10 +869,8 @@ export default function MembershipScreen() {
               TOTAL DUE
             </Text>
             <Text className="text-slate-900 text-lg font-black" numberOfLines={1}>
-              {isCurrentYearly && selectedPlan === 'YEARLY'
-                ? 'Current Plan ✓'
-                : isCurrentYearly && selectedPlan === 'MONTHLY'
-                ? '₱0 · Already Covered'
+              {isCurrentYearly || isCurrentMonthly
+                ? 'Already Subscribed ✓'
                 : selectedPlan === 'YEARLY'
                 ? `₱${yearlyPrice.toLocaleString()} / year`
                 : `₱${monthlyPrice.toLocaleString()} / month`}
@@ -885,28 +878,22 @@ export default function MembershipScreen() {
           </View>
           <View className="items-end shrink-0">
             <Text className="text-emerald-600 text-xs font-bold">
-              {isCurrentYearly && selectedPlan === 'YEARLY'
+              {isCurrentYearly || isCurrentMonthly
                 ? `Active · ${daysRemaining} days left`
-                : isCurrentYearly && selectedPlan === 'MONTHLY'
-                ? `Pro Yearly active (${daysRemaining}d left)`
-                : selectedPlan === 'YEARLY' && isCurrentMonthly && daysRemaining > 0
-                ? `Includes +${daysRemaining}d from Monthly`
                 : selectedPlan === 'YEARLY'
                 ? `Save 33% (₱${yearlyMonthlyPrice}/mo)`
-                : 'Cancel anytime'}
+                : '2-hr 85% refund'}
             </Text>
           </View>
         </View>
 
         <TouchableOpacity
           activeOpacity={0.85}
-          disabled={isCheckoutLoading || (isCurrentYearly && selectedPlan === 'YEARLY')}
+          disabled={isCheckoutLoading || isCurrentYearly || isCurrentMonthly}
           onPress={handleCreateCheckoutSession}
           className={`w-full py-3.5 sm:py-4 px-3 sm:px-4 rounded-2xl flex-row items-center justify-center shadow-md ${
-            isCurrentYearly && selectedPlan === 'YEARLY'
+            isCurrentYearly || isCurrentMonthly
               ? 'bg-slate-800 shadow-slate-900/20 opacity-80'
-              : isCurrentYearly && selectedPlan === 'MONTHLY'
-              ? 'bg-slate-800 shadow-slate-900/20'
               : 'bg-[#E61E4D] active:bg-[#BE123C] shadow-red-500/25 disabled:opacity-60'
           }`}
         >
@@ -920,15 +907,9 @@ export default function MembershipScreen() {
           ) : (
             <>
               <Ionicons
-                name={
-                  isCurrentYearly && selectedPlan === 'YEARLY'
-                    ? 'checkmark-circle'
-                    : isCurrentYearly && selectedPlan === 'MONTHLY'
-                    ? 'shield-checkmark'
-                    : 'lock-closed'
-                }
+                name={isCurrentYearly || isCurrentMonthly ? 'checkmark-circle' : 'lock-closed'}
                 size={16}
-                color={isCurrentYearly && selectedPlan === 'YEARLY' ? '#34D399' : '#FFFFFF'}
+                color={isCurrentYearly || isCurrentMonthly ? '#34D399' : '#FFFFFF'}
                 style={{ marginRight: 6 }}
               />
               <Text
@@ -936,14 +917,10 @@ export default function MembershipScreen() {
                 numberOfLines={1}
                 adjustsFontSizeToFit
               >
-                {isCurrentYearly && selectedPlan === 'YEARLY'
-                  ? `Current Plan: Pro Yearly (${daysRemaining}d left)`
-                  : isCurrentYearly && selectedPlan === 'MONTHLY'
-                  ? `Covered by Pro Yearly (${daysRemaining}d left)`
-                  : isCurrentMonthly && selectedPlan === 'MONTHLY'
-                  ? `Renew Pro Monthly (₱${monthlyPrice.toLocaleString()})`
-                  : isCurrentMonthly && selectedPlan === 'YEARLY'
-                  ? `Upgrade to Yearly (₱${yearlyPrice.toLocaleString()})`
+                {isCurrentYearly
+                  ? `Already Subscribed: Pro Yearly (${daysRemaining}d left)`
+                  : isCurrentMonthly
+                  ? `Already Subscribed: Pro Monthly (${daysRemaining}d left)`
                   : `Proceed to PayMongo (${selectedPlan === 'YEARLY' ? `₱${yearlyPrice.toLocaleString()}` : `₱${monthlyPrice.toLocaleString()}`})`}
               </Text>
             </>
@@ -1106,7 +1083,7 @@ export default function MembershipScreen() {
             </View>
 
             <Text className="text-slate-500 text-xs mb-2 leading-relaxed">
-              If approved by an administrator, the amount paid will be refunded directly back to your original payment method (GCash, Maya, or Card) via PayMongo and Pro access ends immediately.
+              Requests are eligible within 2 hours of purchase. If approved, 85% (₱{isCurrentYearly ? '2,030' : '254'}) is refunded to your original payment method via PayMongo (15% platform fee retained) and Pro access ends immediately.
             </Text>
             <TouchableOpacity
               activeOpacity={0.7}

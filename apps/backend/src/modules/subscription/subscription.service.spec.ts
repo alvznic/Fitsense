@@ -30,7 +30,7 @@ describe('SubscriptionService (Cancellation & Refund)', () => {
       subscriptionTier: 'MONTHLY',
       subscriptionStatus: 'ACTIVE',
       isSubscribed: true,
-      subscriptionStartDate: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000),
+      subscriptionStartDate: new Date(Date.now() - 2 * 60 * 1000),
       subscriptionEndDate: futureDate,
       trialStartDate: new Date(Date.now() - 25 * 24 * 60 * 60 * 1000),
       trialEndDate: new Date(Date.now() - 11 * 24 * 60 * 60 * 1000),
@@ -110,7 +110,9 @@ describe('SubscriptionService (Cancellation & Refund)', () => {
     });
 
     expect(created.refundRequest.status).toBe('REQUESTED');
-    expect(created.refundRequest.amountPhp).toBe(299);
+    expect(created.refundRequest.amountPhp).toBe(254);
+    expect(created.refundRequest.paidAmountPhp).toBe(299);
+    expect(created.refundRequest.retainedFeePhp).toBe(45);
     expect(created.refundRequest.paymongoPaymentId).toBe('pay_test_123');
 
     await expect(
@@ -156,7 +158,7 @@ describe('SubscriptionService (Cancellation & Refund)', () => {
         data: {
           id: 'ref_pm_777',
           attributes: {
-            amount: 29900,
+            amount: 25400,
             status: 'succeeded',
             payment_id: 'pay_pm_999',
           },
@@ -179,7 +181,7 @@ describe('SubscriptionService (Cancellation & Refund)', () => {
       {
         data: {
           attributes: {
-            amount: 29900,
+            amount: 25400,
             payment_id: 'pay_pm_999',
             reason: 'requested_by_customer',
             notes: 'Approved within policy',
@@ -217,6 +219,67 @@ describe('SubscriptionService (Cancellation & Refund)', () => {
     expect(declineRes.refund.status).toBe('DECLINED');
     expect(declineRes.refund.adminNote).toBe('Outside refund window');
     expect(customerRecord.subscriptionStatus).toBe('ACTIVE');
+  });
+
+  it('calculates 85% refund (15% retained) for Yearly plan within refund window', async () => {
+    customerRecord.subscriptionTier = 'YEARLY';
+    customerRecord.subscriptionStartDate = new Date(Date.now() - 2 * 60 * 1000);
+    mockedAxios.get.mockResolvedValueOnce({
+      data: {
+        data: [
+          {
+            id: 'pay_yearly_1',
+            attributes: {
+              status: 'paid',
+              amount: 238800,
+              amount_refunded: 0,
+              paid_at: Math.floor((Date.now() - 2 * 60 * 1000) / 1000),
+              billing: { email: 'kristine@fitsense.com' },
+              metadata: { userId: '501' },
+            },
+          },
+        ],
+      },
+    } as any);
+
+    const created = await service.requestRefund(501, { reason: 'requested_by_customer' });
+    expect(created.refundRequest.amountPhp).toBe(2030);
+    expect(created.refundRequest.paidAmountPhp).toBe(2388);
+    expect(created.refundRequest.retainedFeePhp).toBe(358);
+  });
+
+  it('rejects refund requests after the 2-hour window expires and marks refundEligible false', async () => {
+    const threeHoursAgo = new Date(Date.now() - 3 * 60 * 60 * 1000);
+    customerRecord.subscriptionStartDate = threeHoursAgo;
+    mockedAxios.get.mockResolvedValueOnce({
+      data: {
+        data: [
+          {
+            id: 'pay_expired_window',
+            attributes: {
+              status: 'paid',
+              amount: 29900,
+              amount_refunded: 0,
+              paid_at: Math.floor(threeHoursAgo.getTime() / 1000),
+              billing: { email: 'kristine@fitsense.com' },
+              metadata: { userId: '501' },
+            },
+          },
+        ],
+      },
+    } as any);
+
+    const status = await service.getCustomerSubscription(501);
+    expect(status.refundEligible).toBe(false);
+    expect(status.refundWindowExpired).toBe(true);
+    expect(status.refundableAmountPhp).toBe(254);
+    expect(status.retainedFeePhp).toBe(45);
+
+    await expect(
+      service.requestRefund(501, { reason: 'requested_by_customer' }),
+    ).rejects.toThrow('refund window for this subscription has expired');
+
+    await expect(service.processAdminRefund(101, {})).rejects.toThrow('refund window for this subscriber has expired');
   });
 
   it('sanitizes malformed PAYMONGO_SECRET_KEY values with quotes, spaces, and trailing backslashes', async () => {
@@ -348,6 +411,27 @@ describe('SubscriptionService (Cancellation & Refund)', () => {
     expect(sub.subscriptionTier).toBe('YEARLY');
     expect(sub.daysRemaining).toBeGreaterThanOrEqual(374);
     expect(sub.daysRemaining).toBeLessThanOrEqual(376);
+  });
+
+  it('blocks creating a new PayMongo checkout session when customer already has an active paid subscription', async () => {
+    customerRecord.subscriptionStatus = 'ACTIVE';
+    customerRecord.subscriptionTier = 'MONTHLY';
+    customerRecord.subscriptionEndDate = new Date(Date.now() + 15 * 24 * 60 * 60 * 1000);
+
+    await expect(
+      service.createPaymongoCheckoutSession(501, { plan: SubscriptionPlanType.MONTHLY }),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.createPaymongoCheckoutSession(501, { plan: SubscriptionPlanType.YEARLY }),
+    ).rejects.toThrow(BadRequestException);
+
+    customerRecord.subscriptionTier = 'YEARLY';
+    customerRecord.subscriptionEndDate = new Date(Date.now() + 200 * 24 * 60 * 60 * 1000);
+
+    await expect(
+      service.createPaymongoCheckoutSession(501, { plan: SubscriptionPlanType.MONTHLY }),
+    ).rejects.toThrow(BadRequestException);
   });
 });
 

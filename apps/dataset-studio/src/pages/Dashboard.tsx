@@ -441,9 +441,21 @@ export interface RecentActivityItem {
   completedAt?: string;
 }
 
+export interface RecentSubscriberItem {
+  id: number;
+  name: string;
+  email: string;
+  subscriptionTier: string;
+  subscriptionStatus: string;
+  daysRemaining: number;
+  subscriptionEndDate?: string | null;
+  registered?: string;
+}
+
 export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
   const [baseStats, setBaseStats] = useState({ totalUsers: 0, activeUsers: 0, completedWorkouts: 0, avgAccuracy: 0 });
   const [recentActivity, setRecentActivity] = useState<RecentActivityItem[]>([]);
+  const [recentSubscribers, setRecentSubscribers] = useState<RecentSubscriberItem[]>([]);
   const [startDate, setStartDate] = useState(getStartOfMonthISO);
   const [endDate, setEndDate] = useState(getTodayISO);
   const [trendData, setTrendData] = useState<WorkoutTrendPoint[]>([]);
@@ -505,6 +517,46 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
       })
       .catch((err) => {
         console.error('Failed to load activity:', err);
+      });
+
+    // Fetch Recent Subscribed (Paid Pro Monthly & Yearly)
+    axios
+      .get(`${BACKEND_URL}/subscription/admin/stats`, {
+        headers: { Authorization: `Bearer ${token}`, 'Bypass-Tunnel-Reminder': 'true' },
+        timeout: 45000,
+      })
+      .then((res) => {
+        const list = Array.isArray(res.data?.subscribers) ? res.data.subscribers : [];
+        const paid = list
+          .filter((s: any) => {
+            const tier = String(s.subscriptionTier || '').toUpperCase();
+            return tier === 'MONTHLY' || tier === 'YEARLY';
+          })
+          .sort((a: any, b: any) => {
+            const aTime = a.subscriptionEndDate
+              ? new Date(a.subscriptionEndDate).getTime() - (a.subscriptionTier === 'YEARLY' ? 365 : 30) * 86400000
+              : 0;
+            const bTime = b.subscriptionEndDate
+              ? new Date(b.subscriptionEndDate).getTime() - (b.subscriptionTier === 'YEARLY' ? 365 : 30) * 86400000
+              : 0;
+            if (bTime !== aTime) return bTime - aTime;
+            return Number(b.id || 0) - Number(a.id || 0);
+          })
+          .slice(0, 5)
+          .map((s: any) => ({
+            id: Number(s.id),
+            name: s.name || s.email || 'Athlete',
+            email: s.email || '',
+            subscriptionTier: String(s.subscriptionTier || '').toUpperCase(),
+            subscriptionStatus: String(s.subscriptionStatus || 'ACTIVE').toUpperCase(),
+            daysRemaining: Number(s.daysRemaining ?? 0),
+            subscriptionEndDate: s.subscriptionEndDate || null,
+            registered: s.registered || '-',
+          }));
+        setRecentSubscribers(paid);
+      })
+      .catch((err) => {
+        console.error('Failed to load recent subscribers:', err);
       });
   }, []);
 
@@ -737,134 +789,238 @@ export const Dashboard: React.FC<DashboardProps> = ({ onNavigate }) => {
         </div>
       </div>
 
-      {/* ── Recent Activity Section ───────────────────────────────────────────── */}
-      <div className="bg-white rounded-2xl border border-zinc-100 shadow-sm overflow-hidden">
-        <div className="px-6 py-4 border-b border-zinc-100 flex items-center justify-between">
-          <div>
-            <h2 className="text-base font-bold text-zinc-900">Recent Workout Activity</h2>
-            <p className="text-xs text-zinc-500 mt-0.5">Live sessions, completed workouts, and form accuracy scores</p>
+      {/* ── Bottom Split: Recent Workout Activity (Left) + Recent Subscribed (Right) ── */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        {/* Left Half: Recent Workout Activity */}
+        <div className="bg-white rounded-2xl border border-zinc-100 shadow-sm overflow-hidden min-w-0 flex flex-col">
+          <div className="px-5 py-4 border-b border-zinc-100 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-zinc-900">Recent Workout Activity</h2>
+              <p className="text-xs text-zinc-500 mt-0.5 truncate">Live sessions, completed workouts, and form accuracy scores</p>
+            </div>
+            <button
+              onClick={() => onNavigate('performance')}
+              className="text-xs font-semibold text-[#8B0000] hover:text-[#700000] flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+            >
+              View All <ChevronRight className="w-3.5 h-3.5" />
+            </button>
           </div>
-          <button
-            onClick={() => onNavigate('performance')}
-            className="text-xs font-semibold text-[#8B0000] hover:text-[#700000] flex items-center gap-1 transition-colors cursor-pointer"
-          >
-            View All <ChevronRight className="w-3.5 h-3.5" />
-          </button>
+
+          <div className="overflow-x-auto flex-1">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead className="bg-zinc-50 text-zinc-500 font-bold uppercase tracking-wider border-b border-zinc-200 text-[10px]">
+                <tr>
+                  <th className="px-4 py-3">Athlete</th>
+                  <th className="px-3 py-3">Workout</th>
+                  <th className="px-3 py-3">Accuracy</th>
+                  <th className="px-3 py-3">Status</th>
+                  <th className="px-4 py-3">Date</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-zinc-100">
+                {recentActivity.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="text-center py-10 text-zinc-400 text-sm">
+                      No workout activity recorded yet.
+                    </td>
+                  </tr>
+                ) : (
+                  recentActivity.map((row, i) => {
+                    const formattedDate = row.completedAt
+                      ? new Date(row.completedAt).toLocaleDateString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric',
+                        })
+                      : row.date
+                      ? (() => {
+                          const parts = row.date.split('-');
+                          if (parts.length === 3) {
+                            const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+                            return !isNaN(d.getTime())
+                              ? d.toLocaleDateString('en-US', {
+                                  month: 'short',
+                                  day: 'numeric',
+                                  year: 'numeric',
+                                })
+                              : row.date;
+                          }
+                          return row.date;
+                        })()
+                      : 'Recent';
+
+                    const formattedTime = row.completedAt
+                      ? new Date(row.completedAt).toLocaleTimeString('en-US', {
+                          hour: 'numeric',
+                          minute: '2-digit',
+                          hour12: true,
+                        })
+                      : row.time;
+
+                    return (
+                      <tr key={i} className="hover:bg-zinc-50 transition-colors">
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="w-7 h-7 rounded-full bg-[#8B0000]/10 text-[#8B0000] flex items-center justify-center text-xs font-bold flex-shrink-0">
+                              {row.user[0]}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-zinc-800 truncate max-w-[120px]">{row.user}</p>
+                              {row.email && <p className="text-[10px] text-zinc-400 truncate max-w-[120px]">{row.email}</p>}
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-3 py-3 text-xs font-medium text-zinc-700">
+                          <p className="truncate max-w-[140px]">{row.workout}</p>
+                          {row.plan && row.plan !== row.workout && (
+                            <p className="text-[10px] text-zinc-400 truncate max-w-[140px]">{row.plan}</p>
+                          )}
+                        </td>
+                        <td className="px-3 py-3">
+                          <span
+                            className={cn(
+                              'text-[11px] font-bold px-2 py-0.5 rounded-md border inline-block',
+                              row.accuracy >= 90
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
+                                : row.accuracy >= 75
+                                ? 'bg-yellow-50 text-yellow-700 border-yellow-100'
+                                : 'bg-red-50 text-red-600 border-red-100'
+                            )}
+                          >
+                            {row.accuracy}%
+                          </span>
+                        </td>
+                        <td className="px-3 py-3">
+                          <span
+                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap ${
+                              row.status === 'Completed'
+                                ? 'bg-emerald-50 text-emerald-700'
+                                : row.status === 'Active'
+                                ? 'bg-blue-50 text-blue-700'
+                                : 'bg-zinc-100 text-zinc-600'
+                            }`}
+                          >
+                            {row.status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <div className="flex flex-col">
+                            <span className="text-[11px] font-semibold text-zinc-800">
+                              {formattedDate}
+                            </span>
+                            <span className="text-[10px] text-zinc-400 font-mono mt-0.5">
+                              {formattedTime}
+                            </span>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead className="bg-zinc-50 text-zinc-500 font-bold uppercase tracking-wider border-b border-zinc-200 text-[10px]">
-              <tr>
-                <th className="px-6 py-3.5">Athlete</th>
-                <th className="px-4 py-3.5">Exercise / Workout</th>
-                <th className="px-4 py-3.5">Accuracy</th>
-                <th className="px-4 py-3.5">Status</th>
-                <th className="px-4 py-3.5">Date & Time</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-100">
-              {recentActivity.length === 0 ? (
+        {/* Right Half: Recent Subscribed */}
+        <div className="bg-white rounded-2xl border border-zinc-100 shadow-sm overflow-hidden min-w-0 flex flex-col">
+          <div className="px-5 py-4 border-b border-zinc-100 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-base font-bold text-zinc-900">Recent Subscribed</h2>
+              <p className="text-xs text-zinc-500 mt-0.5 truncate">Latest FitSense Pro Monthly &amp; Yearly subscribers</p>
+            </div>
+            <button
+              onClick={() => onNavigate('subscriptions')}
+              className="text-xs font-semibold text-[#8B0000] hover:text-[#700000] flex items-center gap-1 transition-colors cursor-pointer shrink-0"
+            >
+              View All <ChevronRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="overflow-x-auto flex-1">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead className="bg-zinc-50 text-zinc-500 font-bold uppercase tracking-wider border-b border-zinc-200 text-[10px]">
                 <tr>
-                  <td colSpan={5} className="text-center py-10 text-zinc-400 text-sm">
-                    No workout activity recorded yet.
-                  </td>
+                  <th className="px-4 py-3">Subscriber</th>
+                  <th className="px-3 py-3">Plan</th>
+                  <th className="px-3 py-3">Status</th>
+                  <th className="px-4 py-3">Cycle</th>
                 </tr>
-              ) : (
-                recentActivity.map((row, i) => {
-                  const formattedDate = row.completedAt
-                    ? new Date(row.completedAt).toLocaleDateString('en-US', {
-                        month: 'short',
-                        day: 'numeric',
-                        year: 'numeric',
-                      })
-                    : row.date
-                    ? (() => {
-                        const parts = row.date.split('-');
-                        if (parts.length === 3) {
-                          const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-                          return !isNaN(d.getTime())
-                            ? d.toLocaleDateString('en-US', {
-                                month: 'short',
-                                day: 'numeric',
-                                year: 'numeric',
-                              })
-                            : row.date;
-                        }
-                        return row.date;
-                      })()
-                    : 'Recent';
+              </thead>
+              <tbody className="divide-y divide-zinc-100">
+                {recentSubscribers.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="text-center py-10 text-zinc-400 text-sm">
+                      No paid subscribers yet.
+                    </td>
+                  </tr>
+                ) : (
+                  recentSubscribers.map((sub) => {
+                    const isYearly = sub.subscriptionTier === 'YEARLY';
+                    const formattedEnd = sub.subscriptionEndDate
+                      ? new Date(sub.subscriptionEndDate).toLocaleDateString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric',
+                        })
+                      : '-';
 
-                  const formattedTime = row.completedAt
-                    ? new Date(row.completedAt).toLocaleTimeString('en-US', {
-                        hour: 'numeric',
-                        minute: '2-digit',
-                        hour12: true,
-                      })
-                    : row.time;
-
-                  return (
-                    <tr key={i} className="hover:bg-zinc-50 transition-colors">
-                      <td className="px-6 py-3.5">
-                        <div className="flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-full bg-[#8B0000]/10 text-[#8B0000] flex items-center justify-center text-xs font-bold flex-shrink-0">
-                            {row.user[0]}
+                    return (
+                      <tr key={sub.id} className="hover:bg-zinc-50 transition-colors">
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <div className="w-7 h-7 rounded-full bg-[#8B0000]/10 text-[#8B0000] flex items-center justify-center text-xs font-bold flex-shrink-0">
+                              {(sub.name || 'A')[0]}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-zinc-800 truncate max-w-[140px]">{sub.name}</p>
+                              {sub.email && <p className="text-[10px] text-zinc-400 truncate max-w-[140px]">{sub.email}</p>}
+                            </div>
                           </div>
-                          <div>
-                            <span className="text-sm font-semibold text-zinc-800">{row.user}</span>
-                            {row.email && <p className="text-[11px] text-zinc-400">{row.email}</p>}
+                        </td>
+                        <td className="px-3 py-3 whitespace-nowrap">
+                          <span
+                            className={cn(
+                              'text-[11px] font-bold px-2 py-0.5 rounded-md border inline-block',
+                              isYearly
+                                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                : 'bg-rose-50 text-[#8B0000] border-rose-200'
+                            )}
+                          >
+                            {isYearly ? 'Pro Yearly · ₱2,388' : 'Pro Monthly · ₱299'}
+                          </span>
+                        </td>
+                        <td className="px-3 py-3">
+                          <span
+                            className={cn(
+                              'text-[10px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap',
+                              sub.subscriptionStatus === 'ACTIVE'
+                                ? 'bg-emerald-50 text-emerald-700'
+                                : sub.subscriptionStatus === 'EXPIRED'
+                                ? 'bg-zinc-100 text-zinc-600'
+                                : 'bg-rose-50 text-rose-700'
+                            )}
+                          >
+                            {sub.subscriptionStatus === 'ACTIVE' ? 'Active' : sub.subscriptionStatus}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <div className="flex flex-col">
+                            <span className="text-[11px] font-semibold text-zinc-800">
+                              {sub.daysRemaining}d left
+                            </span>
+                            <span className="text-[10px] text-zinc-400 font-mono mt-0.5">
+                              Ends {formattedEnd}
+                            </span>
                           </div>
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5 text-sm font-medium text-zinc-700">
-                        <p className="truncate">{row.workout}</p>
-                        {row.plan && row.plan !== row.workout && (
-                          <p className="text-[11px] text-zinc-400 truncate">{row.plan}</p>
-                        )}
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <span
-                          className={cn(
-                            'text-xs font-bold px-2 py-1 rounded-md border',
-                            row.accuracy >= 90
-                              ? 'bg-emerald-50 text-emerald-700 border-emerald-100'
-                              : row.accuracy >= 75
-                              ? 'bg-yellow-50 text-yellow-700 border-yellow-100'
-                              : 'bg-red-50 text-red-600 border-red-100'
-                          )}
-                        >
-                          {row.accuracy}%
-                        </span>
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <span
-                          className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
-                            row.status === 'Completed'
-                              ? 'bg-emerald-50 text-emerald-700'
-                              : row.status === 'Active'
-                              ? 'bg-blue-50 text-blue-700'
-                              : 'bg-zinc-100 text-zinc-600'
-                          }`}
-                        >
-                          {row.status}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <div className="flex flex-col">
-                          <span className="text-xs font-semibold text-zinc-800">
-                            {formattedDate}
-                          </span>
-                          <span className="text-[11px] text-zinc-400 font-mono mt-0.5">
-                            {formattedTime}
-                          </span>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>
