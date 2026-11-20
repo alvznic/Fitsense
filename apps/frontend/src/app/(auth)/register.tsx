@@ -295,7 +295,7 @@ export default function RegisterScreen() {
           {/* Top Bar with Back Navigation & Exact FitSense Logo */}
           <View className="flex-row items-center justify-between mb-5">
             <TouchableOpacity
-              onPress={() => router.back()}
+              onPress={() => (router.canGoBack() ? router.back() : router.replace('/(auth)/login'))}
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               accessibilityLabel="Go back"
               className="w-10 h-10 rounded-full bg-black/50 items-center justify-center border border-white/20"

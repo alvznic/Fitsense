@@ -16,7 +16,7 @@ export default function AITrackingScreen() {
         return (
             <SafeAreaView className="flex-1 bg-black justify-center items-center">
                 <Text className="text-white text-lg font-bold">Unsupported AI Exercise Model</Text>
-                <TouchableOpacity onPress={() => router.back()} className="mt-4 bg-[#990F02] px-6 py-2 rounded-full">
+                <TouchableOpacity onPress={() => (router.canGoBack() ? router.back() : router.replace('/(customers)/(tabs)/workouts'))} className="mt-4 bg-[#990F02] px-6 py-2 rounded-full">
                     <Text className="text-white font-bold">Go Back</Text>
                 </TouchableOpacity>
             </SafeAreaView>
@@ -27,7 +27,7 @@ export default function AITrackingScreen() {
         <View className="flex-1 bg-black">
             {/* Header Overlay */}
             <SafeAreaView edges={['top']} className="absolute top-0 w-full z-10 px-4 pt-4 flex-row justify-between items-center" pointerEvents="box-none">
-                <TouchableOpacity onPress={() => router.back()} className="w-10 h-10 rounded-full bg-black/50 items-center justify-center">
+                <TouchableOpacity onPress={() => (router.canGoBack() ? router.back() : router.replace('/(customers)/(tabs)/workouts'))} className="w-10 h-10 rounded-full bg-black/50 items-center justify-center">
                     <Ionicons name="close" size={24} color="white" />
                 </TouchableOpacity>
                 <Text className="text-white font-black text-lg" style={{ textShadowColor: metadata.shadowColor, textShadowRadius: 10 }}>
@@ -39,7 +39,7 @@ export default function AITrackingScreen() {
             {/* AI Tracker Camera Component */}
             <WorkoutScreen 
                 exercise={metadata} 
-                onBack={() => router.back()} 
+                onBack={() => (router.canGoBack() ? router.back() : router.replace('/(customers)/(tabs)/workouts'))} 
             />
         </View>
     );

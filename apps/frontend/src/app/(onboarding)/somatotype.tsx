@@ -361,7 +361,7 @@ export default function SomatotypeScreen() {
         <View className="pt-3 pb-4 border-t border-gray-200">
           <View className="flex-row items-center justify-between">
             <TouchableOpacity
-              onPress={() => router.back()}
+              onPress={() => (router.canGoBack() ? router.back() : router.replace('/(onboarding)/dislikes'))}
               disabled={isSubmitting}
               className="w-14 h-14 bg-[#A3A3A3] rounded-full items-center justify-center"
               style={{ opacity: isSubmitting ? 0.5 : 1 }}

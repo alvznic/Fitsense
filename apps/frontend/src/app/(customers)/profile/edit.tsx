@@ -381,7 +381,11 @@ export default function EditProfileScreen() {
         [{
           text: "OK",
           onPress: () => {
-            router.back();
+            if (router.canGoBack()) {
+              router.back();
+            } else {
+              router.replace('/(customers)/(tabs)/profile');
+            }
           }
         }]
       );
@@ -417,7 +421,7 @@ export default function EditProfileScreen() {
       <View className="flex-row justify-between items-center px-6 pt-3 pb-4 bg-white border-b border-slate-100 shadow-xs z-10">
         <TouchableOpacity
           activeOpacity={0.8}
-          onPress={() => router.back()}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/(customers)/(tabs)/profile'))}
           disabled={isSaving}
           className="w-10 h-10 rounded-full bg-slate-100 items-center justify-center border border-slate-200"
         >

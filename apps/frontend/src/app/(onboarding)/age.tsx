@@ -90,7 +90,7 @@ export default function AgeScreen() {
         <View className="flex-row justify-between items-end pb-8">
           {/* Back Button */}
           <TouchableOpacity 
-            onPress={() => router.back()}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/(onboarding)/gender'))}
             className="w-12 h-12 bg-gray-400 rounded-full items-center justify-center"
           >
             <Ionicons name="arrow-back" size={24} color="white" />

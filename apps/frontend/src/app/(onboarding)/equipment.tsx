@@ -875,7 +875,7 @@ export default function EquipmentScreen() {
           <View className="pt-4 pb-8 flex-row items-center">
             {/* Back Button */}
             <TouchableOpacity
-              onPress={() => router.back()}
+              onPress={() => (router.canGoBack() ? router.back() : router.replace('/(onboarding)/available-days'))}
               accessibilityLabel="Go back"
               className="w-14 h-14 bg-[#525252] rounded-full items-center justify-center mr-auto"
             >

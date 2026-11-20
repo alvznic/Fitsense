@@ -41,7 +41,7 @@ export default function WorkoutDetailsScreen() {
     return (
       <View className="flex-1 bg-[#F5F5F5] justify-center items-center px-6">
         <Text className="text-gray-500 font-bold text-center">No workout plan found.</Text>
-        <TouchableOpacity onPress={() => router.back()} className="mt-4 bg-[#990F02] px-6 py-3 rounded-full">
+        <TouchableOpacity onPress={() => (router.canGoBack() ? router.back() : router.replace('/(customers)/(tabs)/workouts'))} className="mt-4 bg-[#990F02] px-6 py-3 rounded-full">
           <Text className="text-white font-bold">Go Back</Text>
         </TouchableOpacity>
       </View>
@@ -58,7 +58,7 @@ export default function WorkoutDetailsScreen() {
     <View className="flex-1 bg-[#F5F5F5]">
       {/* Header Bar */}
       <View className="flex-row items-center justify-between px-4 pt-12 pb-4 bg-[#F5F5F5] z-10">
-        <TouchableOpacity onPress={() => router.back()} className="p-2">
+        <TouchableOpacity onPress={() => (router.canGoBack() ? router.back() : router.replace('/(customers)/(tabs)/workouts'))} className="p-2">
           <Ionicons name="arrow-back" size={24} color="#000" />
         </TouchableOpacity>
         <Text className="text-[#990F02] font-black tracking-widest text-sm">WORKOUT DETAILS</Text>

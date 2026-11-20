@@ -134,7 +134,7 @@ export default function WeightScreen() {
         <View className="flex-1 justify-end pb-8 flex-row items-end">
           {/* Back Button */}
           <TouchableOpacity 
-            onPress={() => router.back()}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/(onboarding)/height'))}
             className="w-12 h-12 bg-gray-400 rounded-full items-center justify-center mr-auto"
           >
             <Ionicons name="arrow-back" size={24} color="white" />

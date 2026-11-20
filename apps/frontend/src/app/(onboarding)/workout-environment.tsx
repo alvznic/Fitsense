@@ -81,7 +81,7 @@ export default function WorkoutEnvironmentScreen() {
         {/* Bottom Navigation Buttons */}
         <View className="pt-4 pb-8 flex-row items-center">
           <TouchableOpacity 
-            onPress={() => router.back()}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/(onboarding)/target-areas'))}
             className="w-14 h-14 bg-[#A3A3A3] rounded-full items-center justify-center mr-auto"
           >
             <Ionicons name="arrow-back" size={28} color="white" />

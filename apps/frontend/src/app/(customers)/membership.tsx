@@ -188,7 +188,11 @@ export default function MembershipScreen() {
       );
       return;
     }
-    router.back();
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/(customers)/(tabs)/profile');
+    }
   };
 
   useEffect(() => {
@@ -1166,7 +1170,11 @@ export default function MembershipScreen() {
               onPress={() => {
                 setIsSuccessModalVisible(false);
                 DeviceEventEmitter.emit('subscription_updated');
-                router.back();
+                if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace('/(customers)/(tabs)/profile');
+    }
               }}
               className="py-2.5"
             >

@@ -715,7 +715,7 @@ export default function BodyScanCameraScreen() {
       <SafeAreaView className="absolute top-0 left-0 right-0 px-6 pt-3 flex-row items-center justify-between z-20">
         <TouchableOpacity
           activeOpacity={0.85}
-          onPress={() => router.back()}
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/(customers)/(tabs)/profile'))}
           className="w-11 h-11 rounded-full bg-slate-900/80 items-center justify-center border border-white/10"
         >
           <Ionicons name="close" size={20} color="white" />

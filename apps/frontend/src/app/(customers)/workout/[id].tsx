@@ -52,7 +52,7 @@ export default function WorkoutDetailsScreen() {
     return (
       <View className="flex-1 bg-[#0a0a0a] justify-center items-center px-6">
         <Text className="text-gray-500 font-bold text-center">No workout plan found.</Text>
-        <TouchableOpacity onPress={() => router.back()} className="mt-4 bg-[#cfff04] px-6 py-3 rounded-full">
+        <TouchableOpacity onPress={() => (router.canGoBack() ? router.back() : router.replace('/(customers)/(tabs)/workouts'))} className="mt-4 bg-[#cfff04] px-6 py-3 rounded-full">
           <Text className="text-black font-bold">Go Back</Text>
         </TouchableOpacity>
       </View>
