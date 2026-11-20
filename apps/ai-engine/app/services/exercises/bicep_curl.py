@@ -203,22 +203,15 @@ def analyze_form(pose_landmarks, state, current_prediction):
         l_thumb, l_pinky = pose_landmarks[21], pose_landmarks[17]
         r_thumb, r_pinky = pose_landmarks[22], pose_landmarks[18]
         
-        # New Vector-Based Supination Check!
-        # Instead of measuring distance to the shoulder, we compare the thumb and pinky directly.
-        # 1. Hammer Curl Check: In a hammer curl, the hand is vertical (thumb points up, pinky points down).
-        # If the vertical Y distance is greater than the horizontal X distance, it's a hammer curl!
-        # (We multiply by 2.0 to allow up to a 63-degree tilt, which is very generous)
-        l_is_hammer = abs(l_thumb.y - l_pinky.y) > abs(l_thumb.x - l_pinky.x) * 2.0
-        r_is_hammer = abs(r_thumb.y - r_pinky.y) > abs(r_thumb.x - r_pinky.x) * 2.0
-        
-        # 2. Reverse Curl Check (Pronation): In a reverse curl, the palms face down.
-        # This puts the pinky on the OUTSIDE, and the thumb on the INSIDE.
+        # Vector-Based Pronation Check (Reverse Curl)
+        # In a reverse curl, the palms face down (pinky on the outside, thumb on the inside).
+        # Note: Hammer curl / neutral hand position is permitted and does not trigger palms-up error.
         # We subtract 0.03 to create a generous tolerance gap for 2D camera jitter!
         center_x = (ls.x + rs.x) / 2.0
         l_is_reverse = abs(l_thumb.x - center_x) < abs(l_pinky.x - center_x) - 0.03
         r_is_reverse = abs(r_thumb.x - center_x) < abs(r_pinky.x - center_x) - 0.03
         
-        if l_is_hammer or r_is_hammer or l_is_reverse or r_is_reverse:
+        if l_is_reverse or r_is_reverse:
             active_errors.append("palm_down")
             
         # Wrist bent check: Perfect is 180. Wider range = more forgiving.

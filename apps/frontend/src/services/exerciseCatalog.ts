@@ -1353,7 +1353,7 @@ const EXTENDED_VARIANTS: ExerciseDetail[] = [
   makeCatalogVariant(EXERCISE_CATALOG.plank, { id: 'bodyweight_plank', name: 'Bodyweight Plank', modelId: 'bodyweight_plank' }),
   makeCatalogVariant(EXERCISE_CATALOG.bodyweight_calf_raises, { id: 'dumbbell_calf_raises', name: 'Dumbbell Calf Raises', category: 'Strength', equipment: 'Dumbbells', modelId: 'bodyweight_calf_raises' }),
   makeCatalogVariant(EXERCISE_CATALOG.bodyweight_calf_raises, { id: 'kettlebell_calf_raises', name: 'Kettlebell Calf Raises', category: 'Strength', equipment: 'Kettlebell', modelId: 'bodyweight_calf_raises' }),
-  makeCatalogVariant(EXERCISE_CATALOG.dumbbell_bicep_curls, { id: 'dumbbell_hammer_curls', name: 'Dumbbell Hammer Curls', targetMuscle: 'Biceps, Brachialis, Forearms', primaryMuscles: 'Brachialis, Biceps Brachii', modelId: 'dumbbell_bicep_curls' }),
+  makeCatalogVariant(EXERCISE_CATALOG.dumbbell_bicep_curls, { id: 'dumbbell_hammer_curls', name: 'Dumbbell Hammer Curls', targetMuscle: 'Biceps, Brachialis, Forearms', primaryMuscles: 'Brachialis, Biceps Brachii', modelId: 'dumbbell_hammer_curls' }),
   makeCatalogVariant(EXERCISE_CATALOG.dumbbell_skull_crushers, { id: 'dumbbell_skull_crushers', name: 'Dumbbell Skull Crushers', modelId: 'dumbbell_skull_crushers' }),
   makeCatalogVariant(EXERCISE_CATALOG.kettlebell_tricep_extensions, { id: 'dumbbell_tricep_extensions', name: 'Dumbbell Tricep Extensions', modelId: 'kettlebell_tricep_extensions' }),
   makeCatalogVariant(EXERCISE_CATALOG.kettlebell_tricep_extensions, { id: 'kettlebell_tricep_extensions', name: 'Kettlebell Tricep Extensions', modelId: 'kettlebell_tricep_extensions' }),
@@ -3352,6 +3352,7 @@ export function resolveTrackerModelId(nameOrId: string = ''): string {
   if (combined.includes('goblet') && combined.includes('kettlebell')) return 'goblet_squats_kettlebell';
   if (combined.includes('goblet')) return 'dumbbell_goblet_squats';
   if (combined.includes('squat')) return 'bodyweight_squats';
+  if (combined.includes('hammer')) return 'dumbbell_hammer_curls';
   if (combined.includes('barbell') && (combined.includes('bicep') || combined.includes('curl'))) return 'barbell_bicep_curls';
   if ((combined.includes('resistance') || combined.includes('band')) && (combined.includes('bicep') || combined.includes('curl'))) {
     return 'resistance_band_bicep_curls';

@@ -509,11 +509,55 @@ class TestExerciseModules(unittest.TestCase):
         state, _ = mod.analyze_form(f_right, state, "good_form")
         self.assertEqual(state["reps"], 1, "Rep counter should increment to 1 on bilateral twist cycle")
 
+    def test_dumbbell_hammer_curls(self):
+        mod = importlib.import_module("app.services.exercises.dumbbell_hammer_curls")
+        self.assertEqual(mod.EXERCISE_NAME, "dumbbell_hammer_curls")
+        self.assertIn("good_form", mod.FEEDBACK_MESSAGES)
+        # CRITICAL: Hammer curls MUST NOT have "palms up" / "palm_down" feedback!
+        self.assertNotIn("palm_down", mod.FEEDBACK_MESSAGES)
+        self.assertNotIn("palm_down", mod.FEEDBACK_COLORS)
+
+        # Neutral hammer grip: thumbs up (y=0.72), pinkies down (y=0.77)
+        f_down = create_pose({
+            0: (0.50, 0.20),
+            11: (0.40, 0.35), 12: (0.60, 0.35),
+            13: (0.40, 0.55), 14: (0.60, 0.55),
+            15: (0.40, 0.75), 16: (0.60, 0.75),
+            17: (0.38, 0.77), 18: (0.62, 0.77),
+            19: (0.40, 0.78), 20: (0.60, 0.78),
+            21: (0.40, 0.72), 22: (0.60, 0.72),
+            23: (0.45, 0.70), 24: (0.55, 0.70),
+        })
+
+        f_curled = create_pose({
+            0: (0.50, 0.20),
+            11: (0.40, 0.35), 12: (0.60, 0.35),
+            13: (0.40, 0.55), 14: (0.60, 0.55),
+            15: (0.40, 0.38), 16: (0.60, 0.38),
+            17: (0.38, 0.42), 18: (0.62, 0.42),
+            19: (0.40, 0.37), 20: (0.60, 0.37),
+            21: (0.40, 0.32), 22: (0.60, 0.32),
+            23: (0.45, 0.70), 24: (0.55, 0.70),
+        })
+
+        state = {}
+        state, pred = mod.analyze_form(f_down, state, "good_form")
+        self.assertEqual(state["stage"], "down")
+        self.assertNotIn("palm_down", pred)
+
+        state, pred = mod.analyze_form(f_curled, state, "good_form")
+        self.assertEqual(state["reps"], 1, "Rep should count on valid hammer curl with vertical neutral grip")
+        self.assertEqual(pred, ["good_form"])
+        self.assertNotIn("palm_down", pred)
+
     def test_websocket_router_model_loading(self):
         """Verify that load_exercise_model properly loads all new exercise models."""
         from app.api.routers.ws import load_exercise_model
         
         exercises_to_test = [
+            "dumbbell_hammer_curls",
+            "hammer_curls",
+            "hammer_curl",
             "barbell_bent_over_row",
             "kettlebell_rows",
             "dumbbell_skull_crushers",
