@@ -5,7 +5,7 @@ import React, { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
 import { useOnboarding } from '../../context/OnboardingContext';
 import { OnboardingProgressBar } from '../../components/OnboardingProgressBar';
-import { COMMON_INJURIES, parseAndNormalizeInjuries, normalizeInjury } from '../../utils/injuryUtils';
+import { INJURY_LIST, parseAndNormalizeInjuries, normalizeInjury } from '../../utils/injuryUtils';
 
 export default function InjuriesScreen() {
   const router = useRouter();
@@ -23,7 +23,6 @@ export default function InjuriesScreen() {
     }
   }, [data?.injuries]);
 
-  const injuriesOptions = COMMON_INJURIES;
 
   const toggleSelection = (injury: string) => {
     if (injury === 'None') {
@@ -78,15 +77,15 @@ export default function InjuriesScreen() {
         {/* Injuries Grid */}
         <ScrollView className="flex-1" showsVerticalScrollIndicator={false}>
           <View className="flex-row flex-wrap justify-between">
-            {injuriesOptions.map((injury) => {
+            {INJURY_LIST.map((item) => {
               const isSelected =
-                selected.some((s) => (normalizeInjury(s) || s).toLowerCase() === injury.toLowerCase()) ||
-                (injury === 'None' && (selected.length === 0 || selected.includes('None')));
+                (item.id === 'None' && (selected.length === 0 || selected.includes('None'))) ||
+                selected.some((s) => (normalizeInjury(s) || s).toLowerCase() === item.id.toLowerCase());
               return (
                 <TouchableOpacity
-                  key={injury}
+                  key={item.id}
                   activeOpacity={0.8}
-                  onPress={() => toggleSelection(injury)}
+                  onPress={() => toggleSelection(item.id)}
                   style={{
                     width: '48%',
                     backgroundColor: isSelected ? 'rgba(153, 15, 2, 0.05)' : '#F9F9F9',
@@ -95,13 +94,13 @@ export default function InjuriesScreen() {
                     borderRadius: 16,
                     marginBottom: 16,
                   }}
-                  className="items-center justify-center p-4 py-6"
+                  className="items-center justify-center p-4 py-5"
                 >
                   <Text
-                    className="text-center text-base font-semibold"
+                    className="text-center text-sm font-semibold"
                     style={{ color: isSelected ? '#990F02' : '#4B5563' }}
                   >
-                    {injury}
+                    {item.label}
                   </Text>
                 </TouchableOpacity>
               );

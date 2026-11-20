@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { api } from '../../../services/api';
-import { COMMON_INJURIES, parseAndNormalizeInjuries, normalizeInjury } from '../../../utils/injuryUtils';
+import { INJURY_LIST, COMMON_INJURIES, parseAndNormalizeInjuries, normalizeInjury } from '../../../utils/injuryUtils';
 
 const DAYS_OF_WEEK = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const DAY_ISO_MAP: Record<string, number> = {
@@ -355,7 +355,9 @@ export default function EditProfileScreen() {
         availableDays: formData.availableDays,
         plans: updatedPlans,
         targetDay: newlyAddedDay,
+        injuries: formData.injuries,
       });
+      DeviceEventEmitter.emit('profile_updated');
 
       Alert.alert(
         "Profile & Routine Updated",
@@ -855,27 +857,29 @@ export default function EditProfileScreen() {
           </View>
 
           <View className="flex-row flex-wrap">
-            {COMMON_INJURIES.map((inj) => {
-              const isSelected = (formData.injuries || []).some(
-                (savedInj: string) => savedInj && savedInj.trim().toLowerCase() === inj.trim().toLowerCase()
-              );
+            {INJURY_LIST.map((item) => {
+              const isSelected = item.id === 'None'
+                ? (formData.injuries || []).includes('None') || (formData.injuries || []).length === 0
+                : (formData.injuries || []).some(
+                    (savedInj: string) => (normalizeInjury(savedInj) || savedInj).toLowerCase() === item.id.toLowerCase()
+                  );
               return (
                 <TouchableOpacity
-                  key={inj}
+                  key={item.id}
                   activeOpacity={0.8}
                   onPress={() => {
-                    if (inj === 'None') {
+                    if (item.id === 'None') {
                       setFormData({ ...formData, injuries: ['None'] });
                     } else {
                       const current = (formData.injuries || [])
                         .filter((i: string) => i && i !== 'None')
                         .map((i: string) => normalizeInjury(i) || i);
-                      const exists = current.some((savedInj: string) => savedInj.toLowerCase() === inj.toLowerCase());
+                      const exists = current.some((savedInj: string) => savedInj.toLowerCase() === item.id.toLowerCase());
                       if (exists) {
-                        const updated = current.filter((i: string) => i.toLowerCase() !== inj.toLowerCase());
+                        const updated = current.filter((i: string) => i.toLowerCase() !== item.id.toLowerCase());
                         setFormData({ ...formData, injuries: updated.length === 0 ? ['None'] : updated });
                       } else {
-                        setFormData({ ...formData, injuries: [...current, inj] });
+                        setFormData({ ...formData, injuries: [...current, item.id] });
                       }
                     }
                   }}
@@ -883,13 +887,16 @@ export default function EditProfileScreen() {
                     backgroundColor: isSelected ? '#FFF1F2' : '#F8FAFC',
                     borderColor: isSelected ? '#FECDD3' : '#E2E8F0',
                   }}
-                  className="px-3.5 py-2 rounded-full mr-2 mb-2 border"
+                  className="px-3.5 py-2 rounded-full mr-2 mb-2 border flex-row items-center"
                 >
+                  {isSelected && (
+                    <Ionicons name="checkmark-sharp" size={12} color="#E61E4D" style={{ marginRight: 4 }} />
+                  )}
                   <Text
                     style={{ color: isSelected ? '#E61E4D' : '#334155' }}
                     className="font-extrabold text-xs"
                   >
-                    {inj}
+                    {item.label}
                   </Text>
                 </TouchableOpacity>
               );

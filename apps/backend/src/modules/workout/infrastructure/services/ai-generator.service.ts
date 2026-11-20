@@ -590,6 +590,14 @@ export class AiGeneratorService {
         !this.getExerciseContraindications(e.name).includes('shoulders'),
       5,
     );
+    const safeChestExercises = safeCatalog.filter(
+      (e) =>
+        (e.primaryMuscles?.toLowerCase().includes('chest') ||
+          e.name.toLowerCase().includes('bench press') ||
+          e.name.toLowerCase().includes('push-up')) &&
+        !this.getExerciseContraindications(e.name).includes('chest'),
+    );
+    const dynamicChestExercises = safeChestExercises.map((e) => `'${e.name}'`).join(', ');
 
     const formattedCatalog = safeCatalog
       .map(
@@ -686,7 +694,7 @@ ${formattedCatalog}
 
       TARGET AREA FOCUS RULE (MANDATORY):
       The user's targeted focus areas are: "${targetAreas}".
-      If the user specified focus areas (such as "Chest", "Upper Body", "Arms", "Core"), you MUST ensure their routines actively feature core builder exercises targeting those specific muscle groups using safe exercises from the catalog above. For example, if "Chest" is a target, you MUST prescribe chest builders like "Dumbbell Bench Press" or "Bodyweight Push-Ups" on their upper body / push days.
+      If the user specified focus areas (such as "Chest", "Upper Body", "Arms", "Core"), you MUST ensure their routines actively feature core builder exercises targeting those specific muscle groups using safe exercises from the catalog above. For example, if "Chest" is a target, you MUST prescribe chest builders like "Dumbbell Bench Press" or "Bodyweight Push-Ups" on their upper body / push days.${safeChestExercises.length > 0 && (targetAreas.toLowerCase().includes('chest') || targetAreas.toLowerCase().includes('upper')) ? `\n      For Chest / Upper Body target, you MUST prescribe these verified joint-safe chest builders from the catalog on upper body/push days: ${dynamicChestExercises}.` : ''}
 
       WEEKLY PROGRAM TITLE RULE:
       You MUST provide an inspiring, sports-science title for the entire weekly training program ('programName') that reflects the user's primary goal and target areas (e.g., 'Full-Body Hypertrophy Split', 'Push/Pull/Legs Strength Phase', 'Metabolic Definition & Core').
@@ -841,6 +849,30 @@ ${formattedCatalog}
 
       const synonymTargets: Record<string, string[]> = {
         pushup: ['bodyweightpushup'],
+        pushups: ['bodyweightpushup'],
+        bodyweightpushups: ['bodyweightpushup'],
+        benchpress: [
+          ...(hasDumbbells ? ['dumbbellbenchpress'] : []),
+          ...(hasBarbells ? ['barbellbenchpress'] : []),
+          'bodyweightpushup',
+        ],
+        flatbenchpress: [
+          ...(hasDumbbells ? ['dumbbellbenchpress'] : []),
+          ...(hasBarbells ? ['barbellbenchpress'] : []),
+          'bodyweightpushup',
+        ],
+        dumbbellbenchpress: ['dumbbellbenchpress'],
+        barbellbenchpress: ['barbellbenchpress'],
+        dumbbellpress: [
+          ...(hasDumbbells ? ['dumbbellbenchpress', 'dumbbellshoulderpress'] : []),
+          'bodyweightpushup',
+        ],
+        chestpress: [
+          ...(hasDumbbells ? ['dumbbellbenchpress'] : []),
+          ...(hasBarbells ? ['barbellbenchpress'] : []),
+          'bodyweightpushup',
+        ],
+        dumbbellchestpress: hasDumbbells ? ['dumbbellbenchpress'] : ['bodyweightpushup'],
         pikepushup: ['bodyweightpikepushup'],
         squat: ['bodyweightsquat'],
         calfraise: [
@@ -1024,6 +1056,63 @@ ${formattedCatalog}
           });
         } else {
           this.logger.warn(`Dropped non-catalog AI exercise "${ex?.name}" with no available substitute.`);
+        }
+      }
+
+      // Industry Standard Target-Area Guarantee:
+      // If the user's primary focus includes Chest, ensure upper body/push/full body routines actively include safe chest builders.
+      const isChestTargeted =
+        String(customerProfile?.targetAreas || '').toLowerCase().includes('chest') ||
+        (Array.isArray(customerProfile?.targetAreas) &&
+          customerProfile.targetAreas.some((t: string) => String(t).toLowerCase().includes('chest')));
+
+      const routineLower = String(routine?.name || '').toLowerCase();
+      const isUpperOrPushOrFull =
+        desiredCat === 'Upper Body' ||
+        !desiredCat ||
+        routineLower.includes('push') ||
+        routineLower.includes('upper') ||
+        routineLower.includes('chest') ||
+        routineLower.includes('full body');
+
+      const hasChestEx = validExercises.some((ex) => {
+        const l = String(ex.name || '').toLowerCase();
+        return l.includes('bench press') || l.includes('push-up') || l.includes('chest');
+      });
+
+      if (isChestTargeted && isUpperOrPushOrFull && !hasChestEx) {
+        const safeChestCandidate = activeCatalog.find(
+          (c) =>
+            !usedNames.has(c.name) &&
+            isExerciseCompatibleWithEquipment(c.name, c.equipment, userEquipment) &&
+            (c.name.toLowerCase().includes('bench press') || c.name.toLowerCase().includes('push-up')) &&
+            !this.getExerciseContraindications(c.name).includes('chest'),
+        );
+        if (safeChestCandidate) {
+          usedNames.add(safeChestCandidate.name);
+          const calibratedChestWeight = calibrateExerciseTargetWeight(customerProfile, safeChestCandidate.name);
+          if (validExercises.length >= 6) {
+            const replIdx = validExercises.findIndex(
+              (ex) => !ex.name.toLowerCase().includes('compound') && !ex.name.toLowerCase().includes('pull'),
+            );
+            if (replIdx !== -1) {
+              validExercises[replIdx] = {
+                name: safeChestCandidate.name,
+                sets: 3,
+                reps: 10,
+                restSecs: 60,
+                targetWeight: calibratedChestWeight,
+              };
+            }
+          } else {
+            validExercises.unshift({
+              name: safeChestCandidate.name,
+              sets: 3,
+              reps: 10,
+              restSecs: 60,
+              targetWeight: calibratedChestWeight,
+            });
+          }
         }
       }
 

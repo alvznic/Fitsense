@@ -316,6 +316,9 @@ export default function WorkoutsTabScreen() {
       if (payload?.availableDays && Array.isArray(payload.availableDays) && payload.availableDays.length > 0) {
         setAvailableDays(payload.availableDays);
       }
+      if (payload?.injuries && (Array.isArray(payload.injuries) || typeof payload.injuries === 'string')) {
+        setUserInjuries(parseAndNormalizeInjuries(payload.injuries));
+      }
       if (payload?.targetDay) {
         setSelectedDay(payload.targetDay);
       }
@@ -808,7 +811,9 @@ export default function WorkoutsTabScreen() {
         availableDays: availableDays,
         plans: updatedPlans,
         targetDay: selectedDay,
+        injuries: finalInjuries,
       });
+      DeviceEventEmitter.emit('profile_updated');
 
       try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch { }
       setIsRoutineModalVisible(false);

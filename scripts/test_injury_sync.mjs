@@ -106,15 +106,15 @@ assert.ok(workoutsContent.includes("from '../../../utils/injuryUtils'"), 'workou
 assert.ok(workoutsContent.includes('{INJURY_LIST.map('), 'workouts.tsx must render INJURY_LIST');
 console.log('   [OK] Workouts Tab renders all 12 items from INJURY_LIST');
 
-// Check that profile/edit.tsx uses COMMON_INJURIES from injuryUtils
+// Check that profile/edit.tsx uses INJURY_LIST from injuryUtils for 1:1 matching labels
 assert.ok(profileEditContent.includes("from '../../../utils/injuryUtils'"), 'profile/edit.tsx must import from injuryUtils');
-assert.ok(profileEditContent.includes('{COMMON_INJURIES.map('), 'profile/edit.tsx must render COMMON_INJURIES');
-console.log('   [OK] Edit Profile renders all 12 items from COMMON_INJURIES');
+assert.ok(profileEditContent.includes('{INJURY_LIST.map('), 'profile/edit.tsx must render INJURY_LIST');
+console.log('   [OK] Edit Profile renders all 12 items from INJURY_LIST with matching labels');
 
-// Check that onboarding/injuries.tsx uses COMMON_INJURIES from injuryUtils
+// Check that onboarding/injuries.tsx uses INJURY_LIST from injuryUtils
 assert.ok(onboardingContent.includes("from '../../utils/injuryUtils'"), 'onboarding/injuries.tsx must import from injuryUtils');
-assert.ok(onboardingContent.includes('const injuriesOptions = COMMON_INJURIES'), 'onboarding/injuries.tsx must use COMMON_INJURIES');
-console.log('   [OK] Onboarding Screen renders all 12 items from COMMON_INJURIES\n');
+assert.ok(onboardingContent.includes('{INJURY_LIST.map('), 'onboarding/injuries.tsx must render INJURY_LIST');
+console.log('   [OK] Onboarding Screen renders all 12 items from INJURY_LIST with matching labels\n');
 
 // TEST 5: Verify contraindication tags in exerciseSwap.ts and injuryUtils.ts
 console.log('5. Testing Contraindication Mechanics in exerciseSwap.ts...');

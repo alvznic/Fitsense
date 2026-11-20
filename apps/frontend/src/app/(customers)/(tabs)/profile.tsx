@@ -23,7 +23,7 @@ import { getLatestScan, ScanResult } from '../../../services/bodyScanner';
 import { clearWorkoutRemindersOnLogout } from '../../../services/workoutReminders';
 import WorkoutReminderCard from '../../../components/customers/WorkoutReminderCard';
 import { LegalModal, LegalTab } from '../../../components/ui/LegalModal';
-import { parseAndNormalizeInjuries, formatInjuriesText } from '../../../utils/injuryUtils';
+import { INJURY_LIST, parseAndNormalizeInjuries, formatInjuriesText } from '../../../utils/injuryUtils';
 
 const AVATAR_STORAGE_KEY = '@fitsense_custom_avatar_uri';
 const LOCAL_GYM_SAMPLE = require('../../../../assets/images/workout-hero.jpg');
@@ -64,9 +64,16 @@ export default function ProfileScreen() {
     const subProfile = DeviceEventEmitter.addListener('profile_updated', () => {
       fetchProfile(true);
     });
+    const subWorkouts = DeviceEventEmitter.addListener('WORKOUTS_UPDATED', (payload: any) => {
+      if (payload?.injuries) {
+        setProfile((prev: any) => (prev ? { ...prev, injuries: payload.injuries } : prev));
+      }
+      fetchProfile(true);
+    });
     return () => {
       sub.remove();
       subProfile.remove();
+      subWorkouts.remove();
     };
   }, []);
 
@@ -915,20 +922,53 @@ export default function ProfileScreen() {
         </View>
 
         {/* 5. SAFETY & INJURY PROTECTIONS CARD */}
-        <View className="bg-[#FFF5F7] border border-[#FECDD3] rounded-[28px] p-5 mb-6 shadow-sm">
-          <View className="flex-row items-center mb-2">
-            <Ionicons name="shield-checkmark" size={16} color="#E61E4D" style={{ marginRight: 6 }} />
-            <Text className="text-[#991B1B] text-xs font-black tracking-wider uppercase">
-              SAFETY & INJURY PROTECTIONS
-            </Text>
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() => router.push('/(customers)/profile/edit')}
+          className="bg-[#FFF5F7] border border-[#FECDD3] rounded-[28px] p-5 mb-6 shadow-sm"
+        >
+          <View className="flex-row items-center justify-between mb-2">
+            <View className="flex-row items-center">
+              <Ionicons name="shield-checkmark" size={16} color="#E61E4D" style={{ marginRight: 6 }} />
+              <Text className="text-[#991B1B] text-xs font-black tracking-wider uppercase">
+                SAFETY & INJURY PROTECTIONS
+              </Text>
+            </View>
+            <View className="flex-row items-center">
+              <Text className="text-[#E61E4D] font-extrabold text-[11px] mr-1">EDIT</Text>
+              <Ionicons name="chevron-forward" size={14} color="#E61E4D" />
+            </View>
           </View>
 
-          <View className="bg-white border border-[#FECDD3] px-3.5 py-1.5 rounded-full self-start mt-2">
-            <Text className="text-[#E61E4D] font-black text-xs uppercase">
-              {athlete.injuries}
-            </Text>
-          </View>
-        </View>
+          {activeInjuries.length > 0 && !activeInjuries.includes('None') ? (
+            <View className="flex-row flex-wrap gap-2 mt-2">
+              {activeInjuries.map((inj) => {
+                const matched = INJURY_LIST.find((item) => item.id.toLowerCase() === inj.toLowerCase());
+                const label = matched?.label || inj;
+                return (
+                  <View
+                    key={inj}
+                    className="bg-white border border-[#FECDD3] px-3.5 py-1.5 rounded-full flex-row items-center shadow-xs"
+                  >
+                    <Ionicons name="shield-checkmark" size={12} color="#E61E4D" style={{ marginRight: 4 }} />
+                    <Text className="text-[#E61E4D] font-extrabold text-xs">
+                      {label}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          ) : (
+            <View className="flex-row flex-wrap gap-2 mt-2">
+              <View className="bg-white border border-slate-200 px-3.5 py-1.5 rounded-full flex-row items-center">
+                <Ionicons name="checkmark-circle" size={12} color="#10B981" style={{ marginRight: 4 }} />
+                <Text className="text-slate-600 font-extrabold text-xs">
+                  None / Full Health
+                </Text>
+              </View>
+            </View>
+          )}
+        </TouchableOpacity>
 
         {/* 6. LEGAL & POLICIES CARD */}
         <View className="bg-white rounded-[28px] p-5 mb-6 shadow-sm border border-slate-100">
