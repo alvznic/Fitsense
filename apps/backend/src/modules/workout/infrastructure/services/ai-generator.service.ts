@@ -6,6 +6,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import {
   calibrateExerciseTargetWeight,
+  computeAchievableBarbellLoads,
   formatDualWeight,
   isExerciseCompatibleWithEquipment,
   parseOwnedEquipmentWeights,
@@ -432,14 +433,26 @@ export class AiGeneratorService {
     const prefUnit = weightUnit === 'lbs' ? 'lbs' : 'kg';
     const hasCustomKb = ownedWeights.kettlebellSizes.length > 0;
     const hasCustomDb = ownedWeights.dumbbellSizes.length > 0;
+    const hasCustomBb = ownedWeights.barbellPlates.length > 0;
     const kbOwnedUnit = ownedWeights.kettlebellUnit || prefUnit;
     const dbOwnedUnit = ownedWeights.dumbbellUnit || prefUnit;
+    const bbOwnedUnit = ownedWeights.barbellUnit || prefUnit;
     const kbOwnedText = hasCustomKb
       ? ownedWeights.kettlebellSizes.map((s) => formatDualWeight(s, kbOwnedUnit)).join(', ')
       : '';
     const dbOwnedText = hasCustomDb
       ? ownedWeights.dumbbellSizes.map((s) => formatDualWeight(s, dbOwnedUnit)).join(', ')
       : '';
+    const bbPlatesText = hasCustomBb
+      ? ownedWeights.barbellPlates.map((p) => `${p.count}x ${p.weight} ${p.unit}`).join(', ')
+      : '';
+    const bbAchievableLoads = hasCustomBb
+      ? computeAchievableBarbellLoads(ownedWeights.barbellPlates, bbOwnedUnit)
+      : [];
+    const bbAchievableText =
+      bbAchievableLoads.length > 0
+        ? bbAchievableLoads.map((load) => formatDualWeight(load, bbOwnedUnit)).join(', ')
+        : '';
 
     // Fetch dynamic database catalog (AI-trackable active exercises)
     const dbCatalog = await this.getDatabaseExercises();
@@ -603,7 +616,9 @@ ${formattedCatalog}
       - ${hasCustomDb
         ? `Dumbbell Movements (STRICT OWNED WEIGHTS): The user ONLY owns these Dumbbell pair sizes: [${dbOwnedText}]. Assign ONLY weights from [${dbOwnedText}] (lighter owned pair for isolation raises/curls, heavier owned pair for presses/rows/lunges/deadlifts). NEVER invent weights outside [${dbOwnedText}].`
         : `Dumbbell Isolation (e.g. Dumbbell Lateral Raises, Dumbbell Bicep Curls, Dumbbell Hammer Curls, Dumbbell Skull Crushers, Dumbbell Tricep Extensions): '${dbIsoKg} kg (${dbIsoLbs} lbs)' per hand. (NEVER suggest heavy weight or bodyweight!).\n      - Dumbbell Compound (e.g. Dumbbell Shoulder Press, Dumbbell Bench Press, Dumbbell Forward Lunges, Dumbbell Rows, Dumbbell Pullover, Dumbbell Goblet Squats, Dumbbell Deadlift, Dumbbell Romanian Deadlifts): '${dbCmpKg} kg (${dbCmpLbs} lbs)' per hand.`}
-      - Barbell Compound (e.g. Barbell Back Squat, Barbell Bench Press, Barbell Deadlift, Barbell Bent Over Row, Barbell Overhead Press, Barbell Romanian Deadlift): '${bbCmpKg} kg (${bbCmpLbs} lbs)'.
+      - ${hasCustomBb && bbAchievableText
+        ? `Barbell Compound (STRICT OWNED PLATES: ${bbPlatesText}): The user can load these exact total barbell weights: [${bbAchievableText}]. Assign ONLY weights from [${bbAchievableText}] for Barbell exercises.`
+        : `Barbell Compound (e.g. Barbell Back Squat, Barbell Bench Press, Barbell Deadlift, Barbell Bent Over Row, Barbell Overhead Press, Barbell Romanian Deadlift): '${bbCmpKg} kg (${bbCmpLbs} lbs)'.`}
       - ${hasCustomKb
         ? `Kettlebell Movements (STRICT OWNED WEIGHTS): The user ONLY owns these Kettlebell sizes: [${kbOwnedText}]. You MUST pick 'targetWeight' STRICTLY from [${kbOwnedText}] (use heavier owned size for Goblet Squats Kettlebell, Kettlebell Swings, Kettlebell Deadlift, and Kettlebell Romanian Deadlift; moderate owned size for Kettlebell Rows, Kettlebell Forward Lunges, and Kettlebell Bulgarian Split Squats; lighter owned size for Kettlebell Overhead Press, Kettlebell Tricep Extensions, and Kettlebell Russian Twists). NEVER output unowned formula weights if they are not in [${kbOwnedText}].`
         : `Kettlebell Movements (e.g. Goblet Squats Kettlebell, Kettlebell Overhead Press, Kettlebell Forward Lunges, Kettlebell Rows, Kettlebell Deadlift, Kettlebell Romanian Deadlift): '${kbCmpKg} kg (${kbCmpLbs} lbs)'. Core/twists: '${Math.max(4, Math.round(kbCmpKg * 0.6))} kg (${Math.max(10, Math.round(kbCmpKg * 0.6 * 2.2))} lbs)'.`}
@@ -646,7 +661,7 @@ ${formattedCatalog}
       
       EQUIPMENT UTILIZATION RULE: You MUST actively utilize the specific equipment the user has. If their profile says they have Dumbbells, Barbells, Resistance Bands, or Kettlebells, you MUST prioritize those exercises over basic bodyweight exercises.
       
-      WEIGHT SELECTION RULE: When assigning 'targetWeight' for Dumbbell or Kettlebell exercises, you MUST select ONLY from the specific sizes/weights the user owns as specified in their equipment profile${hasCustomKb ? ` (Owned Kettlebells: ${kbOwnedText})` : ''}${hasCustomDb ? ` (Owned Dumbbells: ${dbOwnedText})` : ''}.
+      WEIGHT SELECTION RULE: When assigning 'targetWeight' for Dumbbell, Barbell, or Kettlebell exercises, you MUST select ONLY from the specific sizes/weights the user owns as specified in their equipment profile${hasCustomKb ? ` (Owned Kettlebells: ${kbOwnedText})` : ''}${hasCustomDb ? ` (Owned Dumbbells: ${dbOwnedText})` : ''}${hasCustomBb && bbAchievableText ? ` (Owned Barbell Plates: ${bbPlatesText}; Achievable Loads: ${bbAchievableText})` : ''}.
       
       EXERCISE COUNT RULE: You MUST provide exactly 4 to 6 different exercises per day.
       

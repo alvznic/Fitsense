@@ -581,7 +581,7 @@ export default function ProfileScreen() {
             </View>
           </View>
 
-          {/* Telemetry Biometrics Strip (4 Sleek Modern Glass Tiles) */}
+          {/* Telemetry Biometrics Strip (3 Sleek Modern Glass Tiles) */}
           <View className="flex-row gap-2 z-10">
             {/* Weight */}
             <View className="flex-1 bg-white/[0.05] border border-white/10 rounded-2xl py-2.5 px-1 items-center">
@@ -619,19 +619,6 @@ export default function ProfileScreen() {
               </View>
               <Text className="text-white font-black text-xs">
                 {athlete.age}
-              </Text>
-            </View>
-
-            {/* Fitness Level */}
-            <View className="flex-1 bg-white/[0.05] border border-white/10 rounded-2xl py-2.5 px-1 items-center">
-              <View className="flex-row items-center mb-0.5">
-                <Ionicons name="star" size={10} color="#FBBF24" style={{ marginRight: 3 }} />
-                <Text className="text-slate-400 text-[9px] font-black uppercase tracking-wider">
-                  RANK
-                </Text>
-              </View>
-              <Text className="text-amber-300 font-black text-xs">
-                Tier {athlete.level.split('/')[0]}
               </Text>
             </View>
           </View>

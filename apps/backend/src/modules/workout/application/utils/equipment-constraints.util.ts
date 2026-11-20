@@ -32,7 +32,7 @@ function formatNumber(n: number): string {
 }
 
 export function formatDualWeight(value: number, primaryUnit: WeightUnit): string {
-  const cleanVal = Number.isInteger(value) ? value : Number(value.toFixed(1));
+  const cleanVal = Number.isInteger(value) ? value : Number(value.toFixed(2));
   if (primaryUnit === 'lbs') {
     const kg = Math.max(1, Math.round(cleanVal * LBS_TO_KG));
     return `${formatNumber(cleanVal)} lbs (${kg} kg)`;
@@ -293,7 +293,7 @@ function snapToOwnedWeight(params: {
   return formatDualWeight(chosen, ownedUnit);
 }
 
-function computeAchievableBarbellLoads(plates: BarbellPlateSpec[], unit: WeightUnit): number[] {
+export function computeAchievableBarbellLoads(plates: BarbellPlateSpec[], unit: WeightUnit): number[] {
   const bar = unit === 'lbs' ? 45 : 20;
   let sums = new Set<number>([0]);
 
