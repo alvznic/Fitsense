@@ -13,7 +13,8 @@ async function bootstrap() {
   // Enable global validation using class-validator
   app.useGlobalPipes(new ValidationPipe({
     whitelist: true,
-    forbidNonWhitelisted: true,
+    forbidNonWhitelisted: false,
+    transform: true,
   }));
   // Enable CORS so the React Native app can talk to it
   app.enableCors();

@@ -1,4 +1,4 @@
-import { IsOptional, IsBoolean, IsArray, IsString, IsInt } from 'class-validator';
+import { IsOptional, IsBoolean, IsArray } from 'class-validator';
 
 export class GeneratePlanDto {
   @IsOptional()
@@ -7,12 +7,10 @@ export class GeneratePlanDto {
 
   @IsOptional()
   @IsArray()
-  @IsInt({ each: true })
-  completedExerciseIds?: number[];
+  completedExerciseIds?: Array<number | string>;
 
   @IsOptional()
   @IsArray()
-  @IsString({ each: true })
   inProgressExerciseNames?: string[];
 }
 

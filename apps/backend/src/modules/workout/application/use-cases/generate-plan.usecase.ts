@@ -18,7 +18,7 @@ const DAY_ORDER: Record<string, number> = {
 
 export interface GeneratePlanOptions {
   forceRegenerate?: boolean;
-  completedExerciseIds?: number[];
+  completedExerciseIds?: Array<number | string>;
   inProgressExerciseNames?: string[];
 }
 
@@ -93,14 +93,22 @@ export class GeneratePlanUseCase {
       return isCalendarToday || isWeekdayToday;
     });
 
-    const clientStartedIds = new Set<number>(
-      (options?.completedExerciseIds || []).filter((id): id is number => typeof id === 'number')
-    );
+    const clientStartedIds = new Set<number>();
     const clientStartedNames = new Set<string>(
       (options?.inProgressExerciseNames || [])
-        .map((n) => (n || '').trim().toLowerCase())
+        .filter((n): n is string => typeof n === 'string')
+        .map((n) => n.trim().toLowerCase())
         .filter(Boolean)
     );
+
+    for (const item of options?.completedExerciseIds || []) {
+      const num = Number(item);
+      if (Number.isInteger(num) && num > 0) {
+        clientStartedIds.add(num);
+      } else if (typeof item === 'string' && item.trim().length > 0) {
+        clientStartedNames.add(item.trim().toLowerCase());
+      }
+    }
 
     const todayPlan = existingPlans.find((p) => (p.day || '').trim().toLowerCase() === todayNorm);
 
