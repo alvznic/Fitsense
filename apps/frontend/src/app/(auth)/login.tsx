@@ -72,7 +72,7 @@ export default function LoginScreen() {
 
       const response = await api.post('/auth/login', {
         email: email.trim().toLowerCase(),
-        password,
+        password: password.trim(),
       });
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});

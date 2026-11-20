@@ -1650,8 +1650,8 @@ export const getRuntimeReferenceVideos = () => RUNTIME_REFERENCE_VIDEOS;
 
 export const fetchReferenceVideos = async (): Promise<Record<string, any>> => {
   const timestamp = Date.now();
-  const aiEngineUrl = process.env.EXPO_PUBLIC_AI_ENGINE_URL || 'http://192.168.1.5:8000';
-  const backendUrl = process.env.EXPO_PUBLIC_API_URL || 'http://192.168.1.5:3000';
+  const aiEngineUrl = process.env.EXPO_PUBLIC_AI_ENGINE_URL || 'https://ai.178.128.124.121.sslip.io';
+  const backendUrl = process.env.EXPO_PUBLIC_API_URL || 'https://api.178.128.124.121.sslip.io';
 
   const mergedMap: Record<string, any> = {};
 
@@ -1795,7 +1795,7 @@ if (AsyncStorage && typeof (AsyncStorage as any).getItem === 'function') {
 
 export const fetchExerciseImages = async (): Promise<Record<string, string>> => {
   const timestamp = Date.now();
-  const backendUrl = process.env.EXPO_PUBLIC_API_URL || 'http://192.168.1.5:3000';
+  const backendUrl = process.env.EXPO_PUBLIC_API_URL || 'https://api.178.128.124.121.sslip.io';
 
   try {
     const res = await fetch(`${backendUrl}/datasets/exercise-images?_t=${timestamp}`, { cache: 'no-store' });

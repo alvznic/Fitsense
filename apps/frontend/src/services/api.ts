@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { getAuthToken, getRefreshToken, saveAuthToken, saveRefreshToken, clearAuthSession } from './auth';
 
-export const BACKEND_URL = process.env.EXPO_PUBLIC_API_URL || 'http://192.168.1.5:3000';
+export const BACKEND_URL = process.env.EXPO_PUBLIC_API_URL || 'https://api.178.128.124.121.sslip.io';
 
 
 export const api = axios.create({

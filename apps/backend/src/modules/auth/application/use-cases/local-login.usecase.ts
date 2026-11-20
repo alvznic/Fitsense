@@ -26,7 +26,10 @@ export class LocalLoginUseCase {
       throw new UnauthorizedException(`This email is associated with ${user.provider} login. Please sign in with ${user.provider}.`);
     }
 
-    const isPasswordValid = await bcrypt.compare(dto.password, user.password);
+    let isPasswordValid = await bcrypt.compare(dto.password, user.password);
+    if (!isPasswordValid && typeof dto.password === 'string' && dto.password.trim() !== dto.password) {
+      isPasswordValid = await bcrypt.compare(dto.password.trim(), user.password);
+    }
 
     if (!isPasswordValid) {
       throw new UnauthorizedException('Incorrect password.');

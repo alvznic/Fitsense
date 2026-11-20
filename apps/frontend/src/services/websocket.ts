@@ -18,7 +18,7 @@ export class FitSenseWebSocket {
     private shouldReconnect = true;
     private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
-    private url = process.env.EXPO_PUBLIC_WS_URL || "ws://192.168.1.5:8000/ws/exercise";
+    private url = process.env.EXPO_PUBLIC_WS_URL || "wss://ai.178.128.124.121.sslip.io/ws/exercise";
 
     connect(url?: string) {
         if (url) this.url = url;
