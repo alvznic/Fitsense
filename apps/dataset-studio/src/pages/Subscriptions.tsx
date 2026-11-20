@@ -622,22 +622,45 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
   const financialStats = useMemo(() => {
     const refundedItems = mergedRefunds.filter((r) => r.status === 'REFUNDED');
     const totalRefundedPhp = refundedItems.reduce((acc, r) => acc + Number(r.amountPhp || 0), 0);
-    const totalRetainedFeesPhp = refundedItems.reduce((acc, r) => {
+
+    const refundedOriginalCollectionsPhp = refundedItems.reduce((acc, r) => {
       const paidPhp =
         Number((r as any).paidAmountPhp || 0) ||
         (String(r.plan || '').toUpperCase() === 'YEARLY' ? 2388 : 299);
-      const refundedPhp = Number(r.amountPhp || 0);
-      return acc + Math.max(0, paidPhp - refundedPhp);
+      return acc + paidPhp;
     }, 0);
+
+    const totalRetainedFeesPhp = Math.max(0, refundedOriginalCollectionsPhp - totalRefundedPhp);
     const activeGrossPhp = stats.monthlyCount * 299 + stats.yearlyCount * 2388;
-    const totalRevenuePhp = activeGrossPhp + totalRetainedFeesPhp;
+
+    const pastNonRefundedPaidCount = subscribers
+      .filter((s) => {
+        const tier = String(s.subscriptionTier || '').toUpperCase();
+        const isPaid = tier === 'MONTHLY' || tier === 'YEARLY';
+        const isEnded = s.subscriptionStatus === 'CANCELLED' || s.subscriptionStatus === 'EXPIRED';
+        const notRefunded = s.subscriptionStatus !== 'REFUNDED';
+        const hasNoRefund = !s.latestRefund || s.latestRefund.status !== 'REFUNDED';
+        return isPaid && isEnded && notRefunded && hasNoRefund;
+      })
+      .reduce((acc, s) => {
+        const tier = String(s.subscriptionTier || '').toUpperCase();
+        return acc + (tier === 'YEARLY' ? 2388 : 299);
+      }, 0);
+
+    const grossRevenuePhp = activeGrossPhp + pastNonRefundedPaidCount + refundedOriginalCollectionsPhp;
+    const netProfitPhp = Math.max(0, grossRevenuePhp - totalRefundedPhp);
+    const profitMargin = grossRevenuePhp > 0 ? Math.round((netProfitPhp / grossRevenuePhp) * 100) : 100;
+
     return {
+      grossRevenuePhp,
       totalRefundedPhp,
+      netProfitPhp,
+      profitMargin,
       refundedTxCount: refundedItems.length,
       totalRetainedFeesPhp,
-      totalRevenuePhp,
+      totalRevenuePhp: grossRevenuePhp,
     };
-  }, [mergedRefunds, stats.monthlyCount, stats.yearlyCount]);
+  }, [mergedRefunds, stats.monthlyCount, stats.yearlyCount, subscribers]);
 
   const pendingRefundItems = useMemo(
     () => mergedRefunds.filter((r) => isPendingRefundStatus(r.status)),
@@ -835,8 +858,8 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
         </div>
       </div>
 
-      {/* Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+      {/* Metric Cards - Subscriber Growth */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
         {/* Card 1: Active Paid Subscribers */}
         <div className="bg-white rounded-2xl p-5 border border-zinc-200/80 shadow-sm hover:shadow-md hover:border-zinc-300 transition-all group">
           <div className="flex items-center justify-between">
@@ -911,27 +934,26 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
             <span className="text-zinc-400">Projected Run Rate</span>
           </div>
         </div>
+      </div>
 
-        {/* Card 5: Total Revenue */}
+      {/* Financial Performance & Economics Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-5">
+        {/* Card 5: Gross Revenue */}
         <div className="bg-white rounded-2xl p-5 border border-zinc-200/80 shadow-sm hover:shadow-md hover:border-zinc-300 transition-all group">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Total Revenue</span>
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600 group-hover:scale-110 transition-transform">
+            <span className="text-xs font-semibold text-zinc-500 uppercase tracking-wider">Gross Revenue</span>
+            <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 group-hover:scale-110 transition-transform">
               <CreditCard className="w-5 h-5" />
             </div>
           </div>
           <p className="text-3xl font-bold text-zinc-900 mt-2 tracking-tight">
-            ₱{financialStats.totalRevenuePhp.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            ₱{financialStats.grossRevenuePhp.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </p>
           <div className="flex items-center gap-1.5 mt-2 text-xs">
-            <span className="text-emerald-700 bg-emerald-50 font-semibold px-1.5 py-0.5 rounded">
-              Net Revenue
+            <span className="text-blue-700 bg-blue-50 font-semibold px-1.5 py-0.5 rounded">
+              Total Collections
             </span>
-            <span className="text-zinc-400">
-              {financialStats.totalRetainedFeesPhp > 0
-                ? `Includes ₱${financialStats.totalRetainedFeesPhp.toLocaleString('en-PH')} fees`
-                : 'Active Subscriptions'}
-            </span>
+            <span className="text-zinc-400">All Subscriptions Paid</span>
           </div>
         </div>
 
@@ -950,7 +972,30 @@ export const Subscriptions: FC<SubscriptionsPageProps> = ({ onNavigate: _onNavig
             <span className="text-rose-700 bg-rose-50 font-semibold px-1.5 py-0.5 rounded">
               {financialStats.refundedTxCount} {financialStats.refundedTxCount === 1 ? 'Refund' : 'Refunds'}
             </span>
-            <span className="text-zinc-400">Returned via PayMongo</span>
+            <span className="text-zinc-400">Returned via PayMongo (85%)</span>
+          </div>
+        </div>
+
+        {/* Card 7: Net Profit */}
+        <div className="bg-white rounded-2xl p-5 border border-emerald-200/90 shadow-sm hover:shadow-md hover:border-emerald-300 transition-all group bg-gradient-to-br from-white via-white to-emerald-50/40">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider">Net Profit</span>
+            <div className="w-10 h-10 rounded-xl bg-emerald-100 border border-emerald-200 flex items-center justify-center text-emerald-700 group-hover:scale-110 transition-transform">
+              <TrendingUp className="w-5 h-5" />
+            </div>
+          </div>
+          <p className="text-3xl font-extrabold text-emerald-700 mt-2 tracking-tight">
+            ₱{financialStats.netProfitPhp.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </p>
+          <div className="flex items-center gap-1.5 mt-2 text-xs">
+            <span className="text-emerald-800 bg-emerald-100 font-bold px-1.5 py-0.5 rounded">
+              {financialStats.profitMargin}% Margin
+            </span>
+            <span className="text-zinc-500">
+              {financialStats.totalRetainedFeesPhp > 0
+                ? `Includes ₱${financialStats.totalRetainedFeesPhp.toLocaleString('en-PH')} retained fees`
+                : 'Retained Net Earnings'}
+            </span>
           </div>
         </div>
       </div>

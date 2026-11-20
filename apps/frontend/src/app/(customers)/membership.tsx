@@ -10,6 +10,7 @@ import {
   Alert,
   DeviceEventEmitter,
   TextInput,
+  BackHandler,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,6 +20,9 @@ import { openBrowserAsync, WebBrowserPresentationStyle } from 'expo-web-browser'
 import axios from 'axios';
 import { api } from '../../services/api';
 import { LegalModal } from '../../components/ui/LegalModal';
+import { clearAuthSession } from '../../services/auth';
+import { clearWorkoutRemindersOnLogout } from '../../services/workoutReminders';
+import { evaluateSubscriptionAccess } from '../../services/subscriptionGuard';
 
 export default function MembershipScreen() {
   const router = useRouter();
@@ -149,6 +153,53 @@ export default function MembershipScreen() {
     latestRefund &&
     (latestRefund.status === 'REQUESTED' || latestRefund.status === 'PENDING')
   );
+
+  const accessState = evaluateSubscriptionAccess(subscription || profile);
+  const isSubscriptionExpired = accessState.isExpired;
+
+  const handleSignOut = () => {
+    Alert.alert('Sign Out', 'Are you sure you want to sign out?', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Sign Out',
+        style: 'destructive',
+        onPress: async () => {
+          await clearWorkoutRemindersOnLogout();
+          await clearAuthSession();
+          router.replace('/(auth)/login');
+        },
+      },
+    ]);
+  };
+
+  const handleBackPress = () => {
+    if (isSubscriptionExpired) {
+      Alert.alert(
+        'Subscription Required',
+        'Your FitSense Pro subscription has expired. Please choose a plan below to renew and continue using FitSense, or sign out.',
+        [
+          { text: 'View Plans', style: 'default' },
+          {
+            text: 'Sign Out',
+            style: 'destructive',
+            onPress: handleSignOut,
+          },
+        ]
+      );
+      return;
+    }
+    router.back();
+  };
+
+  useEffect(() => {
+    if (!isSubscriptionExpired) return;
+    const onHardwareBack = () => {
+      handleBackPress();
+      return true;
+    };
+    const sub = BackHandler.addEventListener('hardwareBackPress', onHardwareBack);
+    return () => sub.remove();
+  }, [isSubscriptionExpired]);
 
   const handleOpenRefundModal = () => {
     setRefundReason('requested_by_customer');
@@ -402,10 +453,14 @@ export default function MembershipScreen() {
       <View className="flex-row items-center justify-between px-4 sm:px-6 pt-3 pb-3 bg-[#F8FAFC]">
         <TouchableOpacity
           activeOpacity={0.8}
-          onPress={() => router.back()}
+          onPress={handleBackPress}
           className="w-10 h-10 rounded-full bg-white border border-slate-200 items-center justify-center shadow-xs"
         >
-          <Ionicons name="chevron-back" size={20} color="#0F172A" />
+          <Ionicons
+            name={isSubscriptionExpired ? 'lock-closed' : 'chevron-back'}
+            size={isSubscriptionExpired ? 18 : 20}
+            color={isSubscriptionExpired ? '#E11D48' : '#0F172A'}
+          />
         </TouchableOpacity>
 
         <View className="items-center">
@@ -417,7 +472,17 @@ export default function MembershipScreen() {
           </Text>
         </View>
 
-        <View className="w-10" />
+        {isSubscriptionExpired ? (
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={handleSignOut}
+            className="px-3 py-1.5 rounded-full bg-rose-50 border border-rose-200 items-center justify-center"
+          >
+            <Text className="text-xs font-bold text-rose-700">Sign Out</Text>
+          </TouchableOpacity>
+        ) : (
+          <View className="w-10" />
+        )}
       </View>
 
       <ScrollView
@@ -425,18 +490,30 @@ export default function MembershipScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 140 }}
       >
-        {/* 1. COMPACT STATUS BANNER (Replaces bulky hero card) */}
+        {/* 1. COMPACT STATUS BANNER */}
         <View className="bg-white rounded-2xl p-3.5 mb-3 border border-slate-200/80 flex-row items-center justify-between shadow-xs">
           <View className="flex-row items-center flex-1 mr-2">
-            <View className="w-8 h-8 rounded-xl bg-emerald-50 border border-emerald-200 items-center justify-center mr-2.5 shrink-0">
-              <Ionicons name="shield-checkmark" size={16} color="#059669" />
+            <View
+              className={`w-8 h-8 rounded-xl items-center justify-center mr-2.5 shrink-0 ${
+                isSubscriptionExpired
+                  ? 'bg-rose-50 border border-rose-200'
+                  : 'bg-emerald-50 border border-emerald-200'
+              }`}
+            >
+              <Ionicons
+                name={isSubscriptionExpired ? 'lock-closed' : 'shield-checkmark'}
+                size={16}
+                color={isSubscriptionExpired ? '#E11D48' : '#059669'}
+              />
             </View>
             <View className="flex-1">
               <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
                 Current Plan
               </Text>
               <Text className="text-slate-900 text-xs font-black" numberOfLines={1}>
-                {isCurrentYearly
+                {isSubscriptionExpired
+                  ? 'Membership Expired'
+                  : isCurrentYearly
                   ? `Pro Yearly · ${daysRemaining}d left`
                   : isCurrentMonthly
                   ? `Pro Monthly · ${daysRemaining}d left`
@@ -446,12 +523,44 @@ export default function MembershipScreen() {
               </Text>
             </View>
           </View>
-          <View className="bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full shrink-0">
-            <Text className="text-emerald-700 text-[10px] font-extrabold uppercase">
-              {currentStatus}
+          <View
+            className={`px-2.5 py-1 rounded-full shrink-0 ${
+              isSubscriptionExpired
+                ? 'bg-rose-50 border border-rose-200'
+                : 'bg-emerald-50 border border-emerald-200'
+            }`}
+          >
+            <Text
+              className={`text-[10px] font-extrabold uppercase ${
+                isSubscriptionExpired ? 'text-rose-700' : 'text-emerald-700'
+              }`}
+            >
+              {isSubscriptionExpired ? 'EXPIRED' : currentStatus}
             </Text>
           </View>
         </View>
+
+        {/* 1a. SUBSCRIPTION EXPIRED WARNING BANNER */}
+        {isSubscriptionExpired && (
+          <View className="bg-rose-50 rounded-2xl p-4 mb-3 border border-rose-200 shadow-xs">
+            <View className="flex-row items-center mb-1">
+              <View className="w-8 h-8 rounded-xl bg-rose-100 border border-rose-300 items-center justify-center mr-2.5 shrink-0">
+                <Ionicons name="alert-circle" size={18} color="#E11D48" />
+              </View>
+              <View className="flex-1">
+                <Text className="text-rose-900 text-xs font-black">
+                  Subscription Inactive
+                </Text>
+                <Text className="text-rose-700 text-[11px] font-medium mt-0.5">
+                  App access is locked until you renew your membership.
+                </Text>
+              </View>
+            </View>
+            <Text className="text-rose-800 text-[11px] mt-1 leading-relaxed">
+              Select a Monthly or Yearly plan below to unlock your personalized training routines, real-time pose tracking, and body composition analytics.
+            </Text>
+          </View>
+        )}
 
         {/* 1b. PENDING REFUND REVIEW CARD */}
         {hasPendingRefund && (

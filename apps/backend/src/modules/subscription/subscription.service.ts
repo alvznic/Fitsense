@@ -1908,9 +1908,19 @@ export class SubscriptionService {
     const deduplicatedRefunds = this.getDeduplicatedRefundRecords();
     const mrr = monthlySubscribers * 299 + (yearlySubscribers * 2388) / 12;
     const pendingRefundsCount = deduplicatedRefunds.filter((r) => this.isPendingRefundStatus(r.status)).length;
-    const totalRefundedPhp = deduplicatedRefunds
-      .filter((r) => r.status === 'REFUNDED')
-      .reduce((acc, r) => acc + (r.amountPhp || 0), 0);
+    const refundedItems = deduplicatedRefunds.filter((r) => r.status === 'REFUNDED');
+    const totalRefundedPhp = refundedItems.reduce((acc, r) => acc + (r.amountPhp || 0), 0);
+
+    const refundedOriginalCollectionsPhp = refundedItems.reduce((acc, r) => {
+      const paidPhp =
+        Number((r as any).paidAmountPhp || 0) ||
+        (String(r.plan || '').toUpperCase() === 'YEARLY' ? 2388 : 299);
+      return acc + paidPhp;
+    }, 0);
+    const totalRetainedFeesPhp = Math.max(0, refundedOriginalCollectionsPhp - totalRefundedPhp);
+    const activeGrossPhp = monthlySubscribers * 299 + yearlySubscribers * 2388;
+    const grossRevenuePhp = activeGrossPhp + refundedOriginalCollectionsPhp;
+    const netProfitPhp = Math.max(0, grossRevenuePhp - totalRefundedPhp);
 
     return {
       totalCustomers: customers.length,
@@ -1922,7 +1932,10 @@ export class SubscriptionService {
       cancelledCount,
       refundedCount,
       pendingRefundsCount,
+      grossRevenuePhp,
       totalRefundedPhp,
+      netProfitPhp,
+      totalRetainedFeesPhp,
       estimatedMrr: Math.round(mrr * 100) / 100,
       subscribers: list,
       refundRequests: deduplicatedRefunds,

@@ -1,11 +1,24 @@
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useRouter, usePathname } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { useEffect } from 'react';
 import { AppState, DeviceEventEmitter, Platform } from 'react-native';
 import { syncWorkoutReminders } from '../../services/workoutReminders';
+import { useSubscriptionGuard } from '../../services/subscriptionGuard';
 
 export default function CustomersLayout() {
   const router = useRouter();
+  const pathname = usePathname();
+  const { isExpired, isLoading } = useSubscriptionGuard();
+
+  // Navigation lock: redirect to membership if subscription is expired
+  useEffect(() => {
+    if (isLoading) return;
+    if (isExpired) {
+      if (pathname && !pathname.includes('membership')) {
+        router.replace('/(customers)/membership');
+      }
+    }
+  }, [isExpired, isLoading, pathname, router]);
 
   // Keep device notifications aligned with the user's training days and logged sessions.
   useEffect(() => {

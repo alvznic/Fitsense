@@ -1,11 +1,29 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Platform } from 'react-native';
-import { Tabs } from 'expo-router';
+import { Tabs, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { useSubscriptionGuard } from '../../../services/subscriptionGuard';
 
 export default function TabsLayout() {
+  const router = useRouter();
+  const { isExpired, isLoading } = useSubscriptionGuard();
+
+  useEffect(() => {
+    if (!isLoading && isExpired) {
+      router.replace('/(customers)/membership');
+    }
+  }, [isExpired, isLoading, router]);
+
   return (
     <Tabs
+      screenListeners={{
+        tabPress: (e) => {
+          if (isExpired) {
+            e.preventDefault();
+            router.replace('/(customers)/membership');
+          }
+        },
+      }}
       screenOptions={{
         headerShown: false,
         tabBarShowLabel: true,

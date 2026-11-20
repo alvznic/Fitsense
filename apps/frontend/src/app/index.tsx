@@ -35,6 +35,27 @@ export default function Index() {
               user.hasCompletedOnboarding = true;
               await saveUser(user);
             }
+
+            try {
+              const subRes = await api.get('/subscription/status');
+              const sub = subRes.data;
+              const status = String(sub?.subscriptionStatus || '').toUpperCase();
+              const tier = String(sub?.subscriptionTier || '').toUpperCase();
+              const hasAccess = Boolean(sub?.hasFullAccess);
+              const days = typeof sub?.daysRemaining === 'number' ? sub.daysRemaining : 0;
+              const isExpired =
+                status === 'EXPIRED' ||
+                status === 'REFUNDED' ||
+                (!hasAccess && days <= 0) ||
+                (tier === 'FREE_TRIAL' && (status === 'EXPIRED' || days <= 0)) ||
+                tier === 'NONE';
+
+              if (isExpired) {
+                router.replace('/(customers)/membership');
+                return;
+              }
+            } catch {}
+
             router.replace('/(customers)/(tabs)');
           }
         } catch (error) {
