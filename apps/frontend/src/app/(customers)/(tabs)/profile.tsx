@@ -260,7 +260,7 @@ export default function ProfileScreen() {
         return trimmed.slice(1, -1).split(',').map((s) => s.trim().replace(/^"|"$/g, ''));
       }
       if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
-        try { return JSON.parse(trimmed); } catch {}
+        try { return JSON.parse(trimmed); } catch { }
       }
       if (trimmed.includes(',')) {
         return trimmed.split(',').map((s) => s.trim());
