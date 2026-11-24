@@ -290,13 +290,22 @@ export default function ProfileScreen() {
     ? formatInjuriesText(activeInjuries)
     : 'NONE';
 
+  const resolvedCurrentWeight =
+    profile?.weight !== undefined && profile?.weight !== null
+      ? Number(profile.weight)
+      : profile?.weightKg !== undefined && profile?.weightKg !== null
+      ? Number(profile.weightKg)
+      : mesocycleStatus?.customerWeight !== undefined && mesocycleStatus?.customerWeight !== null
+      ? Number(mesocycleStatus.customerWeight)
+      : 57;
+
   // Profile data from backend or fallback
   const athlete = {
-    name: profile?.firstName ? `${profile.firstName} ${profile.lastName || ''}`.trim() : 'Kristine Hilario',
-    initials: profile?.firstName ? `${profile.firstName[0]}${profile.lastName?.[0] || ''}`.toUpperCase() : 'KH',
+    name: profile?.firstName ? `${profile.firstName} ${profile.lastName || ''}`.trim() : 'Athlete',
+    initials: profile?.firstName ? `${profile.firstName[0]}${profile.lastName?.[0] || ''}`.toUpperCase() : 'FS',
     memberSince: profile?.createdAt ? new Date(profile.createdAt).getFullYear() : '2026',
-    weight: profile?.weightKg ? `${profile.weightKg} kg` : (profile?.weight ? `${profile.weight} kg` : '48 kg'),
-    height: profile?.heightCm ? `${profile.heightCm} cm` : (profile?.height ? `${profile.height} cm` : '142 cm'),
+    weight: `${resolvedCurrentWeight} kg`,
+    height: profile?.heightCm ? `${profile.heightCm} cm` : (profile?.height ? `${profile.height} cm` : '170 cm'),
     age: profile?.age ? `${profile.age} yrs` : '21 yrs',
     level: profile?.fitnessLevel ? `${profile.fitnessLevel}/5` : '3/5',
     goal: profile?.primaryGoal || profile?.goal || 'I WANNA GET BULK',
@@ -1079,7 +1088,7 @@ export default function ProfileScreen() {
       {/* 28-Day Pre-Scan Biometric Calibration Modal */}
       <PreScanCheckinModal
         visible={checkinModalOpen}
-        initialWeight={athlete?.weight ? parseFloat(athlete.weight) : 70}
+        initialWeight={resolvedCurrentWeight}
         initialUnit={(profile?.weightUnit as any) || 'kg'}
         onClose={() => setCheckinModalOpen(false)}
         onConfirm={handleConfirmPreScan}

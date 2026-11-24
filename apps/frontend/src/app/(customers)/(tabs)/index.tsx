@@ -311,7 +311,7 @@ export default function DashboardScreen() {
       {/* 28-Day Pre-Scan Biometric Calibration Modal */}
       <PreScanCheckinModal
         visible={checkinModalOpen}
-        initialWeight={mesocycleStatus?.customerWeight || 70}
+        initialWeight={mesocycleStatus?.customerWeight || 57}
         initialUnit={(mesocycleStatus?.customerWeightUnit as any) || 'kg'}
         onClose={() => setCheckinModalOpen(false)}
         onConfirm={handleConfirmPreScan}

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Modal,
   View,
@@ -39,6 +39,13 @@ export const PreScanCheckinModal: React.FC<PreScanCheckinModalProps> = ({
   const [weightUnit, setWeightUnit] = useState<'kg' | 'lbs'>(initialUnit);
   const [rpeRating, setRpeRating] = useState<'too_easy' | 'just_right' | 'exhausting'>('just_right');
   const [selectedJoints, setSelectedJoints] = useState<string[]>(['None']);
+
+  useEffect(() => {
+    if (visible && initialWeight && initialWeight > 0) {
+      setWeightStr(String(initialWeight));
+      if (initialUnit) setWeightUnit(initialUnit);
+    }
+  }, [visible, initialWeight, initialUnit]);
 
   const handleToggleJoint = (joint: string) => {
     if (joint === 'None') {
