@@ -87,8 +87,8 @@ export class AuthRepository implements AuthRepositoryInterface {
     if (data.goal !== undefined && data.goal !== null) updatePayload.goal = data.goal;
     if (data.fitnessLevel !== undefined && data.fitnessLevel !== null) updatePayload.fitnessLevel = Number(data.fitnessLevel);
     if (data.commitmentDays !== undefined && data.commitmentDays !== null) updatePayload.commitmentDays = Number(data.commitmentDays);
-    if (data.equipment !== undefined && data.equipment !== null) {
-      updatePayload.equipment = Array.isArray(data.equipment) ? data.equipment : [data.equipment];
+    if (data.equipment !== undefined) {
+      updatePayload.equipment = data.equipment === null ? null : (Array.isArray(data.equipment) ? data.equipment : [data.equipment]);
     }
     if (data.availableDays !== undefined && data.availableDays !== null) {
       updatePayload.availableDays = Array.isArray(data.availableDays) ? data.availableDays : [data.availableDays];
@@ -96,15 +96,15 @@ export class AuthRepository implements AuthRepositoryInterface {
     if (data.injuries !== undefined && data.injuries !== null) {
       updatePayload.injuries = Array.isArray(data.injuries) ? data.injuries : [data.injuries];
     }
-    if (data.workoutDuration !== undefined && data.workoutDuration !== null) updatePayload.workoutDuration = data.workoutDuration;
-    if (data.targetAreas !== undefined && data.targetAreas !== null) {
-      updatePayload.targetAreas = Array.isArray(data.targetAreas) ? data.targetAreas : [data.targetAreas];
+    if (data.workoutDuration !== undefined) updatePayload.workoutDuration = data.workoutDuration;
+    if (data.targetAreas !== undefined) {
+      updatePayload.targetAreas = data.targetAreas === null ? null : (Array.isArray(data.targetAreas) ? data.targetAreas : [data.targetAreas]);
     }
-    if (data.environment !== undefined && data.environment !== null) updatePayload.environment = data.environment;
-    if (data.dislikes !== undefined && data.dislikes !== null) {
-      updatePayload.dislikes = Array.isArray(data.dislikes) ? data.dislikes : [data.dislikes];
+    if (data.environment !== undefined) updatePayload.environment = data.environment;
+    if (data.dislikes !== undefined) {
+      updatePayload.dislikes = data.dislikes === null ? null : (Array.isArray(data.dislikes) ? data.dislikes : [data.dislikes]);
     }
-    if (data.pacing !== undefined && data.pacing !== null) updatePayload.pacing = data.pacing;
+    if (data.pacing !== undefined) updatePayload.pacing = data.pacing;
     if (data.somatotype !== undefined && data.somatotype !== null) updatePayload.somatotype = data.somatotype;
     if (data.postureAssessment !== undefined && data.postureAssessment !== null) updatePayload.postureAssessment = data.postureAssessment;
 

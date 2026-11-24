@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, Alert, StatusBar, DeviceEventEmitter, Modal, KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, ActivityIndicator, TextInput, Alert, StatusBar, DeviceEventEmitter, Modal, KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -41,6 +41,17 @@ const EQUIPMENT_LIST = [
   { id: 'Kettlebells', label: 'Kettlebells', desc: 'Kettlebells for ballistic & compound strength' },
   { id: 'Pull-up Bar', label: 'Pull-up Bar', desc: 'Doorway or wall-mounted pull-up bar' },
   { id: 'Bench', label: 'Workout Bench', desc: 'Flat, incline, or adjustable exercise bench' },
+];
+
+const SWAP_EQUIPMENT_OPTIONS = [
+  'All',
+  'Bodyweight',
+  'Dumbbells',
+  'Barbells',
+  'Resistance Bands',
+  'Kettlebells',
+  'Cable',
+  'Machine',
 ];
 
 const DUMBBELL_SIZES_KG = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22.5, 25, 27.5, 30, 35, 40];
@@ -132,13 +143,9 @@ export default function WorkoutsTabScreen() {
 
   // Routine Hub Modal & Quick Adjusters State
   const [isRoutineModalVisible, setIsRoutineModalVisible] = useState(false);
-  const [routineModalView, setRoutineModalView] = useState<'menu' | 'schedule' | 'injuries' | 'equipment'>('menu');
+  const [routineModalView, setRoutineModalView] = useState<'menu' | 'schedule' | 'injuries'>('menu');
   const [tempSelectedDays, setTempSelectedDays] = useState<string[]>([]);
   const [tempSelectedInjuries, setTempSelectedInjuries] = useState<string[]>([]);
-  const [tempSelectedEquipment, setTempSelectedEquipment] = useState<string[]>([]);
-  const [selectedDumbbells, setSelectedDumbbells] = useState<number[]>([]);
-  const [selectedKettlebells, setSelectedKettlebells] = useState<number[]>([]);
-  const [equipWeightUnit, setEquipWeightUnit] = useState<'kg' | 'lbs'>('kg');
   const [isSavingPreferences, setIsSavingPreferences] = useState(false);
 
   // Exercise expansion state
@@ -157,6 +164,8 @@ export default function WorkoutsTabScreen() {
   const [isSwapModalVisible, setIsSwapModalVisible] = useState(false);
   const [selectedExerciseForSwap, setSelectedExerciseForSwap] = useState<any>(null);
   const [swapAlternatives, setSwapAlternatives] = useState<SwapAlternativeItem[]>([]);
+  const [swapSearchText, setSwapSearchText] = useState('');
+  const [swapEquipmentFilter, setSwapEquipmentFilter] = useState('All');
   const [swapMeta, setSwapMeta] = useState<{
     currentMuscleLabel: string;
     somatotypeLabel?: string | null;
@@ -468,23 +477,13 @@ export default function WorkoutsTabScreen() {
         const activeInjuries = parseAndNormalizeInjuries(profileRes.data?.injuries || profileRes.data?.injuryProtections);
         setUserInjuries(activeInjuries);
         const rawEquip = profileRes.data?.equipment;
-        const profileUnit: 'kg' | 'lbs' = profileRes.data?.weightUnit === 'lbs' ? 'lbs' : 'kg';
-        setEquipWeightUnit(profileUnit);
         if (Array.isArray(rawEquip) && rawEquip.length > 0) {
           setUserEquipment(rawEquip);
-          const parsed = parseEquipmentData(rawEquip, profileUnit);
-          setSelectedDumbbells(parsed.parsedDumbbells);
-          setSelectedKettlebells(parsed.parsedKettlebells);
         } else if (typeof rawEquip === 'string' && rawEquip.trim()) {
           const arr = rawEquip.split(',').map((s: string) => s.trim()).filter(Boolean);
           setUserEquipment(arr);
-          const parsed = parseEquipmentData(arr, profileUnit);
-          setSelectedDumbbells(parsed.parsedDumbbells);
-          setSelectedKettlebells(parsed.parsedKettlebells);
         } else {
-          setUserEquipment(['Bodyweight only']);
-          setSelectedDumbbells([]);
-          setSelectedKettlebells([]);
+          setUserEquipment([]);
         }
       }
     } catch (error) {
@@ -492,72 +491,6 @@ export default function WorkoutsTabScreen() {
     } finally {
       setIsLoading(false);
     }
-  };
-
-  const parseEquipmentData = (equipList: string[], fallbackUnit: 'kg' | 'lbs' = 'kg') => {
-    let parsedDumbbells: number[] = [];
-    let parsedKettlebells: number[] = [];
-    let cleanEquipment: string[] = [];
-    let unit: 'kg' | 'lbs' = fallbackUnit;
-
-    (equipList || []).forEach((eq: string) => {
-      if (eq.startsWith('Dumbbells (Pairs of')) {
-        cleanEquipment.push('Dumbbells');
-        const match = eq.match(/\(Pairs of ([\d, .]+) (kg|lbs)\)/);
-        if (match) {
-          parsedDumbbells = match[1].split(',').map((s) => Number(s.trim())).filter((n) => !isNaN(n));
-          if (match[2] === 'kg' || match[2] === 'lbs') {
-            unit = match[2];
-          }
-        }
-      } else if (eq.startsWith('Kettlebells (Sizes:')) {
-        cleanEquipment.push('Kettlebells');
-        const match = eq.match(/\(Sizes: ([\d, .]+) (kg|lbs)\)/);
-        if (match) {
-          parsedKettlebells = match[1].split(',').map((s) => Number(s.trim())).filter((n) => !isNaN(n));
-          if (match[2] === 'kg' || match[2] === 'lbs') {
-            unit = match[2];
-          }
-        }
-      } else if (eq.toLowerCase() === 'dumbbells') {
-        cleanEquipment.push('Dumbbells');
-      } else if (eq.toLowerCase() === 'kettlebells') {
-        cleanEquipment.push('Kettlebells');
-      } else {
-        cleanEquipment.push(eq);
-      }
-    });
-
-    return {
-      cleanEquipment: cleanEquipment.length > 0 ? Array.from(new Set(cleanEquipment)) : ['Bodyweight only'],
-      parsedDumbbells,
-      parsedKettlebells,
-      unit,
-    };
-  };
-
-  const handleOpenEquipmentManager = () => {
-    const profileUnit: 'kg' | 'lbs' = userProfileData?.weightUnit === 'lbs' ? 'lbs' : 'kg';
-    const parsed = parseEquipmentData(userEquipment, profileUnit);
-    setTempSelectedEquipment(parsed.cleanEquipment);
-    setSelectedDumbbells(parsed.parsedDumbbells);
-    setSelectedKettlebells(parsed.parsedKettlebells);
-    setEquipWeightUnit(parsed.unit);
-    setRoutineModalView('equipment');
-  };
-
-  const toggleDumbbellWeight = (w: number) => {
-    try { Haptics.selectionAsync(); } catch { }
-    setSelectedDumbbells((prev) =>
-      prev.includes(w) ? prev.filter((x) => x !== w) : [...prev, w].sort((a, b) => a - b)
-    );
-  };
-
-  const toggleKettlebellWeight = (w: number) => {
-    try { Haptics.selectionAsync(); } catch { }
-    setSelectedKettlebells((prev) =>
-      prev.includes(w) ? prev.filter((x) => x !== w) : [...prev, w].sort((a, b) => a - b)
-    );
   };
 
   useFocusEffect(
@@ -836,103 +769,6 @@ export default function WorkoutsTabScreen() {
     }
   };
 
-  const handleSaveEquipment = async () => {
-    try {
-      setIsSavingPreferences(true);
-      try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch { }
-
-      const selectedBase = tempSelectedEquipment.length === 0 ? ['Bodyweight only'] : tempSelectedEquipment;
-      const finalEquipment = selectedBase;
-
-      const parsedWeight = typeof userProfileData?.weight === 'number'
-        ? userProfileData.weight
-        : parseFloat(userProfileData?.weight) || undefined;
-      const parsedHeight = typeof userProfileData?.height === 'number'
-        ? userProfileData.height
-        : parseFloat(userProfileData?.height) || undefined;
-      const parsedAge = typeof userProfileData?.age === 'number'
-        ? userProfileData.age
-        : parseInt(userProfileData?.age, 10) || undefined;
-      const parsedFitness = typeof userProfileData?.fitnessLevel === 'number'
-        ? userProfileData.fitnessLevel
-        : parseInt(userProfileData?.fitnessLevel, 10) || 3;
-
-      const validDays = Array.isArray(availableDays) && availableDays.length > 0
-        ? availableDays
-        : (Array.isArray(userProfileData?.availableDays) && userProfileData.availableDays.length > 0
-          ? userProfileData.availableDays
-          : ['Monday', 'Wednesday', 'Friday']);
-
-      const payload: Record<string, any> = {
-        equipment: finalEquipment,
-        weightUnit: equipWeightUnit || 'kg',
-        commitmentDays: validDays.length,
-        availableDays: validDays,
-        injuries: Array.isArray(userInjuries) && userInjuries.length > 0 ? userInjuries : ['None'],
-      };
-
-      if (userProfileData?.gender && typeof userProfileData.gender === 'string') payload.gender = userProfileData.gender;
-      if (typeof parsedAge === 'number' && !isNaN(parsedAge)) payload.age = parsedAge;
-      if (typeof parsedWeight === 'number' && !isNaN(parsedWeight)) payload.weight = parsedWeight;
-      if (typeof parsedHeight === 'number' && !isNaN(parsedHeight)) payload.height = parsedHeight;
-      if (userProfileData?.goal && typeof userProfileData.goal === 'string') payload.goal = userProfileData.goal;
-      if (typeof parsedFitness === 'number' && !isNaN(parsedFitness)) payload.fitnessLevel = parsedFitness;
-      if (userProfileData?.workoutDuration && typeof userProfileData.workoutDuration === 'string') payload.workoutDuration = userProfileData.workoutDuration;
-      if (Array.isArray(userProfileData?.targetAreas) && userProfileData.targetAreas.length > 0) payload.targetAreas = userProfileData.targetAreas;
-      if (userProfileData?.environment && typeof userProfileData.environment === 'string') payload.environment = userProfileData.environment;
-      if (Array.isArray(userProfileData?.dislikes) && userProfileData.dislikes.length > 0) payload.dislikes = userProfileData.dislikes;
-      if (userProfileData?.pacing && typeof userProfileData.pacing === 'string') payload.pacing = userProfileData.pacing;
-
-      await api.post('/auth/onboarding', payload);
-
-      setUserEquipment(finalEquipment);
-      if (userProfileData) {
-        setUserProfileData({ ...userProfileData, equipment: finalEquipment, weightUnit: equipWeightUnit });
-      }
-
-      let updatedPlans: any[] = [];
-      try {
-        const inFlightData = getTodayInProgressPayload();
-        const genRes = await callGeneratePlan(inFlightData);
-        if (Array.isArray(genRes.data)) {
-          updatedPlans = genRes.data;
-        } else if (genRes.data?.data && Array.isArray(genRes.data.data)) {
-          updatedPlans = genRes.data.data;
-        }
-      } catch (genErr) {
-        console.warn('AI routine generation notice:', genErr);
-      }
-
-      if (updatedPlans.length > 0) {
-        setWeeklyPlans(updatedPlans);
-      }
-
-      DeviceEventEmitter.emit('WORKOUTS_UPDATED', {
-        availableDays: validDays,
-        plans: updatedPlans,
-        targetDay: selectedDay,
-      });
-      DeviceEventEmitter.emit('profile_updated');
-
-      try { Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); } catch { }
-      setIsRoutineModalVisible(false);
-      setRoutineModalView('menu');
-      fetchPlans().catch(() => { });
-
-      Alert.alert(
-        "Equipment Updated",
-        `Your gear has been updated (${finalEquipment.join(', ')}). Remaining days this week have been tailored to your equipment!`
-      );
-    } catch (error: any) {
-      console.error("Failed to update equipment:", error?.response?.data || error);
-      const msg = error?.response?.data?.message;
-      const formattedMsg = Array.isArray(msg) ? msg.join(', ') : (msg || "Could not update equipment. Please try again.");
-      Alert.alert("Update Failed", formattedMsg);
-    } finally {
-      setIsSavingPreferences(false);
-    }
-  };
-
   const handleSetCheckboxPress = (exercise: any, sIdx: number, isDone: boolean) => {
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -1123,13 +959,11 @@ export default function WorkoutsTabScreen() {
     setSwapAlternatives([]);
     setSwapMeta(null);
     setSwapLoadError(null);
+    setSwapSearchText('');
+    setSwapEquipmentFilter('All');
 
-    const effectiveEquipment =
-      userEquipment.length > 0
-        ? userEquipment
-        : Array.isArray(userProfileData?.equipment)
-          ? userProfileData.equipment
-          : [];
+    // Allow all equipment in swap alternatives so user can filter dynamically with chips/search
+    const effectiveEquipment: string[] = [];
     const detail = safeGetExerciseDetail(exercise.name);
     const swapFallbackParams = {
       currentExercise: {
@@ -1147,6 +981,7 @@ export default function WorkoutsTabScreen() {
         typeof userProfileData?.fitnessLevel === 'number'
           ? userProfileData.fitnessLevel
           : parseInt(userProfileData?.fitnessLevel, 10) || null,
+      limit: 50,
     };
 
     // 1. Fetch database-verified alternatives from backend
@@ -1158,6 +993,7 @@ export default function WorkoutsTabScreen() {
         const result = resolveSwapModalResult(res.data, {
           ...swapFallbackParams,
           databaseCatalog: verifiedDbCatalog,
+          limit: 50,
         });
         setSwapAlternatives(result.alternatives);
         setSwapMeta({
@@ -1178,6 +1014,7 @@ export default function WorkoutsTabScreen() {
       const fallbackResult = selectClientSwapAlternatives({
         ...swapFallbackParams,
         databaseCatalog: verifiedDbCatalog,
+        limit: 50,
       });
       setSwapAlternatives(fallbackResult.alternatives);
       setSwapMeta({
@@ -1257,6 +1094,50 @@ export default function WorkoutsTabScreen() {
     }
   };
 
+  const filteredSwapAlternatives = useMemo(() => {
+    let list = swapAlternatives;
+    if (swapEquipmentFilter && swapEquipmentFilter !== 'All') {
+      const filterLower = swapEquipmentFilter.toLowerCase();
+      list = list.filter((alt) => {
+        const eq = (alt.equipment || '').toLowerCase();
+        const nm = (alt.name || '').toLowerCase();
+        if (filterLower === 'bodyweight') {
+          return eq.includes('bodyweight') || eq.includes('body weight') || eq.includes('none') || eq === '';
+        }
+        if (filterLower === 'dumbbells') {
+          return eq.includes('dumbbell') || nm.includes('dumbbell');
+        }
+        if (filterLower === 'barbells') {
+          return eq.includes('barbell') || nm.includes('barbell');
+        }
+        if (filterLower === 'resistance bands') {
+          return eq.includes('band') || nm.includes('band');
+        }
+        if (filterLower === 'kettlebells') {
+          return eq.includes('kettlebell') || nm.includes('kettlebell');
+        }
+        if (filterLower === 'cable') {
+          return eq.includes('cable') || nm.includes('cable');
+        }
+        if (filterLower === 'machine') {
+          return eq.includes('machine') || eq.includes('lever') || eq.includes('smith') || nm.includes('machine');
+        }
+        return eq.includes(filterLower) || nm.includes(filterLower);
+      });
+    }
+    if (swapSearchText.trim()) {
+      const q = swapSearchText.trim().toLowerCase();
+      list = list.filter((alt) => {
+        const nameMatch = (alt.name || '').toLowerCase().includes(q);
+        const muscleMatch = (alt.primaryMuscles || '').toLowerCase().includes(q);
+        const equipMatch = (alt.equipment || '').toLowerCase().includes(q);
+        const groupMatch = (alt.muscleGroupLabel || '').toLowerCase().includes(q);
+        return nameMatch || muscleMatch || equipMatch || groupMatch;
+      });
+    }
+    return list;
+  }, [swapAlternatives, swapEquipmentFilter, swapSearchText]);
+
   const getModelId = (name: string) => {
     return resolveTrackerModelId(name) || safeGetExerciseDetail(name).modelId || 'bodyweight_push_ups';
   };
@@ -1298,7 +1179,8 @@ export default function WorkoutsTabScreen() {
   const exercises = (!isRestDay && hasPlanForDay)
     ? currentPlan.exercises.map((ex: any, idx: number) => {
       const detail = safeGetExerciseDetail(ex.name);
-      const resolvedWeight = resolveExerciseWeight(ex.name, ex.targetWeight || ex.weight, userEquipment, equipWeightUnit);
+      const activeUnit: 'kg' | 'lbs' = userProfileData?.weightUnit === 'lbs' ? 'lbs' : 'kg';
+      const resolvedWeight = resolveExerciseWeight(ex.name, ex.targetWeight || ex.weight, userEquipment, activeUnit);
       const burn = estimateExerciseBurn(ex.name, ex.sets || 4, ex.reps || 15);
       const duration = estimateExerciseDuration(ex.name, ex.sets || 4, ex.reps || 15, ex.restSecs || ex.restTime || 60);
       return {
@@ -2586,26 +2468,6 @@ export default function WorkoutsTabScreen() {
                     <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
                   </TouchableOpacity>
 
-                  {/* Available Equipment Card */}
-                  <TouchableOpacity
-                    activeOpacity={0.75}
-                    onPress={handleOpenEquipmentManager}
-                    className="flex-row items-center justify-between p-4 rounded-2xl bg-slate-50 border border-slate-200/70"
-                  >
-                    <View className="flex-row items-center flex-1 mr-2">
-                      <View className="w-11 h-11 rounded-2xl bg-indigo-50 border border-indigo-100 items-center justify-center mr-3.5">
-                        <Ionicons name="barbell" size={20} color="#6366F1" />
-                      </View>
-                      <View className="flex-1">
-                        <Text className="text-slate-900 font-extrabold text-sm">Available Equipment</Text>
-                        <Text className="text-slate-500 font-medium text-xs mt-0.5" numberOfLines={1}>
-                          {userEquipment.length > 0 ? userEquipment.join(', ') : 'Bodyweight only'}
-                        </Text>
-                      </View>
-                    </View>
-                    <Ionicons name="chevron-forward" size={16} color="#94A3B8" />
-                  </TouchableOpacity>
-
                   {/* Regenerate AI Plan Card */}
                   <TouchableOpacity
                     activeOpacity={0.75}
@@ -2890,168 +2752,6 @@ export default function WorkoutsTabScreen() {
                 </TouchableOpacity>
               </View>
             )}
-
-            {/* View 4: Available Equipment Manager */}
-            {routineModalView === 'equipment' && (
-              <View>
-                <View className="flex-row items-center justify-between mb-2">
-                  <TouchableOpacity
-                    onPress={() => setRoutineModalView('menu')}
-                    className="flex-row items-center py-1 pr-2"
-                  >
-                    <Ionicons name="chevron-back" size={18} color="#E61E4D" style={{ marginRight: 2 }} />
-                    <Text className="text-[#E61E4D] font-extrabold text-xs">Back</Text>
-                  </TouchableOpacity>
-
-                  <View className="flex-row items-center gap-2">
-                    {/* Unit Switcher */}
-                    <View className="flex-row bg-slate-100 rounded-full p-0.5 border border-slate-200">
-                      <TouchableOpacity
-                        activeOpacity={0.8}
-                        onPress={() => {
-                          try { Haptics.selectionAsync(); } catch { }
-                          setEquipWeightUnit('kg');
-                        }}
-                        style={{
-                          paddingHorizontal: 12,
-                          paddingVertical: 4,
-                          borderRadius: 999,
-                          backgroundColor: equipWeightUnit === 'kg' ? '#E61E4D' : 'transparent',
-                        }}
-                      >
-                        <Text style={{ color: equipWeightUnit === 'kg' ? '#FFFFFF' : '#64748B' }} className="font-black text-[10px]">
-                          KG
-                        </Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity
-                        activeOpacity={0.8}
-                        onPress={() => {
-                          try { Haptics.selectionAsync(); } catch { }
-                          setEquipWeightUnit('lbs');
-                        }}
-                        style={{
-                          paddingHorizontal: 12,
-                          paddingVertical: 4,
-                          borderRadius: 999,
-                          backgroundColor: equipWeightUnit === 'lbs' ? '#E61E4D' : 'transparent',
-                        }}
-                      >
-                        <Text style={{ color: equipWeightUnit === 'lbs' ? '#FFFFFF' : '#64748B' }} className="font-black text-[10px]">
-                          LBS
-                        </Text>
-                      </TouchableOpacity>
-                    </View>
-
-                    <TouchableOpacity
-                      onPress={() => setIsRoutineModalVisible(false)}
-                      className="w-8 h-8 rounded-full bg-slate-100 items-center justify-center"
-                    >
-                      <Ionicons name="close" size={18} color="#64748B" />
-                    </TouchableOpacity>
-                  </View>
-                </View>
-
-                <Text className="text-slate-900 font-black text-xl">Available Equipment</Text>
-                <Text className="text-slate-400 text-xs font-medium mt-1 mb-3 leading-4">
-                  Select your available gear and weights. Remaining days this week will automatically adapt to your equipment.
-                </Text>
-
-                <ScrollView
-                  style={{ maxHeight: 370 }}
-                  showsVerticalScrollIndicator={true}
-                  keyboardShouldPersistTaps="handled"
-                >
-                  <View className="gap-2.5 pb-2">
-                    {EQUIPMENT_LIST.map((item) => {
-                      const isSelected = tempSelectedEquipment.some(
-                        (e) => e.toLowerCase().includes(item.id.toLowerCase())
-                      );
-
-                      return (
-                        <View
-                          key={item.id}
-                          className={`p-3.5 rounded-2xl border ${isSelected
-                            ? 'bg-rose-50/70 border-[#E61E4D]'
-                            : 'bg-slate-50 border-slate-200/80'
-                            }`}
-                        >
-                          <TouchableOpacity
-                            activeOpacity={0.8}
-                            onPress={() => {
-                              try { Haptics.selectionAsync(); } catch { }
-                              setTempSelectedEquipment((prev) => {
-                                const exists = prev.some((e) => e.toLowerCase().includes(item.id.toLowerCase()));
-                                if (item.id === 'Bodyweight only') {
-                                  if (exists) {
-                                    const others = prev.filter((e) => !e.toLowerCase().includes('bodyweight'));
-                                    return others.length > 0 ? others : ['Bodyweight only'];
-                                  } else {
-                                    return [...prev, 'Bodyweight only'];
-                                  }
-                                } else {
-                                  if (exists) {
-                                    const next = prev.filter((e) => !e.toLowerCase().includes(item.id.toLowerCase()));
-                                    return next.length === 0 ? ['Bodyweight only'] : next;
-                                  } else {
-                                    const withoutOnlyBodyweight = prev.filter((e) => e.toLowerCase() !== 'bodyweight only');
-                                    return [...withoutOnlyBodyweight, item.id];
-                                  }
-                                }
-                              });
-                            }}
-                            className="flex-row items-center justify-between"
-                          >
-                            <View className="flex-row items-center flex-1 mr-2">
-                              <View
-                                className={`w-6 h-6 rounded-full items-center justify-center mr-3 border ${isSelected ? 'bg-[#E61E4D] border-[#E61E4D]' : 'bg-white border-slate-300'
-                                  }`}
-                              >
-                                {isSelected && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
-                              </View>
-                              <View className="flex-1">
-                                <Text className={`font-extrabold text-sm ${isSelected ? 'text-slate-900' : 'text-slate-700'}`}>
-                                  {item.label}
-                                </Text>
-                                <Text className="text-slate-500 font-medium text-xs mt-0.5 leading-4">
-                                  {item.desc}
-                                </Text>
-                              </View>
-                            </View>
-
-                            {isSelected && (
-                              <View className="bg-[#FFF1F2] px-2 py-0.5 rounded-md border border-[#FECDD3] shrink-0">
-                                <Text className="text-[#E61E4D] font-extrabold text-[10px]">SELECTED</Text>
-                              </View>
-                            )}
-                          </TouchableOpacity>
-                        </View>
-                      );
-                    })}
-                  </View>
-                </ScrollView>
-
-                {/* Docked Save Button */}
-                <View style={{ paddingTop: 10 }}>
-                  <TouchableOpacity
-                    activeOpacity={0.85}
-                    disabled={isSavingPreferences}
-                    onPress={handleSaveEquipment}
-                    className="w-full bg-[#E61E4D] py-4 rounded-2xl items-center justify-center flex-row shadow-md shadow-rose-500/25"
-                  >
-                    {isSavingPreferences ? (
-                      <ActivityIndicator size="small" color="#FFFFFF" />
-                    ) : (
-                      <>
-                        <Ionicons name="sparkles" size={16} color="#FFFFFF" style={{ marginRight: 6 }} />
-                        <Text className="text-white font-black text-xs uppercase tracking-wider">
-                          Save & Update Remaining Days
-                        </Text>
-                      </>
-                    )}
-                  </TouchableOpacity>
-                </View>
-              </View>
-            )}
           </View>
         </KeyboardAvoidingView>
       </Modal>
@@ -3141,20 +2841,83 @@ export default function WorkoutsTabScreen() {
               </View>
             )}
 
-            {/* Alternatives List */}
-            <Text className="text-slate-500 text-[11px] font-black uppercase tracking-wider mb-2">
-              {!isLoadingAlternatives && swapMeta && !swapMeta.hasStrictMatches && swapAlternatives.length > 0
-                ? 'RELATED SAFE ALTERNATIVES'
-                : swapMeta?.currentMuscleLabel
-                  ? `RECOMMENDED ${swapMeta.currentMuscleLabel.toUpperCase()} ALTERNATIVES`
-                  : 'RECOMMENDED ALTERNATIVES'}
-            </Text>
+            {/* Search Input Bar */}
+            <View className="bg-slate-50 border border-slate-200/90 rounded-2xl px-3.5 py-2 mb-2 flex-row items-center">
+              <Ionicons name="search" size={15} color="#64748B" style={{ marginRight: 8 }} />
+              <TextInput
+                value={swapSearchText}
+                onChangeText={setSwapSearchText}
+                placeholder="Search exercise or muscle..."
+                placeholderTextColor="#94A3B8"
+                className="flex-1 font-bold text-slate-900 text-xs py-0"
+                clearButtonMode="while-editing"
+                returnKeyType="search"
+              />
+              {swapSearchText.length > 0 && (
+                <TouchableOpacity onPress={() => setSwapSearchText('')} className="p-1">
+                  <Ionicons name="close-circle" size={15} color="#94A3B8" />
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {/* Equipment Filter Chips */}
+            <View className="mb-2.5">
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ paddingRight: 8 }}
+                className="flex-row"
+              >
+                {SWAP_EQUIPMENT_OPTIONS.map((eq) => {
+                  const isSelected = swapEquipmentFilter === eq;
+                  return (
+                    <TouchableOpacity
+                      key={eq}
+                      activeOpacity={0.75}
+                      onPress={() => {
+                        try { Haptics.selectionAsync(); } catch { }
+                        setSwapEquipmentFilter(eq);
+                      }}
+                      className={`px-3 py-1.5 rounded-full mr-1.5 border ${
+                        isSelected
+                          ? 'bg-slate-900 border-slate-900'
+                          : 'bg-slate-50 border-slate-200'
+                      }`}
+                    >
+                      <Text
+                        className={`font-black text-[11px] ${
+                          isSelected ? 'text-white' : 'text-slate-600'
+                        }`}
+                      >
+                        {eq}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
+
+            {/* Alternatives List Header */}
+            <View className="flex-row items-center justify-between mb-2">
+              <Text className="text-slate-500 text-[11px] font-black uppercase tracking-wider">
+                {!isLoadingAlternatives && swapMeta && !swapMeta.hasStrictMatches && swapAlternatives.length > 0
+                  ? 'RELATED SAFE ALTERNATIVES'
+                  : swapMeta?.currentMuscleLabel
+                    ? `RECOMMENDED ${swapMeta.currentMuscleLabel.toUpperCase()} ALTERNATIVES`
+                    : 'RECOMMENDED ALTERNATIVES'}
+              </Text>
+              {!isLoadingAlternatives && (
+                <Text className="text-slate-400 text-[10px] font-bold">
+                  {filteredSwapAlternatives.length} {filteredSwapAlternatives.length === 1 ? 'option' : 'options'}
+                </Text>
+              )}
+            </View>
 
             {isLoadingAlternatives ? (
               <View className="py-12 items-center justify-center">
                 <ActivityIndicator size="large" color="#E61E4D" />
                 <Text className="text-slate-600 font-bold text-xs mt-3">
-                  Matching target muscle, equipment & injury safety...
+                  Matching target muscle & injury safety...
                 </Text>
               </View>
             ) : swapLoadError ? (
@@ -3182,13 +2945,34 @@ export default function WorkoutsTabScreen() {
                   No Joint-Safe {swapMeta?.currentMuscleLabel || ''} Alternatives Found
                 </Text>
                 <Text className="text-slate-600 font-medium text-xs text-center mt-1 leading-4">
-                  Every other movement is filtered out by your active injuries or available equipment.
+                  Every other movement is filtered out by your active injuries.
                 </Text>
+              </View>
+            ) : filteredSwapAlternatives.length === 0 ? (
+              <View className="py-8 items-center justify-center bg-slate-50 rounded-2xl border border-slate-200/70 p-4 mb-4">
+                <Ionicons name="filter" size={28} color="#64748B" />
+                <Text className="text-slate-800 font-extrabold text-sm mt-2 text-center">
+                  No Matching Exercises
+                </Text>
+                <Text className="text-slate-500 font-medium text-xs text-center mt-1 leading-4">
+                  No alternatives match your current filter or search criteria.
+                </Text>
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={() => {
+                    setSwapSearchText('');
+                    setSwapEquipmentFilter('All');
+                  }}
+                  className="mt-3 bg-slate-900 px-3.5 py-1.5 rounded-xl flex-row items-center"
+                >
+                  <Ionicons name="refresh" size={13} color="#FFFFFF" style={{ marginRight: 5 }} />
+                  <Text className="text-white font-bold text-xs">Reset Filters</Text>
+                </TouchableOpacity>
               </View>
             ) : (
               <ScrollView className="max-h-[340px] mb-4" showsVerticalScrollIndicator={false}>
                 <View className="gap-2.5">
-                  {swapAlternatives.map((alt, idx) => {
+                  {filteredSwapAlternatives.map((alt, idx) => {
                     const detail = safeGetExerciseDetail(alt.name);
                     const isSynergy = alt.matchType === 'synergy_fallback';
                     return (

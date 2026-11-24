@@ -313,12 +313,6 @@ export default function ProfileScreen() {
     duration: profile?.workoutDuration || (profile?.sessionDuration ? `< ${profile.sessionDuration} mins` : '< 20 mins'),
     environment: profile?.environment || 'OUTDOORS',
     trainingDays: trainingDaysList,
-    muscleAreas: Array.isArray(profile?.targetAreas) && profile.targetAreas.length > 0
-      ? profile.targetAreas.join(' · ')
-      : (profile?.targetMuscle || 'UPPER BODY'),
-    equipment: Array.isArray(profile?.equipment) && profile.equipment.length > 0
-      ? profile.equipment.join(', ')
-      : (profile?.equipment || 'Bodyweight only'),
     injuries: displayInjuries,
   };
 
@@ -917,47 +911,7 @@ export default function ProfileScreen() {
         {/* WORKOUT REMINDERS */}
         <WorkoutReminderCard />
 
-        {/* 4. TARGET FOCUS & GEAR CARD */}
-        <View className="bg-white rounded-[28px] p-5 mb-5 shadow-sm border border-slate-100">
-          <View className="flex-row items-center mb-5">
-            <View className="w-10 h-10 rounded-2xl bg-cyan-50 items-center justify-center mr-3 border border-cyan-100">
-              <Text className="text-lg">🏋️</Text>
-            </View>
-            <View>
-              <Text className="text-slate-900 text-xs font-black tracking-wider uppercase">
-                TARGET FOCUS & GEAR
-              </Text>
-              <Text className="text-slate-400 text-xs font-medium">
-                Equipment and muscle groups
-              </Text>
-            </View>
-          </View>
-
-          <View className="mb-4">
-            <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider mb-2">
-              TARGET MUSCLE AREAS
-            </Text>
-            <View className="bg-[#0F172A] px-3.5 py-2 rounded-full self-start flex-row items-center">
-              <Ionicons name="flash" size={13} color="#FBBF24" style={{ marginRight: 5 }} />
-              <Text className="text-white font-black text-xs uppercase tracking-wide">
-                {athlete.muscleAreas}
-              </Text>
-            </View>
-          </View>
-
-          <View>
-            <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider mb-2">
-              AVAILABLE EQUIPMENT
-            </Text>
-            <View className="bg-slate-100 px-3.5 py-2 rounded-full self-start">
-              <Text className="text-slate-700 font-bold text-xs">
-                {athlete.equipment}
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* 5. SAFETY & INJURY PROTECTIONS CARD */}
+        {/* 4. SAFETY & INJURY PROTECTIONS CARD */}
         <TouchableOpacity
           activeOpacity={0.8}
           onPress={() => router.push('/(customers)/profile/edit')}

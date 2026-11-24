@@ -399,7 +399,7 @@ export function selectSwapAlternatives(params: {
     fitnessLevel,
     getContraindications,
     getTargetWeight,
-    limit = 10,
+    limit = 50,
   } = params;
 
   const somatotypeKey = normalizeSomatotype(somatotype);

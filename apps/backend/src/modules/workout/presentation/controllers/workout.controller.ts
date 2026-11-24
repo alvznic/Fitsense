@@ -255,7 +255,7 @@ export class WorkoutController {
       },
       catalog,
       existingExerciseNames,
-      userEquipment,
+      userEquipment: [],
       activeInjuries,
       somatotype: customer.somatotype,
       dislikes: customer.dislikes || [],
@@ -263,7 +263,7 @@ export class WorkoutController {
       fitnessLevel: customer.fitnessLevel,
       getContraindications: (name) => this.aiGeneratorService.getExerciseContraindications(name),
       getTargetWeight: (name) => this.aiGeneratorService.calculateTargetWeight(customer, name),
-      limit: 10,
+      limit: 50,
     });
 
     return {

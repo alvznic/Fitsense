@@ -181,7 +181,7 @@ export default function SomatotypeScreen() {
       <View className="px-6 pt-10 flex-1">
         {/* Progress Bar (Step 16 of 16 - 100%) */}
         <View className="flex-row items-center mb-6">
-          <OnboardingProgressBar step={12} totalSteps={12} />
+          <OnboardingProgressBar step={10} totalSteps={10} />
         </View>
 
         {/* Title & Description */}
@@ -361,7 +361,7 @@ export default function SomatotypeScreen() {
         <View className="pt-3 pb-4 border-t border-gray-200">
           <View className="flex-row items-center justify-between">
             <TouchableOpacity
-              onPress={() => (router.canGoBack() ? router.back() : router.replace('/(onboarding)/target-areas'))}
+              onPress={() => (router.canGoBack() ? router.back() : router.replace('/(onboarding)/injuries'))}
               disabled={isSubmitting}
               className="w-14 h-14 bg-[#A3A3A3] rounded-full items-center justify-center"
               style={{ opacity: isSubmitting ? 0.5 : 1 }}

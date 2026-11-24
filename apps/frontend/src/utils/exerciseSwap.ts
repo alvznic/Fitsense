@@ -564,7 +564,7 @@ export function selectClientSwapAlternatives(params: {
     fitnessLevel,
     databaseCatalog = [],
     extraCandidates = [],
-    limit = 10,
+    limit = 50,
   } = params;
 
   const somatotypeKey = normalizeSomatotype(somatotype);
@@ -745,6 +745,7 @@ export function resolveSwapModalResult(
     environment?: string | null;
     fitnessLevel?: number | null;
     databaseCatalog?: SwapCandidate[];
+    limit?: number;
   }
 ): SwapSelectionResult {
   const dbCatalog = Array.isArray(fallbackParams.databaseCatalog) ? fallbackParams.databaseCatalog : [];

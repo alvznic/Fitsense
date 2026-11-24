@@ -24,9 +24,7 @@ export default function Index() {
           else if (!p.fitnessLevel) router.replace('/(onboarding)/fitness-level');
           else if (!p.commitmentDays) router.replace('/(onboarding)/commitment');
           else if (!p.availableDays || p.availableDays.length === 0) router.replace('/(onboarding)/available-days');
-          else if (!p.equipment || p.equipment.length === 0) router.replace('/(onboarding)/equipment');
           else if (!p.injuries) router.replace('/(onboarding)/injuries');
-          else if (!p.targetAreas || p.targetAreas.length === 0) router.replace('/(onboarding)/target-areas');
           else {
             // All onboarding data exists!
             const user = await getUser();
@@ -53,7 +51,7 @@ export default function Index() {
                 router.replace('/(customers)/membership');
                 return;
               }
-            } catch {}
+            } catch { }
 
             router.replace('/(customers)/(tabs)');
           }

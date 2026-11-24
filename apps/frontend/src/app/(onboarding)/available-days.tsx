@@ -35,7 +35,7 @@ export default function AvailableDaysScreen() {
       return;
     }
     updateData({ availableDays: selected });
-    router.push('/(onboarding)/equipment');
+    router.push('/(onboarding)/injuries');
   };
 
   return (

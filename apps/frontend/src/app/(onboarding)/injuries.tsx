@@ -48,7 +48,7 @@ export default function InjuriesScreen() {
     const clean = selected.filter((i) => i !== 'None');
     const finalSelection = clean.length === 0 ? ['None'] : parseAndNormalizeInjuries(clean);
     updateData({ injuries: finalSelection });
-    router.push('/(onboarding)/target-areas');
+    router.push('/(onboarding)/somatotype');
   };
 
   return (
@@ -57,7 +57,7 @@ export default function InjuriesScreen() {
 
         {/* Progress Bar */}
         <View className="flex-row items-center mb-10">
-          <OnboardingProgressBar step={10} />
+          <OnboardingProgressBar step={9} />
         </View>
 
         {/* Title */}
@@ -111,7 +111,7 @@ export default function InjuriesScreen() {
         {/* Bottom Navigation Buttons */}
         <View className="pt-4 pb-8 flex-row items-center">
           <TouchableOpacity
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/(onboarding)/equipment'))}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/(onboarding)/available-days'))}
             className="w-14 h-14 bg-[#A3A3A3] rounded-full items-center justify-center mr-auto"
           >
             <Ionicons name="arrow-back" size={28} color="white" />
