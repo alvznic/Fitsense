@@ -318,11 +318,6 @@ export class WorkoutController {
     }
 
     const canonicalName = dbExercise.name;
-    if (!isExerciseCompatibleWithEquipment(canonicalName, dbExercise.equipment, customer.equipment || [])) {
-      throw new BadRequestException(
-        `Exercise "${canonicalName}" requires equipment (${dbExercise.equipment}) not included in your profile.`,
-      );
-    }
 
     const calibratedWeight = calibrateExerciseTargetWeight(
       customer,

@@ -509,31 +509,8 @@ export function selectSwapAlternatives(params: {
     };
   };
 
-  // Tier 1: Strict same primary target muscle only
+  // Tier 1: Strict same primary target muscle
   const strictMatches: SwapAlternativeItem[] = [];
-  for (const candidate of effectiveCandidates) {
-    const group = resolveExerciseMuscleGroup(
-      candidate.name,
-      candidate.primaryMuscles,
-      candidate.category,
-    );
-    if (group === currentMuscleGroup) {
-      strictMatches.push(buildItem(candidate, group, 'exact_muscle', 0));
-    }
-  }
-
-  if (strictMatches.length > 0) {
-    strictMatches.sort((a, b) => b.score - a.score);
-    return {
-      currentMuscleGroup,
-      currentMuscleLabel,
-      somatotypeLabel,
-      hasStrictMatches: true,
-      alternatives: strictMatches.slice(0, limit),
-    };
-  }
-
-  // Tier 2 (Option B): Related synergy muscles first, then remaining safe movements
   const synergyOrder = MUSCLE_SYNERGY_MAP[currentMuscleGroup] || [];
   const synergyMatches: SwapAlternativeItem[] = [];
   const otherSafeMatches: SwapAlternativeItem[] = [];
@@ -544,29 +521,41 @@ export function selectSwapAlternatives(params: {
       candidate.primaryMuscles,
       candidate.category,
     );
-    const synergyIdx = synergyOrder.indexOf(group);
-    if (synergyIdx !== -1) {
-      synergyMatches.push(
-        buildItem(candidate, group, 'synergy_fallback', synergyIdx),
-      );
+    if (group === currentMuscleGroup) {
+      strictMatches.push(buildItem(candidate, group, 'exact_muscle', 0));
     } else {
-      const fallbackOrder =
-        group === 'core' ? synergyOrder.length + 1 : synergyOrder.length + 2;
-      otherSafeMatches.push(
-        buildItem(candidate, group, 'synergy_fallback', fallbackOrder),
-      );
+      const synergyIdx = synergyOrder.indexOf(group);
+      if (synergyIdx !== -1) {
+        synergyMatches.push(
+          buildItem(candidate, group, 'synergy_fallback', synergyIdx + 1),
+        );
+      } else {
+        const fallbackOrder =
+          group === 'core' ? synergyOrder.length + 2 : synergyOrder.length + 3;
+        otherSafeMatches.push(
+          buildItem(candidate, group, 'synergy_fallback', fallbackOrder),
+        );
+      }
     }
   }
 
-  const combinedFallback =
-    synergyMatches.length > 0 ? synergyMatches : otherSafeMatches;
-  combinedFallback.sort((a, b) => b.score - a.score);
+  strictMatches.sort((a, b) => b.score - a.score);
+  synergyMatches.sort((a, b) => b.score - a.score);
+  otherSafeMatches.sort((a, b) => b.score - a.score);
+
+  // Combine so user has access to ALL catalog exercises across ALL equipments!
+  // Same target muscle first, then synergy/related muscles, then remaining movements.
+  const combinedAlternatives = [
+    ...strictMatches,
+    ...synergyMatches,
+    ...otherSafeMatches,
+  ];
 
   return {
     currentMuscleGroup,
     currentMuscleLabel,
     somatotypeLabel,
-    hasStrictMatches: false,
-    alternatives: combinedFallback.slice(0, limit),
+    hasStrictMatches: strictMatches.length > 0,
+    alternatives: combinedAlternatives.slice(0, limit),
   };
 }

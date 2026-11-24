@@ -48,10 +48,9 @@ const SWAP_EQUIPMENT_OPTIONS = [
   'Bodyweight',
   'Dumbbells',
   'Barbells',
-  'Resistance Bands',
   'Kettlebells',
-  'Cable',
-  'Machine',
+  'Resistance Bands',
+  'Pull-Up Bar',
 ];
 
 const DUMBBELL_SIZES_KG = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22.5, 25, 27.5, 30, 35, 40];
@@ -986,14 +985,15 @@ export default function WorkoutsTabScreen() {
 
     // 1. Fetch database-verified alternatives from backend
     try {
-      const res = await api.get(`/workouts/exercises/${exercise.id}/alternatives`);
+      const [res, verifiedDbCatalog] = await Promise.all([
+        api.get(`/workouts/exercises/${exercise.id}/alternatives`),
+        fetchDbCatalogIfNeeded(),
+      ]);
       if (Array.isArray(res.data?.alternatives)) {
-        const verifiedDbCatalog =
-          res.data?.source === 'database' ? [] : await fetchDbCatalogIfNeeded();
         const result = resolveSwapModalResult(res.data, {
           ...swapFallbackParams,
           databaseCatalog: verifiedDbCatalog,
-          limit: 50,
+          limit: 60,
         });
         setSwapAlternatives(result.alternatives);
         setSwapMeta({
@@ -1104,23 +1104,20 @@ export default function WorkoutsTabScreen() {
         if (filterLower === 'bodyweight') {
           return eq.includes('bodyweight') || eq.includes('body weight') || eq.includes('none') || eq === '';
         }
-        if (filterLower === 'dumbbells') {
+        if (filterLower === 'dumbbells' || filterLower === 'dumbbell') {
           return eq.includes('dumbbell') || nm.includes('dumbbell');
         }
-        if (filterLower === 'barbells') {
+        if (filterLower === 'barbells' || filterLower === 'barbell') {
           return eq.includes('barbell') || nm.includes('barbell');
         }
-        if (filterLower === 'resistance bands') {
+        if (filterLower === 'resistance bands' || filterLower === 'band') {
           return eq.includes('band') || nm.includes('band');
         }
-        if (filterLower === 'kettlebells') {
+        if (filterLower === 'kettlebells' || filterLower === 'kettlebell') {
           return eq.includes('kettlebell') || nm.includes('kettlebell');
         }
-        if (filterLower === 'cable') {
-          return eq.includes('cable') || nm.includes('cable');
-        }
-        if (filterLower === 'machine') {
-          return eq.includes('machine') || eq.includes('lever') || eq.includes('smith') || nm.includes('machine');
+        if (filterLower === 'pull-up bar' || filterLower === 'pullup') {
+          return eq.includes('pull-up') || eq.includes('pull up') || nm.includes('pull-up') || nm.includes('pull up');
         }
         return eq.includes(filterLower) || nm.includes(filterLower);
       });
@@ -2878,16 +2875,14 @@ export default function WorkoutsTabScreen() {
                         try { Haptics.selectionAsync(); } catch { }
                         setSwapEquipmentFilter(eq);
                       }}
-                      className={`px-3 py-1.5 rounded-full mr-1.5 border ${
-                        isSelected
-                          ? 'bg-slate-900 border-slate-900'
-                          : 'bg-slate-50 border-slate-200'
-                      }`}
+                      className={`px-3 py-1.5 rounded-full mr-1.5 border ${isSelected
+                        ? 'bg-slate-900 border-slate-900'
+                        : 'bg-slate-50 border-slate-200'
+                        }`}
                     >
                       <Text
-                        className={`font-black text-[11px] ${
-                          isSelected ? 'text-white' : 'text-slate-600'
-                        }`}
+                        className={`font-black text-[11px] ${isSelected ? 'text-white' : 'text-slate-600'
+                          }`}
                       >
                         {eq}
                       </Text>

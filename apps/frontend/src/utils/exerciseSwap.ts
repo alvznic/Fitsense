@@ -676,28 +676,6 @@ export function selectClientSwapAlternatives(params: {
   };
 
   const strictMatches: SwapAlternativeItem[] = [];
-  for (const candidate of effectiveCandidates) {
-    const group = resolveExerciseMuscleGroup(
-      candidate.name,
-      candidate.primaryMuscles,
-      candidate.category
-    );
-    if (group === currentMuscleGroup) {
-      strictMatches.push(buildItem(candidate, group, 'exact_muscle', 0));
-    }
-  }
-
-  if (strictMatches.length > 0) {
-    strictMatches.sort((a, b) => b.score - a.score);
-    return {
-      currentMuscleGroup,
-      currentMuscleLabel,
-      somatotypeLabel,
-      hasStrictMatches: true,
-      alternatives: strictMatches.slice(0, limit),
-    };
-  }
-
   const synergyOrder = MUSCLE_SYNERGY_MAP[currentMuscleGroup] || [];
   const synergyMatches: SwapAlternativeItem[] = [];
   const otherSafeMatches: SwapAlternativeItem[] = [];
@@ -708,24 +686,36 @@ export function selectClientSwapAlternatives(params: {
       candidate.primaryMuscles,
       candidate.category
     );
-    const synergyIdx = synergyOrder.indexOf(group);
-    if (synergyIdx !== -1) {
-      synergyMatches.push(buildItem(candidate, group, 'synergy_fallback', synergyIdx));
+    if (group === currentMuscleGroup) {
+      strictMatches.push(buildItem(candidate, group, 'exact_muscle', 0));
     } else {
-      const fallbackOrder = group === 'core' ? synergyOrder.length + 1 : synergyOrder.length + 2;
-      otherSafeMatches.push(buildItem(candidate, group, 'synergy_fallback', fallbackOrder));
+      const synergyIdx = synergyOrder.indexOf(group);
+      if (synergyIdx !== -1) {
+        synergyMatches.push(buildItem(candidate, group, 'synergy_fallback', synergyIdx + 1));
+      } else {
+        const fallbackOrder = group === 'core' ? synergyOrder.length + 2 : synergyOrder.length + 3;
+        otherSafeMatches.push(buildItem(candidate, group, 'synergy_fallback', fallbackOrder));
+      }
     }
   }
 
-  const combinedFallback = synergyMatches.length > 0 ? synergyMatches : otherSafeMatches;
-  combinedFallback.sort((a, b) => b.score - a.score);
+  strictMatches.sort((a, b) => b.score - a.score);
+  synergyMatches.sort((a, b) => b.score - a.score);
+  otherSafeMatches.sort((a, b) => b.score - a.score);
+
+  // Combine so all database movements across all equipment are available to swap!
+  const combinedAlternatives = [
+    ...strictMatches,
+    ...synergyMatches,
+    ...otherSafeMatches,
+  ];
 
   return {
     currentMuscleGroup,
     currentMuscleLabel,
     somatotypeLabel,
-    hasStrictMatches: false,
-    alternatives: combinedFallback.slice(0, limit),
+    hasStrictMatches: strictMatches.length > 0,
+    alternatives: combinedAlternatives.slice(0, limit),
   };
 }
 
@@ -761,7 +751,7 @@ export function resolveSwapModalResult(
       apiData.currentExercise?.muscleGroupLabel || MUSCLE_GROUP_LABELS[currentMuscleGroup];
 
     let verifiedAlternatives: SwapAlternativeItem[] = apiData.alternatives;
-    if (apiData?.source !== 'database' && dbCatalog.length > 0) {
+    if (dbCatalog.length > 0) {
       const dbByName = new Map(
         dbCatalog.map((entry) => [(entry.name || '').trim().toLowerCase(), entry])
       );
@@ -777,6 +767,61 @@ export function resolveSwapModalResult(
             databaseVerified: true,
           };
         });
+
+      // Ensure all other database exercises from dbCatalog are available in the swap modal
+      const existingNames = new Set(
+        verifiedAlternatives.map((alt) => (alt.name || '').trim().toLowerCase())
+      );
+      const currentClean = (fallbackParams.currentExercise.name || '').trim().toLowerCase();
+      existingNames.add(currentClean);
+      (fallbackParams.existingExercises || []).forEach((ex) => {
+        if (ex.name) existingNames.add(ex.name.trim().toLowerCase());
+      });
+
+      const synergyOrder = MUSCLE_SYNERGY_MAP[currentMuscleGroup] || [];
+      const remainingItems: SwapAlternativeItem[] = [];
+
+      for (const entry of dbCatalog) {
+        const cleanName = (entry.name || '').trim().toLowerCase();
+        if (existingNames.has(cleanName)) continue;
+
+        const group = resolveExerciseMuscleGroup(
+          entry.name,
+          entry.primaryMuscles,
+          entry.category
+        );
+        const isStrict = group === currentMuscleGroup;
+        const synergyIdx = synergyOrder.indexOf(group);
+        const matchType = isStrict ? 'exact_muscle' : 'synergy_fallback';
+        const priority = isStrict ? 0 : (synergyIdx !== -1 ? synergyIdx + 1 : synergyOrder.length + 2);
+        const label = MUSCLE_GROUP_LABELS[group];
+
+        let score = isStrict ? 95 : Math.max(10, 45 - priority * 5);
+        if (entry.category && entry.category.toLowerCase() === (fallbackParams.currentExercise.category || '').toLowerCase()) {
+          score += 10;
+        }
+
+        remainingItems.push({
+          exerciseId: entry.id,
+          name: entry.name,
+          category: entry.category || label,
+          movementType: entry.movementType || 'compound',
+          targetWeight: entry.equipment === 'Bodyweight' ? 'Bodyweight' : 'Target Weight',
+          equipment: entry.equipment || 'Bodyweight',
+          primaryMuscles: entry.primaryMuscles || label,
+          muscleGroup: group,
+          muscleGroupLabel: label,
+          matchType,
+          score,
+          reason: isStrict ? `Same Target · ${label}` : `Related · ${label}`,
+          profileFit: 'Catalog Option',
+          imageUrl: entry.imageUrl || null,
+          databaseVerified: true,
+        });
+      }
+
+      remainingItems.sort((a, b) => b.score - a.score);
+      verifiedAlternatives = [...verifiedAlternatives, ...remainingItems];
     }
 
     const hasStrictMatches =
