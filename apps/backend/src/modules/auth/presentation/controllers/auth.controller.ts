@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Body, HttpCode, HttpStatus, UseGuards, Req } from '@nestjs/common';
+import { Controller, Post, Get, Put, Body, HttpCode, HttpStatus, UseGuards, Req } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { OnboardingDto } from '../../application/dto/onboarding.dto';
 import { CompleteOnboardingUseCase } from '../../application/use-cases/complete-onboarding.usecase';
@@ -71,6 +71,13 @@ export class AuthController {
   @UseGuards(AuthGuard('jwt'))
   @Get('profile')
   getProfile(@Req() req: any) {
+    return this.getProfileUseCase.execute(req.user.userId);
+  }
+
+  @UseGuards(AuthGuard('jwt'))
+  @Put('profile')
+  async updateProfile(@Req() req: any, @Body() body: any) {
+    await this.completeOnboardingUseCase.execute(req.user.userId, body);
     return this.getProfileUseCase.execute(req.user.userId);
   }
 }

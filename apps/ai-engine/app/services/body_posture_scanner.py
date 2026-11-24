@@ -348,6 +348,32 @@ class BodyPostureScanner:
         swr = round(shoulder_width_norm / max(0.01, waist_width_norm), 2)
         whr = round(waist_width_norm / max(0.01, hip_width_norm), 2)
 
+        # Visual Anthropometry from Segmentation Mask
+        wsr = round(waist_width_norm / max(0.01, standing_span_norm), 3)
+        avg_thigh_norm = (left_thigh_girth_norm + right_thigh_girth_norm) / 2.0
+        thigh_ratio = round(avg_thigh_norm / max(0.01, standing_span_norm), 3)
+
+        # Endomorphic visual silhouette traits (relative fatness, wide midsection, solid build)
+        visual_endo_evidence = (
+            (1.5 if wsr >= 0.20 else (0.8 if wsr >= 0.185 else 0.0)) +
+            (1.5 if whr >= 0.88 else (0.8 if whr >= 0.84 else 0.0)) +
+            (1.5 if swr <= 1.22 else (0.8 if swr <= 1.28 else 0.0)) +
+            (1.0 if thigh_ratio >= 0.082 else 0.0)
+        )
+
+        # Ectomorphic visual silhouette traits (linearity, very thin waist & limbs)
+        visual_ecto_evidence = (
+            (2.0 if wsr <= 0.165 else (1.0 if wsr <= 0.175 else 0.0)) +
+            (2.0 if thigh_ratio <= 0.072 else (1.0 if thigh_ratio <= 0.078 else 0.0))
+        )
+
+        # Mesomorphic visual silhouette traits (V-taper, wide shoulders relative to waist)
+        visual_meso_evidence = (
+            (2.5 if swr >= 1.35 else (1.2 if swr >= 1.28 else 0.0)) +
+            (1.5 if whr <= 0.85 else 0.0) +
+            (1.0 if (0.17 <= wsr <= 0.20) else 0.0)
+        )
+
         # Somatotype classification using anthropometric Heath-Carter & BMI calibration
         height_m = max(0.5, height_cm_val / 100.0)
         bmi = weight_kg_val / (height_m * height_m)
@@ -360,27 +386,35 @@ class BodyPostureScanner:
             ecto_score = 0.463 * hwr - 17.63
         else:
             ecto_score = 0.5
-        ecto_score = min(7.0, max(1.0, round(ecto_score, 1)))
 
         # Endomorphy based on BMI
         if bmi < 18.5:
-            endo_score = 1.0 + max(0.0, (bmi - 14.0) * 0.2)
+            bmi_endo = 1.0 + max(0.0, (bmi - 14.0) * 0.2)
         elif bmi < 25.0:
-            endo_score = 2.0 + (bmi - 18.5) * 0.35
+            bmi_endo = 2.0 + (bmi - 18.5) * 0.35
         elif bmi < 30.0:
-            endo_score = 4.2 + (bmi - 25.0) * 0.45
+            bmi_endo = 4.2 + (bmi - 25.0) * 0.45
         else:
-            endo_score = min(7.0, 6.0 + (bmi - 30.0) * 0.2)
+            bmi_endo = min(7.0, 6.0 + (bmi - 30.0) * 0.2)
+
+        # Blend visual endomorphy with BMI endomorphy
+        endo_score = max(bmi_endo, 1.0 + visual_endo_evidence)
         endo_score = min(7.0, max(1.0, round(endo_score, 1)))
+
+        # Adjust ecto score based on visual silhouette (suppress if silhouette is clearly endomorphic)
+        if visual_endo_evidence >= 3.0:
+            ecto_score = min(2.5, ecto_score)
+        ecto_score = min(7.0, max(1.0, round(ecto_score, 1)))
 
         # Mesomorphy based on athletic V-Taper (swr) and frame
         meso_score = min(7.0, max(1.0, round(3.5 + (swr - 1.2) * 4.0, 1)))
 
         somatotype_name = "Balanced Athletic"
-        if ecto_score >= max(meso_score, endo_score) or bmi < 19.5 or hwr >= 41.5:
-            somatotype_name = "Ectomorph (Lean / Fast Metabolism)"
-        elif endo_score >= max(meso_score, ecto_score) and bmi >= 26.5:
+        # If visual evidence strongly shows Endomorph, or endo score is dominant:
+        if visual_endo_evidence >= 3.0 or (endo_score >= max(meso_score, ecto_score) and not (visual_ecto_evidence >= 3.0)):
             somatotype_name = "Endomorph (Solid / Strength-Oriented)"
+        elif visual_ecto_evidence >= 3.0 or (ecto_score >= max(meso_score, endo_score) and bmi < 20.5 and visual_endo_evidence < 2.0):
+            somatotype_name = "Ectomorph (Lean / Fast Metabolism)"
         else:
             somatotype_name = "Mesomorph (Athletic / V-Taper)"
 

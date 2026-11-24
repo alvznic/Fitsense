@@ -194,13 +194,28 @@ export default function ProfileScreen() {
 
   const handleConfirmPreScan = async (checkinData: PreScanCheckinData, method: 'camera' | 'upload' = 'camera') => {
     setCheckinModalOpen(false);
+
+    // 1. Immediately update local profile state so the weight tile and UI update instantaneously
+    setProfile((prev: any) => ({
+      ...prev,
+      weight: checkinData.weight,
+      weightUnit: checkinData.weightUnit,
+      ...(checkinData.jointAches.length > 0 ? { injuries: checkinData.jointAches } : {}),
+    }));
+
+    // 2. Persist updated weight to backend customer record
     try {
-      await api.put('/auth/profile', {
+      const res = await api.put('/auth/profile', {
         weight: checkinData.weight,
         weightUnit: checkinData.weightUnit,
         ...(checkinData.jointAches.length > 0 ? { injuries: checkinData.jointAches } : {}),
       });
-    } catch {}
+      if (res?.data) {
+        setProfile(res.data);
+      }
+    } catch (e) {
+      console.error('[Profile] Failed to persist weight to backend:', e);
+    }
 
     if (method === 'upload') {
       setCalibratedCheckinData(checkinData);
@@ -456,7 +471,7 @@ export default function ProfileScreen() {
     name: profile?.firstName ? `${profile.firstName} ${profile.lastName || ''}`.trim() : 'Athlete',
     initials: profile?.firstName ? `${profile.firstName[0]}${profile.lastName?.[0] || ''}`.toUpperCase() : 'FS',
     memberSince: profile?.createdAt ? new Date(profile.createdAt).getFullYear() : '2026',
-    weight: `${resolvedCurrentWeight} kg`,
+    weight: `${resolvedCurrentWeight} ${profile?.weightUnit || 'kg'}`,
     height: profile?.heightCm ? `${profile.heightCm} cm` : (profile?.height ? `${profile.height} cm` : '170 cm'),
     age: profile?.age ? `${profile.age} yrs` : '21 yrs',
     level: profile?.fitnessLevel ? `${profile.fitnessLevel}/5` : '3/5',
