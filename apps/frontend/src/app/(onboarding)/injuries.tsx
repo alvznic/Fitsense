@@ -48,7 +48,7 @@ export default function InjuriesScreen() {
     const clean = selected.filter((i) => i !== 'None');
     const finalSelection = clean.length === 0 ? ['None'] : parseAndNormalizeInjuries(clean);
     updateData({ injuries: finalSelection });
-    router.push('/(onboarding)/workout-duration');
+    router.push('/(onboarding)/target-areas');
   };
 
   return (

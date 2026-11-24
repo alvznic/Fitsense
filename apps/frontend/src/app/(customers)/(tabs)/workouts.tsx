@@ -837,36 +837,12 @@ export default function WorkoutsTabScreen() {
   };
 
   const handleSaveEquipment = async () => {
-    if (tempSelectedEquipment.includes('Kettlebells') && selectedKettlebells.length === 0) {
-      Alert.alert(
-        'Kettlebell Weight Required',
-        'Please select at least one kettlebell weight you have available so your AI workout plan uses realistic loads.'
-      );
-      return;
-    }
-
     try {
       setIsSavingPreferences(true);
       try { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium); } catch { }
 
       const selectedBase = tempSelectedEquipment.length === 0 ? ['Bodyweight only'] : tempSelectedEquipment;
-      const finalEquipment = selectedBase.map((eq: string) => {
-        if (eq === 'Dumbbells') {
-          if (selectedDumbbells.length > 0) {
-            const sorted = [...selectedDumbbells].sort((a, b) => a - b);
-            return `Dumbbells (Pairs of ${sorted.join(', ')} ${equipWeightUnit})`;
-          }
-          return 'Dumbbells';
-        }
-        if (eq === 'Kettlebells') {
-          if (selectedKettlebells.length > 0) {
-            const sorted = [...selectedKettlebells].sort((a, b) => a - b);
-            return `Kettlebells (Sizes: ${sorted.join(', ')} ${equipWeightUnit})`;
-          }
-          return 'Kettlebells';
-        }
-        return eq;
-      });
+      const finalEquipment = selectedBase;
 
       const parsedWeight = typeof userProfileData?.weight === 'number'
         ? userProfileData.weight
@@ -1624,22 +1600,8 @@ export default function WorkoutsTabScreen() {
                 </View>
               </View>
               <Text className="text-amber-100/90 text-xs leading-4 font-medium">
-                Volume Overload prescribed (+2 to +4 reps per set). Because your dumbbell weight is capped at 10 lbs, progressive overload is stimulated through repetition volume to drive muscle hypertrophy without risking joint strain.
+                Mesocycle progressive overload active. Calibrated target loads and volume progression have been calibrated for continuous neuromuscular adaptation and muscle growth.
               </Text>
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => {
-                  setTempSelectedEquipment([...userEquipment]);
-                  setRoutineModalView('equipment');
-                  setIsRoutineModalVisible(true);
-                }}
-                className="mt-2 pt-2 border-t border-amber-400/20 flex-row items-center justify-between"
-              >
-                <Text className="text-amber-300 text-[11px] font-bold">
-                  💡 Have heavier dumbbells (15+ lbs)? Tap to Update Equipment
-                </Text>
-                <Ionicons name="chevron-forward" size={12} color="#FBBF24" />
-              </TouchableOpacity>
             </View>
           )}
         </View>
@@ -3062,92 +3024,6 @@ export default function WorkoutsTabScreen() {
                               </View>
                             )}
                           </TouchableOpacity>
-
-                          {/* Dumbbells Weight Grid */}
-                          {item.id === 'Dumbbells' && isSelected && (
-                            <View className="mt-3 pt-3 border-t border-rose-200/70">
-                              <View className="flex-row items-center justify-between mb-1">
-                                <Text className="text-slate-900 font-extrabold text-xs">
-                                  Dumbbell Pairs ({equipWeightUnit.toUpperCase()})
-                                </Text>
-                                {selectedDumbbells.length > 0 && (
-                                  <Text className="text-[#E61E4D] font-extrabold text-[10px]">
-                                    {selectedDumbbells.length} sizes picked
-                                  </Text>
-                                )}
-                              </View>
-                              <Text className="text-slate-400 text-[10px] font-medium mb-2.5">
-                                Tap weights you currently own
-                              </Text>
-                              <View className="flex-row flex-wrap">
-                                {(equipWeightUnit === 'kg' ? DUMBBELL_SIZES_KG : DUMBBELL_SIZES_LBS).map((w) => {
-                                  const sel = selectedDumbbells.includes(w);
-                                  return (
-                                    <TouchableOpacity
-                                      key={w}
-                                      activeOpacity={0.75}
-                                      onPress={() => toggleDumbbellWeight(w)}
-                                      style={{
-                                        backgroundColor: sel ? '#0F172A' : '#FFFFFF',
-                                        borderColor: sel ? '#0F172A' : '#CBD5E1',
-                                      }}
-                                      className="mr-2 mb-2 w-11 h-11 rounded-full items-center justify-center border-2 shadow-xs"
-                                    >
-                                      <Text
-                                        style={{ color: sel ? '#FFFFFF' : '#334155' }}
-                                        className="font-black text-xs"
-                                      >
-                                        {w}
-                                      </Text>
-                                    </TouchableOpacity>
-                                  );
-                                })}
-                              </View>
-                            </View>
-                          )}
-
-                          {/* Kettlebells Weight Grid */}
-                          {item.id === 'Kettlebells' && isSelected && (
-                            <View className="mt-3 pt-3 border-t border-rose-200/70">
-                              <View className="flex-row items-center justify-between mb-1">
-                                <Text className="text-slate-900 font-extrabold text-xs">
-                                  Kettlebell Sizes ({equipWeightUnit.toUpperCase()})
-                                </Text>
-                                {selectedKettlebells.length > 0 && (
-                                  <Text className="text-[#E61E4D] font-extrabold text-[10px]">
-                                    {selectedKettlebells.length} sizes picked
-                                  </Text>
-                                )}
-                              </View>
-                              <Text className="text-slate-400 text-[10px] font-medium mb-2.5">
-                                Tap sizes you currently own
-                              </Text>
-                              <View className="flex-row flex-wrap">
-                                {(equipWeightUnit === 'kg' ? KETTLEBELL_SIZES_KG : KETTLEBELL_SIZES_LBS).map((w) => {
-                                  const sel = selectedKettlebells.includes(w);
-                                  return (
-                                    <TouchableOpacity
-                                      key={w}
-                                      activeOpacity={0.75}
-                                      onPress={() => toggleKettlebellWeight(w)}
-                                      style={{
-                                        backgroundColor: sel ? '#0F172A' : '#FFFFFF',
-                                        borderColor: sel ? '#0F172A' : '#CBD5E1',
-                                      }}
-                                      className="mr-2 mb-2 w-11 h-11 rounded-full items-center justify-center border-2 shadow-xs"
-                                    >
-                                      <Text
-                                        style={{ color: sel ? '#FFFFFF' : '#334155' }}
-                                        className="font-black text-xs"
-                                      >
-                                        {w}
-                                      </Text>
-                                    </TouchableOpacity>
-                                  );
-                                })}
-                              </View>
-                            </View>
-                          )}
                         </View>
                       );
                     })}

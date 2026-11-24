@@ -22,13 +22,6 @@ const TARGET_AREAS = ['Full Body', 'Upper Body', 'Lower Body', 'Core', 'Chest', 
 const GOALS = ['I wanna lose weight', 'I wanna get lean', 'I wanna build muscle'];
 const FITNESS_LEVELS = [1, 2, 3, 4, 5];
 
-const DUMBBELL_SIZES_KG = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22.5, 25, 27.5, 30, 35, 40];
-const DUMBBELL_SIZES_LBS = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 80, 90, 100];
-const BARBELL_PLATES_KG = [1.25, 2.5, 5, 10, 15, 20, 25];
-const BARBELL_PLATES_LBS = [2.5, 5, 10, 25, 35, 45];
-const KETTLEBELL_SIZES_KG = [4, 6, 8, 10, 12, 14, 16, 20, 24, 28, 32, 36, 40];
-const KETTLEBELL_SIZES_LBS = [9, 13, 18, 22, 26, 31, 35, 44, 53, 62, 70, 79, 88];
-
 export default function EditProfileScreen() {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(true);
@@ -52,12 +45,6 @@ export default function EditProfileScreen() {
   });
 
   const [localUnit, setLocalUnit] = useState<'kg' | 'lbs'>('kg');
-  const [selectedDumbbells, setSelectedDumbbells] = useState<number[]>([]);
-  const [plateCounts, setPlateCounts] = useState<Record<number, number>>({});
-  const [selectedBenches, setSelectedBenches] = useState<string[]>([]);
-  const [selectedKettlebells, setSelectedKettlebells] = useState<number[]>([]);
-
-  const BENCH_TYPES = ['Flat', 'Incline', 'Decline', 'Adjustable'];
 
   useEffect(() => {
     fetchProfile();
@@ -111,51 +98,14 @@ export default function EditProfileScreen() {
 
       setLocalUnit(data.weightUnit === 'lbs' ? 'lbs' : 'kg');
 
-      let parsedDumbbells: number[] = [];
-      let parsedPlates: Record<number, number> = {};
-      let parsedBenches: string[] = [];
-      let parsedKettlebells: number[] = [];
-      let cleanEquipment: string[] = [];
-
+      const cleanEquipment: string[] = [];
       data.equipment?.forEach((eq: string) => {
-        if (eq.startsWith('Dumbbells (Pairs of')) {
-          cleanEquipment.push('Dumbbells');
-          const match = eq.match(/\(Pairs of ([\d, .]+) (kg|lbs)\)/);
-          if (match) {
-            parsedDumbbells = match[1].split(', ').map(Number);
-          }
-        } else if (eq.startsWith('Barbells (Plates:')) {
-          cleanEquipment.push('Barbells');
-          const match = eq.match(/\(Plates: ([^)]+)\)/);
-          if (match) {
-            const plates = match[1].split(', ');
-            plates.forEach(p => {
-              const [countStr, weightStr] = p.split('x');
-              const weight = parseFloat(weightStr.replace('kg', '').replace('lbs', ''));
-              parsedPlates[weight] = parseInt(countStr);
-            });
-          }
-        } else if (eq.startsWith('Bench (Types:')) {
-          cleanEquipment.push('Bench');
-          const match = eq.match(/\(Types: ([^)]+)\)/);
-          if (match) {
-            parsedBenches = match[1].split(', ');
-          }
-        } else if (eq.startsWith('Kettlebells (Sizes:')) {
-          cleanEquipment.push('Kettlebells');
-          const match = eq.match(/\(Sizes: ([\d, .]+) (kg|lbs)\)/);
-          if (match) {
-            parsedKettlebells = match[1].split(', ').map(Number);
-          }
-        } else {
-          cleanEquipment.push(eq);
-        }
+        if (eq.startsWith('Dumbbells')) cleanEquipment.push('Dumbbells');
+        else if (eq.startsWith('Barbells')) cleanEquipment.push('Barbells');
+        else if (eq.startsWith('Bench')) cleanEquipment.push('Bench');
+        else if (eq.startsWith('Kettlebells')) cleanEquipment.push('Kettlebells');
+        else cleanEquipment.push(eq);
       });
-
-      setSelectedDumbbells(parsedDumbbells);
-      setPlateCounts(parsedPlates);
-      setSelectedBenches(parsedBenches);
-      setSelectedKettlebells(parsedKettlebells);
 
       // Map workout duration string cleanly
       let durationStr = '< 20 mins';
@@ -255,60 +205,9 @@ export default function EditProfileScreen() {
     });
   };
 
-  const toggleDumbbell = (w: number) => {
-    if (selectedDumbbells.includes(w)) setSelectedDumbbells(selectedDumbbells.filter(x => x !== w));
-    else setSelectedDumbbells([...selectedDumbbells, w].sort((a, b) => a - b));
-  };
-
-  const togglePlate = (w: number) => {
-    setPlateCounts(prev => {
-      const current = prev[w] || 0;
-      const next = current >= 10 ? 0 : current + 2;
-      const copy = { ...prev };
-      if (next === 0) delete copy[w];
-      else copy[w] = next;
-      return copy;
-    });
-  };
-
-  const toggleBench = (b: string) => {
-    if (selectedBenches.includes(b)) setSelectedBenches(selectedBenches.filter(x => x !== b));
-    else setSelectedBenches([...selectedBenches, b]);
-  };
-
-  const toggleKettlebell = (w: number) => {
-    if (selectedKettlebells.includes(w)) setSelectedKettlebells(selectedKettlebells.filter(x => x !== w));
-    else setSelectedKettlebells([...selectedKettlebells, w].sort((a, b) => a - b));
-  };
-
   const handleSave = async () => {
-    if (formData.equipment.includes('Kettlebells') && selectedKettlebells.length === 0) {
-      Alert.alert(
-        'Kettlebell Weight Required',
-        'Please select at least one kettlebell weight you have available so your AI workout plan uses realistic loads.'
-      );
-      return;
-    }
-
     try {
       setIsSaving(true);
-
-      const finalEquipment = formData.equipment.map((eq: string) => {
-        if (eq === 'Dumbbells' && selectedDumbbells.length > 0) {
-          return `Dumbbells (Pairs of ${selectedDumbbells.join(', ')} ${localUnit})`;
-        }
-        if (eq === 'Barbells' && Object.keys(plateCounts).length > 0) {
-          const platesStr = Object.entries(plateCounts).map(([weight, count]) => `${count}x${weight}${localUnit}`).join(', ');
-          return `Barbells (Plates: ${platesStr})`;
-        }
-        if (eq === 'Bench' && selectedBenches.length > 0) {
-          return `Bench (Types: ${selectedBenches.join(', ')})`;
-        }
-        if (eq === 'Kettlebells' && selectedKettlebells.length > 0) {
-          return `Kettlebells (Sizes: ${selectedKettlebells.join(', ')} ${localUnit})`;
-        }
-        return eq;
-      });
 
       const parsedWeight = parseFloat(formData.weight) || 0;
       const parsedHeight = parseFloat(formData.height) || 0;
@@ -325,13 +224,9 @@ export default function EditProfileScreen() {
         weightUnit: localUnit,
         commitmentDays: daysCount,
         availableDays: formData.availableDays || ['Saturday', 'Sunday', 'Thursday'],
-        equipment: finalEquipment,
+        equipment: formData.equipment && formData.equipment.length > 0 ? formData.equipment : ['Bodyweight only'],
         injuries: formData.injuries || ['None'],
-        workoutDuration: formData.workoutDuration || '< 20 mins',
         targetAreas: formData.targetAreas || ['Upper Body'],
-        environment: formData.environment || 'Outdoors',
-        dislikes: formData.dislikes || ['None'],
-        pacing: formData.pacing || 'Balanced',
       };
 
       await api.post('/auth/onboarding', payload);
@@ -389,13 +284,6 @@ export default function EditProfileScreen() {
       </View>
     );
   }
-
-  const isDumbbellsSelected = formData.equipment.includes('Dumbbells');
-  const isBarbellsSelected = formData.equipment.includes('Barbells');
-  const isKettlebellsSelected = formData.equipment.includes('Kettlebells');
-  const dSizes = localUnit === 'kg' ? DUMBBELL_SIZES_KG : DUMBBELL_SIZES_LBS;
-  const bPlates = localUnit === 'kg' ? BARBELL_PLATES_KG : BARBELL_PLATES_LBS;
-  const kSizes = localUnit === 'kg' ? KETTLEBELL_SIZES_KG : KETTLEBELL_SIZES_LBS;
 
   return (
     <SafeAreaView className="flex-1 bg-[#F8FAFC]" edges={['top']}>
@@ -641,75 +529,7 @@ export default function EditProfileScreen() {
           </View>
         </View>
 
-        {/* 5. WORKOUT ENVIRONMENT & DURATION */}
-        <View className="bg-white rounded-[28px] p-5 mb-5 shadow-sm border border-slate-100">
-          <View className="flex-row items-center mb-3">
-            <View className="w-8 h-8 rounded-xl bg-green-50 items-center justify-center mr-2.5">
-              <Text className="text-sm">🌲</Text>
-            </View>
-            <Text className="text-slate-900 text-xs font-black tracking-wider uppercase">
-              ENVIRONMENT & DURATION
-            </Text>
-          </View>
-
-          <Text className="text-slate-400 text-[10px] font-extrabold uppercase tracking-wider mb-2">
-            Environment
-          </Text>
-          <View className="flex-row flex-wrap mb-4">
-            {['Commercial Gym', 'Home Gym', 'Apartment/Small Space', 'Outdoors'].map((env) => {
-              const isSelected = formData.environment === env;
-              return (
-                <TouchableOpacity
-                  key={env}
-                  activeOpacity={0.8}
-                  onPress={() => setFormData({ ...formData, environment: env })}
-                  style={{
-                    backgroundColor: isSelected ? '#0F172A' : '#F8FAFC',
-                    borderColor: isSelected ? '#0F172A' : '#E2E8F0',
-                  }}
-                  className="px-3.5 py-2 rounded-xl mr-2 mb-2 border"
-                >
-                  <Text
-                    style={{ color: isSelected ? '#FFFFFF' : '#334155' }}
-                    className="font-bold text-xs"
-                  >
-                    {env}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          <Text className="text-slate-400 text-[10px] font-extrabold uppercase tracking-wider mb-2">
-            Session Duration
-          </Text>
-          <View className="flex-row flex-wrap">
-            {['< 20 mins', '15-30 min', '30-45 min', '45-60 min', '60+ min'].map((dur) => {
-              const isSelected = formData.workoutDuration === dur;
-              return (
-                <TouchableOpacity
-                  key={dur}
-                  activeOpacity={0.8}
-                  onPress={() => setFormData({ ...formData, workoutDuration: dur })}
-                  style={{
-                    backgroundColor: isSelected ? '#0F172A' : '#F8FAFC',
-                    borderColor: isSelected ? '#0F172A' : '#E2E8F0',
-                  }}
-                  className="px-3.5 py-2 rounded-xl mr-2 mb-2 border"
-                >
-                  <Text
-                    style={{ color: isSelected ? '#FFFFFF' : '#334155' }}
-                    className="font-bold text-xs"
-                  >
-                    {dur}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </View>
-
-        {/* 6. EQUIPMENT SETUP */}
+        {/* 5. EQUIPMENT SETUP */}
         <View className="bg-white rounded-[28px] p-5 mb-5 shadow-sm border border-slate-100">
           <View className="flex-row items-center justify-between mb-3">
             <View className="flex-row items-center">
@@ -776,76 +596,9 @@ export default function EditProfileScreen() {
               );
             })}
           </View>
-
-          {/* Dumbbells Weights Picker */}
-          {isDumbbellsSelected && (
-            <View className="mt-3 p-4 bg-slate-50 rounded-2xl border border-slate-200">
-              <Text className="text-slate-900 font-extrabold text-xs mb-1">
-                Dumbbell Pairs Available ({localUnit})
-              </Text>
-              <Text className="text-slate-400 text-[10px] font-semibold mb-3">
-                Tap weights you currently own
-              </Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row">
-                {dSizes.map(w => {
-                  const sel = selectedDumbbells.includes(w);
-                  return (
-                    <TouchableOpacity
-                      key={w}
-                      onPress={() => toggleDumbbell(w)}
-                      style={{
-                        backgroundColor: sel ? '#0F172A' : '#FFFFFF',
-                        borderColor: sel ? '#0F172A' : '#CBD5E1',
-                      }}
-                      className="mr-2 w-12 h-12 rounded-full items-center justify-center border-2"
-                    >
-                      <Text
-                        style={{ color: sel ? '#FFFFFF' : '#334155' }}
-                        className="font-black text-xs"
-                      >
-                        {w}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            </View>
-          )}
-
-          {/* Kettlebells Picker */}
-          {isKettlebellsSelected && (
-            <View className="mt-3 p-4 bg-slate-50 rounded-2xl border border-slate-200">
-              <Text className="text-slate-900 font-extrabold text-xs mb-1">
-                Kettlebell Sizes ({localUnit})
-              </Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row">
-                {kSizes.map(w => {
-                  const sel = selectedKettlebells.includes(w);
-                  return (
-                    <TouchableOpacity
-                      key={w}
-                      onPress={() => toggleKettlebell(w)}
-                      style={{
-                        backgroundColor: sel ? '#0F172A' : '#FFFFFF',
-                        borderColor: sel ? '#0F172A' : '#CBD5E1',
-                      }}
-                      className="mr-2 w-12 h-12 rounded-full items-center justify-center border-2"
-                    >
-                      <Text
-                        style={{ color: sel ? '#FFFFFF' : '#334155' }}
-                        className="font-black text-xs"
-                      >
-                        {w}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-            </View>
-          )}
         </View>
 
-        {/* 7. INJURIES & RESTRICTIONS */}
+        {/* 6. INJURIES & RESTRICTIONS */}
         <View className="bg-white rounded-[28px] p-5 mb-8 shadow-sm border border-slate-100">
           <View className="flex-row items-center mb-3">
             <View className="w-8 h-8 rounded-xl bg-red-50 items-center justify-center mr-2.5">

@@ -415,7 +415,6 @@ export class AiGeneratorService {
     const fitnessLevel = customerProfile.fitnessLevel || 3;
     const equipment = customerProfile.equipment?.length > 0 ? customerProfile.equipment.join(', ') : 'Full Gym';
     const availableDays = customerProfile.availableDays?.length > 0 ? customerProfile.availableDays.join(', ') : 'Monday, Wednesday, Friday';
-    const duration = customerProfile.workoutDuration || '45-60 minutes';
     const targetAreas = customerProfile.targetAreas?.length > 0 ? customerProfile.targetAreas.join(', ') : 'Full Body';
     const injuries = customerProfile.injuries?.length > 0 ? customerProfile.injuries.join(', ') : 'None';
     const age = customerProfile.age || 25;
@@ -423,9 +422,6 @@ export class AiGeneratorService {
     const rawWeight = customerProfile.weight || 70;
     const weightUnit = (customerProfile.weightUnit || 'kg').toLowerCase();
     const weight = customerProfile.weight ? `${customerProfile.weight} ${customerProfile.weightUnit}` : 'Average';
-    const environment = customerProfile.environment || 'Commercial Gym';
-    const dislikes = customerProfile.dislikes?.length > 0 ? customerProfile.dislikes.join(', ') : 'None';
-    const pacing = customerProfile.pacing || 'Balanced';
     const somatotype = customerProfile.somatotype || 'Mesomorph';
     const postureAssessment = customerProfile.postureAssessment || 'Optimal Alignment';
 
@@ -613,13 +609,9 @@ export class AiGeneratorService {
       - Goal: ${goal}
       - Fitness Level: ${fitnessLevel} / 5
       - Available Equipment: ${equipment}
-      - Workout Environment: ${environment}
       - Available Days: ${availableDays}
-      - Workout Duration: ${duration}
       - Target Areas: ${targetAreas}
       - Injuries/Limitations: ${injuries}
-      - Dislikes (AVOID these exercise styles): ${dislikes}
-      - Preferred Pacing: ${pacing}
       - Age: ${age}
       - Gender: ${gender}
       - Weight: ${weight}

@@ -899,16 +899,6 @@ export default function ProfileScreen() {
               <Text className="text-slate-900 font-bold text-xs">{athlete.commitment}</Text>
             </View>
 
-            <View className="flex-row justify-between items-center py-2.5 border-b border-slate-100">
-              <Text className="text-slate-500 font-semibold text-xs">Session Duration</Text>
-              <Text className="text-slate-900 font-bold text-xs">{athlete.duration}</Text>
-            </View>
-
-            <View className="flex-row justify-between items-center py-2.5 border-b border-slate-100">
-              <Text className="text-slate-500 font-semibold text-xs">Environment</Text>
-              <Text className="text-slate-900 font-bold text-xs uppercase">{athlete.environment}</Text>
-            </View>
-
             <View className="pt-2">
               <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider mb-2">
                 TRAINING DAYS

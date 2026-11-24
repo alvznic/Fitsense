@@ -2,11 +2,11 @@ import React from 'react';
 import { View } from 'react-native';
 
 interface Props {
-  step: number; // 1 to 16
+  step: number; // 1 to 12
   totalSteps?: number;
 }
 
-export const OnboardingProgressBar: React.FC<Props> = ({ step, totalSteps = 16 }) => {
+export const OnboardingProgressBar: React.FC<Props> = ({ step, totalSteps = 12 }) => {
   const percentage = Math.min(100, Math.max(0, (step / totalSteps) * 100));
 
   return (

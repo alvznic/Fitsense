@@ -26,7 +26,6 @@ export default function Index() {
           else if (!p.availableDays || p.availableDays.length === 0) router.replace('/(onboarding)/available-days');
           else if (!p.equipment || p.equipment.length === 0) router.replace('/(onboarding)/equipment');
           else if (!p.injuries) router.replace('/(onboarding)/injuries');
-          else if (!p.workoutDuration) router.replace('/(onboarding)/workout-duration');
           else if (!p.targetAreas || p.targetAreas.length === 0) router.replace('/(onboarding)/target-areas');
           else {
             // All onboarding data exists!

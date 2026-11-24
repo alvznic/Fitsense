@@ -51,7 +51,7 @@ export default function TargetAreasScreen() {
 
         {/* Progress Bar */}
         <View className="flex-row items-center mb-10">
-          <OnboardingProgressBar step={15} />
+          <OnboardingProgressBar step={11} />
         </View>
 
         {/* Title */}
@@ -103,7 +103,7 @@ export default function TargetAreasScreen() {
         {/* Bottom Navigation Buttons */}
         <View className="pt-4 pb-8 flex-row items-center">
           <TouchableOpacity
-            onPress={() => (router.canGoBack() ? router.back() : router.replace('/(onboarding)/workout-duration'))}
+            onPress={() => (router.canGoBack() ? router.back() : router.replace('/(onboarding)/injuries'))}
             className="w-14 h-14 bg-[#A3A3A3] rounded-full items-center justify-center mr-auto"
           >
             <Ionicons name="arrow-back" size={28} color="white" />

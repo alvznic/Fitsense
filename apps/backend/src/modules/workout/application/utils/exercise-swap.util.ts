@@ -293,41 +293,6 @@ function matchesDislikeOrEnvironment(
   dislikes: string[],
   environment?: string | null,
 ): boolean {
-  const envClean = (environment || '').trim().toLowerCase();
-  const isApartment =
-    envClean.includes('apartment') || envClean.includes('small space');
-  if (isApartment && isJumpingOrHighImpact(candidate.name)) {
-    return true;
-  }
-
-  for (const rawDislike of dislikes) {
-    const d = (rawDislike || '').trim().toLowerCase();
-    if (!d || d === 'none') continue;
-    if (
-      (d.includes('jump') ||
-        d.includes('high-intensity') ||
-        d.includes('high intensity')) &&
-      isJumpingOrHighImpact(candidate.name)
-    ) {
-      return true;
-    }
-    if (
-      d.includes('heavy') &&
-      isHeavyLiftingMovement(candidate.name, candidate.equipment)
-    ) {
-      return true;
-    }
-    if (
-      d.includes('cardio') &&
-      isCardioMovement(
-        candidate.category,
-        candidate.movementType,
-        candidate.name,
-      )
-    ) {
-      return true;
-    }
-  }
   return false;
 }
 
