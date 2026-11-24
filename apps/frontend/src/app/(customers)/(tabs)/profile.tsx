@@ -9,6 +9,7 @@ import {
   StatusBar,
   RefreshControl,
   DeviceEventEmitter,
+  Modal,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -46,10 +47,11 @@ export default function ProfileScreen() {
   const [legalModalTab, setLegalModalTab] = useState<LegalTab>('terms');
   const [checkinModalOpen, setCheckinModalOpen] = useState(false);
   const [mesocycleStatus, setMesocycleStatus] = useState<MesocycleStatus | null>(null);
+  const [uploadModalVisible, setUploadModalVisible] = useState(false);
   const [isScanningPhoto, setIsScanningPhoto] = useState(false);
   const [scanUploadStep, setScanUploadStep] = useState('');
 
-  const handleUploadBodyPhoto = async (customWeight?: number, customUnit?: string) => {
+  const handlePickPhotos = async (withSide: boolean, customWeight?: number, customUnit?: string) => {
     try {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (status !== 'granted') {
@@ -60,7 +62,7 @@ export default function ProfileScreen() {
         return;
       }
 
-      // Step 1: Select Front View photo (Mandatory for somatotype, symmetry, V-taper)
+      // Step 1: Select Front View photo
       const frontResult = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         allowsEditing: false,
@@ -72,134 +74,116 @@ export default function ProfileScreen() {
       }
 
       const frontUri = frontResult.assets[0].uri;
+      let sideUri: string | undefined = undefined;
 
-      const runBiometricsAnalysis = async (selectedFrontUri: string, selectedSideUri?: string) => {
-        setIsScanningPhoto(true);
-        setScanUploadStep('Normalizing image resolution...');
-        try {
-          const frontManip = await ImageManipulator.manipulateAsync(
-            selectedFrontUri,
-            [{ resize: { width: 720 } }],
-            { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG, base64: true }
-          );
+      if (withSide) {
+        // Step 2: Select Side View photo
+        const sideResult = await ImagePicker.launchImageLibraryAsync({
+          mediaTypes: ['images'],
+          allowsEditing: false,
+          quality: 0.85,
+        });
 
-          if (!frontManip.base64) {
-            throw new Error('Could not process front photo data');
-          }
-
-          let sideBase64: string | undefined = undefined;
-          if (selectedSideUri) {
-            try {
-              const sideManip = await ImageManipulator.manipulateAsync(
-                selectedSideUri,
-                [{ resize: { width: 720 } }],
-                { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG, base64: true }
-              );
-              sideBase64 = sideManip.base64;
-            } catch {
-              // Proceed if side compression fails
-            }
-          }
-
-          setScanUploadStep(
-            sideBase64
-              ? 'Analyzing 360° skeletal alignment (Front + Side)...'
-              : 'Detecting 33 skeletal landmarks (Front view)...'
-          );
-
-          let weightKg = customWeight || resolvedCurrentWeight || 70;
-          if (customUnit === 'lbs' && customWeight) {
-            weightKg = Number((customWeight / 2.20462).toFixed(1));
-          }
-          const heightCm = profile?.heightCm ? Number(profile.heightCm) : (profile?.height ? Number(profile.height) : 175);
-          const gender = profile?.gender ? String(profile.gender).toLowerCase() : 'male';
-
-          const scanResult = await performBodyScan(
-            frontManip.base64,
-            sideBase64,
-            weightKg,
-            heightCm,
-            gender
-          );
-
-          setScanUploadStep('Calibrating biometrics...');
-          setLatestScan(scanResult);
-
-          if (scanResult.muscle_metrics?.somatotype) {
-            const shortSoma = scanResult.muscle_metrics.somatotype.split(' ')[0];
-            await api.put('/auth/profile', { somatotype: shortSoma }).catch(() => {});
-            setProfile((prev: any) => ({ ...prev, somatotype: shortSoma }));
-          }
-
-          try {
-            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-          } catch {}
-
-          const hasSide = Boolean(sideBase64);
-          Alert.alert(
-            hasSide ? '360° Biometric Scan Complete' : 'Biometric Scan Complete',
-            `Posture Score: ${scanResult.posture?.score ?? 85}/100\nSomatotype: ${scanResult.muscle_metrics?.somatotype ?? 'Mesomorph'}\n` +
-            (hasSide
-              ? `Forward Head: ${scanResult.posture?.forward_head_status ?? 'Optimal'}\nPelvic Tilt: ${scanResult.posture?.pelvic_tilt_type ?? 'Neutral'}\n\n`
-              : '\n') +
-            'Your skeletal alignment and anthropometrics have been calibrated.',
-            [
-              { text: 'Done', style: 'cancel' },
-              {
-                text: 'View Full Report',
-                onPress: () => {
-                  router.push({
-                    pathname: '/(customers)/scan/results',
-                    params: { scanId: scanResult.id },
-                  });
-                },
-              },
-            ]
-          );
-        } catch (err: any) {
-          console.error('[Profile] Upload body photo error:', err);
-          const msg =
-            err.response?.data?.detail ||
-            err.response?.data?.error ||
-            err.message ||
-            'Full body was not detected. Please upload an uncropped, well-lit photo showing your full body from head to feet in an upright posture.';
-          Alert.alert('Scan Analysis Failed', msg);
-        } finally {
-          setIsScanningPhoto(false);
-          setScanUploadStep('');
+        if (!sideResult.canceled && sideResult.assets && sideResult.assets.length > 0) {
+          sideUri = sideResult.assets[0].uri;
         }
-      };
+      }
 
-      // Step 2: Prompt if user wants to add optional side profile for 360° posture analysis
-      Alert.alert(
-        'Front View Selected',
-        'Would you like to also add a Side Profile photo for sagittal neck (forward head) and pelvic tilt analysis?',
-        [
-          {
-            text: 'Analyze Front Only',
-            onPress: () => runBiometricsAnalysis(frontUri),
-          },
-          {
-            text: 'Add Side Photo',
-            onPress: async () => {
-              try {
-                const sideResult = await ImagePicker.launchImageLibraryAsync({
-                  mediaTypes: ['images'],
-                  allowsEditing: false,
-                  quality: 0.85,
+      setIsScanningPhoto(true);
+      setScanUploadStep('Normalizing image resolution...');
+
+      try {
+        const frontManip = await ImageManipulator.manipulateAsync(
+          frontUri,
+          [{ resize: { width: 720 } }],
+          { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG, base64: true }
+        );
+
+        if (!frontManip.base64) {
+          throw new Error('Could not process front photo data');
+        }
+
+        let sideBase64: string | undefined = undefined;
+        if (sideUri) {
+          try {
+            const sideManip = await ImageManipulator.manipulateAsync(
+              sideUri,
+              [{ resize: { width: 720 } }],
+              { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG, base64: true }
+            );
+            sideBase64 = sideManip.base64;
+          } catch {
+            // Non-blocking if side view compression encounters format issues
+          }
+        }
+
+        setScanUploadStep(
+          sideBase64
+            ? 'Analyzing 360° skeletal alignment (Front + Side)...'
+            : 'Detecting 33 skeletal landmarks (Front view)...'
+        );
+
+        let weightKg = customWeight || resolvedCurrentWeight || 70;
+        if (customUnit === 'lbs' && customWeight) {
+          weightKg = Number((customWeight / 2.20462).toFixed(1));
+        }
+        const heightCm = profile?.heightCm ? Number(profile.heightCm) : (profile?.height ? Number(profile.height) : 175);
+        const gender = profile?.gender ? String(profile.gender).toLowerCase() : 'male';
+
+        const scanResult = await performBodyScan(
+          frontManip.base64,
+          sideBase64,
+          weightKg,
+          heightCm,
+          gender
+        );
+
+        setScanUploadStep('Calibrating biometrics...');
+        setLatestScan(scanResult);
+
+        if (scanResult.muscle_metrics?.somatotype) {
+          const shortSoma = scanResult.muscle_metrics.somatotype.split(' ')[0];
+          await api.put('/auth/profile', { somatotype: shortSoma }).catch(() => {});
+          setProfile((prev: any) => ({ ...prev, somatotype: shortSoma }));
+        }
+
+        try {
+          Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+        } catch {}
+
+        const hasSide = Boolean(sideBase64);
+        Alert.alert(
+          hasSide ? '360° Biometric Scan Complete' : 'Biometric Scan Complete',
+          `Posture Score: ${scanResult.posture?.score ?? 85}/100\nSomatotype: ${scanResult.muscle_metrics?.somatotype ?? 'Mesomorph'}\n` +
+          (hasSide
+            ? `Forward Head: ${scanResult.posture?.forward_head_status ?? 'Optimal'}\nPelvic Tilt: ${scanResult.posture?.pelvic_tilt_type ?? 'Neutral'}\n\n`
+            : '\n') +
+          'Your skeletal alignment and anthropometrics have been calibrated.',
+          [
+            { text: 'Done', style: 'cancel' },
+            {
+              text: 'View Full Report',
+              onPress: () => {
+                router.push({
+                  pathname: '/(customers)/scan/results',
+                  params: { scanId: scanResult.id },
                 });
-                if (!sideResult.canceled && sideResult.assets && sideResult.assets.length > 0) {
-                  runBiometricsAnalysis(frontUri, sideResult.assets[0].uri);
-                } else {
-                  runBiometricsAnalysis(frontUri);
-                }
-              } catch {
-                runBiometricsAnalysis(frontUri);
-              }
+              },
             },
-          },
-        ]
-      );
+          ]
+        );
+      } catch (err: any) {
+        console.error('[Profile] Upload body photo error:', err);
+        const msg =
+          err.response?.data?.detail ||
+          err.response?.data?.error ||
+          err.message ||
+          'Full body was not detected. Please upload an uncropped, well-lit photo showing your full body from head to feet in an upright posture.';
+        Alert.alert('Scan Analysis Failed', msg);
+      } finally {
+        setIsScanningPhoto(false);
+        setScanUploadStep('');
+      }
     } catch (err: any) {
       console.error('[Profile] Upload picker error:', err);
       Alert.alert('Upload Error', 'Could not open photo library.');
@@ -217,12 +201,12 @@ export default function ProfileScreen() {
     } catch {}
 
     Alert.alert(
-      '28-Day Rescan Option',
+      '28-Day Rescan Method',
       'Choose how you want to record your biometric rescan:',
       [
         {
-          text: 'Upload Picture',
-          onPress: () => handleUploadBodyPhoto(checkinData.weight, checkinData.weightUnit),
+          text: 'Upload Pictures',
+          onPress: () => setUploadModalVisible(true),
         },
         {
           text: 'Live Camera Scan',
@@ -844,85 +828,89 @@ export default function ProfileScreen() {
             </View>
           </View>
 
-          {/* Somatotype & Posture Diagnostics Overview */}
-          <View className="bg-slate-50 border border-slate-200/70 rounded-2xl p-4 mb-3.5 overflow-hidden">
+          {/* Somatotype & Posture Diagnostics Interactive Overview Card */}
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => {
+              if (latestScan) {
+                router.push({
+                  pathname: '/(customers)/scan/results',
+                  params: { scanId: latestScan.id },
+                });
+              } else {
+                router.push('/(customers)/(tabs)/scan');
+              }
+            }}
+            className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 mb-3.5"
+          >
             <View className="flex-row items-center justify-between gap-2 mb-1.5">
               <Text className="text-slate-400 text-[10px] font-bold uppercase tracking-wider flex-1" numberOfLines={1}>
                 SOMATOTYPE PHENOTYPE
               </Text>
-              <View className="bg-white border border-slate-200 px-2.5 py-1 rounded-full shrink-0">
+              <View className="bg-white border border-slate-200 px-2.5 py-0.5 rounded-full shrink-0">
                 <Text className="text-slate-700 text-[10px] font-extrabold uppercase">
                   {latestScan ? `Score: ${latestScan.posture.score}/100` : 'Baseline Active'}
                 </Text>
               </View>
             </View>
 
-            <Text className="text-slate-900 font-black text-base leading-snug tracking-tight mb-2">
+            <Text className="text-slate-900 font-black text-base leading-snug tracking-tight mb-1">
               {profile?.somatotype || (latestScan?.muscle_metrics?.somatotype ? latestScan.muscle_metrics.somatotype.split(' ')[0] : 'Mesomorph')}
             </Text>
 
-            <Text className="text-slate-500 text-xs leading-4">
+            <Text className="text-slate-500 text-xs leading-4 mb-3">
               {latestScan
                 ? `Alignment: ${latestScan.posture.shoulder_status} · V-Taper: ${latestScan.muscle_metrics.v_taper_ratio} · Symmetry: ${latestScan.muscle_metrics.arm_symmetry_score}%`
                 : 'Scanned somatotype automatically calibrates your volume, rep brackets, and rest periods in AI routines.'}
             </Text>
-          </View>
 
-          {/* Action Row: Camera Scan / Upload Picture / Diagnostics */}
-          <View className="flex-row items-center gap-2 mb-2.5">
+            {/* Diagnostics Link Bar */}
+            <View className="pt-2.5 border-t border-slate-200/70 flex-row items-center justify-between">
+              <View className="flex-row items-center">
+                <Ionicons name="analytics-outline" size={13} color="#475569" style={{ marginRight: 5 }} />
+                <Text className="text-slate-700 font-extrabold text-[11px] uppercase tracking-wider">
+                  {latestScan ? 'View Diagnostics & History' : 'Explore Biometric Scanner'}
+                </Text>
+              </View>
+              <Ionicons name="chevron-forward" size={14} color="#64748B" />
+            </View>
+          </TouchableOpacity>
+
+          {/* Action Row: Two Spacious, Equal-Width Primary Triggers */}
+          <View className="flex-row items-center gap-2.5 mb-3">
             <TouchableOpacity
               activeOpacity={0.85}
               onPress={() => router.push('/(customers)/scan/camera')}
-              className="flex-1 bg-[#11172E] py-3 px-2 rounded-2xl flex-row items-center justify-center border border-slate-700"
+              className="flex-1 bg-[#11172E] py-3.5 px-3 rounded-2xl flex-row items-center justify-center border border-slate-700 active:bg-slate-800"
             >
-              <Ionicons name="camera-outline" size={14} color="#FFFFFF" style={{ marginRight: 4 }} />
-              <Text className="text-white font-extrabold text-[11px] uppercase tracking-wider" numberOfLines={1}>
-                {latestScan ? 'Camera Scan' : 'Live Scan'}
+              <Ionicons name="camera" size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
+              <Text className="text-white font-extrabold text-xs uppercase tracking-wider">
+                Live Camera
               </Text>
             </TouchableOpacity>
 
             <TouchableOpacity
               activeOpacity={0.85}
-              onPress={() => handleUploadBodyPhoto()}
+              onPress={() => setUploadModalVisible(true)}
               disabled={isScanningPhoto}
-              className="flex-1 bg-rose-50 py-3 px-2 rounded-2xl flex-row items-center justify-center border border-rose-200/80"
+              className="flex-1 bg-white py-3.5 px-3 rounded-2xl flex-row items-center justify-center border border-rose-200 active:bg-rose-50"
             >
               {isScanningPhoto ? (
                 <ActivityIndicator size="small" color="#8B0000" />
               ) : (
                 <>
-                  <Ionicons name="cloud-upload-outline" size={14} color="#8B0000" style={{ marginRight: 4 }} />
-                  <Text className="text-[#8B0000] font-extrabold text-[11px] uppercase tracking-wider" numberOfLines={1}>
+                  <Ionicons name="cloud-upload-outline" size={15} color="#8B0000" style={{ marginRight: 6 }} />
+                  <Text className="text-[#8B0000] font-extrabold text-xs uppercase tracking-wider">
                     Upload Photo
                   </Text>
                 </>
               )}
             </TouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => {
-                if (latestScan) {
-                  router.push({
-                    pathname: '/(customers)/scan/results',
-                    params: { scanId: latestScan.id },
-                  });
-                } else {
-                  router.push('/(customers)/(tabs)/scan');
-                }
-              }}
-              className="bg-slate-100 py-3 px-3 rounded-2xl flex-row items-center justify-center border border-slate-200"
-            >
-              <Ionicons name="analytics-outline" size={14} color="#0F172A" style={{ marginRight: 4 }} />
-              <Text className="text-slate-900 font-extrabold text-[11px] uppercase tracking-wider">
-                Report
-              </Text>
-            </TouchableOpacity>
           </View>
 
           {/* Active Photo Analysis Progress Banner */}
           {isScanningPhoto && (
-            <View className="mb-2.5 p-3 rounded-2xl bg-slate-900 flex-row items-center border border-slate-700">
+            <View className="mb-3 p-3.5 rounded-2xl bg-slate-900 flex-row items-center border border-slate-700">
               <ActivityIndicator size="small" color="#E61E4D" style={{ marginRight: 10 }} />
               <View className="flex-1">
                 <Text className="text-white font-extrabold text-xs">
@@ -935,36 +923,37 @@ export default function ProfileScreen() {
             </View>
           )}
 
-          {/* Recalibrate AI Routine Button */}
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={handleRecalibratePlan}
-            disabled={isRecalibrating}
-            className="w-full py-2.5 px-3 rounded-xl bg-rose-50 border border-rose-200/70 flex-row items-center justify-center"
-          >
-            {isRecalibrating ? (
-              <ActivityIndicator size="small" color="#E61E4D" />
-            ) : (
-              <>
-                <Ionicons name="refresh-outline" size={14} color="#E61E4D" style={{ marginRight: 5 }} />
-                <Text className="text-[#E61E4D] font-extrabold text-xs uppercase tracking-wider">
-                  Recalibrate Workout Plan to Scan
-                </Text>
-              </>
-            )}
-          </TouchableOpacity>
+          {/* Routine Calibration & Overload Progression Stack */}
+          <View className="gap-2">
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={handleRecalibratePlan}
+              disabled={isRecalibrating}
+              className="w-full py-2.5 px-3 rounded-xl bg-slate-50 border border-slate-200/80 flex-row items-center justify-center active:bg-slate-100"
+            >
+              {isRecalibrating ? (
+                <ActivityIndicator size="small" color="#E61E4D" />
+              ) : (
+                <>
+                  <Ionicons name="refresh-outline" size={14} color="#64748B" style={{ marginRight: 6 }} />
+                  <Text className="text-slate-700 font-bold text-xs">
+                    Recalibrate Workout Plan to Scan
+                  </Text>
+                </>
+              )}
+            </TouchableOpacity>
 
-          {/* 28-Day Progressive Overload Check-In Button */}
-          <TouchableOpacity
-            activeOpacity={0.85}
-            onPress={() => setCheckinModalOpen(true)}
-            className="w-full mt-2.5 py-3 px-4 rounded-xl bg-[#8B0000] flex-row items-center justify-center shadow-xs"
-          >
-            <Ionicons name="sparkles" size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
-            <Text className="text-white font-extrabold text-xs uppercase tracking-wider">
-              28-Day Progression Overload Check-In
-            </Text>
-          </TouchableOpacity>
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => setCheckinModalOpen(true)}
+              className="w-full py-3 px-4 rounded-xl bg-[#8B0000] flex-row items-center justify-center shadow-xs active:bg-[#700000]"
+            >
+              <Ionicons name="sparkles" size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
+              <Text className="text-white font-extrabold text-xs uppercase tracking-wider">
+                28-Day Progression Overload Check-In
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* 3. MEMBERSHIP & CURRENT PLAN CARD */}
@@ -1247,6 +1236,108 @@ export default function ProfileScreen() {
         onClose={() => setCheckinModalOpen(false)}
         onConfirm={handleConfirmPreScan}
       />
+
+      {/* Upload Biometric Photos Modal */}
+      <Modal
+        visible={uploadModalVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setUploadModalVisible(false)}
+      >
+        <View className="flex-1 bg-black/75 items-center justify-center px-6">
+          <View className="bg-white w-full max-w-sm rounded-[28px] p-6 shadow-2xl border border-slate-100">
+            {/* Header */}
+            <View className="flex-row items-center justify-between mb-4 pb-3 border-b border-slate-100">
+              <View className="flex-row items-center">
+                <View className="w-10 h-10 rounded-2xl bg-rose-50 items-center justify-center border border-rose-100 mr-3">
+                  <Ionicons name="cloud-upload-outline" size={20} color="#8B0000" />
+                </View>
+                <View>
+                  <Text className="text-slate-900 font-black text-sm">
+                    Upload Scan Photos
+                  </Text>
+                  <Text className="text-slate-400 text-[10px] font-bold uppercase tracking-wider">
+                    Select Precision Mode
+                  </Text>
+                </View>
+              </View>
+
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={() => setUploadModalVisible(false)}
+                className="w-8 h-8 rounded-full bg-slate-100 items-center justify-center"
+              >
+                <Ionicons name="close" size={18} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+
+            {/* Options */}
+            <View className="gap-3 mb-4">
+              {/* Option 1: Front + Side (360 Diagnostic) */}
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => {
+                  setUploadModalVisible(false);
+                  handlePickPhotos(true);
+                }}
+                className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 active:bg-slate-100"
+              >
+                <View className="flex-row items-center justify-between mb-1.5">
+                  <View className="flex-row items-center">
+                    <Ionicons name="scan-circle-outline" size={18} color="#8B0000" style={{ marginRight: 6 }} />
+                    <Text className="text-slate-900 font-extrabold text-xs">
+                      Front & Side Views
+                    </Text>
+                  </View>
+                  <View className="bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full">
+                    <Text className="text-[#8B0000] text-[9px] font-black uppercase">
+                      360° Diagnostic
+                    </Text>
+                  </View>
+                </View>
+                <Text className="text-slate-500 text-[11px] leading-4">
+                  Analyzes somatotype, bilateral muscle balance, forward head shift, and sagittal pelvic tilt.
+                </Text>
+              </TouchableOpacity>
+
+              {/* Option 2: Front View Only (Quick Baseline) */}
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => {
+                  setUploadModalVisible(false);
+                  handlePickPhotos(false);
+                }}
+                className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 active:bg-slate-100"
+              >
+                <View className="flex-row items-center justify-between mb-1.5">
+                  <View className="flex-row items-center">
+                    <Ionicons name="image-outline" size={18} color="#475569" style={{ marginRight: 6 }} />
+                    <Text className="text-slate-900 font-extrabold text-xs">
+                      Front View Only
+                    </Text>
+                  </View>
+                  <View className="bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full">
+                    <Text className="text-slate-600 text-[9px] font-black uppercase">
+                      Quick Baseline
+                    </Text>
+                  </View>
+                </View>
+                <Text className="text-slate-500 text-[11px] leading-4">
+                  Fast calibration for somatotype phenotype, V-taper ratio, and bilateral arm/leg symmetry.
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Practical Guidelines Tip */}
+            <View className="bg-amber-50/70 border border-amber-200/60 rounded-xl p-3 mb-2 flex-row items-start">
+              <Ionicons name="information-circle-outline" size={15} color="#D97706" style={{ marginRight: 6, marginTop: 1 }} />
+              <Text className="text-slate-600 text-[10px] leading-4 flex-1">
+                For accurate landmark detection, upload an uncropped, head-to-toe photo in fitted athletic wear with good lighting.
+              </Text>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
