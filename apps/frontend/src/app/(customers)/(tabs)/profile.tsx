@@ -143,7 +143,9 @@ export default function ProfileScreen() {
 
         if (scanResult.muscle_metrics?.somatotype) {
           const shortSoma = scanResult.muscle_metrics.somatotype.split(' ')[0];
-          await api.put('/auth/profile', { somatotype: shortSoma }).catch(() => {});
+          await api.post('/auth/onboarding', { somatotype: shortSoma }).catch(async () => {
+            await api.put('/auth/profile', { somatotype: shortSoma }).catch(() => {});
+          });
           setProfile((prev: any) => ({ ...prev, somatotype: shortSoma }));
         }
 
@@ -195,24 +197,33 @@ export default function ProfileScreen() {
   const handleConfirmPreScan = async (checkinData: PreScanCheckinData, method: 'camera' | 'upload' = 'camera') => {
     setCheckinModalOpen(false);
 
+    const targetWeight = Number(checkinData.weight);
+    const targetUnit = checkinData.weightUnit || 'kg';
+
     // 1. Immediately update local profile state so the weight tile and UI update instantaneously
     setProfile((prev: any) => ({
       ...prev,
-      weight: checkinData.weight,
-      weightUnit: checkinData.weightUnit,
+      weight: targetWeight,
+      weightKg: targetUnit === 'lbs' ? Number((targetWeight / 2.20462).toFixed(1)) : targetWeight,
+      weightUnit: targetUnit,
       ...(checkinData.jointAches.length > 0 ? { injuries: checkinData.jointAches } : {}),
     }));
 
-    // 2. Persist updated weight to backend customer record
+    // 2. Persist updated weight to backend customer record via canonical /auth/onboarding endpoint
+    const payload: any = {
+      weight: targetWeight,
+      weightUnit: targetUnit,
+    };
+    if (checkinData.jointAches.length > 0) {
+      payload.injuries = checkinData.jointAches;
+    }
+
     try {
-      const res = await api.put('/auth/profile', {
-        weight: checkinData.weight,
-        weightUnit: checkinData.weightUnit,
-        ...(checkinData.jointAches.length > 0 ? { injuries: checkinData.jointAches } : {}),
+      await api.post('/auth/onboarding', payload).catch(async () => {
+        await api.put('/auth/profile', payload).catch(() => {});
       });
-      if (res?.data) {
-        setProfile(res.data);
-      }
+      // Emit profile updated event so across tabs (e.g. workouts, home) new weight reflects
+      DeviceEventEmitter.emit('profile_updated');
     } catch (e) {
       console.error('[Profile] Failed to persist weight to backend:', e);
     }
@@ -225,8 +236,8 @@ export default function ProfileScreen() {
         pathname: '/(customers)/scan/camera',
         params: {
           is28DayRescan: 'true',
-          calibratedWeight: String(checkinData.weight),
-          weightUnit: checkinData.weightUnit,
+          calibratedWeight: String(targetWeight),
+          weightUnit: targetUnit,
           rpeRating: checkinData.rpeRating,
         },
       });
