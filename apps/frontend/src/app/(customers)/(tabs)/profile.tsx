@@ -24,6 +24,8 @@ import { clearWorkoutRemindersOnLogout } from '../../../services/workoutReminder
 import WorkoutReminderCard from '../../../components/customers/WorkoutReminderCard';
 import { LegalModal, LegalTab } from '../../../components/ui/LegalModal';
 import { INJURY_LIST, parseAndNormalizeInjuries, formatInjuriesText } from '../../../utils/injuryUtils';
+import { PreScanCheckinModal, PreScanCheckinData } from '../../../components/customers/PreScanCheckinModal';
+import { fetchMesocycleStatus, MesocycleStatus } from '../../../services/mesocycleProgression';
 
 const AVATAR_STORAGE_KEY = '@fitsense_custom_avatar_uri';
 const LOCAL_GYM_SAMPLE = require('../../../../assets/images/workout-hero.jpg');
@@ -41,6 +43,28 @@ export default function ProfileScreen() {
   const [customAvatarUri, setCustomAvatarUri] = useState<string | null>(null);
   const [legalModalVisible, setLegalModalVisible] = useState(false);
   const [legalModalTab, setLegalModalTab] = useState<LegalTab>('terms');
+  const [checkinModalOpen, setCheckinModalOpen] = useState(false);
+  const [mesocycleStatus, setMesocycleStatus] = useState<MesocycleStatus | null>(null);
+
+  const handleConfirmPreScan = async (checkinData: PreScanCheckinData) => {
+    setCheckinModalOpen(false);
+    try {
+      await api.put('/auth/profile', {
+        weight: checkinData.weight,
+        weightUnit: checkinData.weightUnit,
+        ...(checkinData.jointAches.length > 0 ? { injuries: checkinData.jointAches } : {}),
+      });
+    } catch {}
+    router.push({
+      pathname: '/(customers)/scan/camera',
+      params: {
+        is28DayRescan: 'true',
+        calibratedWeight: String(checkinData.weight),
+        weightUnit: checkinData.weightUnit,
+        rpeRating: checkinData.rpeRating,
+      },
+    });
+  };
 
   const openLegalModal = (tab: LegalTab) => {
     Haptics.selectionAsync().catch(() => { });
@@ -106,6 +130,7 @@ export default function ProfileScreen() {
       if (localScan.status === 'fulfilled') {
         setLatestScan(localScan.value ?? null);
       }
+      fetchMesocycleStatus().then(setMesocycleStatus).catch(() => {});
     } catch (err: any) {
       console.error('Error fetching profile:', err);
     } finally {
@@ -715,6 +740,18 @@ export default function ProfileScreen() {
               </>
             )}
           </TouchableOpacity>
+
+          {/* 28-Day Progressive Overload Check-In Button */}
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => setCheckinModalOpen(true)}
+            className="w-full mt-2.5 py-3 px-4 rounded-xl bg-[#8B0000] flex-row items-center justify-center shadow-xs"
+          >
+            <Ionicons name="sparkles" size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
+            <Text className="text-white font-extrabold text-xs uppercase tracking-wider">
+              28-Day Progression Overload Check-In
+            </Text>
+          </TouchableOpacity>
         </View>
 
         {/* 3. MEMBERSHIP & CURRENT PLAN CARD */}
@@ -1037,6 +1074,15 @@ export default function ProfileScreen() {
         initialTab={legalModalTab}
         onClose={() => setLegalModalVisible(false)}
         showAcceptButton={false}
+      />
+
+      {/* 28-Day Pre-Scan Biometric Calibration Modal */}
+      <PreScanCheckinModal
+        visible={checkinModalOpen}
+        initialWeight={athlete?.weight ? parseFloat(athlete.weight) : 70}
+        initialUnit={(profile?.weightUnit as any) || 'kg'}
+        onClose={() => setCheckinModalOpen(false)}
+        onConfirm={handleConfirmPreScan}
       />
     </SafeAreaView>
   );
