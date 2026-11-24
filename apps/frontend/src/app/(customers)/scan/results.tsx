@@ -8,6 +8,7 @@ import {
   StatusBar,
   Dimensions,
   Alert,
+  DeviceEventEmitter,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -173,6 +174,8 @@ export default function BodyScanResultsScreen() {
           : undefined,
       });
 
+      DeviceEventEmitter.emit('WORKOUTS_UPDATED');
+      DeviceEventEmitter.emit('profile_updated');
       setRecalibrationModalOpen(false);
       Alert.alert(
         decision === 'apply_overload'
