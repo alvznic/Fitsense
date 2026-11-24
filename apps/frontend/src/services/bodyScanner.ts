@@ -6,6 +6,28 @@ import { api } from './api';
 import { readOnboardingDraft } from '../context/OnboardingContext';
 
 const BASE_STORAGE_KEY = '@fitsense_body_scans_v1';
+const DELETED_SCANS_KEY = '@fitsense_deleted_scans_v1';
+
+export const getDeletedScanIds = async (userId?: string | number): Promise<string[]> => {
+  try {
+    const { key } = await getUserScopedKey(DELETED_SCANS_KEY, userId);
+    const raw = await AsyncStorage.getItem(key);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+};
+
+export const markScanAsDeleted = async (scanId: string, userId?: string | number): Promise<void> => {
+  try {
+    const { key } = await getUserScopedKey(DELETED_SCANS_KEY, userId);
+    const existing = await getDeletedScanIds(userId);
+    const idStr = String(scanId);
+    const stripped = idStr.replace(/^scan_/, '');
+    const updated = Array.from(new Set([...existing, idStr, stripped, `scan_${stripped}`]));
+    await AsyncStorage.setItem(key, JSON.stringify(updated));
+  } catch {}
+};
 
 const clearLegacySharedScanKeys = async (clearGuestKey: boolean): Promise<void> => {
   const keys = ['@fitsense_body_scans_v1_latest', BASE_STORAGE_KEY];
@@ -482,19 +504,28 @@ export const getScanHistory = async (userId?: string | number): Promise<ScanResu
 
   // 2. Restore strictly from this authenticated user's cloud database records
   try {
+    const deletedIds = await getDeletedScanIds(userId);
     const res = await api.get('/scans', { timeout: 4000 });
     if (res.data?.data && Array.isArray(res.data.data) && res.data.data.length > 0) {
-      const restored: ScanResult[] = res.data.data.map((dbScan: any) => ({
-        id: dbScan.scanId || `scan_${dbScan.id}`,
-        scannedAt: dbScan.scannedAt || dbScan.createdAt,
-        posture: dbScan.postureData,
-        muscle_metrics: dbScan.muscleMetrics,
-        prescriptions: dbScan.prescriptions || [],
-        silhouette_outline: [],
-        key_joints: {},
-      }));
-      await AsyncStorage.setItem(key, JSON.stringify(restored)).catch(() => {});
-      return restored;
+      const activeCloud = res.data.data.filter((dbScan: any) => {
+        const sid = dbScan.scanId || `scan_${dbScan.id}`;
+        const rawId = String(dbScan.id);
+        return !deletedIds.includes(sid) && !deletedIds.includes(rawId) && !deletedIds.includes(`scan_${rawId}`);
+      });
+
+      if (activeCloud.length > 0) {
+        const restored: ScanResult[] = activeCloud.map((dbScan: any) => ({
+          id: dbScan.scanId || `scan_${dbScan.id}`,
+          scannedAt: dbScan.scannedAt || dbScan.createdAt,
+          posture: dbScan.postureData,
+          muscle_metrics: dbScan.muscleMetrics,
+          prescriptions: dbScan.prescriptions || [],
+          silhouette_outline: [],
+          key_joints: {},
+        }));
+        await AsyncStorage.setItem(key, JSON.stringify(restored)).catch(() => {});
+        return restored;
+      }
     }
   } catch {
     // Offline or unauthenticated
@@ -516,9 +547,16 @@ export const getLatestScan = async (userId?: string | number): Promise<ScanResul
 
   // 2. Cloud database fallback scoped by JWT customer ID
   try {
+    const deletedIds = await getDeletedScanIds(userId);
     const res = await api.get('/scans/latest', { timeout: 4000 });
     if (res.data?.data) {
       const dbScan = res.data.data;
+      const sid = dbScan.scanId || `scan_${dbScan.id}`;
+      const rawId = String(dbScan.id);
+      if (deletedIds.includes(sid) || deletedIds.includes(rawId) || deletedIds.includes(`scan_${rawId}`)) {
+        return null;
+      }
+
       const restored: ScanResult = {
         id: dbScan.scanId || `scan_${dbScan.id}`,
         scannedAt: dbScan.scannedAt || dbScan.createdAt,
@@ -631,6 +669,7 @@ export const deleteScan = async (
   }
 
   try {
+    await markScanAsDeleted(scanId, userId);
     await api.delete(`/scans/${scanId}`);
   } catch {}
 
@@ -639,6 +678,10 @@ export const deleteScan = async (
 
 export const clearScanHistory = async (userId?: string | number): Promise<void> => {
   try {
+    const history = await getScanHistory(userId);
+    for (const s of history) {
+      await markScanAsDeleted(s.id, userId);
+    }
     const { key, isAuthenticated } = await getUserScopedKey(BASE_STORAGE_KEY, userId);
     await AsyncStorage.removeItem(key);
     await clearLegacySharedScanKeys(isAuthenticated);

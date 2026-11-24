@@ -331,7 +331,9 @@ export default function ProfileScreen() {
         const hasScan = localScan.status === 'fulfilled' && localScan.value !== null;
         
         // Self-healing: If user has NO body scans in history, but profile still has Endomorph or 100kg from a deleted scan:
-        if (!hasScan && (fetchedProfile?.somatotype === 'Endomorph' || Number(fetchedProfile?.weight) >= 100)) {
+        const somaLower = (fetchedProfile?.somatotype || '').toLowerCase();
+        const isEndo = somaLower.includes('endo');
+        if (!hasScan && (isEndo || Number(fetchedProfile?.weight) >= 95)) {
           let baseWeight = 57;
           let baseUnit = 'kg';
           let baseSoma = 'Mesomorph';
@@ -391,7 +393,7 @@ export default function ProfileScreen() {
   };
 
   const handleRecalibratePlan = async () => {
-    const soma = profile?.somatotype || (latestScan?.muscle_metrics?.somatotype ? latestScan.muscle_metrics.somatotype.split(' ')[0] : 'Biometric');
+    const soma = currentDisplaySomatotype;
     Alert.alert(
       "Recalibrate Workout Plan",
       `Would you like FitSense AI to generate a fresh weekly training routine calibrated to your ${soma} baseline? Your past workout history and records are 100% preserved.`,
@@ -527,13 +529,19 @@ export default function ProfileScreen() {
     : 'NONE';
 
   const resolvedCurrentWeight =
-    profile?.weight !== undefined && profile?.weight !== null
+    latestScan?.calibratedWeight !== undefined && latestScan?.calibratedWeight !== null
+      ? Number(latestScan.calibratedWeight)
+      : profile?.weight !== undefined && profile?.weight !== null && (latestScan !== null || Number(profile.weight) < 95)
       ? Number(profile.weight)
-      : profile?.weightKg !== undefined && profile?.weightKg !== null
+      : profile?.weightKg !== undefined && profile?.weightKg !== null && (latestScan !== null || Number(profile.weightKg) < 95)
       ? Number(profile.weightKg)
-      : mesocycleStatus?.customerWeight !== undefined && mesocycleStatus?.customerWeight !== null
-      ? Number(mesocycleStatus.customerWeight)
       : 57;
+
+  const currentDisplaySomatotype = latestScan?.muscle_metrics?.somatotype
+    ? latestScan.muscle_metrics.somatotype.split(' ')[0]
+    : (profile?.somatotype && !profile.somatotype.toLowerCase().includes('endo')
+        ? profile.somatotype.split(' ')[0]
+        : 'Mesomorph');
 
   // Profile data from backend or fallback
   const athlete = {
@@ -815,7 +823,7 @@ export default function ProfileScreen() {
               </Text>
 
               <Text className="text-slate-400 text-xs font-semibold mt-0.5 mb-2" numberOfLines={1}>
-                {profile?.somatotype || 'Strength & Conditioning'} · Level {athlete.level.split('/')[0]}
+                {currentDisplaySomatotype} · Level {athlete.level.split('/')[0]}
               </Text>
 
               <View className="flex-row items-center flex-wrap gap-1.5">
@@ -930,7 +938,7 @@ export default function ProfileScreen() {
             </View>
 
             <Text className="text-slate-900 font-black text-base leading-snug tracking-tight mb-1">
-              {profile?.somatotype || (latestScan?.muscle_metrics?.somatotype ? latestScan.muscle_metrics.somatotype.split(' ')[0] : 'Mesomorph')}
+              {currentDisplaySomatotype}
             </Text>
 
             <Text className="text-slate-500 text-xs leading-4 mb-3">
