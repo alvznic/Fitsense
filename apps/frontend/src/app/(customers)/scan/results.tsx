@@ -117,7 +117,7 @@ export default function BodyScanResultsScreen() {
           text: 'Delete',
           style: 'destructive',
           onPress: async () => {
-            await deleteScan(targetScanId);
+            const { revertedWeight, revertedUnit } = await deleteScan(targetScanId);
             const updated = allScans.filter((s) => s.id !== targetScanId);
             setAllScans(updated);
             if (targetScanId === scan?.id) {
@@ -133,6 +133,12 @@ export default function BodyScanResultsScreen() {
               const other = updated.find((s) => s.id !== scan?.id) || null;
               setPreviousScan(other);
               setComparisonTargetId(other?.id || null);
+            }
+            if (revertedWeight !== undefined) {
+              Alert.alert(
+                'Scan Removed',
+                `Active scale weight has been restored to ${revertedWeight} ${revertedUnit}.`
+              );
             }
           },
         },

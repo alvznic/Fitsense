@@ -263,7 +263,18 @@ export default function ProfileScreen() {
     const sub = DeviceEventEmitter.addListener('subscription_updated', () => {
       fetchProfile(true);
     });
-    const subProfile = DeviceEventEmitter.addListener('profile_updated', () => {
+    const subProfile = DeviceEventEmitter.addListener('profile_updated', (payload?: any) => {
+      if (payload?.weight !== undefined) {
+        const numWeight = Number(payload.weight);
+        const unit = payload.weightUnit || 'kg';
+        setProfile((prev: any) => ({
+          ...prev,
+          weight: numWeight,
+          weightKg: unit === 'lbs' ? Number((numWeight / 2.20462).toFixed(1)) : numWeight,
+          weightUnit: unit,
+          ...(payload.somatotype ? { somatotype: payload.somatotype } : {}),
+        }));
+      }
       fetchProfile(true);
     });
     const subWorkouts = DeviceEventEmitter.addListener('WORKOUTS_UPDATED', (payload: any) => {

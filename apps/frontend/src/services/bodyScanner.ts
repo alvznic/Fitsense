@@ -1,7 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
+import { DeviceEventEmitter } from 'react-native';
 import { getUserScopedKey } from './auth';
 import { api } from './api';
+import { readOnboardingDraft } from '../context/OnboardingContext';
 
 const BASE_STORAGE_KEY = '@fitsense_body_scans_v1';
 
@@ -66,6 +68,8 @@ export interface CorrectivePrescription {
 export interface ScanResult {
   id: string;
   scannedAt: string;
+  calibratedWeight?: number;
+  weightUnit?: string;
   posture: PostureData;
   muscle_metrics: MuscleMetrics;
   silhouette_outline: number[][];
@@ -268,7 +272,8 @@ export const performBodyScan = async (
   sideImageBase64?: string,
   weightKg = 70,
   heightCm = 175,
-  gender = 'male'
+  gender = 'male',
+  weightUnit = 'kg'
 ): Promise<ScanResult> => {
   const baseUrl = getAiEngineHttpUrl();
   const endpoint = `${baseUrl}/api/v1/scan/posture`;
@@ -308,6 +313,8 @@ export const performBodyScan = async (
     ...response.data,
     id: `scan_${Date.now()}`,
     scannedAt: new Date().toISOString(),
+    calibratedWeight: weightKg,
+    weightUnit,
     muscle_metrics: {
       ...response.data.muscle_metrics,
       somatotype: calibrated.name,
@@ -529,13 +536,78 @@ export const getLatestScan = async (userId?: string | number): Promise<ScanResul
   return null;
 };
 
-export const deleteScan = async (scanId: string, userId?: string | number): Promise<void> => {
+export const deleteScan = async (
+  scanId: string,
+  userId?: string | number
+): Promise<{
+  remainingScans: ScanResult[];
+  revertedWeight?: number;
+  revertedUnit?: string;
+  revertedSomatotype?: string;
+}> => {
+  let remainingScans: ScanResult[] = [];
+  let revertedWeight: number | undefined;
+  let revertedUnit = 'kg';
+  let revertedSomatotype: string | undefined;
+
   try {
     const { key, isAuthenticated } = await getUserScopedKey(BASE_STORAGE_KEY, userId);
     const history = await getScanHistory(userId);
+    const wasLatest = history.length > 0 && history[0].id === scanId;
     const filtered = history.filter((s) => s.id !== scanId);
+    remainingScans = filtered;
     await AsyncStorage.setItem(key, JSON.stringify(filtered));
     await clearLegacySharedScanKeys(isAuthenticated);
+
+    // If we just deleted the latest active scan, revert to the now-latest scan or onboarding baseline
+    if (wasLatest) {
+      if (filtered.length > 0) {
+        const nextScan = filtered[0];
+        revertedWeight =
+          nextScan.calibratedWeight ??
+          (nextScan.muscle_metrics
+            ? Number(
+                (
+                  nextScan.muscle_metrics.estimated_lean_mass_kg +
+                  nextScan.muscle_metrics.estimated_fat_mass_kg
+                ).toFixed(1)
+              )
+            : undefined);
+        revertedUnit = nextScan.weightUnit || 'kg';
+        if (nextScan.muscle_metrics?.somatotype) {
+          revertedSomatotype = nextScan.muscle_metrics.somatotype.split(' ')[0];
+        }
+      } else {
+        // All scans were removed; revert to onboarding baseline draft
+        const draft: any = await readOnboardingDraft(userId).catch(() => ({}));
+        if (draft.weight) {
+          revertedWeight = Number(draft.weight);
+          revertedUnit = draft.weightUnit || 'kg';
+        }
+        if (draft.somatotype) {
+          revertedSomatotype = String(draft.somatotype).split(' ')[0];
+        }
+      }
+
+      if (revertedWeight !== undefined) {
+        const payload: any = {
+          weight: revertedWeight,
+          weightUnit: revertedUnit,
+        };
+        if (revertedSomatotype) {
+          payload.somatotype = revertedSomatotype;
+        }
+
+        try {
+          await api.post('/auth/onboarding', payload).catch(async () => {
+            await api.put('/auth/profile', payload).catch(() => {});
+          });
+          DeviceEventEmitter.emit('profile_updated', payload);
+        } catch (syncErr) {
+          console.warn('[BodyScanner] Failed to sync reverted weight to backend:', syncErr);
+        }
+      }
+    }
   } catch (err) {
     console.error('[BodyScanner] Failed to delete scan:', err);
   }
@@ -543,6 +615,8 @@ export const deleteScan = async (scanId: string, userId?: string | number): Prom
   try {
     await api.delete(`/scans/${scanId}`);
   } catch {}
+
+  return { remainingScans, revertedWeight, revertedUnit, revertedSomatotype };
 };
 
 export const clearScanHistory = async (userId?: string | number): Promise<void> => {
@@ -550,6 +624,21 @@ export const clearScanHistory = async (userId?: string | number): Promise<void> 
     const { key, isAuthenticated } = await getUserScopedKey(BASE_STORAGE_KEY, userId);
     await AsyncStorage.removeItem(key);
     await clearLegacySharedScanKeys(isAuthenticated);
+
+    const draft: any = await readOnboardingDraft(userId).catch(() => ({}));
+    if (draft.weight) {
+      const payload: any = {
+        weight: Number(draft.weight),
+        weightUnit: draft.weightUnit || 'kg',
+      };
+      if (draft.somatotype) {
+        payload.somatotype = String(draft.somatotype).split(' ')[0];
+      }
+      await api.post('/auth/onboarding', payload).catch(async () => {
+        await api.put('/auth/profile', payload).catch(() => {});
+      });
+      DeviceEventEmitter.emit('profile_updated', payload);
+    }
   } catch (err) {
     console.error('[BodyScanner] Failed to clear scan history:', err);
   }
