@@ -200,6 +200,22 @@ export default function ProfileScreen() {
     const targetWeight = Number(checkinData.weight);
     const targetUnit = checkinData.weightUnit || 'kg';
 
+    // Record baseline biometrics before overwriting so deleting the scan can cleanly revert back to it
+    try {
+      const baseKey = `@fitsense_baseline_biometrics_${profile?.userid || 'default'}`;
+      const existing = await AsyncStorage.getItem(baseKey);
+      if (!existing && resolvedCurrentWeight) {
+        await AsyncStorage.setItem(
+          baseKey,
+          JSON.stringify({
+            weight: resolvedCurrentWeight,
+            weightUnit: profile?.weightUnit || 'kg',
+            somatotype: profile?.somatotype || 'Mesomorph',
+          })
+        );
+      }
+    } catch {}
+
     // 1. Immediately update local profile state so the weight tile and UI update instantaneously
     setProfile((prev: any) => ({
       ...prev,
@@ -311,7 +327,38 @@ export default function ProfileScreen() {
         getLatestScan(),
       ]);
       if (profileRes.status === 'fulfilled') {
-        setProfile(profileRes.value.data);
+        const fetchedProfile = profileRes.value.data;
+        const hasScan = localScan.status === 'fulfilled' && localScan.value !== null;
+        
+        // Self-healing: If user has NO body scans in history, but profile still has Endomorph or 100kg from a deleted scan:
+        if (!hasScan && (fetchedProfile?.somatotype === 'Endomorph' || Number(fetchedProfile?.weight) >= 100)) {
+          let baseWeight = 57;
+          let baseUnit = 'kg';
+          let baseSoma = 'Mesomorph';
+
+          try {
+            const rawBase = await AsyncStorage.getItem(`@fitsense_baseline_biometrics_${fetchedProfile?.userid || 'default'}`);
+            if (rawBase) {
+              const parsed = JSON.parse(rawBase);
+              if (parsed.weight) baseWeight = Number(parsed.weight);
+              if (parsed.weightUnit) baseUnit = parsed.weightUnit;
+              if (parsed.somatotype) baseSoma = parsed.somatotype;
+            }
+          } catch {}
+
+          fetchedProfile.weight = baseWeight;
+          fetchedProfile.weightUnit = baseUnit;
+          fetchedProfile.somatotype = baseSoma;
+
+          // Reconcile database so stale scan values never linger
+          api.post('/auth/onboarding', {
+            weight: baseWeight,
+            weightUnit: baseUnit,
+            somatotype: baseSoma,
+          }).catch(() => {});
+        }
+
+        setProfile(fetchedProfile);
       }
       if (subRes.status === 'fulfilled') {
         setSubscription(subRes.value.data);

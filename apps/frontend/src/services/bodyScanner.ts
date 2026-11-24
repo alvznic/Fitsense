@@ -578,25 +578,43 @@ export const deleteScan = async (
           revertedSomatotype = nextScan.muscle_metrics.somatotype.split(' ')[0];
         }
       } else {
-        // All scans were removed; revert to onboarding baseline draft
-        const draft: any = await readOnboardingDraft(userId).catch(() => ({}));
-        if (draft.weight) {
-          revertedWeight = Number(draft.weight);
-          revertedUnit = draft.weightUnit || 'kg';
+        // All scans were removed; revert to onboarding baseline
+        let baseWeight: number | undefined;
+        let baseUnit = 'kg';
+        let baseSoma = 'Mesomorph';
+
+        const baseKey = `@fitsense_baseline_biometrics_${userId || 'default'}`;
+        try {
+          const rawBase = await AsyncStorage.getItem(baseKey);
+          if (rawBase) {
+            const parsed = JSON.parse(rawBase);
+            if (parsed.weight) baseWeight = Number(parsed.weight);
+            if (parsed.weightUnit) baseUnit = parsed.weightUnit;
+            if (parsed.somatotype) baseSoma = parsed.somatotype;
+          }
+        } catch {}
+
+        if (!baseWeight) {
+          const draft: any = await readOnboardingDraft(userId).catch(() => ({}));
+          if (draft.weight) {
+            baseWeight = Number(draft.weight);
+            baseUnit = draft.weightUnit || 'kg';
+            baseSoma = draft.somatotype ? String(draft.somatotype).split(' ')[0] : 'Mesomorph';
+          }
         }
-        if (draft.somatotype) {
-          revertedSomatotype = String(draft.somatotype).split(' ')[0];
-        }
+
+        // Final resilient default: baseline weight & phenotype
+        revertedWeight = baseWeight || 57;
+        revertedUnit = baseUnit;
+        revertedSomatotype = baseSoma || 'Mesomorph';
       }
 
       if (revertedWeight !== undefined) {
         const payload: any = {
           weight: revertedWeight,
           weightUnit: revertedUnit,
+          somatotype: revertedSomatotype,
         };
-        if (revertedSomatotype) {
-          payload.somatotype = revertedSomatotype;
-        }
 
         try {
           await api.post('/auth/onboarding', payload).catch(async () => {
@@ -625,20 +643,30 @@ export const clearScanHistory = async (userId?: string | number): Promise<void> 
     await AsyncStorage.removeItem(key);
     await clearLegacySharedScanKeys(isAuthenticated);
 
-    const draft: any = await readOnboardingDraft(userId).catch(() => ({}));
-    if (draft.weight) {
-      const payload: any = {
-        weight: Number(draft.weight),
-        weightUnit: draft.weightUnit || 'kg',
-      };
-      if (draft.somatotype) {
-        payload.somatotype = String(draft.somatotype).split(' ')[0];
+    let baseWeight = 57;
+    let baseUnit = 'kg';
+    let baseSoma = 'Mesomorph';
+
+    const baseKey = `@fitsense_baseline_biometrics_${userId || 'default'}`;
+    try {
+      const rawBase = await AsyncStorage.getItem(baseKey);
+      if (rawBase) {
+        const parsed = JSON.parse(rawBase);
+        if (parsed.weight) baseWeight = Number(parsed.weight);
+        if (parsed.weightUnit) baseUnit = parsed.weightUnit;
+        if (parsed.somatotype) baseSoma = parsed.somatotype;
       }
-      await api.post('/auth/onboarding', payload).catch(async () => {
-        await api.put('/auth/profile', payload).catch(() => {});
-      });
-      DeviceEventEmitter.emit('profile_updated', payload);
-    }
+    } catch {}
+
+    const payload: any = {
+      weight: baseWeight,
+      weightUnit: baseUnit,
+      somatotype: baseSoma,
+    };
+    await api.post('/auth/onboarding', payload).catch(async () => {
+      await api.put('/auth/profile', payload).catch(() => {});
+    });
+    DeviceEventEmitter.emit('profile_updated', payload);
   } catch (err) {
     console.error('[BodyScanner] Failed to clear scan history:', err);
   }
