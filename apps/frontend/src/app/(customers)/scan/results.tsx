@@ -19,6 +19,12 @@ import {
   ScanResult,
   compareScans,
 } from '../../../services/bodyScanner';
+import { ProgressionRecalibrationModal } from '../../../components/customers/ProgressionRecalibrationModal';
+import {
+  evaluateProgression,
+  recalibrateMesocycle,
+  ProgressionEvaluation,
+} from '../../../services/mesocycleProgression';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -26,12 +32,21 @@ type ResultsTab = 'joints' | 'proportions' | 'prehab';
 
 export default function BodyScanResultsScreen() {
   const router = useRouter();
-  const { scanId, fromOnboarding } = useLocalSearchParams<{ scanId?: string; fromOnboarding?: string }>();
+  const { scanId, fromOnboarding, is28DayRescan, rpeRating, calibratedWeight } =
+    useLocalSearchParams<{
+      scanId?: string;
+      fromOnboarding?: string;
+      is28DayRescan?: string;
+      rpeRating?: string;
+      calibratedWeight?: string;
+    }>();
 
   const [scan, setScan] = useState<ScanResult | null>(null);
   const [previousScan, setPreviousScan] = useState<ScanResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<ResultsTab>('joints');
+  const [recalibrationModalOpen, setRecalibrationModalOpen] = useState(false);
+  const [isRecalibrating, setIsRecalibrating] = useState(false);
 
   useEffect(() => {
     loadScanData();
@@ -134,6 +149,56 @@ export default function BodyScanResultsScreen() {
   }
 
   const comparison = previousScan ? compareScans(previousScan, scan) : null;
+  const evaluation: ProgressionEvaluation | null =
+    previousScan && scan ? evaluateProgression(previousScan, scan) : null;
+
+  const handleSelectDecision = async (
+    decision: 'apply_overload' | 'deload' | 'swap_variations' | 'repeat_phase'
+  ) => {
+    setIsRecalibrating(true);
+    try {
+      const parsedWeight = calibratedWeight ? parseFloat(calibratedWeight) : undefined;
+      await recalibrateMesocycle({
+        progressionDecision: decision,
+        weight: parsedWeight,
+        rpeRating: rpeRating as any,
+        scanMetrics: comparison
+          ? {
+              leanMassDelta: comparison.leanMassDelta,
+              vTaperDelta: comparison.vTaperDelta,
+              postureScoreDelta: comparison.postureScoreDelta,
+              armSymmetryDelta: comparison.armSymmetryDelta,
+              daysApart: comparison.daysApart,
+            }
+          : undefined,
+      });
+
+      setRecalibrationModalOpen(false);
+      Alert.alert(
+        decision === 'apply_overload'
+          ? '🚀 Overload Recalibrated!'
+          : decision === 'deload'
+          ? '🌿 Deload Week Active!'
+          : '🔄 Plan Updated!',
+        decision === 'apply_overload'
+          ? 'Your new mesocycle plan is live with heavier calibrated weights and progressive volume.'
+          : 'Your workout plan has been updated with your selected recovery/variation strategy.',
+        [
+          {
+            text: 'View Workouts',
+            onPress: () => router.replace('/(customers)/(tabs)/workouts'),
+          },
+        ]
+      );
+    } catch {
+      Alert.alert(
+        'Recalibration Notice',
+        'Could not sync with server. Your local scan remains safely saved.'
+      );
+    } finally {
+      setIsRecalibrating(false);
+    }
+  };
   const { posture, muscle_metrics: muscle, prescriptions, silhouette_outline, key_joints } = scan;
 
   const scoreStatus =
@@ -231,17 +296,58 @@ export default function BodyScanResultsScreen() {
 
           {/* Comparative Delta (if previous scan exists) */}
           {comparison && (
-            <View className="mt-4 pt-3 border-t border-slate-100 flex-row items-center justify-between">
-              <Text className="text-slate-500 text-xs font-medium">
-                Progression ({comparison.daysApart} days):
-              </Text>
-              <Text
-                className={`font-black text-xs font-mono ${
-                  comparison.postureScoreDelta >= 0 ? 'text-emerald-700' : 'text-rose-700'
+            <View className="mt-4 pt-3 border-t border-slate-100">
+              <View className="flex-row items-center justify-between mb-2">
+                <Text className="text-slate-500 text-xs font-medium">
+                  Progression ({comparison.daysApart} days):
+                </Text>
+                <Text
+                  className={`font-black text-xs font-mono ${
+                    comparison.postureScoreDelta >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                  }`}
+                >
+                  {comparison.postureScoreDelta >= 0 ? `+${comparison.postureScoreDelta}` : comparison.postureScoreDelta} pts vs previous
+                </Text>
+              </View>
+
+              {/* 28-Day Progressive Overload Banner */}
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => setRecalibrationModalOpen(true)}
+                className={`p-3.5 rounded-xl border flex-row items-center justify-between mt-1 ${
+                  evaluation?.hasImprovement
+                    ? 'bg-emerald-50 border-emerald-200'
+                    : 'bg-amber-50 border-amber-200'
                 }`}
               >
-                {comparison.postureScoreDelta >= 0 ? `+${comparison.postureScoreDelta}` : comparison.postureScoreDelta} pts vs previous
-              </Text>
+                <View className="flex-1 pr-2">
+                  <View className="flex-row items-center mb-0.5">
+                    <Ionicons
+                      name={evaluation?.hasImprovement ? 'rocket' : 'refresh-circle'}
+                      size={15}
+                      color={evaluation?.hasImprovement ? '#059669' : '#D97706'}
+                      style={{ marginRight: 5 }}
+                    />
+                    <Text
+                      className={`font-black text-xs uppercase tracking-wider ${
+                        evaluation?.hasImprovement ? 'text-emerald-800' : 'text-amber-800'
+                      }`}
+                    >
+                      {evaluation?.hasImprovement
+                        ? 'Progressive Overload Ready'
+                        : 'Plateau & Recovery Review'}
+                    </Text>
+                  </View>
+                  <Text className="text-slate-600 text-[11px] leading-4">
+                    Lean Mass: {comparison.leanMassDelta >= 0 ? `+${comparison.leanMassDelta.toFixed(1)}` : comparison.leanMassDelta.toFixed(1)} kg · V-Taper: {comparison.vTaperDelta >= 0 ? `+${comparison.vTaperDelta.toFixed(2)}` : comparison.vTaperDelta.toFixed(2)}
+                  </Text>
+                </View>
+                <View className="bg-white/90 px-2.5 py-1.5 rounded-lg border border-slate-200">
+                  <Text className="text-slate-900 font-black text-[10px] uppercase">
+                    Review
+                  </Text>
+                </View>
+              </TouchableOpacity>
             </View>
           )}
         </View>
@@ -741,6 +847,14 @@ export default function BodyScanResultsScreen() {
           )}
         </TouchableOpacity>
       </ScrollView>
+      {/* 28-Day Progression Recalibration Modal */}
+      <ProgressionRecalibrationModal
+        visible={recalibrationModalOpen}
+        evaluation={evaluation}
+        isLoading={isRecalibrating}
+        onClose={() => setRecalibrationModalOpen(false)}
+        onSelectDecision={handleSelectDecision}
+      />
     </SafeAreaView>
   );
 }

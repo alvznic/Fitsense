@@ -18,6 +18,9 @@ import { NextSessionCard } from '../../../components/customers/NextSessionCard';
 import { UpcomingExerciseList } from '../../../components/customers/UpcomingExerciseList';
 import { RecommendedWorkoutList } from '../../../components/customers/RecommendedWorkoutList';
 import { UserNotificationsModal } from '../../../components/customers/UserNotificationsModal';
+import { PreScanCheckinModal, PreScanCheckinData } from '../../../components/customers/PreScanCheckinModal';
+import { fetchMesocycleStatus, MesocycleStatus } from '../../../services/mesocycleProgression';
+import { api } from '../../../services/api';
 import {
   UserNotificationItem,
   deleteUserNotification,
@@ -32,6 +35,8 @@ export default function DashboardScreen() {
   const [notifModalOpen, setNotifModalOpen] = useState(false);
   const [notifications, setNotifications] = useState<UserNotificationItem[]>([]);
   const [notifLoading, setNotifLoading] = useState(false);
+  const [mesocycleStatus, setMesocycleStatus] = useState<MesocycleStatus | null>(null);
+  const [checkinModalOpen, setCheckinModalOpen] = useState(false);
 
   const loadNotifications = useCallback(async (showSpinner = false) => {
     if (showSpinner) setNotifLoading(true);
@@ -46,8 +51,29 @@ export default function DashboardScreen() {
   useFocusEffect(
     useCallback(() => {
       loadNotifications(false);
+      fetchMesocycleStatus().then(setMesocycleStatus).catch(() => {});
     }, [loadNotifications])
   );
+
+  const handleConfirmPreScan = async (checkinData: PreScanCheckinData) => {
+    setCheckinModalOpen(false);
+    try {
+      await api.put('/auth/profile', {
+        weight: checkinData.weight,
+        weightUnit: checkinData.weightUnit,
+        ...(checkinData.jointAches.length > 0 ? { injuries: checkinData.jointAches } : {}),
+      });
+    } catch {}
+    router.push({
+      pathname: '/(customers)/scan/camera',
+      params: {
+        is28DayRescan: 'true',
+        calibratedWeight: String(checkinData.weight),
+        weightUnit: checkinData.weightUnit,
+        rpeRating: checkinData.rpeRating,
+      },
+    });
+  };
 
   useEffect(() => {
     const appStateSub = AppState.addEventListener('change', (state) => {
@@ -211,6 +237,38 @@ export default function DashboardScreen() {
               </TouchableOpacity>
             </View>
 
+            {/* 28-Day Mesocycle Milestone Card (Surfaces at Day 28) */}
+            {mesocycleStatus?.isMilestoneDue && (
+              <View className="bg-[#8B0000] rounded-[24px] p-5 mb-5 shadow-sm border border-rose-900">
+                <View className="flex-row items-center justify-between mb-2">
+                  <View className="bg-white/20 px-2.5 py-0.5 rounded-full border border-white/30">
+                    <Text className="text-white text-[10px] font-black uppercase tracking-wider">
+                      28-Day Mesocycle Complete
+                    </Text>
+                  </View>
+                  <Ionicons name="sparkles" size={16} color="#FDE047" />
+                </View>
+
+                <Text className="text-white font-black text-lg tracking-tight mb-1">
+                  Time for 28-Day Physique Rescan
+                </Text>
+                <Text className="text-rose-100 text-xs font-medium leading-4 mb-4">
+                  Check muscle gain, audit joint symmetry, and recalibrate your progressive overload weights for next month.
+                </Text>
+
+                <TouchableOpacity
+                  activeOpacity={0.85}
+                  onPress={() => setCheckinModalOpen(true)}
+                  className="bg-white py-3.5 px-4 rounded-xl items-center justify-center flex-row shadow-sm"
+                >
+                  <Ionicons name="camera" size={16} color="#8B0000" style={{ marginRight: 6 }} />
+                  <Text className="text-[#8B0000] font-black text-xs uppercase tracking-wider">
+                    Start 28-Day Check-In & Scan
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
+
             {/* 1. Weekly Energy Burn Chart */}
             <WeeklyBurnChart
               totalBurn={data?.totalWeeklyBurn ?? 0}
@@ -249,6 +307,14 @@ export default function DashboardScreen() {
           setNotifModalOpen(false);
           router.push('/(customers)/(tabs)/profile');
         }}
+      />
+      {/* 28-Day Pre-Scan Biometric Calibration Modal */}
+      <PreScanCheckinModal
+        visible={checkinModalOpen}
+        initialWeight={mesocycleStatus?.customerWeight || 70}
+        initialUnit={(mesocycleStatus?.customerWeightUnit as any) || 'kg'}
+        onClose={() => setCheckinModalOpen(false)}
+        onConfirm={handleConfirmPreScan}
       />
     </SafeAreaView>
   );

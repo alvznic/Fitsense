@@ -15,6 +15,7 @@ import { GeneratePlanUseCase } from '../../application/use-cases/generate-plan.u
 import { PrismaService } from '../../../../database/prisma.service';
 import { GeneratePlanDto } from '../../application/dto/generate-plan.dto';
 import { SwapExerciseDto } from '../../application/dto/swap-exercise.dto';
+import { RecalibrateMesocycleDto } from '../../application/dto/recalibrate-mesocycle.dto';
 import { selectSwapAlternatives } from '../../application/utils/exercise-swap.util';
 import {
   calibrateExerciseTargetWeight,
@@ -349,6 +350,167 @@ export class WorkoutController {
     return {
       message: 'Exercise swapped successfully',
       data: updatedPlan,
+    };
+  }
+
+  @UseGuards(AuthGuard('jwt'))
+  @Get('mesocycle-status')
+  async getMesocycleStatus(@Request() req: any) {
+    const customer = await this.prisma.customers.findFirst({
+      where: { userid: req.user.userId },
+    });
+    if (!customer) return { isMilestoneDue: false, daysElapsed: 0, daysTarget: 28 };
+
+    const scans = await this.prisma.bodyScan.findMany({
+      where: { customerId: customer.id },
+      orderBy: { scannedAt: 'asc' },
+    });
+
+    if (scans.length === 0) {
+      return {
+        isMilestoneDue: false,
+        scansCount: 0,
+        daysElapsed: 0,
+        daysTarget: 28,
+        customerWeight: customer.weight,
+        customerWeightUnit: customer.weightUnit || 'kg',
+        currentFitnessLevel: customer.fitnessLevel || 2,
+        currentProgramName: customer.currentProgramName || 'Mesocycle 1: Foundations',
+      };
+    }
+
+    const baselineScan = scans[0];
+    const latestScan = scans[scans.length - 1];
+
+    const now = new Date();
+    const baselineDate = new Date(baselineScan.scannedAt);
+    const diffMs = now.getTime() - baselineDate.getTime();
+    const daysElapsed = Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
+    const isMilestoneDue = daysElapsed >= 28;
+
+    const sessionsCount = await this.prisma.workoutSession.count({
+      where: {
+        customerId: customer.id,
+        completedAt: { gte: baselineDate },
+      },
+    });
+
+    return {
+      isMilestoneDue,
+      daysElapsed,
+      daysTarget: 28,
+      scansCount: scans.length,
+      sessionsCount,
+      baselineScanDate: baselineScan.scannedAt,
+      latestScanDate: latestScan.scannedAt,
+      customerWeight: customer.weight,
+      customerWeightUnit: customer.weightUnit || 'kg',
+      currentFitnessLevel: customer.fitnessLevel || 2,
+      currentProgramName: customer.currentProgramName || 'Mesocycle 1: Foundations',
+    };
+  }
+
+  @UseGuards(AuthGuard('jwt'))
+  @Post('recalibrate')
+  async recalibrateMesocycle(@Request() req: any, @Body() body: RecalibrateMesocycleDto) {
+    const customer = await this.prisma.customers.findFirst({
+      where: { userid: req.user.userId },
+    });
+    if (!customer) throw new NotFoundException('Customer profile not found');
+
+    const updateData: any = {};
+    if (typeof body.weight === 'number' && body.weight > 0) {
+      updateData.weight = body.weight;
+    }
+    if (body.weightUnit) {
+      updateData.weightUnit = body.weightUnit;
+    }
+    if (Array.isArray(body.injuries)) {
+      updateData.injuries = body.injuries;
+    }
+    if (Array.isArray(body.equipment) && body.equipment.length > 0) {
+      updateData.equipment = body.equipment;
+    }
+
+    const decision = body.progressionDecision || 'apply_overload';
+    let nextProgramName = customer.currentProgramName || 'Mesocycle 1: Foundations';
+
+    if (decision === 'apply_overload') {
+      const currentLevel = customer.fitnessLevel || 2;
+      const nextLevel = Math.min(5, currentLevel + 1);
+      updateData.fitnessLevel = nextLevel;
+
+      const match = (customer.currentProgramName || '').match(/Mesocycle\s*(\d+)/i);
+      const nextNum = match ? parseInt(match[1], 10) + 1 : 2;
+      nextProgramName = `Mesocycle ${nextNum}: Progressive Overload (Phase ${nextNum})`;
+      updateData.currentProgramName = nextProgramName;
+    } else if (decision === 'deload') {
+      nextProgramName = 'Mesocycle Active Recovery: Deload Week';
+      updateData.currentProgramName = nextProgramName;
+    } else if (decision === 'swap_variations') {
+      nextProgramName = `${customer.currentProgramName || 'Mesocycle'}: Angle Variation Block`;
+      updateData.currentProgramName = nextProgramName;
+    } else {
+      nextProgramName = customer.currentProgramName || 'Mesocycle Consolidation Phase';
+      updateData.currentProgramName = nextProgramName;
+    }
+
+    const updatedCustomer = await this.prisma.customers.update({
+      where: { id: customer.id },
+      data: updateData,
+    });
+
+    // Clear old plans so the new 28-day cycle generates cleanly
+    await this.prisma.workoutPlan.deleteMany({
+      where: { customerId: customer.id },
+    });
+
+    const generatedPlans = await this.generatePlanUseCase.execute(req.user.userId, {
+      forceRegenerate: true,
+    });
+
+    // Deload adjustments: scale back target weight by 30% and sets to 2
+    if (decision === 'deload' && Array.isArray(generatedPlans)) {
+      for (const plan of generatedPlans) {
+        for (const ex of (plan.exercises || [])) {
+          let newWeightStr = ex.targetWeight;
+          if (ex.targetWeight) {
+            const wMatch = ex.targetWeight.match(/(\d+(?:\.\d+)?)\s*kg/i);
+            if (wMatch) {
+              const val = parseFloat(wMatch[1]);
+              const reduced = Math.max(2, Math.round((val * 0.7) / 2) * 2);
+              newWeightStr = `${reduced} kg`;
+            }
+          }
+          await this.prisma.workoutExercise.update({
+            where: { id: ex.id },
+            data: {
+              sets: Math.min(2, ex.sets || 2),
+              targetWeight: newWeightStr,
+              notes: 'Deload week: Light recovery tempo, 3 reps in reserve.',
+            },
+          }).catch(() => {});
+        }
+      }
+    }
+
+    const refreshedPlans = await this.prisma.workoutPlan.findMany({
+      where: { customerId: customer.id },
+      include: { exercises: { orderBy: { order: 'asc' } } },
+      orderBy: { id: 'asc' },
+    });
+
+    return {
+      message: 'Workout plan recalibrated successfully',
+      decision,
+      programName: nextProgramName,
+      customer: {
+        weight: updatedCustomer.weight,
+        weightUnit: updatedCustomer.weightUnit,
+        fitnessLevel: updatedCustomer.fitnessLevel,
+        currentProgramName: updatedCustomer.currentProgramName,
+      },
+      data: refreshedPlans,
     };
   }
 

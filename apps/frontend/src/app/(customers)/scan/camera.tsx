@@ -47,7 +47,12 @@ type ScanStep = 'ready' | 'front' | 'side' | 'analyzing';
 
 export default function BodyScanCameraScreen() {
   const router = useRouter();
-  const { fromOnboarding } = useLocalSearchParams<{ fromOnboarding?: string }>();
+  const { fromOnboarding, is28DayRescan, calibratedWeight, rpeRating } = useLocalSearchParams<{
+    fromOnboarding?: string;
+    is28DayRescan?: string;
+    calibratedWeight?: string;
+    rpeRating?: string;
+  }>();
   const { hasPermission, requestPermission } = useCameraPermission();
 
   const [cameraPosition, setCameraPosition] = useState<'front' | 'back'>('front');
@@ -115,9 +120,12 @@ export default function BodyScanCameraScreen() {
         profile = response?.data || {};
       } catch {}
 
-      const rawWeight = profile.weight ?? draft.weight;
+      const passedWeight = calibratedWeight ? parseFloat(calibratedWeight) : NaN;
+      const rawWeight = !isNaN(passedWeight) && passedWeight > 0 ? passedWeight : (profile.weight ?? draft.weight);
       const weightKg =
-        rawWeight && draft.weightUnit === 'lbs' && !profile.weight
+        !isNaN(passedWeight) && passedWeight > 0
+          ? passedWeight
+          : rawWeight && draft.weightUnit === 'lbs' && !profile.weight
           ? Number((Number(rawWeight) / 2.20462).toFixed(1))
           : rawWeight
           ? Number(rawWeight)
@@ -419,9 +427,13 @@ export default function BodyScanCameraScreen() {
       if (fromOnboarding === 'true') {
         router.replace('/(onboarding)/somatotype');
       } else {
+        const nextParams: Record<string, string> = { scanId: result.id };
+        if (is28DayRescan === 'true') nextParams.is28DayRescan = 'true';
+        if (rpeRating) nextParams.rpeRating = rpeRating;
+        if (calibratedWeight) nextParams.calibratedWeight = calibratedWeight;
         router.replace({
           pathname: '/(customers)/scan/results',
-          params: { scanId: result.id },
+          params: nextParams,
         });
       }
     } catch (err: any) {
@@ -456,9 +468,13 @@ export default function BodyScanCameraScreen() {
       if (fromOnboarding === 'true') {
         router.replace('/(onboarding)/somatotype');
       } else {
+        const nextParams: Record<string, string> = { scanId: sample.id };
+        if (is28DayRescan === 'true') nextParams.is28DayRescan = 'true';
+        if (rpeRating) nextParams.rpeRating = rpeRating;
+        if (calibratedWeight) nextParams.calibratedWeight = calibratedWeight;
         router.replace({
           pathname: '/(customers)/scan/results',
-          params: { scanId: sample.id },
+          params: nextParams,
         });
       }
     } catch (e) {

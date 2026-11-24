@@ -10,12 +10,16 @@ import {
   generateSampleScanResult,
   ScanResult,
 } from '../../../services/bodyScanner';
+import { PreScanCheckinModal, PreScanCheckinData } from '../../../components/customers/PreScanCheckinModal';
+import { fetchMesocycleStatus, MesocycleStatus } from '../../../services/mesocycleProgression';
 
 export default function ScanScreen() {
   const router = useRouter();
   const [latestScan, setLatestScan] = useState<ScanResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [userEquipment, setUserEquipment] = useState<string[] | null>(null);
+  const [mesocycleStatus, setMesocycleStatus] = useState<MesocycleStatus | null>(null);
+  const [checkinModalOpen, setCheckinModalOpen] = useState(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -23,6 +27,11 @@ export default function ScanScreen() {
       getLatestScan().then((res) => {
         if (isMounted) setLatestScan(res);
       });
+      fetchMesocycleStatus()
+        .then((res) => {
+          if (isMounted) setMesocycleStatus(res);
+        })
+        .catch(() => {});
       api
         .get('/auth/profile')
         .then((res) => {
@@ -38,6 +47,26 @@ export default function ScanScreen() {
       };
     }, [])
   );
+
+  const handleConfirmPreScan = async (checkinData: PreScanCheckinData) => {
+    setCheckinModalOpen(false);
+    try {
+      await api.put('/auth/profile', {
+        weight: checkinData.weight,
+        weightUnit: checkinData.weightUnit,
+        ...(checkinData.jointAches.length > 0 ? { injuries: checkinData.jointAches } : {}),
+      });
+    } catch {}
+    router.push({
+      pathname: '/(customers)/scan/camera',
+      params: {
+        is28DayRescan: 'true',
+        calibratedWeight: String(checkinData.weight),
+        weightUnit: checkinData.weightUnit,
+        rpeRating: checkinData.rpeRating,
+      },
+    });
+  };
 
   const handlePreviewSample = async () => {
     setIsLoading(true);
@@ -320,6 +349,18 @@ export default function ScanScreen() {
                   </Text>
                 </TouchableOpacity>
               </View>
+
+              {/* 28-Day Mesocycle Check-In Trigger */}
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => setCheckinModalOpen(true)}
+                className="mt-3 bg-rose-50 border border-rose-200/80 py-3 px-4 rounded-xl items-center justify-center flex-row"
+              >
+                <Ionicons name="sparkles" size={15} color="#8B0000" style={{ marginRight: 6 }} />
+                <Text className="text-[#8B0000] font-black text-xs uppercase tracking-wider">
+                  28-Day Progression Check-In
+                </Text>
+              </TouchableOpacity>
             </View>
           ) : (
             /* First-Time Scan Onboarding Card */
@@ -539,6 +580,14 @@ export default function ScanScreen() {
           </TouchableOpacity>
         ))}
       </ScrollView>
+      {/* 28-Day Pre-Scan Biometric Calibration Modal */}
+      <PreScanCheckinModal
+        visible={checkinModalOpen}
+        initialWeight={mesocycleStatus?.customerWeight || 70}
+        initialUnit={(mesocycleStatus?.customerWeightUnit as any) || 'kg'}
+        onClose={() => setCheckinModalOpen(false)}
+        onConfirm={handleConfirmPreScan}
+      />
     </SafeAreaView>
   );
 }
