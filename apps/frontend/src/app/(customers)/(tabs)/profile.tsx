@@ -14,12 +14,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
+import * as ImageManipulator from 'expo-image-manipulator';
 import * as Haptics from 'expo-haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useRouter, useFocusEffect } from 'expo-router';
 import { api } from '../../../services/api';
 import { clearAuthSession } from '../../../services/auth';
-import { getLatestScan, ScanResult } from '../../../services/bodyScanner';
+import { getLatestScan, performBodyScan, ScanResult } from '../../../services/bodyScanner';
 import { clearWorkoutRemindersOnLogout } from '../../../services/workoutReminders';
 import WorkoutReminderCard from '../../../components/customers/WorkoutReminderCard';
 import { LegalModal, LegalTab } from '../../../components/ui/LegalModal';
@@ -45,6 +46,103 @@ export default function ProfileScreen() {
   const [legalModalTab, setLegalModalTab] = useState<LegalTab>('terms');
   const [checkinModalOpen, setCheckinModalOpen] = useState(false);
   const [mesocycleStatus, setMesocycleStatus] = useState<MesocycleStatus | null>(null);
+  const [isScanningPhoto, setIsScanningPhoto] = useState(false);
+  const [scanUploadStep, setScanUploadStep] = useState('');
+
+  const handleUploadBodyPhoto = async (customWeight?: number, customUnit?: string) => {
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (status !== 'granted') {
+        Alert.alert(
+          'Photos Access Required',
+          'Please allow FitSense photo library access to upload your full-body photo for posture and somatotype analysis.'
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: false,
+        quality: 0.85,
+      });
+
+      if (result.canceled || !result.assets || result.assets.length === 0) {
+        return;
+      }
+
+      setIsScanningPhoto(true);
+      setScanUploadStep('Preparing image...');
+
+      const asset = result.assets[0];
+      const manip = await ImageManipulator.manipulateAsync(
+        asset.uri,
+        [{ resize: { width: 720 } }],
+        { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG, base64: true }
+      );
+
+      if (!manip.base64) {
+        throw new Error('Could not process photo data');
+      }
+
+      setScanUploadStep('Detecting 33 skeletal landmarks...');
+
+      let weightKg = customWeight || resolvedCurrentWeight || 70;
+      if (customUnit === 'lbs' && customWeight) {
+        weightKg = Number((customWeight / 2.20462).toFixed(1));
+      }
+      const heightCm = profile?.heightCm ? Number(profile.heightCm) : (profile?.height ? Number(profile.height) : 175);
+      const gender = profile?.gender ? String(profile.gender).toLowerCase() : 'male';
+
+      const scanResult = await performBodyScan(
+        manip.base64,
+        undefined,
+        weightKg,
+        heightCm,
+        gender
+      );
+
+      setScanUploadStep('Calibrating biometrics...');
+      setLatestScan(scanResult);
+
+      if (scanResult.muscle_metrics?.somatotype) {
+        const shortSoma = scanResult.muscle_metrics.somatotype.split(' ')[0];
+        await api.put('/auth/profile', { somatotype: shortSoma }).catch(() => {});
+        setProfile((prev: any) => ({ ...prev, somatotype: shortSoma }));
+      }
+
+      try {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      } catch {}
+
+      Alert.alert(
+        'Biometric Scan Complete',
+        `Posture Score: ${scanResult.posture?.score ?? 85}/100\nSomatotype: ${scanResult.muscle_metrics?.somatotype ?? 'Mesomorph'}\n\nYour skeletal alignment and anthropometrics have been calibrated.`,
+        [
+          { text: 'Done', style: 'cancel' },
+          {
+            text: 'View Full Report',
+            onPress: () => {
+              router.push({
+                pathname: '/(customers)/scan/results',
+                params: { scanId: scanResult.id },
+              });
+            },
+          },
+        ]
+      );
+    } catch (err: any) {
+      console.error('[Profile] Upload body photo error:', err);
+      const msg =
+        err.response?.data?.detail ||
+        err.response?.data?.error ||
+        err.message ||
+        'Full body was not detected. Please upload an uncropped, well-lit photo showing your full body from head to feet in an upright posture.';
+      Alert.alert('Scan Analysis Failed', msg);
+    } finally {
+      setIsScanningPhoto(false);
+      setScanUploadStep('');
+    }
+  };
 
   const handleConfirmPreScan = async (checkinData: PreScanCheckinData) => {
     setCheckinModalOpen(false);
@@ -55,15 +153,32 @@ export default function ProfileScreen() {
         ...(checkinData.jointAches.length > 0 ? { injuries: checkinData.jointAches } : {}),
       });
     } catch {}
-    router.push({
-      pathname: '/(customers)/scan/camera',
-      params: {
-        is28DayRescan: 'true',
-        calibratedWeight: String(checkinData.weight),
-        weightUnit: checkinData.weightUnit,
-        rpeRating: checkinData.rpeRating,
-      },
-    });
+
+    Alert.alert(
+      '28-Day Rescan Option',
+      'Choose how you want to record your biometric rescan:',
+      [
+        {
+          text: 'Upload Picture',
+          onPress: () => handleUploadBodyPhoto(checkinData.weight, checkinData.weightUnit),
+        },
+        {
+          text: 'Live Camera Scan',
+          onPress: () => {
+            router.push({
+              pathname: '/(customers)/scan/camera',
+              params: {
+                is28DayRescan: 'true',
+                calibratedWeight: String(checkinData.weight),
+                weightUnit: checkinData.weightUnit,
+                rpeRating: checkinData.rpeRating,
+              },
+            });
+          },
+        },
+        { text: 'Cancel', style: 'cancel' },
+      ]
+    );
   };
 
   const openLegalModal = (tab: LegalTab) => {
@@ -691,17 +806,35 @@ export default function ProfileScreen() {
             </Text>
           </View>
 
-          {/* Action Row: Take Scan / View Results */}
+          {/* Action Row: Camera Scan / Upload Picture / Diagnostics */}
           <View className="flex-row items-center gap-2 mb-2.5">
             <TouchableOpacity
               activeOpacity={0.85}
               onPress={() => router.push('/(customers)/scan/camera')}
-              className="flex-1 bg-[#11172E] py-3 px-3 rounded-2xl flex-row items-center justify-center border border-slate-700"
+              className="flex-1 bg-[#11172E] py-3 px-2 rounded-2xl flex-row items-center justify-center border border-slate-700"
             >
-              <Ionicons name="camera-outline" size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
-              <Text className="text-white font-extrabold text-xs uppercase tracking-wider">
-                {latestScan ? 'Retake Scan' : 'Take AI Scan'}
+              <Ionicons name="camera-outline" size={14} color="#FFFFFF" style={{ marginRight: 4 }} />
+              <Text className="text-white font-extrabold text-[11px] uppercase tracking-wider" numberOfLines={1}>
+                {latestScan ? 'Camera Scan' : 'Live Scan'}
               </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => handleUploadBodyPhoto()}
+              disabled={isScanningPhoto}
+              className="flex-1 bg-rose-50 py-3 px-2 rounded-2xl flex-row items-center justify-center border border-rose-200/80"
+            >
+              {isScanningPhoto ? (
+                <ActivityIndicator size="small" color="#8B0000" />
+              ) : (
+                <>
+                  <Ionicons name="cloud-upload-outline" size={14} color="#8B0000" style={{ marginRight: 4 }} />
+                  <Text className="text-[#8B0000] font-extrabold text-[11px] uppercase tracking-wider" numberOfLines={1}>
+                    Upload Photo
+                  </Text>
+                </>
+              )}
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -716,14 +849,29 @@ export default function ProfileScreen() {
                   router.push('/(customers)/(tabs)/scan');
                 }
               }}
-              className="bg-slate-100 py-3 px-4 rounded-2xl flex-row items-center justify-center border border-slate-200"
+              className="bg-slate-100 py-3 px-3 rounded-2xl flex-row items-center justify-center border border-slate-200"
             >
-              <Ionicons name="analytics-outline" size={15} color="#0F172A" style={{ marginRight: 5 }} />
-              <Text className="text-slate-900 font-extrabold text-xs uppercase tracking-wider">
-                Diagnostics
+              <Ionicons name="analytics-outline" size={14} color="#0F172A" style={{ marginRight: 4 }} />
+              <Text className="text-slate-900 font-extrabold text-[11px] uppercase tracking-wider">
+                Report
               </Text>
             </TouchableOpacity>
           </View>
+
+          {/* Active Photo Analysis Progress Banner */}
+          {isScanningPhoto && (
+            <View className="mb-2.5 p-3 rounded-2xl bg-slate-900 flex-row items-center border border-slate-700">
+              <ActivityIndicator size="small" color="#E61E4D" style={{ marginRight: 10 }} />
+              <View className="flex-1">
+                <Text className="text-white font-extrabold text-xs">
+                  Analyzing Biometrics...
+                </Text>
+                <Text className="text-slate-400 text-[10px] font-medium mt-0.5">
+                  {scanUploadStep || 'Detecting 33 skeletal landmarks via MediaPipe AI'}
+                </Text>
+              </View>
+            </View>
+          )}
 
           {/* Recalibrate AI Routine Button */}
           <TouchableOpacity
