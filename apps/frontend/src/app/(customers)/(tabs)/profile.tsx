@@ -60,87 +60,149 @@ export default function ProfileScreen() {
         return;
       }
 
-      const result = await ImagePicker.launchImageLibraryAsync({
+      // Step 1: Select Front View photo (Mandatory for somatotype, symmetry, V-taper)
+      const frontResult = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         allowsEditing: false,
         quality: 0.85,
       });
 
-      if (result.canceled || !result.assets || result.assets.length === 0) {
+      if (frontResult.canceled || !frontResult.assets || frontResult.assets.length === 0) {
         return;
       }
 
-      setIsScanningPhoto(true);
-      setScanUploadStep('Preparing image...');
+      const frontUri = frontResult.assets[0].uri;
 
-      const asset = result.assets[0];
-      const manip = await ImageManipulator.manipulateAsync(
-        asset.uri,
-        [{ resize: { width: 720 } }],
-        { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG, base64: true }
-      );
+      const runBiometricsAnalysis = async (selectedFrontUri: string, selectedSideUri?: string) => {
+        setIsScanningPhoto(true);
+        setScanUploadStep('Normalizing image resolution...');
+        try {
+          const frontManip = await ImageManipulator.manipulateAsync(
+            selectedFrontUri,
+            [{ resize: { width: 720 } }],
+            { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG, base64: true }
+          );
 
-      if (!manip.base64) {
-        throw new Error('Could not process photo data');
-      }
+          if (!frontManip.base64) {
+            throw new Error('Could not process front photo data');
+          }
 
-      setScanUploadStep('Detecting 33 skeletal landmarks...');
+          let sideBase64: string | undefined = undefined;
+          if (selectedSideUri) {
+            try {
+              const sideManip = await ImageManipulator.manipulateAsync(
+                selectedSideUri,
+                [{ resize: { width: 720 } }],
+                { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG, base64: true }
+              );
+              sideBase64 = sideManip.base64;
+            } catch {
+              // Proceed if side compression fails
+            }
+          }
 
-      let weightKg = customWeight || resolvedCurrentWeight || 70;
-      if (customUnit === 'lbs' && customWeight) {
-        weightKg = Number((customWeight / 2.20462).toFixed(1));
-      }
-      const heightCm = profile?.heightCm ? Number(profile.heightCm) : (profile?.height ? Number(profile.height) : 175);
-      const gender = profile?.gender ? String(profile.gender).toLowerCase() : 'male';
+          setScanUploadStep(
+            sideBase64
+              ? 'Analyzing 360° skeletal alignment (Front + Side)...'
+              : 'Detecting 33 skeletal landmarks (Front view)...'
+          );
 
-      const scanResult = await performBodyScan(
-        manip.base64,
-        undefined,
-        weightKg,
-        heightCm,
-        gender
-      );
+          let weightKg = customWeight || resolvedCurrentWeight || 70;
+          if (customUnit === 'lbs' && customWeight) {
+            weightKg = Number((customWeight / 2.20462).toFixed(1));
+          }
+          const heightCm = profile?.heightCm ? Number(profile.heightCm) : (profile?.height ? Number(profile.height) : 175);
+          const gender = profile?.gender ? String(profile.gender).toLowerCase() : 'male';
 
-      setScanUploadStep('Calibrating biometrics...');
-      setLatestScan(scanResult);
+          const scanResult = await performBodyScan(
+            frontManip.base64,
+            sideBase64,
+            weightKg,
+            heightCm,
+            gender
+          );
 
-      if (scanResult.muscle_metrics?.somatotype) {
-        const shortSoma = scanResult.muscle_metrics.somatotype.split(' ')[0];
-        await api.put('/auth/profile', { somatotype: shortSoma }).catch(() => {});
-        setProfile((prev: any) => ({ ...prev, somatotype: shortSoma }));
-      }
+          setScanUploadStep('Calibrating biometrics...');
+          setLatestScan(scanResult);
 
-      try {
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      } catch {}
+          if (scanResult.muscle_metrics?.somatotype) {
+            const shortSoma = scanResult.muscle_metrics.somatotype.split(' ')[0];
+            await api.put('/auth/profile', { somatotype: shortSoma }).catch(() => {});
+            setProfile((prev: any) => ({ ...prev, somatotype: shortSoma }));
+          }
 
+          try {
+            Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+          } catch {}
+
+          const hasSide = Boolean(sideBase64);
+          Alert.alert(
+            hasSide ? '360° Biometric Scan Complete' : 'Biometric Scan Complete',
+            `Posture Score: ${scanResult.posture?.score ?? 85}/100\nSomatotype: ${scanResult.muscle_metrics?.somatotype ?? 'Mesomorph'}\n` +
+            (hasSide
+              ? `Forward Head: ${scanResult.posture?.forward_head_status ?? 'Optimal'}\nPelvic Tilt: ${scanResult.posture?.pelvic_tilt_type ?? 'Neutral'}\n\n`
+              : '\n') +
+            'Your skeletal alignment and anthropometrics have been calibrated.',
+            [
+              { text: 'Done', style: 'cancel' },
+              {
+                text: 'View Full Report',
+                onPress: () => {
+                  router.push({
+                    pathname: '/(customers)/scan/results',
+                    params: { scanId: scanResult.id },
+                  });
+                },
+              },
+            ]
+          );
+        } catch (err: any) {
+          console.error('[Profile] Upload body photo error:', err);
+          const msg =
+            err.response?.data?.detail ||
+            err.response?.data?.error ||
+            err.message ||
+            'Full body was not detected. Please upload an uncropped, well-lit photo showing your full body from head to feet in an upright posture.';
+          Alert.alert('Scan Analysis Failed', msg);
+        } finally {
+          setIsScanningPhoto(false);
+          setScanUploadStep('');
+        }
+      };
+
+      // Step 2: Prompt if user wants to add optional side profile for 360° posture analysis
       Alert.alert(
-        'Biometric Scan Complete',
-        `Posture Score: ${scanResult.posture?.score ?? 85}/100\nSomatotype: ${scanResult.muscle_metrics?.somatotype ?? 'Mesomorph'}\n\nYour skeletal alignment and anthropometrics have been calibrated.`,
+        'Front View Selected',
+        'Would you like to also add a Side Profile photo for sagittal neck (forward head) and pelvic tilt analysis?',
         [
-          { text: 'Done', style: 'cancel' },
           {
-            text: 'View Full Report',
-            onPress: () => {
-              router.push({
-                pathname: '/(customers)/scan/results',
-                params: { scanId: scanResult.id },
-              });
+            text: 'Analyze Front Only',
+            onPress: () => runBiometricsAnalysis(frontUri),
+          },
+          {
+            text: 'Add Side Photo',
+            onPress: async () => {
+              try {
+                const sideResult = await ImagePicker.launchImageLibraryAsync({
+                  mediaTypes: ['images'],
+                  allowsEditing: false,
+                  quality: 0.85,
+                });
+                if (!sideResult.canceled && sideResult.assets && sideResult.assets.length > 0) {
+                  runBiometricsAnalysis(frontUri, sideResult.assets[0].uri);
+                } else {
+                  runBiometricsAnalysis(frontUri);
+                }
+              } catch {
+                runBiometricsAnalysis(frontUri);
+              }
             },
           },
         ]
       );
     } catch (err: any) {
-      console.error('[Profile] Upload body photo error:', err);
-      const msg =
-        err.response?.data?.detail ||
-        err.response?.data?.error ||
-        err.message ||
-        'Full body was not detected. Please upload an uncropped, well-lit photo showing your full body from head to feet in an upright posture.';
-      Alert.alert('Scan Analysis Failed', msg);
-    } finally {
-      setIsScanningPhoto(false);
-      setScanUploadStep('');
+      console.error('[Profile] Upload picker error:', err);
+      Alert.alert('Upload Error', 'Could not open photo library.');
     }
   };
 
