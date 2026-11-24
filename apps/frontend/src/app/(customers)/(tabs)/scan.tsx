@@ -349,18 +349,6 @@ export default function ScanScreen() {
                   </Text>
                 </TouchableOpacity>
               </View>
-
-              {/* 28-Day Mesocycle Check-In Trigger */}
-              <TouchableOpacity
-                activeOpacity={0.85}
-                onPress={() => setCheckinModalOpen(true)}
-                className="mt-3 bg-rose-50 border border-rose-200/80 py-3 px-4 rounded-xl items-center justify-center flex-row"
-              >
-                <Ionicons name="sparkles" size={15} color="#8B0000" style={{ marginRight: 6 }} />
-                <Text className="text-[#8B0000] font-black text-xs uppercase tracking-wider">
-                  28-Day Progression Check-In
-                </Text>
-              </TouchableOpacity>
             </View>
           ) : (
             /* First-Time Scan Onboarding Card */
@@ -369,7 +357,6 @@ export default function ScanScreen() {
                 Measures skeletal alignment, shoulder and pelvic balance, V-taper ratio, and provides personalized prehab exercises.
               </Text>
 
-              {/* 3 Structured Benefit Points */}
               <View className="gap-2.5 mb-5">
                 <View className="flex-row items-center">
                   <Ionicons name="checkmark-circle" size={16} color="#8B0000" style={{ marginRight: 8 }} />
@@ -420,6 +407,18 @@ export default function ScanScreen() {
               </View>
             </View>
           )}
+
+          {/* Always Visible 28-Day Progression Check-In Button */}
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() => setCheckinModalOpen(true)}
+            className="mt-3 bg-rose-50 border border-rose-200 py-3.5 px-4 rounded-xl items-center justify-center flex-row shadow-2xs"
+          >
+            <Ionicons name="sparkles" size={16} color="#8B0000" style={{ marginRight: 6 }} />
+            <Text className="text-[#8B0000] font-black text-xs uppercase tracking-wider">
+              28-Day Progression Check-In
+            </Text>
+          </TouchableOpacity>
         </View>
 
         {/* ─── SCAN ACCURACY & PREPARATION GUIDE ─── */}
