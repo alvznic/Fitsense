@@ -184,7 +184,7 @@ export default function BodyScanResultsScreen() {
           ? '🌿 Deload Week Active!'
           : '🔄 Plan Updated!',
         decision === 'apply_overload'
-          ? 'Your new mesocycle plan is live with heavier calibrated weights and progressive volume.'
+          ? 'Your new Mesocycle 2 plan is live with progressive volume (+2 to +4 reps) applied to your equipment!'
           : 'Your workout plan has been updated with your selected recovery/variation strategy.',
         [
           {

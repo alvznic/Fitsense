@@ -469,6 +469,40 @@ export class WorkoutController {
       forceRegenerate: true,
     });
 
+    // Ensure the Mesocycle Program Name is preserved (generatePlanUseCase may set AI generic name)
+    await this.prisma.customers.update({
+      where: { id: customer.id },
+      data: { currentProgramName: nextProgramName },
+    });
+    await this.prisma.workoutPlan.updateMany({
+      where: { customerId: customer.id },
+      data: { programName: nextProgramName },
+    });
+
+    // Progressive Overload adjustments: Volume progression (+2 to +4 reps) when plate weights are capped
+    if (decision === 'apply_overload' && Array.isArray(generatedPlans)) {
+      for (const plan of generatedPlans) {
+        for (const ex of (plan.exercises || [])) {
+          const currentReps = ex.reps || 10;
+          let newReps = currentReps + 2;
+          let note = `⚡ Mesocycle Overload: +2 reps volume overload (fixed dumbbell load). Push for ${newReps} reps per set.`;
+
+          if (ex.name && (ex.name.toLowerCase().includes('push-up') || ex.name.toLowerCase().includes('crunch'))) {
+            newReps = currentReps + 4;
+            note = `⚡ Mesocycle Overload: Calisthenics volume overload (+4 reps). Push for ${newReps} reps per set.`;
+          }
+
+          await this.prisma.workoutExercise.update({
+            where: { id: ex.id },
+            data: {
+              reps: newReps,
+              notes: note,
+            },
+          }).catch(() => {});
+        }
+      }
+    }
+
     // Deload adjustments: scale back target weight by 30% and sets to 2
     if (decision === 'deload' && Array.isArray(generatedPlans)) {
       for (const plan of generatedPlans) {

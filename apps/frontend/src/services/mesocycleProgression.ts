@@ -201,6 +201,14 @@ export const recalibrateMesocycle = async (payload: RecalibratePayload): Promise
       genData = genRes?.data?.data || null;
     } catch {}
 
+    // 4. Re-enforce programName and fitnessLevel in case /workouts/generate overwrote it
+    try {
+      await api.put('/auth/profile', {
+        currentProgramName: nextProgramName,
+        fitnessLevel: nextFitnessLevel,
+      });
+    } catch {}
+
     return {
       success: true,
       decision: payload.progressionDecision,

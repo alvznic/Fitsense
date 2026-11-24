@@ -1296,6 +1296,10 @@ export default function WorkoutsTabScreen() {
     weeklyPlans[0]?.programName ||
     'Full-Body Strength & Conditioning Split';
 
+  const isOverloadMesocycle =
+    weeklyProgramName.toLowerCase().includes('overload') ||
+    weeklyProgramName.toLowerCase().includes('mesocycle');
+
   // A day is a rest day if the user did NOT mark it as available in their profile
   const isTrainingDaySelected =
     availableDays.length > 0
@@ -1326,6 +1330,7 @@ export default function WorkoutsTabScreen() {
         name: ex.name,
         sets: ex.sets || 4,
         reps: ex.reps || 15,
+        notes: ex.notes || null,
         restSecs: ex.restSecs || ex.restTime || 60,
         weight: resolvedWeight,
         modelId: detail.modelId || getModelId(ex.name),
@@ -1601,6 +1606,42 @@ export default function WorkoutsTabScreen() {
               </TouchableOpacity>
             )}
           </View>
+
+          {/* Mesocycle Progressive Overload Active Banner */}
+          {isOverloadMesocycle && (
+            <View className="mt-2.5 bg-amber-500/20 border border-amber-400/40 rounded-2xl p-3.5 shadow-xs">
+              <View className="flex-row items-center justify-between mb-1.5">
+                <View className="flex-row items-center">
+                  <Ionicons name="flash" size={15} color="#FBBF24" style={{ marginRight: 6 }} />
+                  <Text className="text-amber-300 text-xs font-black uppercase tracking-wider">
+                    Progressive Overload Active
+                  </Text>
+                </View>
+                <View className="bg-amber-400/25 px-2.5 py-0.5 rounded-full border border-amber-300/30">
+                  <Text className="text-amber-200 text-[10px] font-black uppercase tracking-tight">
+                    +2 to +4 Reps Volume
+                  </Text>
+                </View>
+              </View>
+              <Text className="text-amber-100/90 text-xs leading-4 font-medium">
+                Volume Overload prescribed (+2 to +4 reps per set). Because your dumbbell weight is capped at 10 lbs, progressive overload is stimulated through repetition volume to drive muscle hypertrophy without risking joint strain.
+              </Text>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => {
+                  setTempSelectedEquipment([...userEquipment]);
+                  setRoutineModalView('equipment');
+                  setIsRoutineModalVisible(true);
+                }}
+                className="mt-2 pt-2 border-t border-amber-400/20 flex-row items-center justify-between"
+              >
+                <Text className="text-amber-300 text-[11px] font-bold">
+                  💡 Have heavier dumbbells (15+ lbs)? Tap to Update Equipment
+                </Text>
+                <Ionicons name="chevron-forward" size={12} color="#FBBF24" />
+              </TouchableOpacity>
+            </View>
+          )}
         </View>
       </View>
 
@@ -1698,6 +1739,34 @@ export default function WorkoutsTabScreen() {
           {/* Rest Day Message Card if user tapped a rest day */}
           {isRestDay ? (
             <View className="bg-white rounded-[28px] p-6 my-2 border border-slate-100">
+              {/* Progressive Overload Alert on Rest Days */}
+              {isOverloadMesocycle && (
+                <View className="bg-amber-50 border border-amber-200/90 rounded-2xl p-4 mb-5 shadow-xs">
+                  <View className="flex-row items-center mb-1">
+                    <Ionicons name="flash" size={16} color="#D97706" style={{ marginRight: 6 }} />
+                    <Text className="text-amber-900 font-extrabold text-xs">
+                      {weeklyProgramName}
+                    </Text>
+                  </View>
+                  <Text className="text-amber-800 font-medium text-xs leading-4 mb-3">
+                    Today ({selectedDay}) is a scheduled Rest & Recovery day. Your next progressive overload training day is{' '}
+                    <Text className="font-bold text-amber-950">{nextWorkoutDay || 'upcoming'}</Text>. Tap below to preview your overloaded routine!
+                  </Text>
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={() => {
+                      if (nextWorkoutDay) setSelectedDay(nextWorkoutDay);
+                    }}
+                    className="bg-amber-500 py-2.5 px-4 rounded-xl self-start flex-row items-center shadow-xs"
+                  >
+                    <Text className="text-white font-black text-xs">
+                      Preview {nextWorkoutDay} Overload Routine
+                    </Text>
+                    <Ionicons name="arrow-forward" size={13} color="#FFFFFF" style={{ marginLeft: 6 }} />
+                  </TouchableOpacity>
+                </View>
+              )}
+
               {/* Header */}
               <View className="items-center mb-5">
                 <View className="w-16 h-16 rounded-3xl bg-amber-50 items-center justify-center mb-3 border border-amber-100">
@@ -2144,6 +2213,16 @@ export default function WorkoutsTabScreen() {
                         </Text>
                       </View>
 
+                      {/* Progressive Overload Reps Badge */}
+                      {(isOverloadMesocycle || (exercise.notes && exercise.notes.includes('Overload'))) && (
+                        <View className="flex-row items-center bg-amber-50 border border-amber-200 px-2 py-1 rounded-lg">
+                          <Ionicons name="flash" size={11} color="#D97706" style={{ marginRight: 3.5 }} />
+                          <Text className="text-amber-800 font-extrabold text-[10px]">
+                            ⚡ OVERLOAD ACTIVE
+                          </Text>
+                        </View>
+                      )}
+
                       {/* Calorie Burn Badge */}
                       <View className="flex-row items-center bg-orange-50 border border-orange-200 px-2.5 py-1 rounded-lg">
                         <Ionicons name="flame" size={11} color="#EA580C" style={{ marginRight: 3.5 }} />
@@ -2249,6 +2328,16 @@ export default function WorkoutsTabScreen() {
                             <Ionicons name="chevron-forward" size={12} color="#E61E4D" />
                           </View>
                         </TouchableOpacity>
+
+                        {/* Overload Coaching Note */}
+                        {exercise.notes ? (
+                          <View className="bg-amber-50 border border-amber-200/90 rounded-xl p-3 mb-3 flex-row items-start">
+                            <Ionicons name="flash" size={14} color="#D97706" style={{ marginRight: 7, marginTop: 1 }} />
+                            <Text className="text-amber-900 text-xs font-semibold flex-1 leading-4">
+                              {exercise.notes}
+                            </Text>
+                          </View>
+                        ) : null}
 
                         {/* Set Table Column Headers */}
                         <View className="flex-row justify-between items-center px-2 mb-2">
