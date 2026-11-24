@@ -93,9 +93,103 @@ export const calibrateSomatotype = (
   heightCm = 175,
   weightKg = 70,
   rawSomatotype?: string,
-  detectedScores?: { ectomorph: number; mesomorph: number; endomorph: number }
+  detectedScores?: { ectomorph: number; mesomorph: number; endomorph: number },
+  silhouetteOutline?: number[][],
+  keyJoints?: Record<string, [number, number]>,
+  muscleMetrics?: any
 ): { name: string; scores: { ectomorph: number; mesomorph: number; endomorph: number } } => {
-  // If the AI Vision scanner already detected a definitive somatotype from the photo, honor it!
+  // ─── 1. REAL COMPUTER VISION SILHOUETTE ANALYSIS ─────────────────────────────
+  let visualEndoEvidence = 0;
+  let visualMesoEvidence = 0;
+  let visualEctoEvidence = 0;
+
+  if (silhouetteOutline && silhouetteOutline.length >= 10) {
+    const ys = silhouetteOutline.map((p) => p[1]);
+    const minY = Math.min(...ys);
+    const maxY = Math.max(...ys);
+    const standingSpan = Math.max(0.1, maxY - minY);
+
+    const getWidthAtY = (targetY: number, tol = 0.04) => {
+      const pts = silhouetteOutline.filter((p) => Math.abs(p[1] - targetY) <= tol);
+      if (pts.length < 2) return 0;
+      const xVals = pts.map((p) => p[0]);
+      return Math.max(...xVals) - Math.min(...xVals);
+    };
+
+    const leftShoulder = keyJoints?.left_shoulder;
+    const rightShoulder = keyJoints?.right_shoulder;
+    const leftHip = keyJoints?.left_hip;
+    const rightHip = keyJoints?.right_hip;
+    const leftKnee = keyJoints?.left_knee;
+
+    const shoulderY = leftShoulder && rightShoulder ? (leftShoulder[1] + rightShoulder[1]) / 2 : minY + standingSpan * 0.22;
+    const hipY = leftHip && rightHip ? (leftHip[1] + rightHip[1]) / 2 : minY + standingSpan * 0.54;
+    const waistY = leftShoulder && leftHip ? (leftShoulder[1] + leftHip[1]) / 2 : minY + standingSpan * 0.44;
+    const thighY = leftHip && leftKnee ? (leftHip[1] + leftKnee[1]) / 2 : minY + standingSpan * 0.66;
+
+    const waistWidth = getWidthAtY(waistY);
+    const shoulderWidth = getWidthAtY(shoulderY);
+    const hipWidth = getWidthAtY(hipY);
+    const thighWidth = getWidthAtY(thighY);
+
+    if (waistWidth > 0 && standingSpan > 0) {
+      const wsr = waistWidth / standingSpan;
+      const swr = shoulderWidth > 0 ? shoulderWidth / waistWidth : 1.2;
+      const whr = hipWidth > 0 ? waistWidth / hipWidth : 0.9;
+      const thighRatio = thighWidth / standingSpan;
+
+      // Endomorphic silhouette: wide midsection, straight or rounded torso, no sharp V-taper
+      if (wsr >= 0.170) visualEndoEvidence += 2.0;
+      else if (wsr >= 0.155) visualEndoEvidence += 1.0;
+
+      if (swr <= 1.25) visualEndoEvidence += 1.5;
+      else if (swr <= 1.30) visualEndoEvidence += 0.8;
+
+      if (whr >= 0.86) visualEndoEvidence += 1.0;
+      if (thighRatio >= 0.075) visualEndoEvidence += 1.0;
+
+      // Mesomorphic silhouette: distinct athletic V-Taper (broad shoulders vs narrow waist)
+      if (swr >= 1.32 && wsr < 0.175) visualMesoEvidence += 2.5;
+      else if (swr >= 1.26 && wsr < 0.165) visualMesoEvidence += 1.2;
+      if (whr <= 0.84) visualMesoEvidence += 1.0;
+
+      // Ectomorphic silhouette: very narrow waist & slender limbs
+      if (wsr <= 0.145) visualEctoEvidence += 2.5;
+      if (thighRatio <= 0.068) visualEctoEvidence += 1.5;
+    }
+  }
+
+  if (muscleMetrics) {
+    if (muscleMetrics.v_taper_ratio && muscleMetrics.v_taper_ratio <= 1.22) visualEndoEvidence += 1.0;
+    if (muscleMetrics.waist_to_hip_ratio && muscleMetrics.waist_to_hip_ratio >= 0.88) visualEndoEvidence += 1.0;
+  }
+
+  // If the visual silhouette shows an unmistakable Endomorph, classify as Endomorph!
+  if (visualEndoEvidence >= 2.0 && visualEndoEvidence > visualMesoEvidence) {
+    return {
+      name: 'Endomorph (Solid / Strength-Oriented)',
+      scores: {
+        ectomorph: 1.5,
+        mesomorph: Math.min(4.0, detectedScores?.mesomorph || 3.2),
+        endomorph: Math.max(5.5, detectedScores?.endomorph || 6.0),
+      },
+    };
+  }
+
+  // If visual silhouette shows unmistakable Ectomorph:
+  if (visualEctoEvidence >= 2.5 && visualEctoEvidence > visualMesoEvidence) {
+    return {
+      name: 'Ectomorph (Lean / Fast Metabolism)',
+      scores: {
+        ectomorph: Math.max(5.5, detectedScores?.ectomorph || 5.8),
+        mesomorph: Math.min(3.5, detectedScores?.mesomorph || 3.0),
+        endomorph: 1.4,
+      },
+    };
+  }
+
+  // If AI Vision scanner already detected a definitive somatotype from the photo, honor it
+  // (unless overridden above by visual silhouette evidence)
   if (rawSomatotype) {
     const lower = rawSomatotype.toLowerCase();
     if (lower.includes('endo')) {
@@ -104,13 +198,13 @@ export const calibrateSomatotype = (
         scores: detectedScores || { ectomorph: 1.5, mesomorph: 3.5, endomorph: 5.8 },
       };
     }
-    if (lower.includes('meso')) {
+    if (lower.includes('meso') && visualEndoEvidence < 1.8) {
       return {
         name: 'Mesomorph (Athletic / V-Taper)',
         scores: detectedScores || { ectomorph: 2.0, mesomorph: 5.6, endomorph: 2.2 },
       };
     }
-    if (lower.includes('ecto')) {
+    if (lower.includes('ecto') && visualEndoEvidence < 1.5) {
       return {
         name: 'Ectomorph (Lean / Fast Metabolism)',
         scores: detectedScores || { ectomorph: 5.8, mesomorph: 3.0, endomorph: 1.4 },
@@ -205,7 +299,10 @@ export const performBodyScan = async (
     heightCm,
     weightKg,
     response.data.muscle_metrics?.somatotype,
-    response.data.muscle_metrics?.somatotype_scores
+    response.data.muscle_metrics?.somatotype_scores,
+    response.data.silhouette_outline,
+    response.data.key_joints,
+    response.data.muscle_metrics
   );
   const result: ScanResult = {
     ...response.data,
