@@ -22,8 +22,9 @@ interface PreScanCheckinModalProps {
   visible: boolean;
   initialWeight?: number;
   initialUnit?: 'kg' | 'lbs';
+  allowUpload?: boolean;
   onClose: () => void;
-  onConfirm: (data: PreScanCheckinData) => void;
+  onConfirm: (data: PreScanCheckinData, method?: 'camera' | 'upload') => void;
 }
 
 const JOINT_OPTIONS = ['None', 'Shoulders', 'Knees', 'Lower Back', 'Wrists'];
@@ -32,6 +33,7 @@ export const PreScanCheckinModal: React.FC<PreScanCheckinModalProps> = ({
   visible,
   initialWeight = 70,
   initialUnit = 'kg',
+  allowUpload = false,
   onClose,
   onConfirm,
 }) => {
@@ -61,15 +63,18 @@ export const PreScanCheckinModal: React.FC<PreScanCheckinModalProps> = ({
     }
   };
 
-  const handleConfirm = () => {
+  const handleConfirm = (method: 'camera' | 'upload' = 'camera') => {
     const parsedWeight = parseFloat(weightStr);
     const validWeight = !isNaN(parsedWeight) && parsedWeight > 20 && parsedWeight < 300 ? parsedWeight : initialWeight;
-    onConfirm({
-      weight: validWeight,
-      weightUnit,
-      rpeRating,
-      jointAches: selectedJoints.filter((j) => j !== 'None'),
-    });
+    onConfirm(
+      {
+        weight: validWeight,
+        weightUnit,
+        rpeRating,
+        jointAches: selectedJoints.filter((j) => j !== 'None'),
+      },
+      method
+    );
   };
 
   return (
@@ -242,17 +247,48 @@ export const PreScanCheckinModal: React.FC<PreScanCheckinModalProps> = ({
               </View>
             </View>
 
-            {/* Confirm CTA */}
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={handleConfirm}
-              className="bg-[#8B0000] py-4 rounded-2xl items-center justify-center flex-row shadow-sm mb-2"
-            >
-              <Text className="text-white font-black text-sm uppercase tracking-wider mr-2">
-                Confirm & Launch Camera Scan
-              </Text>
-              <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
-            </TouchableOpacity>
+            {/* Confirm Actions */}
+            {allowUpload ? (
+              <View className="mb-2 pt-1">
+                <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider text-center mb-2.5">
+                  Choose Scan Method
+                </Text>
+                <View className="flex-row gap-2.5">
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={() => handleConfirm('camera')}
+                    className="flex-1 bg-[#11172E] py-4 px-3 rounded-2xl flex-row items-center justify-center border border-slate-700 active:bg-slate-800"
+                  >
+                    <Ionicons name="camera" size={17} color="#FFFFFF" style={{ marginRight: 6 }} />
+                    <Text className="text-white font-extrabold text-xs uppercase tracking-wider">
+                      Live Camera
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    activeOpacity={0.85}
+                    onPress={() => handleConfirm('upload')}
+                    className="flex-1 bg-rose-50 py-4 px-3 rounded-2xl flex-row items-center justify-center border border-rose-200 active:bg-rose-100"
+                  >
+                    <Ionicons name="cloud-upload-outline" size={17} color="#8B0000" style={{ marginRight: 6 }} />
+                    <Text className="text-[#8B0000] font-extrabold text-xs uppercase tracking-wider">
+                      Upload Photo
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : (
+              <TouchableOpacity
+                activeOpacity={0.85}
+                onPress={() => handleConfirm('camera')}
+                className="bg-[#8B0000] py-4 rounded-2xl items-center justify-center flex-row shadow-sm mb-2"
+              >
+                <Text className="text-white font-black text-sm uppercase tracking-wider mr-2">
+                  Confirm & Launch Camera Scan
+                </Text>
+                <Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+              </TouchableOpacity>
+            )}
           </ScrollView>
         </View>
       </KeyboardAvoidingView>

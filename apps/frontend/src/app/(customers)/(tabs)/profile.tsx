@@ -190,7 +190,9 @@ export default function ProfileScreen() {
     }
   };
 
-  const handleConfirmPreScan = async (checkinData: PreScanCheckinData) => {
+  const [calibratedCheckinData, setCalibratedCheckinData] = useState<PreScanCheckinData | null>(null);
+
+  const handleConfirmPreScan = async (checkinData: PreScanCheckinData, method: 'camera' | 'upload' = 'camera') => {
     setCheckinModalOpen(false);
     try {
       await api.put('/auth/profile', {
@@ -200,31 +202,20 @@ export default function ProfileScreen() {
       });
     } catch {}
 
-    Alert.alert(
-      '28-Day Rescan Method',
-      'Choose how you want to record your biometric rescan:',
-      [
-        {
-          text: 'Upload Pictures',
-          onPress: () => setUploadModalVisible(true),
+    if (method === 'upload') {
+      setCalibratedCheckinData(checkinData);
+      setUploadModalVisible(true);
+    } else {
+      router.push({
+        pathname: '/(customers)/scan/camera',
+        params: {
+          is28DayRescan: 'true',
+          calibratedWeight: String(checkinData.weight),
+          weightUnit: checkinData.weightUnit,
+          rpeRating: checkinData.rpeRating,
         },
-        {
-          text: 'Live Camera Scan',
-          onPress: () => {
-            router.push({
-              pathname: '/(customers)/scan/camera',
-              params: {
-                is28DayRescan: 'true',
-                calibratedWeight: String(checkinData.weight),
-                weightUnit: checkinData.weightUnit,
-                rpeRating: checkinData.rpeRating,
-              },
-            });
-          },
-        },
-        { text: 'Cancel', style: 'cancel' },
-      ]
-    );
+      });
+    }
   };
 
   const openLegalModal = (tab: LegalTab) => {
@@ -876,38 +867,6 @@ export default function ProfileScreen() {
             </View>
           </TouchableOpacity>
 
-          {/* Action Row: Two Spacious, Equal-Width Primary Triggers */}
-          <View className="flex-row items-center gap-2.5 mb-3">
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => router.push('/(customers)/scan/camera')}
-              className="flex-1 bg-[#11172E] py-3.5 px-3 rounded-2xl flex-row items-center justify-center border border-slate-700 active:bg-slate-800"
-            >
-              <Ionicons name="camera" size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
-              <Text className="text-white font-extrabold text-xs uppercase tracking-wider">
-                Live Camera
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => setUploadModalVisible(true)}
-              disabled={isScanningPhoto}
-              className="flex-1 bg-white py-3.5 px-3 rounded-2xl flex-row items-center justify-center border border-rose-200 active:bg-rose-50"
-            >
-              {isScanningPhoto ? (
-                <ActivityIndicator size="small" color="#8B0000" />
-              ) : (
-                <>
-                  <Ionicons name="cloud-upload-outline" size={15} color="#8B0000" style={{ marginRight: 6 }} />
-                  <Text className="text-[#8B0000] font-extrabold text-xs uppercase tracking-wider">
-                    Upload Photo
-                  </Text>
-                </>
-              )}
-            </TouchableOpacity>
-          </View>
-
           {/* Active Photo Analysis Progress Banner */}
           {isScanningPhoto && (
             <View className="mb-3 p-3.5 rounded-2xl bg-slate-900 flex-row items-center border border-slate-700">
@@ -924,7 +883,20 @@ export default function ProfileScreen() {
           )}
 
           {/* Routine Calibration & Overload Progression Stack */}
-          <View className="gap-2">
+          <View className="gap-2.5">
+            {/* Primary Action: Pre-Scan Calibration Check-In (contains Camera & Upload Photo options) */}
+            <TouchableOpacity
+              activeOpacity={0.85}
+              onPress={() => setCheckinModalOpen(true)}
+              className="w-full py-3.5 px-4 rounded-2xl bg-[#8B0000] flex-row items-center justify-center shadow-xs active:bg-[#700000]"
+            >
+              <Ionicons name="sparkles" size={16} color="#FFFFFF" style={{ marginRight: 8 }} />
+              <Text className="text-white font-extrabold text-xs uppercase tracking-wider">
+                {latestScan ? '28-Day Progression Overload Check-In' : 'Start Pre-Scan Biometric Calibration'}
+              </Text>
+            </TouchableOpacity>
+
+            {/* Secondary Action: Recalibrate AI Routine */}
             <TouchableOpacity
               activeOpacity={0.85}
               onPress={handleRecalibratePlan}
@@ -941,17 +913,6 @@ export default function ProfileScreen() {
                   </Text>
                 </>
               )}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              activeOpacity={0.85}
-              onPress={() => setCheckinModalOpen(true)}
-              className="w-full py-3 px-4 rounded-xl bg-[#8B0000] flex-row items-center justify-center shadow-xs active:bg-[#700000]"
-            >
-              <Ionicons name="sparkles" size={15} color="#FFFFFF" style={{ marginRight: 6 }} />
-              <Text className="text-white font-extrabold text-xs uppercase tracking-wider">
-                28-Day Progression Overload Check-In
-              </Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -1233,6 +1194,7 @@ export default function ProfileScreen() {
         visible={checkinModalOpen}
         initialWeight={resolvedCurrentWeight}
         initialUnit={(profile?.weightUnit as any) || 'kg'}
+        allowUpload={true}
         onClose={() => setCheckinModalOpen(false)}
         onConfirm={handleConfirmPreScan}
       />
@@ -1278,7 +1240,7 @@ export default function ProfileScreen() {
                 activeOpacity={0.85}
                 onPress={() => {
                   setUploadModalVisible(false);
-                  handlePickPhotos(true);
+                  handlePickPhotos(true, calibratedCheckinData?.weight, calibratedCheckinData?.weightUnit);
                 }}
                 className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 active:bg-slate-100"
               >
@@ -1305,7 +1267,7 @@ export default function ProfileScreen() {
                 activeOpacity={0.85}
                 onPress={() => {
                   setUploadModalVisible(false);
-                  handlePickPhotos(false);
+                  handlePickPhotos(false, calibratedCheckinData?.weight, calibratedCheckinData?.weightUnit);
                 }}
                 className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 active:bg-slate-100"
               >
