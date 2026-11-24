@@ -29,7 +29,7 @@ import {
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
-type ResultsTab = 'joints' | 'proportions' | 'prehab';
+type ResultsTab = 'joints' | 'proportions' | 'history';
 
 export default function BodyScanResultsScreen() {
   const router = useRouter();
@@ -44,6 +44,8 @@ export default function BodyScanResultsScreen() {
 
   const [scan, setScan] = useState<ScanResult | null>(null);
   const [previousScan, setPreviousScan] = useState<ScanResult | null>(null);
+  const [allScans, setAllScans] = useState<ScanResult[]>([]);
+  const [comparisonTargetId, setComparisonTargetId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<ResultsTab>('joints');
   const [recalibrationModalOpen, setRecalibrationModalOpen] = useState(false);
@@ -57,6 +59,7 @@ export default function BodyScanResultsScreen() {
     try {
       setLoading(true);
       const history = await getScanHistory();
+      setAllScans(history);
       if (history.length === 0) {
         setScan(null);
         return;
@@ -68,8 +71,15 @@ export default function BodyScanResultsScreen() {
       setScan(current);
 
       const currentIndex = history.findIndex((s) => s.id === current.id);
+      let targetScan: ScanResult | null = null;
       if (currentIndex >= 0 && currentIndex + 1 < history.length) {
-        setPreviousScan(history[currentIndex + 1]);
+        targetScan = history[currentIndex + 1];
+      } else if (history.length > 1) {
+        targetScan = history.find((s) => s.id !== current.id) || null;
+      }
+      setPreviousScan(targetScan);
+      if (targetScan) {
+        setComparisonTargetId(targetScan.id);
       }
     } catch (err) {
       console.error('[ResultsScreen] Error loading scans:', err);
@@ -78,27 +88,61 @@ export default function BodyScanResultsScreen() {
     }
   };
 
-  const handleDeleteCurrentScan = () => {
-    if (!scan) return;
+  const handleSelectCompareTarget = (targetId: string) => {
+    setComparisonTargetId(targetId);
+    const target = allScans.find((s) => s.id === targetId) || null;
+    setPreviousScan(target);
+  };
+
+  const handleSwitchActiveScan = (targetScan: ScanResult) => {
+    setScan(targetScan);
+    const idx = allScans.findIndex((s) => s.id === targetScan.id);
+    let target: ScanResult | null = null;
+    if (idx >= 0 && idx + 1 < allScans.length) {
+      target = allScans[idx + 1];
+    } else if (allScans.length > 1) {
+      target = allScans.find((s) => s.id !== targetScan.id) || null;
+    }
+    setPreviousScan(target);
+    if (target) setComparisonTargetId(target.id);
+  };
+
+  const handleDeleteScanRecord = (targetScanId: string) => {
     Alert.alert(
       'Delete Scan',
-      'Are you sure you want to remove this scan record from your local history?',
+      'Are you sure you want to remove this scan record from your history?',
       [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Delete',
           style: 'destructive',
           onPress: async () => {
-            await deleteScan(scan.id);
-            if (router.canGoBack()) {
-              router.back();
-            } else {
-              router.replace('/(customers)/(tabs)/profile');
+            await deleteScan(targetScanId);
+            const updated = allScans.filter((s) => s.id !== targetScanId);
+            setAllScans(updated);
+            if (targetScanId === scan?.id) {
+              if (updated.length > 0) {
+                setScan(updated[0]);
+                const nextPrev = updated[1] || null;
+                setPreviousScan(nextPrev);
+                setComparisonTargetId(nextPrev?.id || null);
+              } else {
+                setScan(null);
+              }
+            } else if (targetScanId === comparisonTargetId) {
+              const other = updated.find((s) => s.id !== scan?.id) || null;
+              setPreviousScan(other);
+              setComparisonTargetId(other?.id || null);
             }
           },
         },
       ]
     );
+  };
+
+  const handleDeleteCurrentScan = () => {
+    if (!scan) return;
+    handleDeleteScanRecord(scan.id);
   };
 
   if (loading) {
@@ -149,9 +193,37 @@ export default function BodyScanResultsScreen() {
     );
   }
 
-  const comparison = previousScan ? compareScans(previousScan, scan) : null;
+  // Order older and newer correctly for intuitive delta calculation
+  const effectiveOlder = previousScan && scan
+    ? new Date(previousScan.scannedAt).getTime() <= new Date(scan.scannedAt).getTime()
+      ? previousScan
+      : scan
+    : null;
+  const effectiveNewer = previousScan && scan
+    ? effectiveOlder === previousScan
+      ? scan
+      : previousScan
+    : null;
+
+  const comparison = effectiveOlder && effectiveNewer ? compareScans(effectiveOlder, effectiveNewer) : null;
   const evaluation: ProgressionEvaluation | null =
-    previousScan && scan ? evaluateProgression(previousScan, scan) : null;
+    effectiveOlder && effectiveNewer ? evaluateProgression(effectiveOlder, effectiveNewer) : null;
+
+  const scoreDelta = (effectiveNewer?.posture.score ?? 0) - (effectiveOlder?.posture.score ?? 0);
+  const leanMassDelta =
+    Number(((effectiveNewer?.muscle_metrics?.estimated_lean_mass_kg ?? 0) - (effectiveOlder?.muscle_metrics?.estimated_lean_mass_kg ?? 0)).toFixed(1));
+  const bodyFatPctDelta =
+    Number(((effectiveNewer?.muscle_metrics?.estimated_body_fat_pct ?? 0) - (effectiveOlder?.muscle_metrics?.estimated_body_fat_pct ?? 0)).toFixed(1));
+  const vTaperDelta =
+    Number(((effectiveNewer?.muscle_metrics?.v_taper_ratio ?? 0) - (effectiveOlder?.muscle_metrics?.v_taper_ratio ?? 0)).toFixed(2));
+  const armSymDelta =
+    Number(((effectiveNewer?.muscle_metrics?.arm_symmetry_score ?? 0) - (effectiveOlder?.muscle_metrics?.arm_symmetry_score ?? 0)).toFixed(1));
+  const legSymDelta =
+    Number(((effectiveNewer?.muscle_metrics?.leg_symmetry_score ?? 0) - (effectiveOlder?.muscle_metrics?.leg_symmetry_score ?? 0)).toFixed(1));
+  const shoulderTiltDelta =
+    Number(((effectiveNewer?.posture?.shoulder_tilt_degrees ?? 0) - (effectiveOlder?.posture?.shoulder_tilt_degrees ?? 0)).toFixed(1));
+  const pelvisTiltDelta =
+    Number(((effectiveNewer?.posture?.pelvis_tilt_degrees ?? 0) - (effectiveOlder?.posture?.pelvis_tilt_degrees ?? 0)).toFixed(1));
 
   const handleSelectDecision = async (
     decision: 'apply_overload' | 'deload' | 'swap_variations' | 'repeat_phase'
@@ -393,18 +465,18 @@ export default function BodyScanResultsScreen() {
 
           <TouchableOpacity
             activeOpacity={0.85}
-            onPress={() => setActiveTab('prehab')}
+            onPress={() => setActiveTab('history')}
             className={`flex-1 py-2 rounded-xl items-center justify-center ${
-              activeTab === 'prehab' ? 'bg-white shadow-xs' : 'bg-transparent'
+              activeTab === 'history' ? 'bg-white shadow-xs' : 'bg-transparent'
             }`}
           >
             <Text
               numberOfLines={1}
               className={`text-[11px] font-black uppercase tracking-wider ${
-                activeTab === 'prehab' ? 'text-slate-900' : 'text-slate-500'
+                activeTab === 'history' ? 'text-slate-900' : 'text-slate-500'
               }`}
             >
-              Fixes ({prescriptions.length})
+              Scan History ({allScans.length})
             </Text>
           </TouchableOpacity>
         </View>
@@ -726,75 +798,443 @@ export default function BodyScanResultsScreen() {
           </View>
         )}
 
-        {/* ─── TAB 3: TARGETED WARM-UP & PREHAB FIXES ─── */}
-        {activeTab === 'prehab' && (
+        {/* ─── TAB 3: SCAN HISTORY & USER IMPROVEMENTS COMPARISON ─── */}
+        {activeTab === 'history' && (
           <View className="gap-3 mb-6">
-            <View className="bg-amber-50 rounded-2xl p-3.5 border border-amber-200/80 mb-1 flex-row items-center">
-              <Ionicons name="shield-checkmark-outline" size={20} color="#8B0000" style={{ marginRight: 10 }} />
-              <View className="flex-1">
-                <Text className="text-amber-900 text-xs font-black uppercase tracking-wider mb-0.5">
-                  Warm-Up & Posture Fixes
-                </Text>
-                <Text className="text-slate-600 text-xs leading-4">
-                  Do these quick 2-minute drills before lifting to warm up stabilizing muscles and protect your joints.
-                </Text>
-              </View>
-            </View>
-
-            {prescriptions.map((rx, idx) => (
-              <View
-                key={idx}
-                className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm"
-              >
-                <View className="flex-row items-start justify-between mb-2">
-                  <View className="flex-1 pr-2">
-                    <View className="flex-row items-center flex-wrap gap-1.5 mb-1.5">
-                      <View className="bg-rose-50 px-2 py-0.5 rounded-md border border-rose-100">
-                        <Text className="text-[#8B0000] text-[9px] font-black uppercase tracking-wider">
-                          Warm-Up Drill
-                        </Text>
-                      </View>
-                      {rx.target && (
-                        <Text className="text-slate-500 text-[10px] font-semibold flex-shrink" numberOfLines={1}>
-                          • {rx.target}
-                        </Text>
-                      )}
-                    </View>
-                    <Text className="text-slate-900 font-black text-sm tracking-tight" numberOfLines={2}>
-                      {rx.exercise}
-                    </Text>
+            {/* History & Comparison Header */}
+            <View className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
+              <View className="flex-row items-center justify-between mb-2">
+                <View className="flex-row items-center flex-1">
+                  <View className="w-8 h-8 rounded-lg bg-rose-50 items-center justify-center border border-rose-100 mr-2.5">
+                    <Ionicons name="trending-up-outline" size={17} color="#8B0000" />
                   </View>
-
-                  <View className="bg-slate-100 px-2 py-1 rounded-xl border border-slate-200 shrink-0 self-start">
-                    <Text className="text-slate-900 text-xs font-black font-mono">
-                      {rx.duration || (rx.reps ? `${rx.sets} × ${rx.reps}` : `${rx.sets} sets`)}
+                  <View className="flex-1">
+                    <Text className="text-slate-900 text-sm font-black tracking-tight">
+                      Scan History & Progress
+                    </Text>
+                    <Text className="text-slate-500 text-[11px]">
+                      {allScans.length > 1 && comparison
+                        ? `Comparing 2 scans (${comparison.daysApart} days apart)`
+                        : '1 scan recorded (baseline)'}
                     </Text>
                   </View>
                 </View>
-
-                {rx.coaching_cue && (
-                  <View className="bg-slate-50 rounded-xl p-2.5 mb-2.5 border border-slate-100">
-                    <View className="flex-row items-center mb-0.5">
-                      <Ionicons name="bulb-outline" size={13} color="#D97706" style={{ marginRight: 4 }} />
-                      <Text className="text-slate-700 text-[10px] font-black uppercase tracking-wider">
-                        How to do it:
-                      </Text>
-                    </View>
-                    <Text className="text-slate-600 text-xs leading-4 font-medium mt-0.5">
-                      {rx.coaching_cue}
-                    </Text>
-                  </View>
-                )}
-
-                <View className="pt-2 border-t border-slate-50 flex-row items-center">
-                  <Ionicons name="shield-outline" size={13} color="#059669" style={{ marginRight: 5 }} />
-                  <Text className="text-slate-600 text-xs leading-4 font-medium flex-1">
-                    <Text className="font-bold text-slate-700">Why it helps: </Text>
-                    {rx.reason}
+                <View className="bg-slate-100 px-2.5 py-1 rounded-full border border-slate-200">
+                  <Text className="text-slate-700 font-extrabold text-[10px] uppercase tracking-wider">
+                    {allScans.length} {allScans.length === 1 ? 'Scan' : 'Scans'}
                   </Text>
                 </View>
               </View>
-            ))}
+
+              <Text className="text-slate-600 text-xs leading-4">
+                Track your real structural and biometric improvements across multiple scans. Compare postural balance, symmetry, and muscle accretion over time.
+              </Text>
+            </View>
+
+            {/* ─── SIDE-BY-SIDE METRICS COMPARISON (IF 2+ SCANS) ─── */}
+            {allScans.length > 1 && effectiveOlder && effectiveNewer ? (
+              <View className="gap-2.5">
+                {/* Comparison Target Selector */}
+                <View className="bg-slate-50 rounded-2xl p-3 border border-slate-200/80">
+                  <Text className="text-slate-500 text-[10px] font-black uppercase tracking-wider mb-2">
+                    Select Baseline to Compare Against Current Scan:
+                  </Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false} className="flex-row">
+                    {allScans
+                      .filter((s) => s.id !== scan.id)
+                      .map((item) => {
+                        const isSelected = item.id === previousScan?.id;
+                        const dStr = new Date(item.scannedAt).toLocaleDateString(undefined, {
+                          month: 'short',
+                          day: 'numeric',
+                        });
+                        return (
+                          <TouchableOpacity
+                            key={item.id}
+                            onPress={() => handleSelectCompareTarget(item.id)}
+                            activeOpacity={0.8}
+                            className={`mr-2 px-3 py-1.5 rounded-xl border flex-row items-center ${
+                              isSelected
+                                ? 'bg-[#8B0000] border-[#8B0000]'
+                                : 'bg-white border-slate-200'
+                            }`}
+                          >
+                            <Ionicons
+                              name={isSelected ? 'checkmark-circle' : 'time-outline'}
+                              size={13}
+                              color={isSelected ? '#FFFFFF' : '#64748B'}
+                              style={{ marginRight: 4 }}
+                            />
+                            <Text
+                              className={`text-xs font-bold ${
+                                isSelected ? 'text-white font-black' : 'text-slate-700'
+                              }`}
+                            >
+                              {dStr} · {item.posture.score} pts
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                  </ScrollView>
+                </View>
+
+                {/* 1. Posture Score Improvement */}
+                <View className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
+                  <View className="flex-row items-center justify-between mb-2">
+                    <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider">
+                      Posture Health Score
+                    </Text>
+                    <View
+                      className={`px-2 py-0.5 rounded-full border ${
+                        scoreDelta > 0
+                          ? 'bg-emerald-50 border-emerald-200'
+                          : scoreDelta === 0
+                          ? 'bg-slate-50 border-slate-200'
+                          : 'bg-amber-50 border-amber-200'
+                      }`}
+                    >
+                      <Text
+                        className={`text-[10px] font-black uppercase ${
+                          scoreDelta > 0
+                            ? 'text-emerald-800'
+                            : scoreDelta === 0
+                            ? 'text-slate-700'
+                            : 'text-amber-800'
+                        }`}
+                      >
+                        {scoreDelta > 0 ? `▲ +${scoreDelta} pts Improved` : scoreDelta === 0 ? '= Stable' : `▼ ${scoreDelta} pts`}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View className="flex-row items-center justify-between mt-1">
+                    <View>
+                      <Text className="text-slate-400 text-[10px]">Earlier Scan</Text>
+                      <Text className="text-slate-600 font-bold text-lg font-mono">
+                        {effectiveOlder.posture.score}
+                        <Text className="text-xs text-slate-400">/100</Text>
+                      </Text>
+                    </View>
+                    <Ionicons name="arrow-forward" size={16} color="#94A3B8" />
+                    <View className="items-end">
+                      <Text className="text-slate-400 text-[10px]">Current Scan</Text>
+                      <Text className="text-slate-900 font-black text-xl font-mono">
+                        {effectiveNewer.posture.score}
+                        <Text className="text-xs text-slate-400">/100</Text>
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+
+                {/* 2. Body Composition (Lean Mass & Body Fat) */}
+                <View className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
+                  <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider mb-3">
+                    Body Composition Progression
+                  </Text>
+
+                  <View className="flex-row items-center justify-between mb-3 pb-3 border-b border-slate-50">
+                    <View className="flex-1 pr-2">
+                      <Text className="text-slate-700 text-xs font-bold">Estimated Lean Mass</Text>
+                      <Text className="text-slate-400 text-[10px]">Skeletal muscle density</Text>
+                    </View>
+                    <View className="items-end">
+                      <Text className="text-slate-900 font-black text-sm font-mono">
+                        {effectiveOlder.muscle_metrics.estimated_lean_mass_kg} kg → {effectiveNewer.muscle_metrics.estimated_lean_mass_kg} kg
+                      </Text>
+                      <Text
+                        className={`text-[10px] font-black ${
+                          leanMassDelta > 0 ? 'text-emerald-700' : leanMassDelta === 0 ? 'text-slate-500' : 'text-rose-700'
+                        }`}
+                      >
+                        {leanMassDelta >= 0 ? `+${leanMassDelta}` : leanMassDelta} kg {leanMassDelta > 0 ? '(Hypertrophy Gain)' : ''}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View className="flex-row items-center justify-between">
+                    <View className="flex-1 pr-2">
+                      <Text className="text-slate-700 text-xs font-bold">Estimated Body Fat</Text>
+                      <Text className="text-slate-400 text-[10px]">Subcutaneous lipid ratio</Text>
+                    </View>
+                    <View className="items-end">
+                      <Text className="text-slate-900 font-black text-sm font-mono">
+                        {effectiveOlder.muscle_metrics.estimated_body_fat_pct}% → {effectiveNewer.muscle_metrics.estimated_body_fat_pct}%
+                      </Text>
+                      <Text
+                        className={`text-[10px] font-black ${
+                          bodyFatPctDelta < 0 ? 'text-emerald-700' : bodyFatPctDelta === 0 ? 'text-slate-500' : 'text-amber-700'
+                        }`}
+                      >
+                        {bodyFatPctDelta >= 0 ? `+${bodyFatPctDelta}` : bodyFatPctDelta}% {bodyFatPctDelta < 0 ? '(Leaning Out)' : ''}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+
+                {/* 3. V-Taper & Bilateral Symmetry */}
+                <View className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
+                  <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider mb-3">
+                    Proportions & Symmetry Delta
+                  </Text>
+
+                  <View className="flex-row items-center justify-between mb-3 pb-3 border-b border-slate-50">
+                    <View className="flex-1 pr-2">
+                      <Text className="text-slate-700 text-xs font-bold">V-Taper Ratio</Text>
+                      <Text className="text-slate-400 text-[10px]">Shoulder-to-waist taper</Text>
+                    </View>
+                    <View className="items-end">
+                      <Text className="text-slate-900 font-black text-sm font-mono">
+                        {effectiveOlder.muscle_metrics.v_taper_ratio} → {effectiveNewer.muscle_metrics.v_taper_ratio}
+                      </Text>
+                      <Text
+                        className={`text-[10px] font-black ${
+                          vTaperDelta > 0 ? 'text-emerald-700' : vTaperDelta === 0 ? 'text-slate-500' : 'text-slate-600'
+                        }`}
+                      >
+                        {vTaperDelta >= 0 ? `+${vTaperDelta}` : vTaperDelta} {vTaperDelta > 0 ? '(Wider Upper Frame)' : ''}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View className="flex-row items-center justify-between mb-3 pb-3 border-b border-slate-50">
+                    <View className="flex-1 pr-2">
+                      <Text className="text-slate-700 text-xs font-bold">Arm Symmetry</Text>
+                      <Text className="text-slate-400 text-[10px]">Bilateral bicep/tricep balance</Text>
+                    </View>
+                    <View className="items-end">
+                      <Text className="text-slate-900 font-black text-sm font-mono">
+                        {effectiveOlder.muscle_metrics.arm_symmetry_score}% → {effectiveNewer.muscle_metrics.arm_symmetry_score}%
+                      </Text>
+                      <Text
+                        className={`text-[10px] font-black ${
+                          armSymDelta > 0 ? 'text-emerald-700' : armSymDelta === 0 ? 'text-slate-500' : 'text-amber-700'
+                        }`}
+                      >
+                        {armSymDelta >= 0 ? `+${armSymDelta}` : armSymDelta}% {armSymDelta > 0 ? '(More Balanced)' : ''}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View className="flex-row items-center justify-between">
+                    <View className="flex-1 pr-2">
+                      <Text className="text-slate-700 text-xs font-bold">Leg Symmetry</Text>
+                      <Text className="text-slate-400 text-[10px]">Bilateral quad/calf balance</Text>
+                    </View>
+                    <View className="items-end">
+                      <Text className="text-slate-900 font-black text-sm font-mono">
+                        {effectiveOlder.muscle_metrics.leg_symmetry_score}% → {effectiveNewer.muscle_metrics.leg_symmetry_score}%
+                      </Text>
+                      <Text
+                        className={`text-[10px] font-black ${
+                          legSymDelta > 0 ? 'text-emerald-700' : legSymDelta === 0 ? 'text-slate-500' : 'text-amber-700'
+                        }`}
+                      >
+                        {legSymDelta >= 0 ? `+${legSymDelta}` : legSymDelta}% {legSymDelta > 0 ? '(More Balanced)' : ''}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+
+                {/* 4. Skeletal Horizon Tilt Adjustments */}
+                <View className="bg-white rounded-2xl p-4 border border-slate-100 shadow-sm">
+                  <Text className="text-slate-400 text-[10px] font-black uppercase tracking-wider mb-3">
+                    Joint Alignment Progression
+                  </Text>
+
+                  <View className="flex-row items-center justify-between mb-3 pb-3 border-b border-slate-50">
+                    <View className="flex-1 pr-2">
+                      <Text className="text-slate-700 text-xs font-bold">Shoulder Tilt Angle</Text>
+                      <Text className="text-slate-400 text-[10px]">
+                        {effectiveOlder.posture.shoulder_status} → {effectiveNewer.posture.shoulder_status}
+                      </Text>
+                    </View>
+                    <View className="items-end">
+                      <Text className="text-slate-900 font-black text-sm font-mono">
+                        {effectiveOlder.posture.shoulder_tilt_degrees.toFixed(1)}° → {effectiveNewer.posture.shoulder_tilt_degrees.toFixed(1)}°
+                      </Text>
+                      <Text
+                        className={`text-[10px] font-black ${
+                          shoulderTiltDelta <= 0 ? 'text-emerald-700' : 'text-amber-700'
+                        }`}
+                      >
+                        {shoulderTiltDelta <= 0 ? `${Math.abs(shoulderTiltDelta).toFixed(1)}° Tilt Reduced` : `+${shoulderTiltDelta.toFixed(1)}° Tilt`}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <View className="flex-row items-center justify-between">
+                    <View className="flex-1 pr-2">
+                      <Text className="text-slate-700 text-xs font-bold">Pelvic Tilt Angle</Text>
+                      <Text className="text-slate-400 text-[10px]">
+                        {effectiveOlder.posture.pelvis_status} → {effectiveNewer.posture.pelvis_status}
+                      </Text>
+                    </View>
+                    <View className="items-end">
+                      <Text className="text-slate-900 font-black text-sm font-mono">
+                        {effectiveOlder.posture.pelvis_tilt_degrees.toFixed(1)}° → {effectiveNewer.posture.pelvis_tilt_degrees.toFixed(1)}°
+                      </Text>
+                      <Text
+                        className={`text-[10px] font-black ${
+                          pelvisTiltDelta <= 0 ? 'text-emerald-700' : 'text-amber-700'
+                        }`}
+                      >
+                        {pelvisTiltDelta <= 0 ? `${Math.abs(pelvisTiltDelta).toFixed(1)}° Tilt Reduced` : `+${pelvisTiltDelta.toFixed(1)}° Tilt`}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+              </View>
+            ) : (
+              <View className="bg-white rounded-2xl p-5 border border-slate-100 shadow-sm items-center text-center">
+                <View className="w-12 h-12 rounded-full bg-slate-50 items-center justify-center border border-slate-200 mb-3">
+                  <Ionicons name="sparkles-outline" size={22} color="#8B0000" />
+                </View>
+                <Text className="text-slate-900 font-black text-sm text-center mb-1">
+                  Baseline Scan Calibrated
+                </Text>
+                <Text className="text-slate-500 text-xs text-center leading-4 max-w-[280px]">
+                  This is your initial baseline scan. Perform your next scan in 14–28 days to unlock full side-by-side progression deltas, muscle hypertrophy tracking, and postural alignment improvements.
+                </Text>
+              </View>
+            )}
+
+            {/* ─── CHRONOLOGICAL SCAN LOG LIST ─── */}
+            <View className="mt-2">
+              <Text className="text-slate-900 text-xs font-black uppercase tracking-wider mb-2.5 px-1">
+                Scan Records Timeline ({allScans.length})
+              </Text>
+
+              {allScans.map((item, index) => {
+                const isViewing = item.id === scan.id;
+                const isComparing = item.id === previousScan?.id;
+                const dateLabel = new Date(item.scannedAt).toLocaleDateString(undefined, {
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric',
+                });
+                const timeLabel = new Date(item.scannedAt).toLocaleTimeString(undefined, {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                });
+
+                return (
+                  <View
+                    key={item.id}
+                    className={`bg-white rounded-2xl p-4 mb-2.5 border shadow-xs ${
+                      isViewing ? 'border-[#8B0000]/60 bg-rose-50/20' : 'border-slate-100'
+                    }`}
+                  >
+                    <View className="flex-row items-center justify-between mb-2">
+                      <View className="flex-row items-center flex-1 pr-2">
+                        <View className="w-8 h-8 rounded-lg bg-slate-50 items-center justify-center border border-slate-200 mr-2.5">
+                          <Ionicons name="calendar-outline" size={15} color="#8B0000" />
+                        </View>
+                        <View>
+                          <Text className="text-slate-900 text-xs font-black">
+                            {dateLabel}
+                          </Text>
+                          <Text className="text-slate-400 text-[10px] font-mono">
+                            {timeLabel} · Scan #{allScans.length - index}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View className="flex-row items-center gap-1.5">
+                        <View
+                          className={`px-2 py-0.5 rounded-full border ${
+                            item.posture.score >= 80
+                              ? 'bg-emerald-50 border-emerald-200'
+                              : item.posture.score >= 70
+                              ? 'bg-amber-50 border-amber-200'
+                              : 'bg-rose-50 border-rose-200'
+                          }`}
+                        >
+                          <Text
+                            className={`text-[10px] font-black ${
+                              item.posture.score >= 80
+                                ? 'text-emerald-800'
+                                : item.posture.score >= 70
+                                ? 'text-amber-800'
+                                : 'text-rose-800'
+                            }`}
+                          >
+                            {item.posture.score} pts
+                          </Text>
+                        </View>
+
+                        <TouchableOpacity
+                          onPress={() => handleDeleteScanRecord(item.id)}
+                          activeOpacity={0.7}
+                          className="w-7 h-7 rounded-lg bg-slate-50 border border-slate-200 items-center justify-center ml-1"
+                        >
+                          <Ionicons name="trash-outline" size={13} color="#EF4444" />
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+
+                    {/* Somatotype & Metrics Snippet */}
+                    <View className="flex-row items-center flex-wrap gap-1 mb-3">
+                      <View className="bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                        <Text className="text-slate-700 text-[10px] font-bold">
+                          {item.muscle_metrics.somatotype || 'Mesomorph'}
+                        </Text>
+                      </View>
+                      <View className="bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                        <Text className="text-slate-700 text-[10px] font-mono">
+                          Lean: {item.muscle_metrics.estimated_lean_mass_kg} kg
+                        </Text>
+                      </View>
+                      <View className="bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200">
+                        <Text className="text-slate-700 text-[10px] font-mono">
+                          Fat: {item.muscle_metrics.estimated_body_fat_pct}%
+                        </Text>
+                      </View>
+                    </View>
+
+                    {/* Action Buttons */}
+                    <View className="flex-row items-center gap-2 pt-2 border-t border-slate-50">
+                      {isViewing ? (
+                        <View className="flex-1 py-2 bg-[#8B0000] rounded-xl items-center justify-center">
+                          <Text className="text-white text-[10px] font-black uppercase tracking-wider">
+                            Viewing Now
+                          </Text>
+                        </View>
+                      ) : (
+                        <TouchableOpacity
+                          onPress={() => handleSwitchActiveScan(item)}
+                          activeOpacity={0.8}
+                          className="flex-1 py-2 bg-slate-100 rounded-xl items-center justify-center border border-slate-200"
+                        >
+                          <Text className="text-slate-800 text-[10px] font-bold uppercase tracking-wider">
+                            Inspect Scan
+                          </Text>
+                        </TouchableOpacity>
+                      )}
+
+                      {allScans.length > 1 && !isViewing && (
+                        isComparing ? (
+                          <View className="flex-1 py-2 bg-emerald-50 rounded-xl items-center justify-center border border-emerald-200">
+                            <Text className="text-emerald-800 text-[10px] font-black uppercase tracking-wider">
+                              Comparing Baseline
+                            </Text>
+                          </View>
+                        ) : (
+                          <TouchableOpacity
+                            onPress={() => handleSelectCompareTarget(item.id)}
+                            activeOpacity={0.8}
+                            className="flex-1 py-2 bg-white rounded-xl items-center justify-center border border-slate-200"
+                          >
+                            <Text className="text-slate-700 text-[10px] font-bold uppercase tracking-wider">
+                              Compare
+                            </Text>
+                          </TouchableOpacity>
+                        )
+                      )}
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
           </View>
         )}
 
