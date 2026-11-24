@@ -313,7 +313,6 @@ export class GeneratePlanUseCase {
                 const safeCatalog = dbCatalog.filter((dbEx) => {
                   const cleanName = dbEx.name.trim().toLowerCase();
                   if (chosenNames.has(cleanName)) return false;
-                  if (!isExerciseCompatibleWithEquipment(dbEx.name, dbEx.equipment, userEquipments)) return false;
                   const contra = this.aiService.getExerciseContraindications(dbEx.name);
                   if (activeInjuriesList.some((inj: string) => contra.includes(inj))) return false;
                   return true;

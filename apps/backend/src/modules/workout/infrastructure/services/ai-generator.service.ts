@@ -470,7 +470,7 @@ export class AiGeneratorService {
     // Fetch dynamic database catalog (AI-trackable active exercises)
     const dbCatalog = await this.getDatabaseExercises();
 
-    // Industry Standard Pillar 1: Biomechanical Pre-Filtering
+    // Industry Standard Pillar 1: Biomechanical Joint Protection Pre-Filtering
     // Exclude any contraindicated exercises BEFORE Gemini sees the catalog.
     const activeInjuriesList = (customerProfile.injuries || [])
       .map((i: string) => {
@@ -502,49 +502,6 @@ export class AiGeneratorService {
       } else {
         this.logger.warn(`Severely constrained exercise pool (${filtered.length} left). Using available safe exercises.`);
         safeCatalog = filtered.length > 0 ? filtered : dbCatalog;
-      }
-    }
-
-    // Industry Standard Pillar 2: Equipment-Aware Pre-Filtering
-    // Filter out exercises that require gear the athlete does not own.
-    // Bodyweight exercises are always accessible to every athlete.
-    const rawEquip = customerProfile.equipment;
-    const userEquipments: string[] = (
-      Array.isArray(rawEquip)
-        ? rawEquip
-        : typeof rawEquip === 'string'
-          ? rawEquip.split(',')
-          : []
-    ).map((eq: string) => eq.toLowerCase().trim()).filter(Boolean);
-
-    const hasFullGym =
-      userEquipments.length === 0 ||
-      userEquipments.some((eq) => eq.includes('full gym') || eq.includes('commercial gym'));
-    const hasDumbbells = hasFullGym || userEquipments.some((eq) => eq.includes('dumbbell'));
-
-    if (userEquipments.length > 0 && !hasFullGym) {
-      const equipFiltered = safeCatalog.filter((ex) =>
-        isExerciseCompatibleWithEquipment(ex.name, ex.equipment, userEquipments),
-      );
-
-      if (equipFiltered.length >= 4) {
-        safeCatalog = equipFiltered;
-        this.logger.log(`Equipment Filtering Active: Filtered catalog to ${safeCatalog.length} exercises matching gear: [${userEquipments.join(', ')}]`);
-      } else if (equipFiltered.length > 0) {
-        this.logger.warn(`Severely constrained equipment catalog (${equipFiltered.length} left). Strictly keeping compatible exercises only.`);
-        safeCatalog = equipFiltered;
-      } else {
-        const bodyweightOnlySafe = safeCatalog.filter((ex) =>
-          isExerciseCompatibleWithEquipment(ex.name, ex.equipment, ['Bodyweight only']),
-        );
-        const bodyweightFallback =
-          bodyweightOnlySafe.length > 0
-            ? bodyweightOnlySafe
-            : dbCatalog.filter((ex) =>
-              isExerciseCompatibleWithEquipment(ex.name, ex.equipment, ['Bodyweight only']),
-            );
-        this.logger.warn(`Zero equipment matches after filtering; falling back strictly to ${bodyweightFallback.length} bodyweight exercises.`);
-        safeCatalog = bodyweightFallback;
       }
     }
 
@@ -663,15 +620,10 @@ ${formattedCatalog}
       2. LOWER BODY ROUTINES MUST ONLY CONTAIN LOWER BODY EXERCISES (Quads, Hamstrings, Glutes, Calves) and safe Core. NEVER substitute Upper Body movements into a Lower Body routine!
       3. If injuries limit an area (e.g. Shoulder injury on an Upper Body day), you MUST use ONLY the safe Upper Body exercises provided in the catalog above (${dynamicSafeUpper}) plus safe Core. Do NOT inject leg exercises on an Upper Body day!
 
-      CRITICAL EQUIPMENT SELECTION CONSTRAINT (MANDATORY):
-      The user's available equipment is: "${equipment}".
-      You MUST ONLY choose exercises that use the equipment the user owns.
-      - If the user does NOT have Barbells, NEVER include any Barbell exercises.
-      - If the user does NOT have Dumbbells${!hasDumbbells && !hasFullGym ? ' (THIS USER DOES NOT OWN DUMBBELLS)' : ''}, NEVER include any Dumbbell exercises (no Dumbbell Bicep Curls, Dumbbell Hammer Curls, Dumbbell Bulgarian Split Squats, Dumbbell Skull Crushers, Dumbbell Tricep Extensions, Dumbbell Bench Press, Dumbbell Forward Lunges, etc.).
-      - If the user does NOT have Kettlebells, NEVER include any Kettlebell exercises.
-      - If the user does NOT have Resistance Bands, NEVER include any Resistance Band exercises.
-      - If the user has Resistance Bands, actively prescribe resistance band exercises available in the catalog (Upper Body: ${dynamicBandUpper}; Lower Body: ${dynamicBandLower}).
-      - Bodyweight exercises are always accessible and acceptable.
+      CRITICAL EXERCISE SELECTION & DIVERSITY RULE (MANDATORY):
+      You have access to the full FitSense Database Catalog above (including Dumbbells, Barbells, Kettlebells, Resistance Bands, Bodyweight, and Pull-Up Bar).
+      You MUST prescribe a balanced, progressive strength training program that integrates free weight compound and isolation movements (Dumbbells, Barbells, Kettlebells) alongside bodyweight and band movements.
+      Do NOT limit routines to bodyweight exercises. Utilize the full database catalog to maximize athletic development and hypertrophy according to the user's Goal, Fitness Level, and Somatotype.
 
       ${injuries.toLowerCase().includes('knee') ? "CRITICAL INJURY RULE: The user has a Knee injury. You MUST strictly AVOID ALL Squats, Lunges, Deadlifts (including Romanian Deadlifts), and jumping cardio. Stick strictly to safe lower body (glute/hip/calf) exercises from the catalog above plus safe Upper Body and Core exercises." : ""}
       ${injuries.toLowerCase().includes('lower back') ? "CRITICAL INJURY RULE: The user has a Lower Back injury. You MUST strictly AVOID Deadlifts, Romanian Deadlifts, Barbell Back Squats, and Bent-Over Rows. Focus on supported movements from the catalog above and core stability." : ""}
@@ -684,19 +636,11 @@ ${formattedCatalog}
       ${injuries.toLowerCase().includes('wrist') ? "CRITICAL INJURY RULE: The user has a Wrist injury. You MUST strictly AVOID floor palm hyperextension movements like Bodyweight Push-Ups, Bodyweight Burpees, Bodyweight Mountain Climbers, Bodyweight Triceps Dips, and Bodyweight Pike Push-Ups." : ""}
       ${injuries.toLowerCase().includes('ankle') ? "CRITICAL INJURY RULE: The user has an Ankle injury. You MUST strictly AVOID high-impact jumping and running movements like Bodyweight Burpees, Bodyweight Jumping Jacks, Bodyweight High Knees, and Calf Raises." : ""}
 
-      TARGET AREA FOCUS RULE (MANDATORY):
-      The user's targeted focus areas are: "${targetAreas}".
-      If the user specified focus areas (such as "Chest", "Upper Body", "Arms", "Core"), you MUST ensure their routines actively feature core builder exercises targeting those specific muscle groups using safe exercises from the catalog above. For example, if "Chest" is a target, you MUST prescribe chest builders like "Dumbbell Bench Press" or "Bodyweight Push-Ups" on their upper body / push days.${safeChestExercises.length > 0 && (targetAreas.toLowerCase().includes('chest') || targetAreas.toLowerCase().includes('upper')) ? `\n      For Chest / Upper Body target, you MUST prescribe these verified joint-safe chest builders from the catalog on upper body/push days: ${dynamicChestExercises}.` : ''}
-
       WEEKLY PROGRAM TITLE RULE:
-      You MUST provide an inspiring, sports-science title for the entire weekly training program ('programName') that reflects the user's primary goal and target areas (e.g., 'Full-Body Hypertrophy Split', 'Push/Pull/Legs Strength Phase', 'Metabolic Definition & Core').
+      You MUST provide an inspiring, sports-science title for the entire weekly training program ('programName') that reflects the user's primary goal and somatotype (e.g., 'Full-Body Hypertrophy Split', 'Push/Pull/Legs Strength Phase', 'Metabolic Definition & Core').
 
       Create a separate routine for EACH of their Available Days using ONLY the allowed Database exercises above. 
-      Ensure the exercises respect their equipment limitations and injuries!
-      
-      EQUIPMENT UTILIZATION RULE: You MUST actively utilize the specific equipment the user has. If their profile says they have Dumbbells, Barbells, Resistance Bands, or Kettlebells, you MUST prioritize those exercises over basic bodyweight exercises.
-      
-      WEIGHT SELECTION RULE: When assigning 'targetWeight' for Dumbbell, Barbell, or Kettlebell exercises, you MUST select ONLY from the specific sizes/weights the user owns as specified in their equipment profile${hasCustomKb ? ` (Owned Kettlebells: ${kbOwnedText})` : ''}${hasCustomDb ? ` (Owned Dumbbells: ${dbOwnedText})` : ''}${hasCustomBb && bbAchievableText ? ` (Owned Barbell Plates: ${bbPlatesText}; Achievable Loads: ${bbAchievableText})` : ''}.
+      Ensure the exercises respect their injuries!
       
       EXERCISE COUNT RULE: You MUST provide exactly 4 to 6 different exercises per day.
       
@@ -797,38 +741,16 @@ ${formattedCatalog}
   }
 
   /**
-   * Resolves LLM exercise names strictly against the active equipment-safe database catalog.
-   * Rejects or substitutes any exercise not compatible with the user's equipment,
-   * and normalizes targetWeight against user-owned sizes.
+   * Resolves LLM exercise names strictly against the active injury-safe database catalog.
+   * Replaces any non-catalog hallucinated exercise with a verified database alternative,
+   * and deterministically calibrates targetWeight.
    */
   private enforceCatalogCompliance(
     routines: any[],
     safeCatalog: ExerciseCatalogItem[],
     customerProfile: any,
   ): any[] {
-    const userEquipment = customerProfile?.equipment;
-    const rawEquipList: string[] = (
-      Array.isArray(userEquipment)
-        ? userEquipment
-        : typeof userEquipment === 'string'
-          ? userEquipment.split(',')
-          : []
-    )
-      .map((e: string) => String(e || '').toLowerCase().trim())
-      .filter(Boolean);
-
-    const hasFullGym =
-      rawEquipList.length === 0 ||
-      rawEquipList.some((eq) => eq.includes('full gym') || eq.includes('commercial gym'));
-    const hasDumbbells = hasFullGym || rawEquipList.some((eq) => eq.includes('dumbbell'));
-    const hasKettlebells = hasFullGym || rawEquipList.some((eq) => eq.includes('kettlebell'));
-    const hasBands = hasFullGym || rawEquipList.some((eq) => eq.includes('band'));
-    const hasBarbells = hasFullGym || rawEquipList.some((eq) => eq.includes('barbell'));
-
-    const equipmentSafeCatalog = safeCatalog.filter((item) =>
-      isExerciseCompatibleWithEquipment(item.name, item.equipment, userEquipment),
-    );
-    const activeCatalog = equipmentSafeCatalog.length > 0 ? equipmentSafeCatalog : safeCatalog;
+    const activeCatalog = safeCatalog;
 
     const byNorm = new Map<string, ExerciseCatalogItem>();
     for (const item of activeCatalog) {
@@ -843,110 +765,34 @@ ${formattedCatalog}
         pushup: ['bodyweightpushup'],
         pushups: ['bodyweightpushup'],
         bodyweightpushups: ['bodyweightpushup'],
-        benchpress: [
-          ...(hasDumbbells ? ['dumbbellbenchpress'] : []),
-          ...(hasBarbells ? ['barbellbenchpress'] : []),
-          'bodyweightpushup',
-        ],
-        flatbenchpress: [
-          ...(hasDumbbells ? ['dumbbellbenchpress'] : []),
-          ...(hasBarbells ? ['barbellbenchpress'] : []),
-          'bodyweightpushup',
-        ],
+        benchpress: ['dumbbellbenchpress', 'barbellbenchpress', 'bodyweightpushup'],
+        flatbenchpress: ['dumbbellbenchpress', 'barbellbenchpress', 'bodyweightpushup'],
         dumbbellbenchpress: ['dumbbellbenchpress'],
         barbellbenchpress: ['barbellbenchpress'],
-        dumbbellpress: [
-          ...(hasDumbbells ? ['dumbbellbenchpress', 'dumbbellshoulderpress'] : []),
-          'bodyweightpushup',
-        ],
-        chestpress: [
-          ...(hasDumbbells ? ['dumbbellbenchpress'] : []),
-          ...(hasBarbells ? ['barbellbenchpress'] : []),
-          'bodyweightpushup',
-        ],
-        dumbbellchestpress: hasDumbbells ? ['dumbbellbenchpress'] : ['bodyweightpushup'],
+        dumbbellpress: ['dumbbellbenchpress', 'dumbbellshoulderpress', 'bodyweightpushup'],
+        chestpress: ['dumbbellbenchpress', 'barbellbenchpress', 'bodyweightpushup'],
+        dumbbellchestpress: ['dumbbellbenchpress', 'bodyweightpushup'],
         pikepushup: ['bodyweightpikepushup'],
-        squat: ['bodyweightsquat'],
-        calfraise: [
-          ...(hasKettlebells ? ['kettlebellcalfraise'] : []),
-          ...(hasDumbbells ? ['dumbbellcalfraise'] : []),
-          'bodyweightcalfraise',
-        ],
-        bicepcurl: hasDumbbells
-          ? ['dumbbellbicepcurl', 'resistancebandbicepcurl', 'barbellbicepcurl']
-          : hasBands
-            ? ['resistancebandbicepcurl', 'barbellbicepcurl']
-            : ['barbellbicepcurl'],
-        hammercurl: hasDumbbells ? ['dumbbellhammercurl'] : [],
-        skullcrusher: hasDumbbells ? ['dumbbellskullcrusher'] : [],
-        tricepextension: [
-          ...(hasDumbbells ? ['dumbbelltricepextension'] : []),
-          ...(hasKettlebells ? ['kettlebelltricepextension'] : []),
-        ],
-        lateralraise: hasDumbbells
-          ? ['dumbbelllateralraise', 'resistancebandlateralraise']
-          : ['resistancebandlateralraise'],
-        shoulderpress: [
-          ...(hasDumbbells ? ['dumbbellshoulderpress'] : []),
-          ...(hasBands ? ['resistancebandshoulderpress'] : []),
-          ...(hasKettlebells ? ['kettlebelloverheadpress'] : []),
-          ...(hasBarbells ? ['barbelloverheadpress'] : []),
-        ],
-        overheadpress: [
-          ...(hasKettlebells ? ['kettlebelloverheadpress'] : []),
-          ...(hasBands ? ['resistancebandshoulderpress'] : []),
-          ...(hasBarbells ? ['barbelloverheadpress'] : []),
-          ...(hasDumbbells ? ['dumbbellshoulderpress'] : []),
-        ],
-        deadlift: [
-          ...(hasBarbells ? ['barbelldeadlift', 'barbellromaniandeadlift'] : []),
-          ...(hasDumbbells ? ['dumbbelldeadlift', 'dumbbellromaniandeadlift'] : []),
-          ...(hasKettlebells ? ['kettlebelldeadlift', 'kettlebellromaniandeadlift'] : []),
-        ],
-        romaniandeadlift: [
-          ...(hasKettlebells ? ['kettlebellromaniandeadlift', 'kettlebelldeadlift'] : []),
-          ...(hasDumbbells ? ['dumbbellromaniandeadlift', 'dumbbelldeadlift'] : []),
-          ...(hasBarbells ? ['barbellromaniandeadlift', 'barbelldeadlift'] : []),
-        ],
-        row: [
-          ...(hasKettlebells ? ['kettlebellrow'] : []),
-          ...(hasDumbbells ? ['dumbbellrow', 'dumbbellbentoverrow'] : []),
-          ...(hasBarbells ? ['barbellbentoverrow'] : []),
-        ],
-        bentoverrow: [
-          ...(hasBarbells ? ['barbellbentoverrow'] : []),
-          ...(hasDumbbells ? ['dumbbellbentoverrow', 'dumbbellrow'] : []),
-          ...(hasKettlebells ? ['kettlebellrow'] : []),
-        ],
-        lunge: [
-          ...(hasKettlebells ? ['kettlebellforwardlunge'] : []),
-          ...(hasDumbbells ? ['dumbbellforwardlunge'] : []),
-          'bodyweightforwardlunge',
-          'bodyweightwalkinglunge',
-          'bodyweightreverselunge',
-        ],
-        forwardlunge: [
-          ...(hasKettlebells ? ['kettlebellforwardlunge'] : []),
-          ...(hasDumbbells ? ['dumbbellforwardlunge'] : []),
-          'bodyweightforwardlunge',
-        ],
+        squat: ['barbellbacksquat', 'dumbbellgobletsquat', 'bodyweightsquat'],
+        calfraise: ['dumbbellcalfraise', 'kettlebellcalfraise', 'bodyweightcalfraise'],
+        bicepcurl: ['dumbbellbicepcurl', 'dumbbellhammercurl', 'barbellbicepcurl', 'resistancebandbicepcurl'],
+        hammercurl: ['dumbbellhammercurl'],
+        skullcrusher: ['dumbbellskullcrusher'],
+        tricepextension: ['dumbbelltricepextension', 'kettlebelltricepextension'],
+        lateralraise: ['dumbbelllateralraise', 'resistancebandlateralraise'],
+        shoulderpress: ['dumbbellshoulderpress', 'barbelloverheadpress', 'kettlebelloverheadpress', 'resistancebandshoulderpress'],
+        overheadpress: ['barbelloverheadpress', 'dumbbellshoulderpress', 'kettlebelloverheadpress', 'resistancebandshoulderpress'],
+        deadlift: ['barbelldeadlift', 'barbellromaniandeadlift', 'dumbbelldeadlift', 'kettlebelldeadlift'],
+        romaniandeadlift: ['barbellromaniandeadlift', 'dumbbellromaniandeadlift', 'kettlebellromaniandeadlift'],
+        row: ['barbellbentoverrow', 'dumbbellbentoverrow', 'dumbbellrow', 'kettlebellrow'],
+        bentoverrow: ['barbellbentoverrow', 'dumbbellbentoverrow', 'dumbbellrow', 'kettlebellrow'],
+        lunge: ['dumbbellforwardlunge', 'kettlebellforwardlunge', 'bodyweightforwardlunge'],
+        forwardlunge: ['dumbbellforwardlunge', 'kettlebellforwardlunge', 'bodyweightforwardlunge'],
         dumbbelllunge: ['dumbbellforwardlunge'],
         kettlebelllunge: ['kettlebellforwardlunge'],
-        reverselunge: [
-          ...(hasKettlebells ? ['kettlebellreverselunge'] : []),
-          ...(hasDumbbells ? ['dumbbellreverselunge'] : []),
-          'bodyweightreverselunge',
-        ],
-        walkinglunge: [
-          ...(hasKettlebells ? ['kettlebellwalkinglunge'] : []),
-          ...(hasDumbbells ? ['dumbbellwalkinglunge'] : []),
-          'bodyweightwalkinglunge',
-        ],
-        bulgariansplitsquat: [
-          ...(hasDumbbells ? ['dumbbellbulgariansplitsquat'] : []),
-          ...(hasKettlebells ? ['kettlebellbulgariansplitsquat'] : []),
-          'bodyweightbulgariansplitsquat',
-        ],
+        reverselunge: ['dumbbellreverselunge', 'kettlebellreverselunge', 'bodyweightreverselunge'],
+        walkinglunge: ['dumbbellwalkinglunge', 'kettlebellwalkinglunge', 'bodyweightwalkinglunge'],
+        bulgariansplitsquat: ['dumbbellbulgariansplitsquat', 'kettlebellbulgariansplitsquat', 'bodyweightbulgariansplitsquat'],
         dip: ['bodyweighttricepsdip'],
         tricepsdip: ['bodyweighttricepsdip'],
         tricepsdipsusingasturdychairbench: ['bodyweighttricepsdip'],
@@ -962,13 +808,10 @@ ${formattedCatalog}
         crunch: ['bodyweightcrunch'],
         hollowbodyhold: ['bodyweighthollowbodyhold'],
         superman: ['bodyweightsuperman'],
-        russiantwist: hasKettlebells ? ['kettlebellrussiantwist'] : [],
-        swing: hasKettlebells ? ['kettlebellswing'] : [],
+        russiantwist: ['kettlebellrussiantwist'],
+        swing: ['kettlebellswing'],
         glutebridge: ['bandedglutebridge'],
-        gobletsquat:
-          hasKettlebells && !hasDumbbells
-            ? ['gobletsquatskettlebell']
-            : ['dumbbellgobletsquat', 'gobletsquatskettlebell'],
+        gobletsquat: ['dumbbellgobletsquat', 'gobletsquatskettlebell'],
         gobletsquatsdumbbell: ['dumbbellgobletsquat'],
         gobletsquatdumbbell: ['dumbbellgobletsquat'],
         kettlebellgobletsquat: ['gobletsquatskettlebell'],
@@ -1002,10 +845,7 @@ ${formattedCatalog}
 
       for (const ex of routine?.exercises || []) {
         const matched = resolveAliasToCatalog(ex?.name || '');
-        if (
-          matched &&
-          isExerciseCompatibleWithEquipment(matched.name, matched.equipment, userEquipment)
-        ) {
+        if (matched) {
           if (!usedNames.has(matched.name)) {
             usedNames.add(matched.name);
             validExercises.push({
@@ -1024,21 +864,16 @@ ${formattedCatalog}
         const candidatePool = activeCatalog.filter(
           (c) =>
             !usedNames.has(c.name) &&
-            isExerciseCompatibleWithEquipment(c.name, c.equipment, userEquipment) &&
             (!desiredCat || c.category === desiredCat || c.category === 'Core'),
         );
         const substitute =
           candidatePool.find((c) => c.category === desiredCat) ||
           candidatePool[0] ||
-          activeCatalog.find(
-            (c) =>
-              !usedNames.has(c.name) &&
-              isExerciseCompatibleWithEquipment(c.name, c.equipment, userEquipment),
-          );
+          activeCatalog.find((c) => !usedNames.has(c.name));
 
         if (substitute) {
           this.logger.warn(
-            `Rejected non-catalog or incompatible AI exercise "${ex?.name}"; substituted "${substitute.name}".`,
+            `Rejected non-catalog AI exercise "${ex?.name}"; substituted "${substitute.name}".`,
           );
           usedNames.add(substitute.name);
           validExercises.push({
@@ -1076,7 +911,6 @@ ${formattedCatalog}
         const safeChestCandidate = activeCatalog.find(
           (c) =>
             !usedNames.has(c.name) &&
-            isExerciseCompatibleWithEquipment(c.name, c.equipment, userEquipment) &&
             (c.name.toLowerCase().includes('bench press') || c.name.toLowerCase().includes('push-up')) &&
             !this.getExerciseContraindications(c.name).includes('chest'),
         );

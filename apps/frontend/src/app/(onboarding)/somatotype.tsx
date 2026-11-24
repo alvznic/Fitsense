@@ -105,9 +105,15 @@ export default function SomatotypeScreen() {
       const finalInjuries = rawInjuries.filter((i: string) => i && typeof i === 'string');
       const sanitizedInjuries = finalInjuries.length > 0 ? finalInjuries : ['None'];
 
-      // Sanitize numeric inputs so class-validator accepts them cleanly
+      // Sanitize inputs so class-validator accepts them cleanly and stale drafts are cleared
       const payload: Record<string, any> = {
         ...merged,
+        equipment: [],
+        targetAreas: [],
+        dislikes: [],
+        pacing: null,
+        workoutDuration: null,
+        environment: null,
         injuries: sanitizedInjuries,
         somatotype: resolvedSomatotype,
         postureAssessment: postureSummary,
