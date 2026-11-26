@@ -1,17 +1,29 @@
 import { View, Text, TouchableOpacity, ScrollView, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { useOnboarding } from '../../context/OnboardingContext';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useOnboarding, getOnboardingDraftStorageKey, readOnboardingDraft } from '../../context/OnboardingContext';
 import { OnboardingProgressBar } from '../../components/OnboardingProgressBar';
+import { api } from '../../services/api';
 
 export default function AvailableDaysScreen() {
   const router = useRouter();
   const { data, updateData } = useOnboarding();
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selected, setSelected] = useState<string[]>(() => {
+    return Array.isArray(data?.availableDays) && data.availableDays.length > 0
+      ? data.availableDays
+      : [];
+  });
 
-  const commitmentDays = data.commitmentDays || 3; // Fallback to 3 if somehow undefined
+  useEffect(() => {
+    if (Array.isArray(data?.availableDays) && data.availableDays.length > 0 && selected.length === 0) {
+      setSelected(data.availableDays);
+    }
+  }, [data?.availableDays]);
+
+  const commitmentDays = data.commitmentDays || (selected.length > 0 ? selected.length : 3);
 
   const daysOptions = [
     'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'
@@ -29,12 +41,22 @@ export default function AvailableDaysScreen() {
     }
   };
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (selected.length !== commitmentDays) {
       Alert.alert('Incomplete', `Please select exactly ${commitmentDays} days to match your commitment.`);
       return;
     }
     updateData({ availableDays: selected });
+
+    try {
+      const key = await getOnboardingDraftStorageKey();
+      const existing = await readOnboardingDraft();
+      const updatedDraft = { ...existing, ...data, availableDays: selected, commitmentDays };
+      await AsyncStorage.setItem(key, JSON.stringify(updatedDraft));
+      // Immediately persist to backend customer record so days are never lost
+      await api.post('/auth/onboarding', { availableDays: selected, commitmentDays }).catch(() => {});
+    } catch {}
+
     router.push('/(onboarding)/injuries');
   };
 

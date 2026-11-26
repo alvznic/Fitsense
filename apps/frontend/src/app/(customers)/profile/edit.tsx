@@ -32,7 +32,7 @@ export default function EditProfileScreen() {
     fitnessLevel: 3,
     weight: '48',
     height: '142',
-    availableDays: ['Saturday', 'Sunday', 'Thursday'],
+    availableDays: [],
     injuries: ['None'],
     environment: 'Outdoors',
     dislikes: ['None'],
@@ -109,7 +109,7 @@ export default function EditProfileScreen() {
         fitnessLevel: data.fitnessLevel || 3,
         weight: data.weight?.toString() || data.weightKg?.toString() || '48',
         height: data.height?.toString() || data.heightCm?.toString() || '142',
-        availableDays: data.availableDays || data.trainingDays || ['Saturday', 'Sunday', 'Thursday'],
+        availableDays: Array.isArray(data.availableDays) && data.availableDays.length > 0 ? data.availableDays : (data.trainingDays || []),
         injuries: cleanInjuries,
         workoutDuration: durationStr,
         environment: data.environment || 'Outdoors',
@@ -193,7 +193,7 @@ export default function EditProfileScreen() {
         height: parsedHeight,
         weightUnit: localUnit,
         commitmentDays: daysCount,
-        availableDays: formData.availableDays || ['Saturday', 'Sunday', 'Thursday'],
+        availableDays: formData.availableDays || [],
         injuries: formData.injuries || ['None'],
       };
 

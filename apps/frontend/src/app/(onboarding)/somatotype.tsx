@@ -105,6 +105,22 @@ export default function SomatotypeScreen() {
       const finalInjuries = rawInjuries.filter((i: string) => i && typeof i === 'string');
       const sanitizedInjuries = finalInjuries.length > 0 ? finalInjuries : ['None'];
 
+      // Guarantee availableDays are strictly preserved from onboarding answers
+      const rawDays =
+        (Array.isArray(data?.availableDays) && data.availableDays.length > 0)
+          ? data.availableDays
+          : (Array.isArray(storedDraft?.availableDays) && storedDraft.availableDays.length > 0)
+            ? storedDraft.availableDays
+            : [];
+      const sanitizedDays = rawDays.filter((d: string) => d && typeof d === 'string');
+
+      const resolvedCommitment =
+        merged.commitmentDays !== undefined && merged.commitmentDays !== null
+          ? Number(merged.commitmentDays)
+          : sanitizedDays.length > 0
+          ? sanitizedDays.length
+          : 3;
+
       // Sanitize inputs so class-validator accepts them cleanly and stale drafts are cleared
       const payload: Record<string, any> = {
         ...merged,
@@ -114,6 +130,8 @@ export default function SomatotypeScreen() {
         pacing: null,
         workoutDuration: null,
         environment: null,
+        availableDays: sanitizedDays.length > 0 ? sanitizedDays : undefined,
+        commitmentDays: resolvedCommitment,
         injuries: sanitizedInjuries,
         somatotype: resolvedSomatotype,
         postureAssessment: postureSummary,
@@ -121,7 +139,6 @@ export default function SomatotypeScreen() {
         weight: merged.weight !== undefined && merged.weight !== null ? Number(merged.weight) : undefined,
         height: merged.height !== undefined && merged.height !== null ? Number(merged.height) : undefined,
         fitnessLevel: merged.fitnessLevel !== undefined && merged.fitnessLevel !== null ? Number(merged.fitnessLevel) : undefined,
-        commitmentDays: merged.commitmentDays !== undefined && merged.commitmentDays !== null ? Number(merged.commitmentDays) : undefined,
       };
 
       updateData({

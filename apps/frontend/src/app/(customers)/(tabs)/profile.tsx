@@ -521,7 +521,7 @@ export default function ProfileScreen() {
   const rawDays = profile?.availableDays || profile?.trainingDays;
   const trainingDaysList: string[] = (Array.isArray(rawDays) && rawDays.length > 0)
     ? rawDays
-    : ['Saturday', 'Sunday', 'Thursday'];
+    : [];
 
   const activeInjuries = parseAndNormalizeInjuries(profile?.injuries || profile?.injuryProtections);
   const displayInjuries = activeInjuries.length > 0 && !activeInjuries.includes('None')
