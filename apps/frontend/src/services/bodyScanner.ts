@@ -241,17 +241,17 @@ export const calibrateSomatotype = (
 
   // ─── 3. BIOMETRIC GROUND TRUTH PROTECTION GUARDS ───────────────────────────
   // Lean / Ectomorph Protection:
-  // A person with low BMI (<= 21.2) or high Ponderal Index (HWR >= 40.5) has a lean, slender frame.
+  // A person with low BMI (<= 21.2) or high Ponderal Index (HWR >= 40.5 with BMI < 23.5) has a lean frame.
   // Physiological laws dictate they cannot be an Endomorph (which requires substantial adipose tissue).
-  const isLeanProfile = bmi <= 21.2 || hwr >= 40.5;
+  const isLeanProfile = (bmi <= 21.2 || hwr >= 40.5) && bmi < 23.5;
   if (isLeanProfile) {
     endo = Math.min(2.5, endo);
     ecto = Math.max(4.5, ecto);
   }
 
   // Heavy / Stocky Protection:
-  // An individual with BMI >= 27.5 and no sharp athletic V-taper has substantial mass and cannot be Ectomorph.
-  const isHeavyProfile = bmi >= 27.5 && visualMesoEvidence < 2.0;
+  // An individual with BMI >= 27.0 (or BMI >= 25.5 with low HWR) and no sharp athletic V-taper has substantial mass and cannot be Ectomorph.
+  const isHeavyProfile = (bmi >= 27.0 || (bmi >= 25.5 && hwr < 39.0)) && visualMesoEvidence < 2.0;
   if (isHeavyProfile) {
     ecto = Math.min(2.0, ecto);
     endo = Math.max(5.2, endo);

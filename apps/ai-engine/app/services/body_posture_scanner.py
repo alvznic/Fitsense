@@ -430,8 +430,8 @@ class BodyPostureScanner:
 
         somatotype_name = "Balanced Athletic"
         # Biometric ground truth guardrails
-        is_lean = bmi <= 21.2 or hwr >= 40.5
-        is_heavy = bmi >= 27.5 and visual_meso_evidence < 2.0
+        is_lean = (bmi <= 21.2 or hwr >= 40.5) and bmi < 23.5
+        is_heavy = (bmi >= 27.0 or (bmi >= 25.5 and hwr < 39.0)) and visual_meso_evidence < 2.0
 
         if is_lean or (ecto_score >= max(meso_score, endo_score) and not is_heavy):
             somatotype_name = "Ectomorph (Lean / Fast Metabolism)"
