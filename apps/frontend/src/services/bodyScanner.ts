@@ -155,9 +155,9 @@ export const calibrateSomatotype = (
 
   // Mesomorphy base score
   let meso = 3.5;
-  if (bmi >= 21.0 && bmi <= 26.0) {
-    meso = 4.5;
-  } else if (bmi > 26.0) {
+  if (bmi >= 21.5 && bmi <= 26.5) {
+    meso = 4.8;
+  } else if (bmi > 26.5) {
     meso = 3.8;
   } else {
     meso = 2.8;
@@ -241,9 +241,9 @@ export const calibrateSomatotype = (
 
   // ─── 3. BIOMETRIC GROUND TRUTH PROTECTION GUARDS ───────────────────────────
   // Lean / Ectomorph Protection:
-  // A person with low BMI (<= 21.2) or high Ponderal Index (HWR >= 40.5 with BMI < 23.5) has a lean frame.
+  // A person with low BMI (<= 21.5) or high Ponderal Index (HWR >= 42.8 with BMI < 22.0) has a slender frame.
   // Physiological laws dictate they cannot be an Endomorph (which requires substantial adipose tissue).
-  const isLeanProfile = (bmi <= 21.2 || hwr >= 40.5) && bmi < 23.5;
+  const isLeanProfile = bmi <= 21.5 || (hwr >= 42.8 && bmi < 22.0);
   if (isLeanProfile) {
     endo = Math.min(2.5, endo);
     ecto = Math.max(4.5, ecto);
@@ -260,16 +260,16 @@ export const calibrateSomatotype = (
   // ─── 4. AI VISION SCANNER HINTS (RESILIENT INGESTION) ──────────────────────
   if (rawSomatotype) {
     const lower = rawSomatotype.toLowerCase();
-    // Accept "endo" only if user is NOT in a lean profile and BMI or silhouette supports it
-    if (lower.includes('endo') && !isLeanProfile && (bmi >= 23.0 || visualEndoEvidence >= 1.5)) {
+    // Accept "endo" only if user is NOT in a lean/athletic profile and BMI >= 26.5 or visualEndo >= 2.0
+    if (lower.includes('endo') && !isLeanProfile && (bmi >= 26.5 || visualEndoEvidence >= 2.0)) {
       endo = Math.max(endo, 5.0);
     }
     // Accept "ecto" only if user is NOT in a heavy profile
-    if (lower.includes('ecto') && !isHeavyProfile && (bmi <= 23.5 || visualEctoEvidence >= 1.5)) {
+    if (lower.includes('ecto') && !isHeavyProfile && (bmi <= 23.0 || visualEctoEvidence >= 1.5)) {
       ecto = Math.max(ecto, 5.0);
     }
     // Accept "meso" if athletic evidence or athletic BMI range
-    if (lower.includes('meso') && (visualMesoEvidence >= 1.2 || (bmi >= 21.0 && bmi <= 26.5))) {
+    if (lower.includes('meso') && (visualMesoEvidence >= 1.2 || (bmi >= 21.5 && bmi <= 26.5))) {
       meso = Math.max(meso, 5.0);
     }
   }

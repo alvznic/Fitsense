@@ -411,11 +411,13 @@ class BodyPostureScanner:
         else:
             bmi_endo = min(7.0, 6.0 + (bmi - 30.0) * 0.2)
 
-        # Blend visual endomorphy with BMI endomorphy (guard: lean people cannot have endo boosted)
-        if bmi >= 23.0:
+        # Blend visual endomorphy with BMI endomorphy (guard: only boost endo if BMI >= 26.5 or visual evidence is distinct)
+        if bmi >= 26.5 or (bmi >= 25.0 and visual_endo_evidence >= 2.0):
             endo_score = max(bmi_endo, 1.0 + visual_endo_evidence)
-        else:
+        elif bmi <= 21.5:
             endo_score = min(bmi_endo, 2.5)
+        else:
+            endo_score = bmi_endo
         endo_score = min(7.0, max(1.0, round(endo_score, 1)))
 
         # Adjust ecto score based on visual silhouette
@@ -426,11 +428,12 @@ class BodyPostureScanner:
         ecto_score = min(7.0, max(1.0, round(ecto_score, 1)))
 
         # Mesomorphy based on athletic V-Taper (swr) and frame
-        meso_score = min(7.0, max(1.0, round(3.5 + (swr - 1.2) * 4.0, 1)))
+        base_meso = 4.8 if (21.5 <= bmi <= 26.5) else (3.8 if bmi > 26.5 else 2.8)
+        meso_score = min(7.0, max(1.0, round(base_meso + (swr - 1.2) * 2.5, 1)))
 
         somatotype_name = "Balanced Athletic"
         # Biometric ground truth guardrails
-        is_lean = (bmi <= 21.2 or hwr >= 40.5) and bmi < 23.5
+        is_lean = bmi <= 21.5 or (hwr >= 42.8 and bmi < 22.0)
         is_heavy = (bmi >= 27.0 or (bmi >= 25.5 and hwr < 39.0)) and visual_meso_evidence < 2.0
 
         if is_lean or (ecto_score >= max(meso_score, endo_score) and not is_heavy):
