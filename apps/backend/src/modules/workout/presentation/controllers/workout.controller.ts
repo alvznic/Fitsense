@@ -29,7 +29,7 @@ export class WorkoutController {
     private readonly generatePlanUseCase: GeneratePlanUseCase,
     private readonly prisma: PrismaService,
     private readonly aiGeneratorService: AiGeneratorService,
-  ) {}
+  ) { }
 
   @UseGuards(AuthGuard('jwt'))
   @Post('generate')
@@ -44,7 +44,7 @@ export class WorkoutController {
     const customer = await this.prisma.customers.findFirst({
       where: { userid: req.user.userId },
     });
-    
+
     if (!customer) return [];
 
     const plans = await this.prisma.workoutPlan.findMany({
@@ -52,7 +52,7 @@ export class WorkoutController {
       include: { exercises: { orderBy: { order: 'asc' } } },
       orderBy: { id: 'desc' }
     });
-    
+
     const userDays = Array.isArray(customer.availableDays) && customer.availableDays.length > 0
       ? new Set(customer.availableDays.map((d: string) => d.trim().toLowerCase()))
       : null;
@@ -118,17 +118,17 @@ export class WorkoutController {
 
       const sanitizedViolations = Array.isArray(ex.violations)
         ? ex.violations
-            .filter((v: any) => v && (v.key || v.title))
-            .slice(0, 20)
-            .map((v: any) => ({
-              key: String(v.key || '')
-                .toLowerCase()
-                .trim()
-                .slice(0, 80),
-              title: String(v.title || v.key || 'Form Violation').slice(0, 120),
-              count: Math.max(1, Math.round(Number(v.count) || 1)),
-              feedback: String(v.feedback || '').slice(0, 240),
-            }))
+          .filter((v: any) => v && (v.key || v.title))
+          .slice(0, 20)
+          .map((v: any) => ({
+            key: String(v.key || '')
+              .toLowerCase()
+              .trim()
+              .slice(0, 80),
+            title: String(v.title || v.key || 'Form Violation').slice(0, 120),
+            count: Math.max(1, Math.round(Number(v.count) || 1)),
+            feedback: String(v.feedback || '').slice(0, 240),
+          }))
         : undefined;
 
       sanitizedExercises.push({
@@ -161,7 +161,7 @@ export class WorkoutController {
       },
       include: { exercises: true }
     });
-    
+
     return { message: 'Workout session saved', data: session };
   }
 
@@ -175,7 +175,7 @@ export class WorkoutController {
 
     const sessions = await this.prisma.workoutSession.findMany({
       where: { customerId: customer.id },
-      include: { 
+      include: {
         exercises: true,
         workoutPlan: {
           include: { exercises: true }
@@ -183,7 +183,7 @@ export class WorkoutController {
       },
       orderBy: { completedAt: 'desc' }
     });
-    
+
     return sessions;
   }
 
@@ -483,26 +483,52 @@ export class WorkoutController {
     if (decision === 'apply_overload') {
       for (const plan of customerPlans) {
         for (const ex of (plan.exercises || [])) {
-          const currentReps = ex.reps || 10;
-          const isCalisthenics = Boolean(
+          const isIsometric = Boolean(
             ex.name && (
-              ex.name.toLowerCase().includes('push-up') ||
-              ex.name.toLowerCase().includes('crunch') ||
-              ex.name.toLowerCase().includes('bodyweight') ||
-              ex.name.toLowerCase().includes('plank')
-            )
+              ex.name.toLowerCase().includes('plank') ||
+              ex.name.toLowerCase().includes('hollow body hold') ||
+              ex.name.toLowerCase().includes('wall sit') ||
+              ex.name.toLowerCase().includes('dead hang') ||
+              ex.name.toLowerCase().includes('isometric') ||
+              ex.name.toLowerCase().includes('static hold')
+            ) && !ex.name.toLowerCase().includes('hanging leg raise')
           );
-          const increment = isCalisthenics ? 4 : 2;
-          const newReps = currentReps + increment;
-          const note = `⚡ Mesocycle Overload: +${increment} reps volume overload. Push for ${newReps} reps per set.`;
 
-          await this.prisma.workoutExercise.update({
-            where: { id: ex.id },
-            data: {
-              reps: newReps,
-              notes: note,
-            },
-          }).catch(() => {});
+          if (isIsometric) {
+            const currentDuration = ex.durationSecs || 45;
+            const newDuration = currentDuration + 15;
+            const note = `⚡ Mesocycle Overload: +15s duration overload. Hold for ${newDuration}s per set.`;
+
+            await this.prisma.workoutExercise.update({
+              where: { id: ex.id },
+              data: {
+                reps: null,
+                durationSecs: newDuration,
+                notes: note,
+              },
+            }).catch(() => { });
+          } else {
+            const currentReps = ex.reps || 10;
+            const isCalisthenics = Boolean(
+              ex.name && (
+                ex.name.toLowerCase().includes('push-up') ||
+                ex.name.toLowerCase().includes('crunch') ||
+                ex.name.toLowerCase().includes('mountain climber') ||
+                ex.name.toLowerCase().includes('burpee')
+              )
+            );
+            const increment = isCalisthenics ? 4 : 2;
+            const newReps = currentReps + increment;
+            const note = `⚡ Mesocycle Overload: +${increment} reps volume overload. Push for ${newReps} reps per set.`;
+
+            await this.prisma.workoutExercise.update({
+              where: { id: ex.id },
+              data: {
+                reps: newReps,
+                notes: note,
+              },
+            }).catch(() => { });
+          }
         }
       }
     }
@@ -527,7 +553,7 @@ export class WorkoutController {
               targetWeight: newWeightStr,
               notes: 'Deload week: Light recovery tempo, 3 reps in reserve.',
             },
-          }).catch(() => {});
+          }).catch(() => { });
         }
       }
     }
@@ -558,7 +584,7 @@ export class WorkoutController {
     const customer = await this.prisma.customers.findFirst({
       where: { userid: req.user.userId },
     });
-    
+
     if (!customer) return null;
 
     const planId = parseInt(req.params.id);

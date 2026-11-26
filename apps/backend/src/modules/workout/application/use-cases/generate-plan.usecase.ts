@@ -45,6 +45,63 @@ export class GeneratePlanUseCase {
       ? customer.availableDays
       : ['Monday', 'Wednesday', 'Friday'];
 
+    const isCustomerOverload = Boolean(
+      customer.currentProgramName && (
+        customer.currentProgramName.toLowerCase().includes('overload') ||
+        (customer.currentProgramName.toLowerCase().includes('mesocycle') && !customer.currentProgramName.toLowerCase().includes('mesocycle 1'))
+      )
+    );
+
+    const buildExerciseData = (ex: any, index: number) => {
+      const isIsometric = Boolean(
+        ex.name && (
+          ex.name.toLowerCase().includes('plank') ||
+          ex.name.toLowerCase().includes('hollow body hold') ||
+          ex.name.toLowerCase().includes('wall sit') ||
+          ex.name.toLowerCase().includes('dead hang') ||
+          ex.name.toLowerCase().includes('isometric') ||
+          ex.name.toLowerCase().includes('static hold')
+        ) && !ex.name.toLowerCase().includes('hanging leg raise')
+      );
+
+      let finalReps: number | null = ex.reps;
+      let finalDurationSecs: number | null = ex.durationSecs;
+      let finalNotes: string | null = ex.notes || null;
+
+      if (isIsometric) {
+        finalReps = null; // Planks and static holds never use reps!
+        finalDurationSecs = ex.durationSecs || 45;
+        if (isCustomerOverload) {
+          finalDurationSecs = finalDurationSecs + 15;
+          finalNotes = `⚡ Mesocycle Overload: +15s duration overload. Hold for ${finalDurationSecs}s per set.`;
+        }
+      } else if (isCustomerOverload) {
+        const isDynamicCalisthenics = Boolean(
+          ex.name && (
+            ex.name.toLowerCase().includes('push-up') ||
+            ex.name.toLowerCase().includes('crunch') ||
+            ex.name.toLowerCase().includes('mountain climber') ||
+            ex.name.toLowerCase().includes('burpee')
+          )
+        );
+        const overloadBonus = isDynamicCalisthenics ? 4 : 2;
+        const baseReps = ex.reps || 10;
+        finalReps = baseReps + overloadBonus;
+        finalNotes = `⚡ Mesocycle Overload: +${overloadBonus} reps volume overload. Push for ${finalReps} reps per set.`;
+      }
+
+      return {
+        name: ex.name,
+        sets: ex.sets || 3,
+        reps: finalReps,
+        durationSecs: finalDurationSecs,
+        restSecs: ex.restSecs || 60,
+        order: index + 1,
+        notes: finalNotes,
+        targetWeight: ex.targetWeight || null,
+      };
+    };
+
     // 2. Determine current week bounds (Monday 00:00:00 to Sunday 23:59:59)
     const now = new Date();
     const dayOfWeek = now.getDay(); // 0 is Sunday, 1 is Monday...
@@ -214,7 +271,7 @@ export class GeneratePlanUseCase {
           });
         }
 
-        if (programName) {
+        if (programName && !isCustomerOverload) {
           await tx.customers.update({
             where: { id: customer.id },
             data: { currentProgramName: programName },
@@ -223,6 +280,11 @@ export class GeneratePlanUseCase {
           await tx.workoutPlan.updateMany({
             where: { customerId: customer.id },
             data: { programName: programName },
+          });
+        } else if (isCustomerOverload && customer.currentProgramName) {
+          await tx.workoutPlan.updateMany({
+            where: { customerId: customer.id },
+            data: { programName: customer.currentProgramName },
           });
         }
 
@@ -385,20 +447,13 @@ export class GeneratePlanUseCase {
             data: {
               customerId: customer.id,
               name: routine.name,
-              programName: programName || customer.currentProgramName || 'Personalized AI Routine',
+              programName: isCustomerOverload
+                ? customer.currentProgramName
+                : (programName || customer.currentProgramName || 'Personalized AI Routine'),
               description: routine.description,
               day: assignedDay || 'Monday',
               exercises: {
-                create: (routine.exercises || []).map((ex: any, index: number) => ({
-                  name: ex.name,
-                  sets: ex.sets,
-                  reps: ex.reps,
-                  durationSecs: ex.durationSecs,
-                  restSecs: ex.restSecs,
-                  order: index + 1,
-                  notes: ex.notes,
-                  targetWeight: ex.targetWeight,
-                })),
+                create: (routine.exercises || []).map((ex: any, index: number) => buildExerciseData(ex, index)),
               },
             },
             include: { exercises: { orderBy: { order: 'asc' } } },
@@ -548,20 +603,13 @@ export class GeneratePlanUseCase {
             data: {
               customerId: customer.id,
               name: routine.name,
-              programName: generatedProgramName || customer.currentProgramName || 'Personalized AI Routine',
+              programName: isCustomerOverload
+                ? customer.currentProgramName
+                : (generatedProgramName || customer.currentProgramName || 'Personalized AI Routine'),
               description: routine.description,
               day: assignedDay || 'Monday',
               exercises: {
-                create: (routine.exercises || []).map((ex: any, index: number) => ({
-                  name: ex.name,
-                  sets: ex.sets,
-                  reps: ex.reps,
-                  durationSecs: ex.durationSecs,
-                  restSecs: ex.restSecs,
-                  order: index + 1,
-                  notes: ex.notes,
-                  targetWeight: ex.targetWeight,
-                })),
+                create: (routine.exercises || []).map((ex: any, index: number) => buildExerciseData(ex, index)),
               },
             },
             include: { exercises: { orderBy: { order: 'asc' } } },

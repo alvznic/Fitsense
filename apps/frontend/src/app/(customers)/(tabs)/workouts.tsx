@@ -1180,34 +1180,68 @@ export default function WorkoutsTabScreen() {
       const activeUnit: 'kg' | 'lbs' = userProfileData?.weightUnit === 'lbs' ? 'lbs' : 'kg';
       const resolvedWeight = resolveExerciseWeight(ex.name, ex.targetWeight || ex.weight, userEquipment, activeUnit);
 
-      // Progressive Overload Volume: +4 reps for calisthenics/bodyweight, +2 reps for weighted
       const isAlreadyOverloadNoted = Boolean(ex.notes && ex.notes.includes('Overload'));
-      const isCalisthenics = Boolean(
+      const isIsometric = Boolean(
         ex.name && (
+          ex.name.toLowerCase().includes('plank') ||
+          ex.name.toLowerCase().includes('hollow body hold') ||
+          ex.name.toLowerCase().includes('wall sit') ||
+          ex.name.toLowerCase().includes('dead hang') ||
+          ex.name.toLowerCase().includes('isometric') ||
+          ex.name.toLowerCase().includes('static hold')
+        ) && !ex.name.toLowerCase().includes('hanging leg raise')
+      );
+
+      // Progressive Overload Volume:
+      // Isometric holds: increase hold time (+15s), NEVER apply reps!
+      // Dynamic calisthenics: +4 reps
+      // Weighted movements: +2 reps
+      const isDynamicCalisthenics = Boolean(
+        ex.name && !isIsometric && (
           ex.name.toLowerCase().includes('push-up') ||
           ex.name.toLowerCase().includes('crunch') ||
-          ex.name.toLowerCase().includes('bodyweight') ||
-          ex.name.toLowerCase().includes('burpee') ||
-          ex.name.toLowerCase().includes('mountain climber')
+          ex.name.toLowerCase().includes('mountain climber') ||
+          ex.name.toLowerCase().includes('burpee')
         )
       );
-      const overloadBonus = isCalisthenics ? 4 : 2;
-      const baseReps = ex.reps || 10;
-      // If overload mesocycle is active and base reps haven't had overload baked in yet, add the volume bonus
-      const effectiveReps = (isOverloadMesocycle && !isAlreadyOverloadNoted)
-        ? baseReps + overloadBonus
-        : baseReps;
 
-      const burn = estimateExerciseBurn(ex.name, ex.sets || 4, effectiveReps);
-      const duration = estimateExerciseDuration(ex.name, ex.sets || 4, effectiveReps, ex.restSecs || ex.restTime || 60);
+      const overloadRepBonus = isDynamicCalisthenics ? 4 : 2;
+      const baseReps = ex.reps || 10;
+      const effectiveReps = isIsometric
+        ? null
+        : (isOverloadMesocycle && !isAlreadyOverloadNoted)
+          ? baseReps + overloadRepBonus
+          : baseReps;
+
+      const baseDurationSecs = ex.durationSecs || 45;
+      const effectiveDurationSecs = isIsometric
+        ? (isOverloadMesocycle && !isAlreadyOverloadNoted)
+          ? baseDurationSecs + 15
+          : baseDurationSecs
+        : (ex.durationSecs || null);
+
+      const burn = estimateExerciseBurn(ex.name, ex.sets || 4, effectiveReps || 12);
+      const duration = estimateExerciseDuration(ex.name, ex.sets || 4, effectiveReps || 12, ex.restSecs || ex.restTime || 60);
+
+      const targetLabel = isIsometric
+        ? `${effectiveDurationSecs}s hold`
+        : `${effectiveReps} reps`;
+
       return {
         id: ex.id || idx + 1,
         name: ex.name,
         sets: ex.sets || 4,
         reps: effectiveReps,
+        isIsometric,
+        durationSecs: effectiveDurationSecs,
         baseReps,
-        overloadBonus: (isOverloadMesocycle || isAlreadyOverloadNoted) ? overloadBonus : 0,
-        notes: ex.notes || (isOverloadMesocycle ? `⚡ Mesocycle Overload: +${overloadBonus} reps volume overload. Push for ${effectiveReps} reps per set.` : null),
+        overloadRepBonus: (!isIsometric && (isOverloadMesocycle || isAlreadyOverloadNoted)) ? overloadRepBonus : 0,
+        overloadDurationBonus: (isIsometric && (isOverloadMesocycle || isAlreadyOverloadNoted)) ? 15 : 0,
+        notes: ex.notes || (isOverloadMesocycle ? (
+          isIsometric
+            ? `⚡ Mesocycle Overload: +15s duration overload. Hold for ${effectiveDurationSecs}s per set.`
+            : `⚡ Mesocycle Overload: +${overloadRepBonus} reps volume overload. Push for ${effectiveReps} reps per set.`
+        ) : null),
         restSecs: ex.restSecs || ex.restTime || 60,
         weight: resolvedWeight,
         modelId: detail.modelId || getModelId(ex.name),
@@ -1216,7 +1250,7 @@ export default function WorkoutsTabScreen() {
         duration,
         setList: Array.from({ length: ex.sets || 4 }).map((_, i) => ({
           setNumber: String(i + 1).padStart(2, '0'),
-          target: `${effectiveReps} reps`,
+          target: targetLabel,
           weight: resolvedWeight
         }))
       };
@@ -2068,20 +2102,29 @@ export default function WorkoutsTabScreen() {
 
                     {/* Pro Telemetry Data Strip: Sets × Reps, Target Weight, Equipment, Calorie Burn, Est. Duration & Rest Timer */}
                     <View className="flex-row items-center flex-wrap gap-1.5 mt-3 pt-2.5 border-t border-slate-100">
-                      {/* Sets & Reps Badge */}
+                      {/* Sets & Reps / Time Badge */}
                       <View className="flex-row items-center bg-[#FFF1F2] border border-[#FECDD3] px-2.5 py-1 rounded-lg">
-                        <Ionicons name="repeat" size={11} color="#E61E4D" style={{ marginRight: 3.5 }} />
+                        <Ionicons
+                          name={exercise.isIsometric ? "time" : "repeat"}
+                          size={11}
+                          color="#E61E4D"
+                          style={{ marginRight: 3.5 }}
+                        />
                         <Text className="text-[#E61E4D] font-extrabold text-[11px]">
-                          {exercise.sets} sets × {exercise.reps} reps
+                          {exercise.isIsometric
+                            ? `${exercise.sets} sets × ${exercise.durationSecs || 45}s hold`
+                            : `${exercise.sets} sets × ${exercise.reps} reps`}
                         </Text>
                       </View>
 
-                      {/* Progressive Overload Reps Badge */}
+                      {/* Progressive Overload Reps / Duration Badge */}
                       {(isOverloadMesocycle || (exercise.notes && exercise.notes.includes('Overload'))) && (
                         <View className="flex-row items-center bg-amber-50 border border-amber-200 px-2 py-1 rounded-lg">
                           <Ionicons name="flash" size={11} color="#D97706" style={{ marginRight: 3.5 }} />
                           <Text className="text-amber-800 font-extrabold text-[10px]">
-                            ⚡ OVERLOAD ACTIVE (+{exercise.overloadBonus || (exercise.name && (exercise.name.toLowerCase().includes('push-up') || exercise.name.toLowerCase().includes('crunch') || exercise.name.toLowerCase().includes('bodyweight')) ? 4 : 2)} REPS)
+                            {exercise.isIsometric
+                              ? `⚡ OVERLOAD ACTIVE (+${exercise.overloadDurationBonus || 15}s TIME)`
+                              : `⚡ OVERLOAD ACTIVE (+${exercise.overloadRepBonus || 2} REPS)`}
                           </Text>
                         </View>
                       )}
@@ -2834,7 +2877,9 @@ export default function WorkoutsTabScreen() {
                       {selectedExerciseForSwap.name}
                     </Text>
                     <Text className="text-slate-600 font-medium text-xs mt-0.5">
-                      {selectedExerciseForSwap.sets} sets × {selectedExerciseForSwap.reps || 10} reps
+                      {selectedExerciseForSwap.isIsometric
+                        ? `${selectedExerciseForSwap.sets} sets × ${selectedExerciseForSwap.durationSecs || 45}s hold`
+                        : `${selectedExerciseForSwap.sets} sets × ${selectedExerciseForSwap.reps || 10} reps`}
                       {swapMeta?.currentMuscleLabel ? ` · ${swapMeta.currentMuscleLabel}` : ''}
                     </Text>
                   </View>
