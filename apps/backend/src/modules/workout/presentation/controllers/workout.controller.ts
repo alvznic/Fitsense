@@ -475,17 +475,26 @@ export class WorkoutController {
     });
 
     // Progressive Overload adjustments: Volume progression (+2 to +4 reps) when plate weights are capped
-    if (decision === 'apply_overload' && Array.isArray(generatedPlans)) {
-      for (const plan of generatedPlans) {
+    const customerPlans = await this.prisma.workoutPlan.findMany({
+      where: { customerId: customer.id },
+      include: { exercises: true },
+    });
+
+    if (decision === 'apply_overload') {
+      for (const plan of customerPlans) {
         for (const ex of (plan.exercises || [])) {
           const currentReps = ex.reps || 10;
-          let newReps = currentReps + 2;
-          let note = `⚡ Mesocycle Overload: +2 reps volume overload (fixed dumbbell load). Push for ${newReps} reps per set.`;
-
-          if (ex.name && (ex.name.toLowerCase().includes('push-up') || ex.name.toLowerCase().includes('crunch'))) {
-            newReps = currentReps + 4;
-            note = `⚡ Mesocycle Overload: Calisthenics volume overload (+4 reps). Push for ${newReps} reps per set.`;
-          }
+          const isCalisthenics = Boolean(
+            ex.name && (
+              ex.name.toLowerCase().includes('push-up') ||
+              ex.name.toLowerCase().includes('crunch') ||
+              ex.name.toLowerCase().includes('bodyweight') ||
+              ex.name.toLowerCase().includes('plank')
+            )
+          );
+          const increment = isCalisthenics ? 4 : 2;
+          const newReps = currentReps + increment;
+          const note = `⚡ Mesocycle Overload: +${increment} reps volume overload. Push for ${newReps} reps per set.`;
 
           await this.prisma.workoutExercise.update({
             where: { id: ex.id },
@@ -499,8 +508,8 @@ export class WorkoutController {
     }
 
     // Deload adjustments: scale back target weight by 30% and sets to 2
-    if (decision === 'deload' && Array.isArray(generatedPlans)) {
-      for (const plan of generatedPlans) {
+    if (decision === 'deload') {
+      for (const plan of customerPlans) {
         for (const ex of (plan.exercises || [])) {
           let newWeightStr = ex.targetWeight;
           if (ex.targetWeight) {

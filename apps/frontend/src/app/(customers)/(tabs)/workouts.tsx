@@ -1152,7 +1152,8 @@ export default function WorkoutsTabScreen() {
 
   const isOverloadMesocycle =
     weeklyProgramName.toLowerCase().includes('overload') ||
-    weeklyProgramName.toLowerCase().includes('mesocycle');
+    (weeklyProgramName.toLowerCase().includes('mesocycle') && !weeklyProgramName.toLowerCase().includes('mesocycle 1')) ||
+    Boolean(currentPlan?.exercises?.some((ex: any) => ex.notes && ex.notes.includes('Overload')));
 
   // A day is a rest day if the user did NOT mark it as available in their profile
   const isTrainingDaySelected =
@@ -1178,14 +1179,35 @@ export default function WorkoutsTabScreen() {
       const detail = safeGetExerciseDetail(ex.name);
       const activeUnit: 'kg' | 'lbs' = userProfileData?.weightUnit === 'lbs' ? 'lbs' : 'kg';
       const resolvedWeight = resolveExerciseWeight(ex.name, ex.targetWeight || ex.weight, userEquipment, activeUnit);
-      const burn = estimateExerciseBurn(ex.name, ex.sets || 4, ex.reps || 15);
-      const duration = estimateExerciseDuration(ex.name, ex.sets || 4, ex.reps || 15, ex.restSecs || ex.restTime || 60);
+
+      // Progressive Overload Volume: +4 reps for calisthenics/bodyweight, +2 reps for weighted
+      const isAlreadyOverloadNoted = Boolean(ex.notes && ex.notes.includes('Overload'));
+      const isCalisthenics = Boolean(
+        ex.name && (
+          ex.name.toLowerCase().includes('push-up') ||
+          ex.name.toLowerCase().includes('crunch') ||
+          ex.name.toLowerCase().includes('bodyweight') ||
+          ex.name.toLowerCase().includes('burpee') ||
+          ex.name.toLowerCase().includes('mountain climber')
+        )
+      );
+      const overloadBonus = isCalisthenics ? 4 : 2;
+      const baseReps = ex.reps || 10;
+      // If overload mesocycle is active and base reps haven't had overload baked in yet, add the volume bonus
+      const effectiveReps = (isOverloadMesocycle && !isAlreadyOverloadNoted)
+        ? baseReps + overloadBonus
+        : baseReps;
+
+      const burn = estimateExerciseBurn(ex.name, ex.sets || 4, effectiveReps);
+      const duration = estimateExerciseDuration(ex.name, ex.sets || 4, effectiveReps, ex.restSecs || ex.restTime || 60);
       return {
         id: ex.id || idx + 1,
         name: ex.name,
         sets: ex.sets || 4,
-        reps: ex.reps || 15,
-        notes: ex.notes || null,
+        reps: effectiveReps,
+        baseReps,
+        overloadBonus: (isOverloadMesocycle || isAlreadyOverloadNoted) ? overloadBonus : 0,
+        notes: ex.notes || (isOverloadMesocycle ? `⚡ Mesocycle Overload: +${overloadBonus} reps volume overload. Push for ${effectiveReps} reps per set.` : null),
         restSecs: ex.restSecs || ex.restTime || 60,
         weight: resolvedWeight,
         modelId: detail.modelId || getModelId(ex.name),
@@ -1194,7 +1216,7 @@ export default function WorkoutsTabScreen() {
         duration,
         setList: Array.from({ length: ex.sets || 4 }).map((_, i) => ({
           setNumber: String(i + 1).padStart(2, '0'),
-          target: `${ex.reps || 15} reps`,
+          target: `${effectiveReps} reps`,
           weight: resolvedWeight
         }))
       };
@@ -1465,21 +1487,21 @@ export default function WorkoutsTabScreen() {
           {/* Mesocycle Progressive Overload Active Banner */}
           {isOverloadMesocycle && (
             <View className="mt-2.5 bg-amber-500/20 border border-amber-400/40 rounded-2xl p-3.5 shadow-xs">
-              <View className="flex-row items-center justify-between mb-1.5">
-                <View className="flex-row items-center">
+              <View className="flex-row items-center justify-between mb-1.5 flex-wrap gap-2">
+                <View className="flex-row items-center flex-1 min-w-[150px]">
                   <Ionicons name="flash" size={15} color="#FBBF24" style={{ marginRight: 6 }} />
-                  <Text className="text-amber-300 text-xs font-black uppercase tracking-wider">
+                  <Text className="text-amber-300 text-xs font-black uppercase tracking-wider flex-shrink">
                     Progressive Overload Active
                   </Text>
                 </View>
-                <View className="bg-amber-400/25 px-2.5 py-0.5 rounded-full border border-amber-300/30">
+                <View className="bg-amber-400/25 px-2.5 py-0.5 rounded-full border border-amber-300/30 self-start">
                   <Text className="text-amber-200 text-[10px] font-black uppercase tracking-tight">
                     +2 to +4 Reps Volume
                   </Text>
                 </View>
               </View>
               <Text className="text-amber-100/90 text-xs leading-4 font-medium">
-                Mesocycle progressive overload active. Calibrated target loads and volume progression have been calibrated for continuous neuromuscular adaptation and muscle growth.
+                Mesocycle progressive overload active. Calibrated target loads and volume progression (+2 to +4 reps) have been applied for continuous neuromuscular adaptation and muscle growth.
               </Text>
             </View>
           )}
@@ -2059,7 +2081,7 @@ export default function WorkoutsTabScreen() {
                         <View className="flex-row items-center bg-amber-50 border border-amber-200 px-2 py-1 rounded-lg">
                           <Ionicons name="flash" size={11} color="#D97706" style={{ marginRight: 3.5 }} />
                           <Text className="text-amber-800 font-extrabold text-[10px]">
-                            ⚡ OVERLOAD ACTIVE
+                            ⚡ OVERLOAD ACTIVE (+{exercise.overloadBonus || (exercise.name && (exercise.name.toLowerCase().includes('push-up') || exercise.name.toLowerCase().includes('crunch') || exercise.name.toLowerCase().includes('bodyweight')) ? 4 : 2)} REPS)
                           </Text>
                         </View>
                       )}
