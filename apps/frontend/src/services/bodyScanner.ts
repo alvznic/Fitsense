@@ -140,25 +140,27 @@ export const calibrateSomatotype = (
   }
   ecto = Math.min(7.0, Math.max(1.0, Number(ecto.toFixed(1))));
 
-  // Endomorphy score based on body adiposity / BMI
+  // Endomorphy score based on body adiposity / BMI (accommodates dense athletic muscle mass in 22-28 range)
   let endo = 1.0;
   if (bmi < 18.5) {
     endo = 1.0 + Math.max(0, (bmi - 14) * 0.2);
-  } else if (bmi < 25.0) {
-    endo = 2.0 + (bmi - 18.5) * 0.35;
-  } else if (bmi < 30.0) {
-    endo = 4.2 + (bmi - 25.0) * 0.45;
+  } else if (bmi < 24.0) {
+    endo = 1.8 + (bmi - 18.5) * 0.25;
+  } else if (bmi < 28.0) {
+    endo = 3.2 + (bmi - 24.0) * 0.35;
   } else {
-    endo = Math.min(7.0, 6.0 + (bmi - 30.0) * 0.2);
+    endo = Math.min(7.0, 4.6 + (bmi - 28.0) * 0.45);
   }
   endo = Math.min(7.0, Math.max(1.0, Number(endo.toFixed(1))));
 
-  // Mesomorphy base score
-  let meso = 3.5;
-  if (bmi >= 21.5 && bmi <= 26.5) {
-    meso = 4.8;
-  } else if (bmi > 26.5) {
-    meso = 3.8;
+  // Mesomorphy base score (musculoskeletal development & athletic frame)
+  let meso = 3.2;
+  if (bmi >= 21.5 && bmi <= 28.0) {
+    meso = 5.2;
+  } else if (bmi > 28.0 && bmi <= 30.5) {
+    meso = 4.5;
+  } else if (bmi > 30.5) {
+    meso = 3.5;
   } else {
     meso = 2.8;
   }
@@ -205,24 +207,27 @@ export const calibrateSomatotype = (
       const thighRatio = thighWidth / standingSpan;
 
       // Endomorphic silhouette traits: wide midsection, straight or rounded torso, no sharp V-taper
-      if (wsr >= 0.180) visualEndoEvidence += 2.0;
-      else if (wsr >= 0.168) visualEndoEvidence += 1.0;
+      if (wsr >= 0.182) visualEndoEvidence += 2.0;
+      else if (wsr >= 0.172) visualEndoEvidence += 1.0;
 
-      if (swr <= 1.20) visualEndoEvidence += 1.5;
-      else if (swr <= 1.26) visualEndoEvidence += 0.8;
+      if (swr <= 1.15) visualEndoEvidence += 2.0;
+      else if (swr <= 1.19) visualEndoEvidence += 1.0;
 
-      if (whr >= 0.92) visualEndoEvidence += 1.0;
-      if (thighRatio >= 0.080) visualEndoEvidence += 1.0;
+      if (whr >= 0.94) visualEndoEvidence += 1.5;
+      else if (whr >= 0.90) visualEndoEvidence += 0.8;
+      if (thighRatio >= 0.082) visualEndoEvidence += 1.0;
 
       // Mesomorphic silhouette traits: distinct athletic V-Taper (broad shoulders vs narrow waist)
-      if (swr >= 1.32 && wsr < 0.175) visualMesoEvidence += 2.5;
-      else if (swr >= 1.26 && wsr < 0.165) visualMesoEvidence += 1.2;
-      if (whr <= 0.84) visualMesoEvidence += 1.0;
+      if (swr >= 1.28) visualMesoEvidence += 2.5;
+      else if (swr >= 1.22) visualMesoEvidence += 1.8;
+      else if (swr >= 1.18) visualMesoEvidence += 1.0;
+      if (whr <= 0.86) visualMesoEvidence += 1.5;
+      if (wsr >= 0.145 && wsr <= 0.175) visualMesoEvidence += 1.0;
 
       // Ectomorphic silhouette traits: narrow waist, high linearity & slender limbs
       if (wsr <= 0.150) visualEctoEvidence += 2.5;
       else if (wsr <= 0.160) visualEctoEvidence += 1.2;
-      if (thighRatio <= 0.070) visualEctoEvidence += 1.5;
+      if (thighRatio <= 0.070) visualEctoEvidence += 2.0;
     }
   }
 
@@ -231,46 +236,43 @@ export const calibrateSomatotype = (
     ecto = Math.min(7.0, ecto + 1.2);
     endo = Math.max(1.0, endo - 0.8);
   }
-  if (visualMesoEvidence >= 2.0) {
-    meso = Math.min(7.0, meso + 1.2);
+  if (visualMesoEvidence >= 1.5) {
+    meso = Math.min(7.0, meso + 1.0);
   }
-  if (visualEndoEvidence >= 2.5 && bmi >= 23.0) {
+  if (visualEndoEvidence >= 2.0 && bmi >= 26.0) {
     endo = Math.min(7.0, endo + 1.2);
     ecto = Math.max(1.0, ecto - 0.8);
   }
 
   // ─── 3. BIOMETRIC GROUND TRUTH PROTECTION GUARDS ───────────────────────────
   // Lean / Ectomorph Protection:
-  // A person with low BMI (<= 21.5) or high Ponderal Index (HWR >= 42.8 with BMI < 22.0) has a slender frame.
-  // Physiological laws dictate they cannot be an Endomorph (which requires substantial adipose tissue).
-  const isLeanProfile = bmi <= 21.5 || (hwr >= 42.8 && bmi < 22.0);
+  const isLeanProfile = bmi <= 21.0 || (hwr >= 43.5 && bmi <= 21.5);
   if (isLeanProfile) {
     endo = Math.min(2.5, endo);
     ecto = Math.max(4.5, ecto);
   }
 
   // Heavy / Stocky Protection:
-  // An individual with BMI >= 27.0 (or BMI >= 25.5 with low HWR) and no sharp athletic V-taper has substantial mass and cannot be Ectomorph.
-  const isHeavyProfile = (bmi >= 27.0 || (bmi >= 25.5 && hwr < 39.0)) && visualMesoEvidence < 2.0;
+  const isHeavyProfile = (bmi >= 30.0 || (bmi >= 28.5 && visualMesoEvidence < 1.5));
   if (isHeavyProfile) {
-    ecto = Math.min(2.0, ecto);
-    endo = Math.max(5.2, endo);
+    ecto = Math.min(1.8, ecto);
+    endo = Math.max(5.5, endo);
   }
 
   // ─── 4. AI VISION SCANNER HINTS (RESILIENT INGESTION) ──────────────────────
   if (rawSomatotype) {
     const lower = rawSomatotype.toLowerCase();
-    // Accept "endo" only if user is NOT in a lean/athletic profile and BMI >= 26.5 or visualEndo >= 2.0
-    if (lower.includes('endo') && !isLeanProfile && (bmi >= 26.5 || visualEndoEvidence >= 2.0)) {
+    // Accept "endo" only if user is NOT in a lean/athletic profile and BMI >= 28.5 or visualEndo >= 2.0
+    if (lower.includes('endo') && !isLeanProfile && (bmi >= 28.5 || visualEndoEvidence >= 2.0)) {
       endo = Math.max(endo, 5.0);
     }
     // Accept "ecto" only if user is NOT in a heavy profile
-    if (lower.includes('ecto') && !isHeavyProfile && (bmi <= 23.0 || visualEctoEvidence >= 1.5)) {
+    if (lower.includes('ecto') && !isHeavyProfile && (bmi <= 22.0 || visualEctoEvidence >= 1.5)) {
       ecto = Math.max(ecto, 5.0);
     }
     // Accept "meso" if athletic evidence or athletic BMI range
-    if (lower.includes('meso') && (visualMesoEvidence >= 1.2 || (bmi >= 21.5 && bmi <= 26.5))) {
-      meso = Math.max(meso, 5.0);
+    if (lower.includes('meso') && (visualMesoEvidence >= 1.0 || (bmi >= 21.5 && bmi <= 28.0))) {
+      meso = Math.max(meso, 5.2);
     }
   }
 

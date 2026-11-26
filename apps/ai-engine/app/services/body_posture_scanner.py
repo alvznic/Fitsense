@@ -369,10 +369,10 @@ class BodyPostureScanner:
 
         # Endomorphic visual silhouette traits (relative fatness, wide midsection, solid build)
         visual_endo_evidence = (
-            (1.8 if wsr >= 0.180 else (1.0 if wsr >= 0.168 else 0.0)) +
-            (1.5 if whr >= 0.92 else (0.8 if whr >= 0.88 else 0.0)) +
-            (1.5 if swr <= 1.20 else (0.8 if swr <= 1.26 else 0.0)) +
-            (1.0 if thigh_ratio >= 0.080 else 0.0)
+            (2.0 if wsr >= 0.182 else (1.0 if wsr >= 0.172 else 0.0)) +
+            (1.5 if whr >= 0.94 else (0.8 if whr >= 0.90 else 0.0)) +
+            (1.5 if swr <= 1.15 else (0.8 if swr <= 1.19 else 0.0)) +
+            (1.0 if thigh_ratio >= 0.082 else 0.0)
         )
 
         # Ectomorphic visual silhouette traits (linearity, very thin waist & limbs)
@@ -383,9 +383,9 @@ class BodyPostureScanner:
 
         # Mesomorphic visual silhouette traits (V-taper, wide shoulders relative to waist)
         visual_meso_evidence = (
-            (2.5 if swr >= 1.32 else (1.2 if swr >= 1.26 else 0.0)) +
-            (1.5 if whr <= 0.84 else 0.0) +
-            (1.0 if (0.15 <= wsr <= 0.175) else 0.0)
+            (2.5 if swr >= 1.28 else (1.8 if swr >= 1.22 else (1.0 if swr >= 1.18 else 0.0))) +
+            (1.5 if whr <= 0.86 else 0.0) +
+            (1.0 if (0.145 <= wsr <= 0.175) else 0.0)
         )
 
         # Somatotype classification using anthropometric Heath-Carter & BMI calibration
@@ -401,20 +401,20 @@ class BodyPostureScanner:
         else:
             ecto_score = 0.5
 
-        # Endomorphy based on BMI
+        # Endomorphy based on calibrated BMI (accommodates dense athletic muscle mass in 22-28 range)
         if bmi < 18.5:
             bmi_endo = 1.0 + max(0.0, (bmi - 14.0) * 0.2)
-        elif bmi < 25.0:
-            bmi_endo = 2.0 + (bmi - 18.5) * 0.35
-        elif bmi < 30.0:
-            bmi_endo = 4.2 + (bmi - 25.0) * 0.45
+        elif bmi < 24.0:
+            bmi_endo = 1.8 + (bmi - 18.5) * 0.25
+        elif bmi < 28.0:
+            bmi_endo = 3.2 + (bmi - 24.0) * 0.35
         else:
-            bmi_endo = min(7.0, 6.0 + (bmi - 30.0) * 0.2)
+            bmi_endo = min(7.0, 4.6 + (bmi - 28.0) * 0.45)
 
-        # Blend visual endomorphy with BMI endomorphy (guard: only boost endo if BMI >= 26.5 or visual evidence is distinct)
-        if bmi >= 26.5 or (bmi >= 25.0 and visual_endo_evidence >= 2.0):
+        # Blend visual endomorphy with BMI endomorphy
+        if visual_endo_evidence >= 2.0 and bmi >= 26.0:
             endo_score = max(bmi_endo, 1.0 + visual_endo_evidence)
-        elif bmi <= 21.5:
+        elif bmi <= 21.0:
             endo_score = min(bmi_endo, 2.5)
         else:
             endo_score = bmi_endo
@@ -427,14 +427,14 @@ class BodyPostureScanner:
             ecto_score = min(2.5, ecto_score)
         ecto_score = min(7.0, max(1.0, round(ecto_score, 1)))
 
-        # Mesomorphy based on athletic V-Taper (swr) and frame
-        base_meso = 4.8 if (21.5 <= bmi <= 26.5) else (3.8 if bmi > 26.5 else 2.8)
-        meso_score = min(7.0, max(1.0, round(base_meso + (swr - 1.2) * 2.5, 1)))
+        # Mesomorphy based on athletic musculoskeletal frame & V-taper
+        base_meso = 5.2 if (21.5 <= bmi <= 28.0) else (4.5 if (28.0 < bmi <= 30.5) else (3.5 if bmi > 30.5 else 2.8))
+        meso_score = min(7.0, max(1.0, round(base_meso + max(-0.8, min(1.8, (swr - 1.20) * 3.5)), 1)))
 
         somatotype_name = "Balanced Athletic"
         # Biometric ground truth guardrails
-        is_lean = bmi <= 21.5 or (hwr >= 42.8 and bmi < 22.0)
-        is_heavy = (bmi >= 27.0 or (bmi >= 25.5 and hwr < 39.0)) and visual_meso_evidence < 2.0
+        is_lean = bmi <= 21.0 or (hwr >= 43.5 and bmi <= 21.5)
+        is_heavy = (bmi >= 30.0 or (bmi >= 28.5 and swr < 1.18)) and visual_meso_evidence < 1.5
 
         if is_lean or (ecto_score >= max(meso_score, endo_score) and not is_heavy):
             somatotype_name = "Ectomorph (Lean / Fast Metabolism)"
