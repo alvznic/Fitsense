@@ -726,6 +726,11 @@ export default function BodyScanResultsScreen() {
                 <View className="bg-slate-50 px-2.5 py-1 rounded-xl border border-slate-200 self-start">
                   <Text className="text-slate-900 font-black text-xs font-mono">
                     {muscle.v_taper_ratio} Ratio
+                    {muscle.v_taper_ratio >= 1.32
+                      ? ' · Athletic V'
+                      : muscle.v_taper_ratio >= 1.22
+                      ? ' · Moderate'
+                      : ' · Solid'}
                   </Text>
                 </View>
               </View>
@@ -985,8 +990,8 @@ export default function BodyScanResultsScreen() {
 
                   <View className="flex-row items-center justify-between mb-3 pb-3 border-b border-slate-50">
                     <View className="flex-1 pr-2">
-                      <Text className="text-slate-700 text-xs font-bold">V-Taper Ratio</Text>
-                      <Text className="text-slate-400 text-[10px]">Shoulder-to-waist taper</Text>
+                      <Text className="text-slate-700 text-xs font-bold">V-Taper Progress</Text>
+                      <Text className="text-slate-400 text-[10px]">Shoulder-to-waist ratio delta</Text>
                     </View>
                     <View className="items-end">
                       <Text className="text-slate-900 font-black text-sm font-mono">
@@ -997,7 +1002,11 @@ export default function BodyScanResultsScreen() {
                           vTaperDelta > 0 ? 'text-emerald-700' : vTaperDelta === 0 ? 'text-slate-500' : 'text-slate-600'
                         }`}
                       >
-                        {vTaperDelta >= 0 ? `+${vTaperDelta}` : vTaperDelta} {vTaperDelta > 0 ? '(Wider Upper Frame)' : ''}
+                        {vTaperDelta > 0
+                          ? `▲ +${vTaperDelta} ratio pts (+${(((vTaperDelta) / Math.max(0.1, effectiveOlder.muscle_metrics.v_taper_ratio)) * 100).toFixed(1)}% wider)`
+                          : vTaperDelta < 0
+                          ? `▼ ${vTaperDelta} ratio pts`
+                          : 'No change'}
                       </Text>
                     </View>
                   </View>
