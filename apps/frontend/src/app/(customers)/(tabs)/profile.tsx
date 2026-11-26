@@ -539,9 +539,13 @@ export default function ProfileScreen() {
 
   const currentDisplaySomatotype = latestScan?.muscle_metrics?.somatotype
     ? latestScan.muscle_metrics.somatotype.split(' ')[0]
-    : (profile?.somatotype && !profile.somatotype.toLowerCase().includes('endo')
-        ? profile.somatotype.split(' ')[0]
-        : 'Mesomorph');
+    : profile?.somatotype && (!profile.somatotype.toLowerCase().includes('endo') || resolvedCurrentWeight > 75)
+    ? profile.somatotype.split(' ')[0]
+    : resolvedCurrentWeight <= 63
+    ? 'Ectomorph'
+    : resolvedCurrentWeight >= 88
+    ? 'Endomorph'
+    : 'Mesomorph';
 
   // Profile data from backend or fallback
   const athlete = {

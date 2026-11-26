@@ -335,14 +335,28 @@ class BodyPostureScanner:
         shoulder_width_norm = self._euclidean_dist(ls, rs)
         hip_width_norm = self._euclidean_dist(lh, rh)
 
-        # Estimate waist narrowness (midpoint between bottom rib / torso and hips)
+        # Estimate waist narrowness, shoulder width, and hip width
+        shoulder_mid_y = int(np.clip(((ls.y + rs.y) / 2.0) * h, 0, h - 1))
+        hip_mid_y = int(np.clip(((lh.y + rh.y) / 2.0) * h, 0, h - 1))
         torso_mid_y = int(np.clip(((ls.y + rs.y + lh.y + rh.y) / 4.0) * h, 0, h - 1))
+
+        shoulder_width_norm = self._euclidean_dist(ls, rs)
+        hip_width_norm = self._euclidean_dist(lh, rh)
         waist_width_norm = hip_width_norm * 0.95
+
         if mask_np is not None:
-            waist_row = mask_np[torso_mid_y, :]
-            waist_pixels = np.sum(waist_row)
-            if waist_pixels > 0:
-                waist_width_norm = float(waist_pixels) / w
+            # Measure silhouette contour widths consistently at key elevations
+            s_pixels = np.sum(mask_np[shoulder_mid_y, :])
+            if s_pixels > 0:
+                shoulder_width_norm = float(s_pixels) / w
+
+            w_pixels = np.sum(mask_np[torso_mid_y, :])
+            if w_pixels > 0:
+                waist_width_norm = float(w_pixels) / w
+
+            h_pixels = np.sum(mask_np[hip_mid_y, :])
+            if h_pixels > 0:
+                hip_width_norm = float(h_pixels) / w
 
         # Shoulder-to-Waist Ratio (Adonis Index / V-Taper)
         swr = round(shoulder_width_norm / max(0.01, waist_width_norm), 2)
@@ -355,16 +369,16 @@ class BodyPostureScanner:
 
         # Endomorphic visual silhouette traits (relative fatness, wide midsection, solid build)
         visual_endo_evidence = (
-            (1.8 if wsr >= 0.170 else (1.0 if wsr >= 0.155 else 0.0)) +
-            (1.5 if whr >= 0.86 else (0.8 if whr >= 0.82 else 0.0)) +
-            (1.5 if swr <= 1.25 else (0.8 if swr <= 1.30 else 0.0)) +
-            (1.0 if thigh_ratio >= 0.075 else 0.0)
+            (1.8 if wsr >= 0.180 else (1.0 if wsr >= 0.168 else 0.0)) +
+            (1.5 if whr >= 0.92 else (0.8 if whr >= 0.88 else 0.0)) +
+            (1.5 if swr <= 1.20 else (0.8 if swr <= 1.26 else 0.0)) +
+            (1.0 if thigh_ratio >= 0.080 else 0.0)
         )
 
         # Ectomorphic visual silhouette traits (linearity, very thin waist & limbs)
         visual_ecto_evidence = (
-            (2.0 if wsr <= 0.145 else (1.0 if wsr <= 0.155 else 0.0)) +
-            (2.0 if thigh_ratio <= 0.068 else (1.0 if thigh_ratio <= 0.074 else 0.0))
+            (2.5 if wsr <= 0.150 else (1.2 if wsr <= 0.160 else 0.0)) +
+            (2.0 if thigh_ratio <= 0.070 else (1.0 if thigh_ratio <= 0.075 else 0.0))
         )
 
         # Mesomorphic visual silhouette traits (V-taper, wide shoulders relative to waist)
@@ -397,12 +411,17 @@ class BodyPostureScanner:
         else:
             bmi_endo = min(7.0, 6.0 + (bmi - 30.0) * 0.2)
 
-        # Blend visual endomorphy with BMI endomorphy
-        endo_score = max(bmi_endo, 1.0 + visual_endo_evidence)
+        # Blend visual endomorphy with BMI endomorphy (guard: lean people cannot have endo boosted)
+        if bmi >= 23.0:
+            endo_score = max(bmi_endo, 1.0 + visual_endo_evidence)
+        else:
+            endo_score = min(bmi_endo, 2.5)
         endo_score = min(7.0, max(1.0, round(endo_score, 1)))
 
-        # Adjust ecto score based on visual silhouette (suppress if silhouette is clearly endomorphic)
-        if visual_endo_evidence >= 2.0:
+        # Adjust ecto score based on visual silhouette
+        if visual_ecto_evidence >= 2.0:
+            ecto_score = max(ecto_score, 4.5)
+        elif visual_endo_evidence >= 2.5 and bmi >= 25.0:
             ecto_score = min(2.5, ecto_score)
         ecto_score = min(7.0, max(1.0, round(ecto_score, 1)))
 
@@ -410,11 +429,14 @@ class BodyPostureScanner:
         meso_score = min(7.0, max(1.0, round(3.5 + (swr - 1.2) * 4.0, 1)))
 
         somatotype_name = "Balanced Athletic"
-        # If visual evidence shows Endomorph, or endo score is dominant:
-        if (visual_endo_evidence >= 2.0 and visual_endo_evidence > visual_meso_evidence) or (endo_score >= max(meso_score, ecto_score) and not (visual_ecto_evidence >= 2.5)):
-            somatotype_name = "Endomorph (Solid / Strength-Oriented)"
-        elif visual_ecto_evidence >= 2.5 or (ecto_score >= max(meso_score, endo_score) and bmi < 20.5 and visual_endo_evidence < 1.8):
+        # Biometric ground truth guardrails
+        is_lean = bmi <= 21.2 or hwr >= 40.5
+        is_heavy = bmi >= 27.5 and visual_meso_evidence < 2.0
+
+        if is_lean or (ecto_score >= max(meso_score, endo_score) and not is_heavy):
             somatotype_name = "Ectomorph (Lean / Fast Metabolism)"
+        elif is_heavy or (endo_score >= max(meso_score, ecto_score) and not is_lean):
+            somatotype_name = "Endomorph (Solid / Strength-Oriented)"
         else:
             somatotype_name = "Mesomorph (Athletic / V-Taper)"
 

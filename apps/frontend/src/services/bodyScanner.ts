@@ -124,7 +124,47 @@ export const calibrateSomatotype = (
   keyJoints?: Record<string, [number, number]>,
   muscleMetrics?: any
 ): { name: string; scores: { ectomorph: number; mesomorph: number; endomorph: number } } => {
-  // ─── 1. REAL COMPUTER VISION SILHOUETTE ANALYSIS ─────────────────────────────
+  // ─── 1. ANTHROPOMETRIC & HEATH-CARTER BIOMETRIC GROUND TRUTH ─────────────────
+  const heightM = Math.max(0.5, heightCm / 100);
+  const bmi = weightKg / (heightM * heightM);
+  const hwr = heightCm / Math.cbrt(Math.max(1, weightKg)); // Ponderal Index
+
+  // Heath-Carter Ectomorphy score based on Ponderal Index (Height-to-Weight linearity)
+  let ecto = 1.0;
+  if (hwr >= 40.75) {
+    ecto = 0.732 * hwr - 28.58;
+  } else if (hwr >= 38.25) {
+    ecto = 0.463 * hwr - 17.63;
+  } else {
+    ecto = 0.5;
+  }
+  ecto = Math.min(7.0, Math.max(1.0, Number(ecto.toFixed(1))));
+
+  // Endomorphy score based on body adiposity / BMI
+  let endo = 1.0;
+  if (bmi < 18.5) {
+    endo = 1.0 + Math.max(0, (bmi - 14) * 0.2);
+  } else if (bmi < 25.0) {
+    endo = 2.0 + (bmi - 18.5) * 0.35;
+  } else if (bmi < 30.0) {
+    endo = 4.2 + (bmi - 25.0) * 0.45;
+  } else {
+    endo = Math.min(7.0, 6.0 + (bmi - 30.0) * 0.2);
+  }
+  endo = Math.min(7.0, Math.max(1.0, Number(endo.toFixed(1))));
+
+  // Mesomorphy base score
+  let meso = 3.5;
+  if (bmi >= 21.0 && bmi <= 26.0) {
+    meso = 4.5;
+  } else if (bmi > 26.0) {
+    meso = 3.8;
+  } else {
+    meso = 2.8;
+  }
+  meso = Math.min(7.0, Math.max(1.0, Number(meso.toFixed(1))));
+
+  // ─── 2. REAL COMPUTER VISION SILHOUETTE ANALYSIS ─────────────────────────────
   let visualEndoEvidence = 0;
   let visualMesoEvidence = 0;
   let visualEctoEvidence = 0;
@@ -164,129 +204,94 @@ export const calibrateSomatotype = (
       const whr = hipWidth > 0 ? waistWidth / hipWidth : 0.9;
       const thighRatio = thighWidth / standingSpan;
 
-      // Endomorphic silhouette: wide midsection, straight or rounded torso, no sharp V-taper
-      if (wsr >= 0.170) visualEndoEvidence += 2.0;
-      else if (wsr >= 0.155) visualEndoEvidence += 1.0;
+      // Endomorphic silhouette traits: wide midsection, straight or rounded torso, no sharp V-taper
+      if (wsr >= 0.180) visualEndoEvidence += 2.0;
+      else if (wsr >= 0.168) visualEndoEvidence += 1.0;
 
-      if (swr <= 1.25) visualEndoEvidence += 1.5;
-      else if (swr <= 1.30) visualEndoEvidence += 0.8;
+      if (swr <= 1.20) visualEndoEvidence += 1.5;
+      else if (swr <= 1.26) visualEndoEvidence += 0.8;
 
-      if (whr >= 0.86) visualEndoEvidence += 1.0;
-      if (thighRatio >= 0.075) visualEndoEvidence += 1.0;
+      if (whr >= 0.92) visualEndoEvidence += 1.0;
+      if (thighRatio >= 0.080) visualEndoEvidence += 1.0;
 
-      // Mesomorphic silhouette: distinct athletic V-Taper (broad shoulders vs narrow waist)
+      // Mesomorphic silhouette traits: distinct athletic V-Taper (broad shoulders vs narrow waist)
       if (swr >= 1.32 && wsr < 0.175) visualMesoEvidence += 2.5;
       else if (swr >= 1.26 && wsr < 0.165) visualMesoEvidence += 1.2;
       if (whr <= 0.84) visualMesoEvidence += 1.0;
 
-      // Ectomorphic silhouette: very narrow waist & slender limbs
-      if (wsr <= 0.145) visualEctoEvidence += 2.5;
-      if (thighRatio <= 0.068) visualEctoEvidence += 1.5;
+      // Ectomorphic silhouette traits: narrow waist, high linearity & slender limbs
+      if (wsr <= 0.150) visualEctoEvidence += 2.5;
+      else if (wsr <= 0.160) visualEctoEvidence += 1.2;
+      if (thighRatio <= 0.070) visualEctoEvidence += 1.5;
     }
   }
 
-  if (muscleMetrics) {
-    if (muscleMetrics.v_taper_ratio && muscleMetrics.v_taper_ratio <= 1.22) visualEndoEvidence += 1.0;
-    if (muscleMetrics.waist_to_hip_ratio && muscleMetrics.waist_to_hip_ratio >= 0.88) visualEndoEvidence += 1.0;
+  // Adjust scores with visual silhouette evidence:
+  if (visualEctoEvidence >= 2.0) {
+    ecto = Math.min(7.0, ecto + 1.2);
+    endo = Math.max(1.0, endo - 0.8);
+  }
+  if (visualMesoEvidence >= 2.0) {
+    meso = Math.min(7.0, meso + 1.2);
+  }
+  if (visualEndoEvidence >= 2.5 && bmi >= 23.0) {
+    endo = Math.min(7.0, endo + 1.2);
+    ecto = Math.max(1.0, ecto - 0.8);
   }
 
-  // If the visual silhouette shows an unmistakable Endomorph, classify as Endomorph!
-  if (visualEndoEvidence >= 2.0 && visualEndoEvidence > visualMesoEvidence) {
-    return {
-      name: 'Endomorph (Solid / Strength-Oriented)',
-      scores: {
-        ectomorph: 1.5,
-        mesomorph: Math.min(4.0, detectedScores?.mesomorph || 3.2),
-        endomorph: Math.max(5.5, detectedScores?.endomorph || 6.0),
-      },
-    };
+  // ─── 3. BIOMETRIC GROUND TRUTH PROTECTION GUARDS ───────────────────────────
+  // Lean / Ectomorph Protection:
+  // A person with low BMI (<= 21.2) or high Ponderal Index (HWR >= 40.5) has a lean, slender frame.
+  // Physiological laws dictate they cannot be an Endomorph (which requires substantial adipose tissue).
+  const isLeanProfile = bmi <= 21.2 || hwr >= 40.5;
+  if (isLeanProfile) {
+    endo = Math.min(2.5, endo);
+    ecto = Math.max(4.5, ecto);
   }
 
-  // If visual silhouette shows unmistakable Ectomorph:
-  if (visualEctoEvidence >= 2.5 && visualEctoEvidence > visualMesoEvidence) {
-    return {
-      name: 'Ectomorph (Lean / Fast Metabolism)',
-      scores: {
-        ectomorph: Math.max(5.5, detectedScores?.ectomorph || 5.8),
-        mesomorph: Math.min(3.5, detectedScores?.mesomorph || 3.0),
-        endomorph: 1.4,
-      },
-    };
+  // Heavy / Stocky Protection:
+  // An individual with BMI >= 27.5 and no sharp athletic V-taper has substantial mass and cannot be Ectomorph.
+  const isHeavyProfile = bmi >= 27.5 && visualMesoEvidence < 2.0;
+  if (isHeavyProfile) {
+    ecto = Math.min(2.0, ecto);
+    endo = Math.max(5.2, endo);
   }
 
-  // If AI Vision scanner already detected a definitive somatotype from the photo, honor it
-  // (unless overridden above by visual silhouette evidence)
+  // ─── 4. AI VISION SCANNER HINTS (RESILIENT INGESTION) ──────────────────────
   if (rawSomatotype) {
     const lower = rawSomatotype.toLowerCase();
-    if (lower.includes('endo')) {
-      return {
-        name: 'Endomorph (Solid / Strength-Oriented)',
-        scores: detectedScores || { ectomorph: 1.5, mesomorph: 3.5, endomorph: 5.8 },
-      };
+    // Accept "endo" only if user is NOT in a lean profile and BMI or silhouette supports it
+    if (lower.includes('endo') && !isLeanProfile && (bmi >= 23.0 || visualEndoEvidence >= 1.5)) {
+      endo = Math.max(endo, 5.0);
     }
-    if (lower.includes('meso') && visualEndoEvidence < 1.8) {
-      return {
-        name: 'Mesomorph (Athletic / V-Taper)',
-        scores: detectedScores || { ectomorph: 2.0, mesomorph: 5.6, endomorph: 2.2 },
-      };
+    // Accept "ecto" only if user is NOT in a heavy profile
+    if (lower.includes('ecto') && !isHeavyProfile && (bmi <= 23.5 || visualEctoEvidence >= 1.5)) {
+      ecto = Math.max(ecto, 5.0);
     }
-    if (lower.includes('ecto') && visualEndoEvidence < 1.5) {
-      return {
-        name: 'Ectomorph (Lean / Fast Metabolism)',
-        scores: detectedScores || { ectomorph: 5.8, mesomorph: 3.0, endomorph: 1.4 },
-      };
+    // Accept "meso" if athletic evidence or athletic BMI range
+    if (lower.includes('meso') && (visualMesoEvidence >= 1.2 || (bmi >= 21.0 && bmi <= 26.5))) {
+      meso = Math.max(meso, 5.0);
     }
   }
 
-  const heightM = Math.max(0.5, heightCm / 100);
-  const bmi = weightKg / (heightM * heightM);
-  const hwr = heightCm / Math.cbrt(Math.max(1, weightKg)); // Ponderal Index (Heath-Carter method)
-
-  // Heath-Carter Ectomorphy score
-  let ecto = 1.0;
-  if (hwr >= 40.75) {
-    ecto = 0.732 * hwr - 28.58;
-  } else if (hwr >= 38.25) {
-    ecto = 0.463 * hwr - 17.63;
-  } else {
-    ecto = 0.5;
-  }
-  ecto = Math.min(7.0, Math.max(1.0, Number(ecto.toFixed(1))));
-
-  // Endomorphy score based on BMI
-  let endo = 1.0;
-  if (bmi < 18.5) {
-    endo = 1.0 + Math.max(0, (bmi - 14) * 0.2);
-  } else if (bmi < 25.0) {
-    endo = 2.0 + (bmi - 18.5) * 0.35;
-  } else if (bmi < 30.0) {
-    endo = 4.2 + (bmi - 25.0) * 0.45;
-  } else {
-    endo = Math.min(7.0, 6.0 + (bmi - 30.0) * 0.2);
-  }
-  endo = Math.min(7.0, Math.max(1.0, Number(endo.toFixed(1))));
-
-  // Mesomorphy score based on athletic V-Taper
-  let meso = 3.5;
-  if (bmi >= 19.5 && bmi <= 25.5) {
-    meso = 4.5;
-  } else if (bmi > 25.5) {
-    meso = 3.8;
-  } else {
-    meso = 2.5;
-  }
-  meso = Math.min(7.0, Math.max(1.0, Number(meso.toFixed(1))));
-
+  // ─── 5. FINAL RESOLUTION ──────────────────────────────────────────────────
   let name = 'Mesomorph (Athletic / V-Taper)';
-  if (endo >= Math.max(meso, ecto)) {
-    name = 'Endomorph (Solid / Strength-Oriented)';
-  } else if (ecto >= Math.max(meso, endo)) {
+  if (isLeanProfile || (ecto >= Math.max(meso, endo) && !isHeavyProfile)) {
     name = 'Ectomorph (Lean / Fast Metabolism)';
+  } else if (isHeavyProfile || (endo >= Math.max(meso, ecto) && !isLeanProfile)) {
+    name = 'Endomorph (Solid / Strength-Oriented)';
   } else {
     name = 'Mesomorph (Athletic / V-Taper)';
   }
 
-  return { name, scores: { ectomorph: ecto, mesomorph: meso, endomorph: endo } };
+  return {
+    name,
+    scores: {
+      ectomorph: Number(ecto.toFixed(1)),
+      mesomorph: Number(meso.toFixed(1)),
+      endomorph: Number(endo.toFixed(1)),
+    },
+  };
 };
 
 export const performBodyScan = async (
@@ -478,6 +483,37 @@ export const saveScanResult = async (result: ScanResult, userId?: string | numbe
   } catch {}
 };
 
+export const sanitizeScanResult = (scan: ScanResult): ScanResult => {
+  if (!scan || !scan.muscle_metrics) return scan;
+  const weight =
+    scan.calibratedWeight ||
+    (scan.muscle_metrics.estimated_lean_mass_kg && scan.muscle_metrics.estimated_fat_mass_kg
+      ? Math.round(scan.muscle_metrics.estimated_lean_mass_kg + scan.muscle_metrics.estimated_fat_mass_kg)
+      : undefined);
+
+  if (weight) {
+    const calibrated = calibrateSomatotype(
+      175,
+      weight,
+      scan.muscle_metrics.somatotype,
+      scan.muscle_metrics.somatotype_scores,
+      scan.silhouette_outline,
+      scan.key_joints,
+      scan.muscle_metrics
+    );
+    return {
+      ...scan,
+      calibratedWeight: scan.calibratedWeight || weight,
+      muscle_metrics: {
+        ...scan.muscle_metrics,
+        somatotype: calibrated.name,
+        somatotype_scores: calibrated.scores,
+      },
+    };
+  }
+  return scan;
+};
+
 export const getScanHistory = async (userId?: string | number): Promise<ScanResult[]> => {
   const { key, isAuthenticated } = await getUserScopedKey(BASE_STORAGE_KEY, userId);
   let localHistory: ScanResult[] = [];
@@ -495,7 +531,7 @@ export const getScanHistory = async (userId?: string | number): Promise<ScanResu
   }
 
   if (localHistory.length > 0) {
-    return localHistory;
+    return localHistory.map(sanitizeScanResult);
   }
 
   if (!isAuthenticated) {
@@ -514,15 +550,18 @@ export const getScanHistory = async (userId?: string | number): Promise<ScanResu
       });
 
       if (activeCloud.length > 0) {
-        const restored: ScanResult[] = activeCloud.map((dbScan: any) => ({
-          id: dbScan.scanId || `scan_${dbScan.id}`,
-          scannedAt: dbScan.scannedAt || dbScan.createdAt,
-          posture: dbScan.postureData,
-          muscle_metrics: dbScan.muscleMetrics,
-          prescriptions: dbScan.prescriptions || [],
-          silhouette_outline: [],
-          key_joints: {},
-        }));
+        const restored: ScanResult[] = activeCloud.map((dbScan: any) =>
+          sanitizeScanResult({
+            id: dbScan.scanId || `scan_${dbScan.id}`,
+            scannedAt: dbScan.scannedAt || dbScan.createdAt,
+            calibratedWeight: dbScan.calibratedWeight,
+            posture: dbScan.postureData,
+            muscle_metrics: dbScan.muscleMetrics,
+            prescriptions: dbScan.prescriptions || [],
+            silhouette_outline: [],
+            key_joints: {},
+          })
+        );
         await AsyncStorage.setItem(key, JSON.stringify(restored)).catch(() => {});
         return restored;
       }
@@ -539,7 +578,7 @@ export const getLatestScan = async (userId?: string | number): Promise<ScanResul
 
   // 1. Check user-scoped scan history first
   const history = await getScanHistory(userId);
-  if (history.length > 0) return history[0];
+  if (history.length > 0) return sanitizeScanResult(history[0]);
 
   if (!isAuthenticated) {
     return null;
@@ -557,15 +596,16 @@ export const getLatestScan = async (userId?: string | number): Promise<ScanResul
         return null;
       }
 
-      const restored: ScanResult = {
+      const restored: ScanResult = sanitizeScanResult({
         id: dbScan.scanId || `scan_${dbScan.id}`,
         scannedAt: dbScan.scannedAt || dbScan.createdAt,
+        calibratedWeight: dbScan.calibratedWeight,
         posture: dbScan.postureData,
         muscle_metrics: dbScan.muscleMetrics,
         prescriptions: dbScan.prescriptions || [],
         silhouette_outline: [],
         key_joints: {},
-      };
+      });
       await AsyncStorage.setItem(key, JSON.stringify([restored])).catch(() => {});
       return restored;
     }
