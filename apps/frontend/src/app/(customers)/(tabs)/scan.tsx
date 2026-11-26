@@ -298,6 +298,11 @@ export default function ScanScreen() {
                     <Text className="text-slate-400 text-[10px] uppercase font-bold">V-Taper</Text>
                     <Text className="text-slate-900 font-black text-xs font-mono mt-0.5">
                       {latestScan.muscle_metrics.v_taper_ratio}
+                      {latestScan.muscle_metrics.v_taper_ratio >= 1.32
+                        ? ' (Athletic V)'
+                        : latestScan.muscle_metrics.v_taper_ratio >= 1.22
+                        ? ' (Moderate)'
+                        : ' (Solid)'}
                     </Text>
                   </View>
                   <View>

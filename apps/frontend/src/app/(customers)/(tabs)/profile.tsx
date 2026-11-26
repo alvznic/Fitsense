@@ -947,7 +947,7 @@ export default function ProfileScreen() {
 
             <Text className="text-slate-500 text-xs leading-4 mb-3">
               {latestScan
-                ? `Alignment: ${latestScan.posture.shoulder_status} · V-Taper: ${latestScan.muscle_metrics.v_taper_ratio} · Symmetry: ${latestScan.muscle_metrics.arm_symmetry_score}%`
+                ? `Alignment: ${latestScan.posture.shoulder_status} · V-Taper: ${latestScan.muscle_metrics.v_taper_ratio} (${latestScan.muscle_metrics.v_taper_ratio >= 1.32 ? 'Athletic V' : latestScan.muscle_metrics.v_taper_ratio >= 1.22 ? 'Moderate' : 'Solid'}) · Symmetry: ${latestScan.muscle_metrics.arm_symmetry_score}%`
                 : 'Scanned somatotype automatically calibrates your volume, rep brackets, and rest periods in AI routines.'}
             </Text>
 
