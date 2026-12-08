@@ -27,8 +27,16 @@ export class ScanService {
       },
     });
 
-    // Keep customer baseline metrics calibrated
-    const somatotype = dto.muscleMetrics?.somatotype;
+    // Keep customer baseline metrics calibrated with canonical phenotype label
+    const rawSomatotype = typeof dto.muscleMetrics?.somatotype === 'string' ? dto.muscleMetrics.somatotype.trim() : '';
+    const rawLower = rawSomatotype.toLowerCase();
+    const somatotype = rawLower.includes('ecto')
+      ? 'Ectomorph'
+      : rawLower.includes('endo')
+      ? 'Endomorph'
+      : rawLower.includes('meso')
+      ? 'Mesomorph'
+      : rawSomatotype || undefined;
     const shoulderStatus = dto.postureData?.shoulder_status || 'Balanced';
     const pelvisStatus = dto.postureData?.pelvis_status || 'Balanced';
     const summary = `Posture Score: ${Math.round(dto.postureScore)}/100, Shoulder: ${shoulderStatus}, Pelvis: ${pelvisStatus}`;

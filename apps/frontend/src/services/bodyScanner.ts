@@ -26,7 +26,7 @@ export const markScanAsDeleted = async (scanId: string, userId?: string | number
     const stripped = idStr.replace(/^scan_/, '');
     const updated = Array.from(new Set([...existing, idStr, stripped, `scan_${stripped}`]));
     await AsyncStorage.setItem(key, JSON.stringify(updated));
-  } catch {}
+  } catch { }
 };
 
 const clearLegacySharedScanKeys = async (clearGuestKey: boolean): Promise<void> => {
@@ -34,7 +34,7 @@ const clearLegacySharedScanKeys = async (clearGuestKey: boolean): Promise<void> 
   if (clearGuestKey) {
     keys.push(`${BASE_STORAGE_KEY}_guest`);
   }
-  await Promise.all(keys.map((k) => AsyncStorage.removeItem(k).catch(() => {})));
+  await Promise.all(keys.map((k) => AsyncStorage.removeItem(k).catch(() => { })));
 };
 
 export const getScopedStorageKey = async (userId?: string | number): Promise<string> => {
@@ -68,6 +68,7 @@ export interface MuscleMetrics {
   v_taper_ratio: number;
   waist_to_hip_ratio: number;
   somatotype: string;
+  calibrated_height_cm?: number;
   somatotype_scores: {
     ectomorph: number;
     mesomorph: number;
@@ -91,6 +92,7 @@ export interface ScanResult {
   id: string;
   scannedAt: string;
   calibratedWeight?: number;
+  calibratedHeight?: number;
   weightUnit?: string;
   posture: PostureData;
   muscle_metrics: MuscleMetrics;
@@ -153,7 +155,16 @@ export const calibrateSomatotype = (
   }
   endo = Math.min(7.0, Math.max(1.0, Number(endo.toFixed(1))));
 
-  // Mesomorphy base score (musculoskeletal development & athletic frame)
+  // Mesomorphy base score (musculoskeletal development & athletic frame, penalized when V-taper is absent)
+  const vTaperRatio =
+    typeof muscleMetrics?.v_taper_ratio === 'number' && Number.isFinite(muscleMetrics.v_taper_ratio)
+      ? muscleMetrics.v_taper_ratio
+      : null;
+  const estBodyFatPct =
+    typeof muscleMetrics?.estimated_body_fat_pct === 'number' && Number.isFinite(muscleMetrics.estimated_body_fat_pct)
+      ? muscleMetrics.estimated_body_fat_pct
+      : null;
+
   let meso = 3.2;
   if (bmi >= 21.5 && bmi <= 28.0) {
     meso = 5.2;
@@ -163,6 +174,10 @@ export const calibrateSomatotype = (
     meso = 3.5;
   } else {
     meso = 2.8;
+  }
+  if (vTaperRatio !== null) {
+    const vTaperAdj = Math.max(-1.2, Math.min(1.8, (vTaperRatio - 1.2) * 3.5));
+    meso += vTaperAdj;
   }
   meso = Math.min(7.0, Math.max(1.0, Number(meso.toFixed(1))));
 
@@ -231,7 +246,7 @@ export const calibrateSomatotype = (
     }
   }
 
-  // Adjust scores with visual silhouette evidence:
+  // Adjust scores with visual silhouette & body composition evidence:
   if (visualEctoEvidence >= 2.0) {
     ecto = Math.min(7.0, ecto + 1.2);
     endo = Math.max(1.0, endo - 0.8);
@@ -243,6 +258,9 @@ export const calibrateSomatotype = (
     endo = Math.min(7.0, endo + 1.2);
     ecto = Math.max(1.0, ecto - 0.8);
   }
+  if (estBodyFatPct !== null && estBodyFatPct >= 28.0 && bmi >= 25.0) {
+    endo = Math.min(7.0, Math.max(endo + 0.9, 5.2));
+  }
 
   // ─── 3. BIOMETRIC GROUND TRUTH PROTECTION GUARDS ───────────────────────────
   // Lean / Ectomorph Protection:
@@ -252,8 +270,12 @@ export const calibrateSomatotype = (
     ecto = Math.max(4.5, ecto);
   }
 
-  // Heavy / Stocky Protection:
-  const isHeavyProfile = (bmi >= 30.0 || (bmi >= 28.5 && visualMesoEvidence < 1.5));
+  // Heavy / Compact Endomorph Protection (matches Heath-Carter HWR < 38.0 when athletic V-taper is absent):
+  const lacksAthleticVTaper = (vTaperRatio === null || vTaperRatio < 1.22) && visualMesoEvidence < 2.0;
+  const isHeavyProfile =
+    bmi >= 30.0 ||
+    (bmi >= 28.5 && visualMesoEvidence < 1.5) ||
+    (bmi >= 27.0 && hwr < 38.0 && lacksAthleticVTaper);
   if (isHeavyProfile) {
     ecto = Math.min(1.8, ecto);
     endo = Math.max(5.5, endo);
@@ -270,8 +292,12 @@ export const calibrateSomatotype = (
     if (lower.includes('ecto') && !isHeavyProfile && (bmi <= 22.0 || visualEctoEvidence >= 1.5)) {
       ecto = Math.max(ecto, 5.0);
     }
-    // Accept "meso" if athletic evidence or athletic BMI range
-    if (lower.includes('meso') && (visualMesoEvidence >= 1.0 || (bmi >= 21.5 && bmi <= 28.0))) {
+    // Accept "meso" if athletic evidence or athletic BMI range (without heavy/low-V-taper endomorph guard)
+    if (
+      lower.includes('meso') &&
+      !isHeavyProfile &&
+      (visualMesoEvidence >= 1.0 || (bmi >= 21.5 && bmi <= 28.0 && (vTaperRatio === null || vTaperRatio >= 1.15)))
+    ) {
       meso = Math.max(meso, 5.2);
     }
   }
@@ -343,10 +369,12 @@ export const performBodyScan = async (
     id: `scan_${Date.now()}`,
     scannedAt: new Date().toISOString(),
     calibratedWeight: weightKg,
+    calibratedHeight: heightCm,
     weightUnit,
     muscle_metrics: {
       ...response.data.muscle_metrics,
       somatotype: calibrated.name,
+      calibrated_height_cm: heightCm,
       somatotype_scores: calibrated.scores,
     },
   };
@@ -459,7 +487,7 @@ export const saveScanResult = async (result: ScanResult, userId?: string | numbe
     try {
       const raw = await AsyncStorage.getItem(key);
       if (raw) existing = JSON.parse(raw);
-    } catch {}
+    } catch { }
 
     const updated = [result, ...existing.filter((s) => s.id !== result.id)];
 
@@ -472,17 +500,25 @@ export const saveScanResult = async (result: ScanResult, userId?: string | numbe
 
   // Cloud database sync in background (non-blocking)
   try {
-    api.post('/scans', {
-      scanId: result.id,
-      postureScore: result.posture.score,
-      postureData: result.posture,
-      muscleMetrics: result.muscle_metrics,
-      prescriptions: result.prescriptions || [],
-      scannedAt: result.scannedAt,
-    }).catch((dbErr) => {
-      console.log('[BodyScanner] Cloud DB sync notice:', dbErr?.message || dbErr);
-    });
-  } catch {}
+    const shortSoma = result.muscle_metrics?.somatotype
+      ? result.muscle_metrics.somatotype.split(' ')[0]
+      : undefined;
+    api
+      .post('/scans', {
+        scanId: result.id,
+        postureScore: result.posture.score,
+        postureData: result.posture,
+        muscleMetrics: result.muscle_metrics,
+        prescriptions: result.prescriptions || [],
+        scannedAt: result.scannedAt,
+      })
+      .then(() => {
+        DeviceEventEmitter.emit('profile_updated', shortSoma ? { somatotype: shortSoma } : undefined);
+      })
+      .catch((dbErr) => {
+        console.log('[BodyScanner] Cloud DB sync notice:', dbErr?.message || dbErr);
+      });
+  } catch { }
 };
 
 export const sanitizeScanResult = (scan: ScanResult): ScanResult => {
@@ -492,10 +528,20 @@ export const sanitizeScanResult = (scan: ScanResult): ScanResult => {
     (scan.muscle_metrics.estimated_lean_mass_kg && scan.muscle_metrics.estimated_fat_mass_kg
       ? Math.round(scan.muscle_metrics.estimated_lean_mass_kg + scan.muscle_metrics.estimated_fat_mass_kg)
       : undefined);
+  const height = scan.calibratedHeight || scan.muscle_metrics.calibrated_height_cm;
 
-  if (weight) {
+  // Preserve the saved scan somatotype as-is; never re-classify with a hardcoded 175 cm fallback.
+  if (scan.muscle_metrics.somatotype && scan.muscle_metrics.somatotype.trim().length > 0) {
+    return {
+      ...scan,
+      calibratedWeight: scan.calibratedWeight || weight,
+      calibratedHeight: height,
+    };
+  }
+
+  if (weight && height) {
     const calibrated = calibrateSomatotype(
-      175,
+      height,
       weight,
       scan.muscle_metrics.somatotype,
       scan.muscle_metrics.somatotype_scores,
@@ -506,9 +552,11 @@ export const sanitizeScanResult = (scan: ScanResult): ScanResult => {
     return {
       ...scan,
       calibratedWeight: scan.calibratedWeight || weight,
+      calibratedHeight: height,
       muscle_metrics: {
         ...scan.muscle_metrics,
         somatotype: calibrated.name,
+        calibrated_height_cm: height,
         somatotype_scores: calibrated.scores,
       },
     };
@@ -520,7 +568,7 @@ export const getScanHistory = async (userId?: string | number): Promise<ScanResu
   const { key, isAuthenticated } = await getUserScopedKey(BASE_STORAGE_KEY, userId);
   let localHistory: ScanResult[] = [];
 
-  clearLegacySharedScanKeys(isAuthenticated).catch(() => {});
+  clearLegacySharedScanKeys(isAuthenticated).catch(() => { });
 
   // 1. Read strictly from this user's own local cache
   try {
@@ -557,6 +605,7 @@ export const getScanHistory = async (userId?: string | number): Promise<ScanResu
             id: dbScan.scanId || `scan_${dbScan.id}`,
             scannedAt: dbScan.scannedAt || dbScan.createdAt,
             calibratedWeight: dbScan.calibratedWeight,
+            calibratedHeight: dbScan.muscleMetrics?.calibrated_height_cm,
             posture: dbScan.postureData,
             muscle_metrics: dbScan.muscleMetrics,
             prescriptions: dbScan.prescriptions || [],
@@ -564,7 +613,7 @@ export const getScanHistory = async (userId?: string | number): Promise<ScanResu
             key_joints: {},
           })
         );
-        await AsyncStorage.setItem(key, JSON.stringify(restored)).catch(() => {});
+        await AsyncStorage.setItem(key, JSON.stringify(restored)).catch(() => { });
         return restored;
       }
     }
@@ -602,16 +651,17 @@ export const getLatestScan = async (userId?: string | number): Promise<ScanResul
         id: dbScan.scanId || `scan_${dbScan.id}`,
         scannedAt: dbScan.scannedAt || dbScan.createdAt,
         calibratedWeight: dbScan.calibratedWeight,
+        calibratedHeight: dbScan.muscleMetrics?.calibrated_height_cm,
         posture: dbScan.postureData,
         muscle_metrics: dbScan.muscleMetrics,
         prescriptions: dbScan.prescriptions || [],
         silhouette_outline: [],
         key_joints: {},
       });
-      await AsyncStorage.setItem(key, JSON.stringify([restored])).catch(() => {});
+      await AsyncStorage.setItem(key, JSON.stringify([restored])).catch(() => { });
       return restored;
     }
-  } catch {}
+  } catch { }
 
   return null;
 };
@@ -647,11 +697,11 @@ export const deleteScan = async (
           nextScan.calibratedWeight ??
           (nextScan.muscle_metrics
             ? Number(
-                (
-                  nextScan.muscle_metrics.estimated_lean_mass_kg +
-                  nextScan.muscle_metrics.estimated_fat_mass_kg
-                ).toFixed(1)
-              )
+              (
+                nextScan.muscle_metrics.estimated_lean_mass_kg +
+                nextScan.muscle_metrics.estimated_fat_mass_kg
+              ).toFixed(1)
+            )
             : undefined);
         revertedUnit = nextScan.weightUnit || 'kg';
         if (nextScan.muscle_metrics?.somatotype) {
@@ -672,7 +722,7 @@ export const deleteScan = async (
             if (parsed.weightUnit) baseUnit = parsed.weightUnit;
             if (parsed.somatotype) baseSoma = parsed.somatotype;
           }
-        } catch {}
+        } catch { }
 
         if (!baseWeight) {
           const draft: any = await readOnboardingDraft(userId).catch(() => ({}));
@@ -698,7 +748,7 @@ export const deleteScan = async (
 
         try {
           await api.post('/auth/onboarding', payload).catch(async () => {
-            await api.put('/auth/profile', payload).catch(() => {});
+            await api.put('/auth/profile', payload).catch(() => { });
           });
           DeviceEventEmitter.emit('profile_updated', payload);
         } catch (syncErr) {
@@ -713,7 +763,7 @@ export const deleteScan = async (
   try {
     await markScanAsDeleted(scanId, userId);
     await api.delete(`/scans/${scanId}`);
-  } catch {}
+  } catch { }
 
   return { remainingScans, revertedWeight, revertedUnit, revertedSomatotype };
 };
@@ -741,7 +791,7 @@ export const clearScanHistory = async (userId?: string | number): Promise<void> 
         if (parsed.weightUnit) baseUnit = parsed.weightUnit;
         if (parsed.somatotype) baseSoma = parsed.somatotype;
       }
-    } catch {}
+    } catch { }
 
     const payload: any = {
       weight: baseWeight,
@@ -749,7 +799,7 @@ export const clearScanHistory = async (userId?: string | number): Promise<void> 
       somatotype: baseSoma,
     };
     await api.post('/auth/onboarding', payload).catch(async () => {
-      await api.put('/auth/profile', payload).catch(() => {});
+      await api.put('/auth/profile', payload).catch(() => { });
     });
     DeviceEventEmitter.emit('profile_updated', payload);
   } catch (err) {
@@ -770,7 +820,7 @@ export const compareScans = (older: ScanResult, newer: ScanResult) => {
       1,
       Math.round(
         (new Date(newer.scannedAt).getTime() - new Date(older.scannedAt).getTime()) /
-          (1000 * 60 * 60 * 24)
+        (1000 * 60 * 60 * 24)
       )
     ),
   };

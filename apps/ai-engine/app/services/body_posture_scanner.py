@@ -429,12 +429,19 @@ class BodyPostureScanner:
 
         # Mesomorphy based on athletic musculoskeletal frame & V-taper
         base_meso = 5.2 if (21.5 <= bmi <= 28.0) else (4.5 if (28.0 < bmi <= 30.5) else (3.5 if bmi > 30.5 else 2.8))
-        meso_score = min(7.0, max(1.0, round(base_meso + max(-0.8, min(1.8, (swr - 1.20) * 3.5)), 1)))
+        meso_score = min(7.0, max(1.0, round(base_meso + max(-1.2, min(1.8, (swr - 1.20) * 3.5)), 1)))
 
         somatotype_name = "Balanced Athletic"
-        # Biometric ground truth guardrails
+        # Biometric ground truth guardrails (aligned with mobile Heath-Carter calibration)
         is_lean = bmi <= 21.0 or (hwr >= 43.5 and bmi <= 21.5)
-        is_heavy = (bmi >= 30.0 or (bmi >= 28.5 and swr < 1.18)) and visual_meso_evidence < 1.5
+        lacks_athletic_vtaper = swr < 1.22 and visual_meso_evidence < 2.0
+        is_heavy = (
+            (bmi >= 30.0 or (bmi >= 28.5 and swr < 1.18)) and visual_meso_evidence < 1.5
+        ) or (bmi >= 27.0 and hwr < 38.0 and lacks_athletic_vtaper)
+
+        if is_heavy:
+            ecto_score = min(1.8, ecto_score)
+            endo_score = max(5.5, endo_score)
 
         if is_lean or (ecto_score >= max(meso_score, endo_score) and not is_heavy):
             somatotype_name = "Ectomorph (Lean / Fast Metabolism)"

@@ -112,7 +112,7 @@ function getBodyTypeInfo(
   somatotype?: string | null,
   latestScan?: User['latestScan']
 ) {
-  const scannedSoma = (latestScan?.somatotype || somatotype || '').trim();
+  const scannedSoma = (somatotype || latestScan?.somatotype || '').trim();
   if (scannedSoma) {
     const lower = scannedSoma.toLowerCase();
     const scanDetails: string[] = [];
@@ -123,7 +123,7 @@ function getBodyTypeInfo(
 
     if (lower.includes('ecto')) {
       return {
-        type: scannedSoma,
+        type: scannedSoma.includes('(') ? scannedSoma : 'Ectomorph (Lean / Fast Metabolism)',
         category: latestScan ? 'AI Biometric Scan · Lean / Fast Metabolism' : 'Lean / Fast Metabolism',
         desc:
           scanDetails.length > 0
@@ -145,7 +145,7 @@ function getBodyTypeInfo(
     }
     if (lower.includes('endo')) {
       return {
-        type: scannedSoma,
+        type: scannedSoma.includes('(') ? scannedSoma : 'Endomorph (Solid / Strength-Oriented)',
         category: latestScan ? 'AI Biometric Scan · Solid / Strength-Oriented' : 'Solid / Strength-Oriented',
         desc:
           scanDetails.length > 0
@@ -156,7 +156,7 @@ function getBodyTypeInfo(
     }
     if (lower.includes('meso')) {
       return {
-        type: scannedSoma,
+        type: scannedSoma.includes('(') ? scannedSoma : 'Mesomorph (Athletic / V-Taper)',
         category: latestScan ? 'AI Biometric Scan · Athletic / Balanced Frame' : 'Athletic / Balanced Frame',
         desc:
           scanDetails.length > 0

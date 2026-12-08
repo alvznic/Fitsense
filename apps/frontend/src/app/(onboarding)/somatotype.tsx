@@ -42,7 +42,15 @@ export default function SomatotypeScreen() {
   );
 
   const getResolvedSomatotype = (scan: ScanResult | null): string => {
-    // 1. Reconcile with user biometric height and weight (Heath-Carter standard matching Web Studio)
+    // 1. Trust calibrated AI body scan first so onboarding, BodyScan, profile, workout plan, and admin web stay identical
+    if (scan?.muscle_metrics?.somatotype) {
+      const raw = scan.muscle_metrics.somatotype.toLowerCase();
+      if (raw.includes('ecto')) return 'Ectomorph';
+      if (raw.includes('endo')) return 'Endomorph';
+      if (raw.includes('meso')) return 'Mesomorph';
+    }
+
+    // 2. Fallback to Heath-Carter biometric estimation when user skipped the scan
     const heightVal = data?.height ? Number(data.height) : undefined;
     const weightVal = data?.weight ? Number(data.weight) : undefined;
     if (heightVal && weightVal && heightVal > 0 && weightVal > 0) {
@@ -56,20 +64,6 @@ export default function SomatotypeScreen() {
       if (bmi >= 27.0 && ponderalIndex < 38.0) {
         return 'Endomorph';
       }
-      if (bmi >= 19.5 && bmi < 27.0) {
-        if (scan?.muscle_metrics?.somatotype?.toLowerCase().includes('ecto') && bmi < 22.0) {
-          return 'Ectomorph';
-        }
-        return 'Mesomorph';
-      }
-    }
-
-    // 2. Scan metric text if biometrics unavailable
-    if (scan) {
-      const raw = scan.muscle_metrics?.somatotype?.toLowerCase() || '';
-      if (raw.includes('ecto')) return 'Ectomorph';
-      if (raw.includes('endo')) return 'Endomorph';
-      if (raw.includes('meso')) return 'Mesomorph';
     }
 
     return 'Mesomorph';

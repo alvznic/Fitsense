@@ -70,9 +70,10 @@ export class GeneratePlanUseCase {
 
       if (isIsometric) {
         finalReps = null; // Planks and static holds never use reps!
-        finalDurationSecs = ex.durationSecs || 45;
+        const baseDuration = Number(ex.durationSecs) || 45;
+        finalDurationSecs = baseDuration;
         if (isCustomerOverload) {
-          finalDurationSecs = finalDurationSecs + 15;
+          finalDurationSecs = baseDuration + 15;
           finalNotes = `⚡ Mesocycle Overload: +15s duration overload. Hold for ${finalDurationSecs}s per set.`;
         }
       } else if (isCustomerOverload) {

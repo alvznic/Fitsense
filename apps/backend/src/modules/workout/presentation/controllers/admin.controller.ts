@@ -593,7 +593,7 @@ export class AdminController {
         weight: c.weight ?? null,
         weightUnit: c.weightUnit ?? 'kg',
         height: c.height ?? null,
-        somatotype: latestScanSomatotype || c.somatotype || null,
+        somatotype: c.somatotype || latestScanSomatotype || null,
         postureAssessment: c.postureAssessment ?? null,
         latestScan: latestRawScan
           ? {
@@ -781,7 +781,7 @@ export class AdminController {
         weight: c.weight ?? null,
         weightUnit: c.weightUnit ?? 'kg',
         height: c.height ?? null,
-        somatotype: latestScanSomatotype || c.somatotype || null,
+        somatotype: c.somatotype || latestScanSomatotype || null,
         postureAssessment: c.postureAssessment ?? null,
         latestScan: latestRawScan
           ? {

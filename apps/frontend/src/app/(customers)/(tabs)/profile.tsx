@@ -280,15 +280,19 @@ export default function ProfileScreen() {
       fetchProfile(true);
     });
     const subProfile = DeviceEventEmitter.addListener('profile_updated', (payload?: any) => {
-      if (payload?.weight !== undefined) {
-        const numWeight = Number(payload.weight);
-        const unit = payload.weightUnit || 'kg';
+      if (payload?.weight !== undefined || payload?.somatotype) {
+        const numWeight = payload?.weight !== undefined ? Number(payload.weight) : undefined;
+        const unit = payload?.weightUnit || 'kg';
         setProfile((prev: any) => ({
           ...prev,
-          weight: numWeight,
-          weightKg: unit === 'lbs' ? Number((numWeight / 2.20462).toFixed(1)) : numWeight,
-          weightUnit: unit,
-          ...(payload.somatotype ? { somatotype: payload.somatotype } : {}),
+          ...(numWeight !== undefined
+            ? {
+                weight: numWeight,
+                weightKg: unit === 'lbs' ? Number((numWeight / 2.20462).toFixed(1)) : numWeight,
+                weightUnit: unit,
+              }
+            : {}),
+          ...(payload?.somatotype ? { somatotype: payload.somatotype } : {}),
         }));
       }
       fetchProfile(true);
@@ -327,40 +331,7 @@ export default function ProfileScreen() {
         getLatestScan(),
       ]);
       if (profileRes.status === 'fulfilled') {
-        const fetchedProfile = profileRes.value.data;
-        const hasScan = localScan.status === 'fulfilled' && localScan.value !== null;
-        
-        // Self-healing: If user has NO body scans in history, but profile still has Endomorph or 100kg from a deleted scan:
-        const somaLower = (fetchedProfile?.somatotype || '').toLowerCase();
-        const isEndo = somaLower.includes('endo');
-        if (!hasScan && (isEndo || Number(fetchedProfile?.weight) >= 95)) {
-          let baseWeight = 57;
-          let baseUnit = 'kg';
-          let baseSoma = 'Mesomorph';
-
-          try {
-            const rawBase = await AsyncStorage.getItem(`@fitsense_baseline_biometrics_${fetchedProfile?.userid || 'default'}`);
-            if (rawBase) {
-              const parsed = JSON.parse(rawBase);
-              if (parsed.weight) baseWeight = Number(parsed.weight);
-              if (parsed.weightUnit) baseUnit = parsed.weightUnit;
-              if (parsed.somatotype) baseSoma = parsed.somatotype;
-            }
-          } catch {}
-
-          fetchedProfile.weight = baseWeight;
-          fetchedProfile.weightUnit = baseUnit;
-          fetchedProfile.somatotype = baseSoma;
-
-          // Reconcile database so stale scan values never linger
-          api.post('/auth/onboarding', {
-            weight: baseWeight,
-            weightUnit: baseUnit,
-            somatotype: baseSoma,
-          }).catch(() => {});
-        }
-
-        setProfile(fetchedProfile);
+        setProfile(profileRes.value.data);
       }
       if (subRes.status === 'fulfilled') {
         setSubscription(subRes.value.data);
@@ -537,15 +508,28 @@ export default function ProfileScreen() {
       ? Number(profile.weightKg)
       : 57;
 
-  const currentDisplaySomatotype = latestScan?.muscle_metrics?.somatotype
-    ? latestScan.muscle_metrics.somatotype.split(' ')[0]
-    : profile?.somatotype && (!profile.somatotype.toLowerCase().includes('endo') || resolvedCurrentWeight > 75)
+  const resolvedHeightCm = profile?.heightCm
+    ? Number(profile.heightCm)
+    : profile?.height
+    ? Number(profile.height)
+    : null;
+
+  const fallbackSomatotypeFromBiometrics = (() => {
+    if (resolvedHeightCm && resolvedHeightCm > 0 && resolvedCurrentWeight > 0) {
+      const heightM = resolvedHeightCm / 100;
+      const bmi = resolvedCurrentWeight / (heightM * heightM);
+      const hwr = resolvedHeightCm / Math.cbrt(resolvedCurrentWeight);
+      if (bmi < 19.5 || hwr >= 41.5) return 'Ectomorph';
+      if (bmi >= 27.0 && hwr < 38.0) return 'Endomorph';
+    }
+    return 'Mesomorph';
+  })();
+
+  const currentDisplaySomatotype = profile?.somatotype
     ? profile.somatotype.split(' ')[0]
-    : resolvedCurrentWeight <= 63
-    ? 'Ectomorph'
-    : resolvedCurrentWeight >= 88
-    ? 'Endomorph'
-    : 'Mesomorph';
+    : latestScan?.muscle_metrics?.somatotype
+    ? latestScan.muscle_metrics.somatotype.split(' ')[0]
+    : fallbackSomatotypeFromBiometrics;
 
   // Profile data from backend or fallback
   const athlete = {
