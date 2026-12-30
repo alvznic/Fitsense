@@ -723,10 +723,10 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
-  const [email, setEmail] = useState('admin@fitsense.com');
-  const [password, setPassword] = useState('admin123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
+  const [rememberMe, setRememberMe] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -865,16 +865,8 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
       const aMode = mode === 'admin' ? 'login' : initialAuthMode || 'login';
       setLoginRole(mode);
       setAuthMode(aMode);
-      if (mode === 'admin') {
-        setEmail('admin@fitsense.com');
-        setPassword('admin123');
-      } else if (aMode === 'register') {
-        setEmail('');
-        setPassword('');
-      } else {
-        setEmail('tintin@gmail.com');
-        setPassword('tintin123');
-      }
+      setEmail('');
+      setPassword('');
       setFirstName('');
       setLastName('');
       setErrorMessage(null);
@@ -1217,8 +1209,8 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
               onClick={() => {
                 setLoginRole('admin');
                 setAuthMode('login');
-                setEmail('admin@fitsense.com');
-                setPassword('admin123');
+                setEmail('');
+                setPassword('');
                 setErrorMessage(null);
               }}
               className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
@@ -1234,13 +1226,8 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
               type="button"
               onClick={() => {
                 setLoginRole('customer');
-                if (authMode === 'register') {
-                  setEmail('');
-                  setPassword('');
-                } else {
-                  setEmail('tintin@gmail.com');
-                  setPassword('tintin123');
-                }
+                setEmail('');
+                setPassword('');
                 setErrorMessage(null);
               }}
               className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
@@ -1261,8 +1248,8 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                 type="button"
                 onClick={() => {
                   setAuthMode('login');
-                  setEmail('tintin@gmail.com');
-                  setPassword('tintin123');
+                  setEmail('');
+                  setPassword('');
                   setErrorMessage(null);
                 }}
                 className={`flex-1 py-1.5 px-3 rounded-md text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
@@ -1418,7 +1405,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
             </div>
           </div>
 
-          <form onSubmit={handleSubmit} noValidate className="space-y-4">
+          <form onSubmit={handleSubmit} noValidate autoComplete="off" className="space-y-4">
             {authMode === 'register' && loginRole === 'customer' && (
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -1510,7 +1497,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                   id="admin-modal-email"
                   type="email"
                   required
-                  autoComplete="email"
+                  autoComplete="off"
                   value={email}
                   onChange={(e) => {
                     setEmail(e.target.value);
@@ -1518,10 +1505,8 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                   }}
                   placeholder={
                     loginRole === 'admin'
-                      ? 'admin@fitsense.com'
-                      : authMode === 'register'
-                      ? 'athlete@fitsense.com'
-                      : 'tintin@gmail.com'
+                      ? 'Enter admin email'
+                      : 'Enter your email'
                   }
                   className={`w-full min-h-[46px] pl-10 pr-4 py-2.5 rounded-xl border text-sm transition-all focus:outline-none focus:ring-2 focus:ring-[#C8102E]/40 ${
                     isDark
@@ -1558,7 +1543,7 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
                   id="admin-modal-password"
                   type={showPassword ? 'text' : 'password'}
                   required
-                  autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
+                  autoComplete="new-password"
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
@@ -1676,13 +1661,13 @@ export const AdminLoginModal: React.FC<AdminLoginModalProps> = ({
 };
 
 export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack, initialAuthMode = 'login' }) => {
-  const [email, setEmail] = useState('admin@fitsense.com');
-  const [password, setPassword] = useState('admin123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [authMode, setAuthMode] = useState<'login' | 'register'>(initialAuthMode);
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
+  const [rememberMe, setRememberMe] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -1857,8 +1842,8 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack, initialAut
               onClick={() => {
                 setLoginRole('admin');
                 setAuthMode('login');
-                setEmail('admin@fitsense.com');
-                setPassword('admin123');
+                setEmail('');
+                setPassword('');
                 setErrorMessage(null);
               }}
               className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
@@ -1874,13 +1859,8 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack, initialAut
               type="button"
               onClick={() => {
                 setLoginRole('customer');
-                if (authMode === 'register') {
-                  setEmail('');
-                  setPassword('');
-                } else {
-                  setEmail('tintin@gmail.com');
-                  setPassword('tintin123');
-                }
+                setEmail('');
+                setPassword('');
                 setErrorMessage(null);
               }}
               className={`flex-1 py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
@@ -1900,8 +1880,8 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack, initialAut
                 type="button"
                 onClick={() => {
                   setAuthMode('login');
-                  setEmail('tintin@gmail.com');
-                  setPassword('tintin123');
+                  setEmail('');
+                  setPassword('');
                   setErrorMessage(null);
                 }}
                 className={`flex-1 py-1.5 px-3 rounded-md text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
@@ -2007,7 +1987,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack, initialAut
             </div>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form onSubmit={handleSubmit} autoComplete="off" className="space-y-4">
             {authMode === 'register' && loginRole === 'customer' && (
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -2050,14 +2030,13 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack, initialAut
               <input
                 type="email"
                 required
+                autoComplete="off"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder={
                   loginRole === 'admin'
-                    ? 'admin@fitsense.com'
-                    : authMode === 'register'
-                    ? 'athlete@fitsense.com'
-                    : 'tintin@gmail.com'
+                    ? 'Enter admin email'
+                    : 'Enter your email'
                 }
                 className="w-full min-h-[46px] px-4 py-2.5 rounded-xl border border-zinc-200 text-sm text-zinc-900 focus:outline-none focus:ring-2 focus:ring-[#C8102E]/20 focus:border-[#C8102E]"
               />
@@ -2076,6 +2055,7 @@ export const Login: React.FC<LoginProps> = ({ onLoginSuccess, onBack, initialAut
                 <input
                   type={showPassword ? 'text' : 'password'}
                   required
+                  autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
